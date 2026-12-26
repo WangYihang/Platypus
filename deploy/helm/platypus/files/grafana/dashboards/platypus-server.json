@@ -1941,6 +1941,15 @@
           "refId": "C",
           "expr": "sum(rate(go_sql_wait_count_total{job=~\"$job\", instance=~\"$instance\", db_name=\"platypus\"}[$__rate_interval]))",
           "legendFormat": "waits/s"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prometheus}"
+          },
+          "refId": "D",
+          "expr": "sum(platypus_db_writers_waiting{job=~\"$job\", instance=~\"$instance\"})",
+          "legendFormat": "writers waiting"
         }
       ],
       "fieldConfig": {

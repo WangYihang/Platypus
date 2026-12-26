@@ -16,10 +16,10 @@ type Permission struct {
 	CreatedAt   time.Time
 }
 
-func (db *DB) Permissions() *PermissionRepo { return &PermissionRepo{db: db.DB} }
+func (db *DB) Permissions() *PermissionRepo { return &PermissionRepo{db: db.Pool} }
 
 type PermissionRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // List returns the catalogue ordered by (resource, slug) so the admin

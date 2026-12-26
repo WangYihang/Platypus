@@ -88,11 +88,11 @@ const (
 // Activities returns the repo handle. Kept short to match the rest of
 // the storage API (db.Users(), db.Projects(), …).
 func (db *DB) Activities() *ActivityRepo {
-	return &ActivityRepo{db: db.DB, dialect: dialectOf(db)}
+	return &ActivityRepo{db: db.Pool, dialect: dialectOf(db)}
 }
 
 type ActivityRepo struct {
-	db      *sql.DB
+	db      *Pool
 	dialect string
 }
 
@@ -201,7 +201,7 @@ func (r *ActivityRepo) recordWithEvent(ctx context.Context, e *Activity) error {
 	return nil
 }
 
-func inTx(ctx context.Context, db *sql.DB, fn func(tx *sql.Tx) error) error {
+func inTx(ctx context.Context, db *Pool, fn func(tx *sql.Tx) error) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -263,7 +263,7 @@ func storableText(s string) string {
 	return strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "\uFFFD")
 }
 
-// queryRower is the subset of *sql.DB / *sql.Tx insertActivity needs.
+// queryRower is the subset of *Pool / *sql.Tx insertActivity needs.
 type queryRower interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }

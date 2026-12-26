@@ -139,10 +139,10 @@ func (f InventoryChangeFilter) where() (string, []any) {
 
 // InventoryChangesRepo reads and prunes changes. AlertsRepo.CommitSource writes
 // them.
-type InventoryChangesRepo struct{ db *sql.DB }
+type InventoryChangesRepo struct{ db *Pool }
 
 // InventoryChanges returns the repo handle.
-func (db *DB) InventoryChanges() *InventoryChangesRepo { return &InventoryChangesRepo{db: db.DB} }
+func (db *DB) InventoryChanges() *InventoryChangesRepo { return &InventoryChangesRepo{db: db.Pool} }
 
 // List returns one page of changes, the last seen first. The changes of
 // archived hosts are left out unless HostID names one.

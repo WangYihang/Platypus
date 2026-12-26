@@ -8,7 +8,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/XSAM/otelsql"
 	"modernc.org/sqlite"
 )
 
@@ -18,27 +17,28 @@ import (
 // OpenExisting opens a database as it is. A SQLite file must exist.
 func OpenExisting(url string) (*DB, error) {
 	dialect, isSQLite := dialectForURL(url)
-	var raw *sql.DB
+	var pool *Pool
 	if isSQLite {
 		path := SQLiteFile(url)
 		if _, err := os.Stat(path); err != nil {
 			return nil, err
 		}
-		var err error
-		if raw, err = sql.Open("sqlite", "file:"+path+"?mode=rw&_pragma=busy_timeout(5000)"); err != nil {
+		raw, err := sql.Open("sqlite", "file:"+path+"?mode=rw&_pragma=busy_timeout(5000)")
+		if err != nil {
 			return nil, err
 		}
+		pool = newPool(raw, raw)
 	} else {
 		connector, err := newPGConnector(url, nil)
 		if err != nil {
 			return nil, fmt.Errorf("open postgres: %w", err)
 		}
-		raw = otelsql.OpenDB(connector, dbTraceOptions(dialect)...)
+		pool = openPGPool(connector)
 	}
-	if err := raw.Ping(); err != nil {
-		return nil, closeWith(raw, fmt.Errorf("open database: %w", err))
+	if err := pool.Ping(); err != nil {
+		return nil, closeWith(pool, fmt.Errorf("open database: %w", err))
 	}
-	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}}, nil
+	return &DB{Pool: pool, Dialect: dialect, commonKeys: &commonSSHKeys{}}, nil
 }
 
 // IsSQLite reports whether url, as in --database-url, is a SQLite database.

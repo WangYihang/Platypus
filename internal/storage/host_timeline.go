@@ -254,7 +254,7 @@ func timelineStarts(f *TimelineFilter) []timelineStart {
 	}
 }
 
-func (q *timelineStart) atUs(ctx context.Context, db *sql.DB) (int64, error) {
+func (q *timelineStart) atUs(ctx context.Context, db *Pool) (int64, error) {
 	row := db.QueryRowContext(ctx, q.q, q.args...)
 	if q.unit == 0 {
 		var at time.Time
@@ -277,7 +277,7 @@ func (r *TimelineRepo) Oldest(ctx context.Context, f TimelineFilter) (map[string
 		if !slices.Contains(f.Sources, q.source) {
 			continue
 		}
-		us, err := q.atUs(ctx, r.db.DB)
+		us, err := q.atUs(ctx, r.db.Pool)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -448,7 +448,7 @@ func readConnections(online bool) func(context.Context, *DB, *TimelineFilter) ([
 		}
 		//nolint:gosec // G202: constant fragments, values bound
 		q := sessionSelect + ` WHERE ` + where + ` AND ` + after + ` ORDER BY ` + col + ` DESC, id DESC`
-		rows, next, err := queryPage(ctx, db.DB, q, append(args, afterArgs...), f.Size(), func(s rowScanner) (*HostConnection, error) {
+		rows, next, err := queryPage(ctx, db.Pool, q, append(args, afterArgs...), f.Size(), func(s rowScanner) (*HostConnection, error) {
 			row, err := scanSession(s)
 			return &HostConnection{Session: row, Online: online}, err
 		}, key)

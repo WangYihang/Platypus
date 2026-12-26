@@ -76,11 +76,11 @@ func NewSecretID() (string, error) {
 }
 
 func (db *DB) ProjectSecrets() *ProjectSecretRepo {
-	return &ProjectSecretRepo{db: db.DB}
+	return &ProjectSecretRepo{db: db.Pool}
 }
 
 type ProjectSecretRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // Create encrypts plaintext under the project KEK and inserts a new

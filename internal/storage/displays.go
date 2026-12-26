@@ -75,10 +75,10 @@ func endDisplays(ctx context.Context, tx *sql.Tx) error {
 }
 
 // DisplayRepo stores the links of displays.
-type DisplayRepo struct{ db *sql.DB }
+type DisplayRepo struct{ db *Pool }
 
 // Displays returns the repo handle.
-func (db *DB) Displays() *DisplayRepo { return &DisplayRepo{db: db.DB} }
+func (db *DB) Displays() *DisplayRepo { return &DisplayRepo{db: db.Pool} }
 
 const displayCols = `id, project_id, secret_hash, name, names, addresses, made_by, created_at, last_used_at, last_used_from`
 
@@ -181,7 +181,7 @@ func (r *DisplayRepo) DeleteAll(ctx context.Context) error {
 
 // deleteAllFrom empties a table of the SQLite database of a backup, if it has
 // that table.
-func deleteAllFrom(ctx context.Context, db *sql.DB, table string) error {
+func deleteAllFrom(ctx context.Context, db *Pool, table string) error {
 	var exists bool
 	err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)`, table).Scan(&exists)
 	if err != nil || !exists {

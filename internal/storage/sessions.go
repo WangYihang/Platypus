@@ -30,11 +30,11 @@ type Session struct {
 }
 
 func (db *DB) Sessions() *SessionRepo {
-	return &SessionRepo{db: db.DB, of: db, replicaID: db.ReplicaID}
+	return &SessionRepo{db: db.Pool, of: db, replicaID: db.ReplicaID}
 }
 
 type SessionRepo struct {
-	db        *sql.DB
+	db        *Pool
 	of        *DB // knows which agents are connected
 	replicaID string
 }

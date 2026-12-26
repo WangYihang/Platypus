@@ -203,7 +203,7 @@ In `internal`, besides `agent`:
 - the programs: `cmd/server`, `cmd/agent` and `cmd/cli` have the flags, the
   subcommands and the start, everything that a `main.go` calls
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
-- who may do what: `authn`, `authz`, `user`, `optoken`, `secondfactor`,
+- who may do what: `authn`, `authz`, `user`, `optoken`, `secondfactor`, `signin` (hooks of another edition),
   `enrollment`, `accessdoc` (a role or a token as JSON)
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
 - connections: `link`, `relay` (hosts that carry others), `direct` (a computer and a host without the server between), `joinkey` (a new host and the hosts of its project recognise each other), `core`, `cluster`, `drain`,

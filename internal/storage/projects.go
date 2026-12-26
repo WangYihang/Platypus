@@ -33,21 +33,21 @@ type Project struct {
 }
 
 func (db *DB) Projects() *ProjectRepo {
-	r := &ProjectRepo{db: db.DB}
+	r := &ProjectRepo{db: db.Pool}
 	if dialectOf(db) == dialectPostgres {
 		r.forUpdate = " FOR UPDATE"
 	}
 	return r
 }
 
-// execer runs a statement: *sql.DB, or *sql.Tx inside a transaction.
+// execer runs a statement: *Pool, or *sql.Tx inside a transaction.
 type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
 type ProjectRepo struct {
-	db *sql.DB
+	db *Pool
 	// forUpdate locks the rows a SELECT finds. SQLite has one writer anyway.
 	forUpdate string
 }

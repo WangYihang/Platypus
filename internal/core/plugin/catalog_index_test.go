@@ -59,14 +59,14 @@ func TestCatalog_FollowsConfiguredIndex(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			db := storagetest.OpenDB(t)
 			before := indexFile(t, entry("com.example.a", "1.0.0", []byte("KEY-A")))
-			if _, err := New(db.DB, before).Refresh(ctx); err != nil {
+			if _, err := New(db.Pool, before).Refresh(ctx); err != nil {
 				t.Fatal(err)
 			}
 			url := tc.then(t, before)
-			cat := New(db.DB, url)
+			cat := New(db.Pool, url)
 			cat.RefreshLoop(ctx, 0) // a start without the periodic refresh
 			_, _ = cat.Refresh(ctx)
-			for reader, c := range map[string]*Catalog{"this server": cat, "cache reader": New(db.DB, "")} {
+			for reader, c := range map[string]*Catalog{"this server": cat, "cache reader": New(db.Pool, "")} {
 				rows, err := c.Search(ctx, "")
 				if err != nil {
 					t.Fatal(err)

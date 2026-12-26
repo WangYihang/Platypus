@@ -74,11 +74,11 @@ type RecordingFilter struct {
 }
 
 func (db *DB) TerminalRecordings() *RecordingsRepo {
-	return &RecordingsRepo{db: db.DB, replicaID: db.ReplicaID}
+	return &RecordingsRepo{db: db.Pool, replicaID: db.ReplicaID}
 }
 
 type RecordingsRepo struct {
-	db        *sql.DB
+	db        *Pool
 	replicaID string
 }
 

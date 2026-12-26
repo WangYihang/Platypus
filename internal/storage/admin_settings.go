@@ -18,11 +18,11 @@ type AdminSetting struct {
 }
 
 func (db *DB) AdminSettings() *AdminSettingsRepo {
-	return &AdminSettingsRepo{db: db.DB}
+	return &AdminSettingsRepo{db: db.Pool}
 }
 
 type AdminSettingsRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // Get returns the row for key, or ErrNotFound when absent.

@@ -30,10 +30,10 @@ type SecondFactor struct {
 }
 
 // SecondFactorRepo reads and writes user_totp and user_recovery_codes.
-type SecondFactorRepo struct{ db *sql.DB }
+type SecondFactorRepo struct{ db *Pool }
 
 // SecondFactors returns the repository of second factors.
-func (db *DB) SecondFactors() *SecondFactorRepo { return &SecondFactorRepo{db: db.DB} }
+func (db *DB) SecondFactors() *SecondFactorRepo { return &SecondFactorRepo{db: db.Pool} }
 
 // Get returns the second factor of a user, or ErrNotFound.
 func (r *SecondFactorRepo) Get(ctx context.Context, userID string) (*SecondFactor, error) {

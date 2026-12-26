@@ -86,9 +86,9 @@ func backupState() string {
 }
 
 // BackupsRepo stores the backup checks of projects and what they found.
-type BackupsRepo struct{ db *sql.DB }
+type BackupsRepo struct{ db *Pool }
 
-func (db *DB) Backups() *BackupsRepo { return &BackupsRepo{db: db.DB} }
+func (db *DB) Backups() *BackupsRepo { return &BackupsRepo{db: db.Pool} }
 
 // Checks returns the checks of a project by name.
 func (r *BackupsRepo) Checks(ctx context.Context, projectID string) ([]*BackupCheck, error) {

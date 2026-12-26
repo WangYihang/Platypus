@@ -23,6 +23,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/pluginindex"
+	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // base64Std is a tiny alias kept readable at the call site —
@@ -37,10 +38,10 @@ type (
 )
 
 // Catalog wraps the SQLite tables. Constructed once at server
-// startup with the live *sql.DB from internal/storage. Methods are
+// startup with the live pool of internal/storage. Methods are
 // goroutine-safe (sqlite handles its own locking).
 type Catalog struct {
-	db         *sql.DB
+	db         *storage.Pool
 	httpClient *http.Client
 	now        func() time.Time
 	// own is the index that the operator set. Without one, official is
@@ -55,7 +56,7 @@ type Catalog struct {
 
 // New constructs a Catalog. indexURL points at the public index.json;
 // empty means "no index configured": Refresh then clears the cache.
-func New(db *sql.DB, indexURL string) *Catalog {
+func New(db *storage.Pool, indexURL string) *Catalog {
 	return &Catalog{
 		db:         db,
 		own:        indexURL,

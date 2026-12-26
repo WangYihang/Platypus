@@ -63,11 +63,11 @@ type SharedKeys map[string]map[string]SharedKey
 // SSHAuditRepo stores each host's SSH audit: its snapshot, its keys and
 // its findings.
 type SSHAuditRepo struct {
-	db     *sql.DB
+	db     *Pool
 	common *commonSSHKeys
 }
 
-func (db *DB) SSHAudits() *SSHAuditRepo { return &SSHAuditRepo{db: db.DB, common: db.commonKeys} }
+func (db *DB) SSHAudits() *SSHAuditRepo { return &SSHAuditRepo{db: db.Pool, common: db.commonKeys} }
 
 // A key that is on commonKeyHosts hosts or more is counted once in
 // commonKeyTTL, not for each of them: counting reads every one of its
@@ -219,7 +219,7 @@ func (r *SSHAuditRepo) sharedKeys(ctx context.Context, snap *HostSnapshot, keys 
 }
 
 func sharedChunk(
-	ctx context.Context, db *sql.DB, snap *HostSnapshot, kind string, prints []string, out map[string]SharedKey,
+	ctx context.Context, db *Pool, snap *HostSnapshot, kind string, prints []string, out map[string]SharedKey,
 ) error {
 	in, args := inList(prints)
 	//nolint:gosec // G202: placeholders only

@@ -28,11 +28,11 @@ type PluginPublisher struct {
 
 // PluginPublishers returns the repo.
 func (db *DB) PluginPublishers() *PluginPublisherRepo {
-	return &PluginPublisherRepo{db: db.DB}
+	return &PluginPublisherRepo{db: db.Pool}
 }
 
 // PluginPublisherRepo persists plugin_publishers.
-type PluginPublisherRepo struct{ db *sql.DB }
+type PluginPublisherRepo struct{ db *Pool }
 
 const pluginPublisherCols = `key_id, pubkey, name, trusted, first_seen_at_unix, first_seen_by, decided_at_unix, decided_by`
 

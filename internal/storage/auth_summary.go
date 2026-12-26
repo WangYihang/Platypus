@@ -178,7 +178,7 @@ func (r *AuthEventRepo) LastLogins(ctx context.Context, hostID string, limit int
 }
 
 // authRows runs a summary query and scans its rows.
-func authRows[T any](ctx context.Context, db *sql.DB, scan func(*sql.Rows, *T) error, query string, args ...any) ([]T, error) {
+func authRows[T any](ctx context.Context, db *Pool, scan func(*sql.Rows, *T) error, query string, args ...any) ([]T, error) {
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("host_auth_events: summary: %w", err)

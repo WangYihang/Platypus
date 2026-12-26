@@ -45,14 +45,30 @@ func Register(deps Deps) *prometheus.Registry {
 	}
 	if deps.DB != nil {
 		reg.MustRegister(
-			collectors.NewDBStatsCollector(deps.DB.DB, namespace),
 			&storeCollector{db: deps.DB},
 		)
+		reg.MustRegister(poolCollectors(deps.DB.PoolStats())...)
 	}
 	if deps.DBPath != "" {
 		reg.MustRegister(&fileSizeCollector{path: deps.DBPath})
 	}
 	return reg
+}
+
+// poolCollectors tell of the write transactions, which have a connection of
+// their own with PostgreSQL.
+func poolCollectors(s storage.PoolStats) []prometheus.Collector {
+	all := []prometheus.Collector{
+		collectors.NewDBStatsCollector(s.Connections, namespace),
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+			Namespace: namespace, Name: "db_writers_waiting",
+			Help: "Write transactions that wait to begin: for others of this server, or for the write lock of another server.",
+		}, func() float64 { return float64(s.Waiting()) }),
+	}
+	if s.Writer != nil {
+		all = append(all, collectors.NewDBStatsCollector(s.Writer, namespace+"_writer"))
+	}
+	return all
 }
 
 func buildInfo(version string) prometheus.Collector {

@@ -197,7 +197,7 @@ func (w withMore) Scan(dest ...any) error {
 	return w.rowScanner.Scan(append(slices.Clip(dest), w.more...)...)
 }
 
-func joinDoors(ctx context.Context, db *sql.DB, projectID string, now time.Time) ([]JoinDoor, error) {
+func joinDoors(ctx context.Context, db *Pool, projectID string, now time.Time) ([]JoinDoor, error) {
 	return relayRows(ctx, db, func(rows *sql.Rows) (d JoinDoor, err error) {
 		var door string
 		if err = rows.Scan(&door, &d.ExpiresAt); err == nil {

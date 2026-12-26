@@ -112,10 +112,10 @@ type ResumableJobSchedule struct {
 }
 
 // ResumableJobs returns the repo accessor.
-func (db *DB) ResumableJobs() *ResumableJobsRepo { return &ResumableJobsRepo{db: db.DB} }
+func (db *DB) ResumableJobs() *ResumableJobsRepo { return &ResumableJobsRepo{db: db.Pool} }
 
 // ResumableJobsRepo persists resumable jobs and their schedules.
-type ResumableJobsRepo struct{ db *sql.DB }
+type ResumableJobsRepo struct{ db *Pool }
 
 const resumableJobMetaCols = "id, project_id, host_id, agent_id, plugin_id, method, request_json, state, token, " +
 	"progress_done, progress_total, progress_note, segments, consecutive_failures, pause_ms, error, " +

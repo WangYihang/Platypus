@@ -11,7 +11,7 @@
         "allowImportingTsExtensions": true,
         "types": ["node"],
         // What a test imports from vite's dev server.
-        "paths": { "/src/*": ["../desktop/frontend/src/*"], "@/*": ["../desktop/frontend/src/*"] }
+        "paths": { "/src/*": ["../desktop/frontend/src/*"], "@/*": ["../desktop/frontend/src/*"], "@edition/*": ["../desktop/frontend/src/edition/*"] }
     },
     "include": ["**/*.ts", "../desktop/frontend/src/vite-env.d.ts"],
     "exclude": ["node_modules"]

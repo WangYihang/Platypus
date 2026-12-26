@@ -87,10 +87,10 @@ var usageValueColumns = func() string {
 }()
 
 // HostUsageRepo stores the usage of hosts over time.
-type HostUsageRepo struct{ db *sql.DB }
+type HostUsageRepo struct{ db *Pool }
 
 // HostUsage returns the repo handle.
-func (db *DB) HostUsage() *HostUsageRepo { return &HostUsageRepo{db: db.DB} }
+func (db *DB) HostUsage() *HostUsageRepo { return &HostUsageRepo{db: db.Pool} }
 
 // UsageRow is the usage of a host.
 type UsageRow struct {

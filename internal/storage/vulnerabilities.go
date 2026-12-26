@@ -23,9 +23,9 @@ type VulnerabilitySource struct {
 
 // VulnerabilitiesRepo stores what is known of the distributions, and which of it
 // the hosts have.
-type VulnerabilitiesRepo struct{ db *sql.DB }
+type VulnerabilitiesRepo struct{ db *Pool }
 
-func (db *DB) Vulnerabilities() *VulnerabilitiesRepo { return &VulnerabilitiesRepo{db: db.DB} }
+func (db *DB) Vulnerabilities() *VulnerabilitiesRepo { return &VulnerabilitiesRepo{db: db.Pool} }
 
 // Sources returns the sources by id.
 func (r *VulnerabilitiesRepo) Sources(ctx context.Context) (map[string]*VulnerabilitySource, error) {

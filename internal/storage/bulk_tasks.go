@@ -134,10 +134,10 @@ type BulkTaskHost struct {
 }
 
 // BulkTasksRepo is the bulk task repository.
-type BulkTasksRepo struct{ db *sql.DB }
+type BulkTasksRepo struct{ db *Pool }
 
 // BulkTasks returns the bulk task repository.
-func (db *DB) BulkTasks() *BulkTasksRepo { return &BulkTasksRepo{db: db.DB} }
+func (db *DB) BulkTasks() *BulkTasksRepo { return &BulkTasksRepo{db: db.Pool} }
 
 // Create stores t with its hosts in that order: queued, or as State says for
 // one that will not run. It sets t.FinishedAt if none is left to run. secrets

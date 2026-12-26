@@ -227,10 +227,10 @@ type AlertSource struct {
 }
 
 // AlertsRepo stores alert rules, alerts and what they were evaluated on.
-type AlertsRepo struct{ db *sql.DB }
+type AlertsRepo struct{ db *Pool }
 
 // Alerts returns the alerts repository.
-func (db *DB) Alerts() *AlertsRepo { return &AlertsRepo{db: db.DB} }
+func (db *DB) Alerts() *AlertsRepo { return &AlertsRepo{db: db.Pool} }
 
 func (r *AlertsRepo) inTx(ctx context.Context, what string, fn func(tx *sql.Tx) error) error {
 	tx, err := r.db.BeginTx(ctx, nil)

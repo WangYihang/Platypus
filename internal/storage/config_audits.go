@@ -70,13 +70,13 @@ type RiskCounts struct {
 // ConfigAuditsRepo owns reads and writes against host_config_audits +
 // host_config_leaks.
 type ConfigAuditsRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // ConfigAudits returns the repo accessor in the same shape as the
 // existing SecurityScans() accessor on *DB.
 func (db *DB) ConfigAudits() *ConfigAuditsRepo {
-	return &ConfigAuditsRepo{db: db.DB}
+	return &ConfigAuditsRepo{db: db.Pool}
 }
 
 // Save inserts an audit with its leaks and deletes the oldest of the host

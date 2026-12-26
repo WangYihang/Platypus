@@ -3,7 +3,6 @@ package storage
 import (
 	"context"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -20,7 +19,7 @@ type EnvSnapshot = HostSnapshot
 func (db *DB) EnvSnapshots() *EnvSnapshotRepo {
 	formatReady := db.FormatReady
 	return &EnvSnapshotRepo{store: snapshotStore{
-		db: db.DB, table: "host_env_snapshots",
+		db: db.Pool, table: "host_env_snapshots",
 		// Compressed payloads came after the table: wait until
 		// every server sharing the database reads them.
 		gzipReady: func(ctx context.Context) bool { return formatReady(ctx, FormatEnvGzip) },
@@ -139,11 +138,11 @@ type CommandHistoryEntry struct {
 }
 
 func (db *DB) CommandHistory() *CommandHistoryRepo {
-	return &CommandHistoryRepo{db: db.DB, sqlite: dialectOf(db) == dialectSQLite}
+	return &CommandHistoryRepo{db: db.Pool, sqlite: dialectOf(db) == dialectSQLite}
 }
 
 type CommandHistoryRepo struct {
-	db     *sql.DB
+	db     *Pool
 	sqlite bool
 }
 

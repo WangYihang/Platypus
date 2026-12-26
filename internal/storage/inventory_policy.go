@@ -135,12 +135,12 @@ func buildInventoryPolicySQL() (sel, put string) {
 
 // InventoryPolicies returns the repo handle.
 func (db *DB) InventoryPolicies() *InventoryPolicyRepo {
-	return &InventoryPolicyRepo{db: db.DB}
+	return &InventoryPolicyRepo{db: db.Pool}
 }
 
 // InventoryPolicyRepo stores inventory_policies rows.
 type InventoryPolicyRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // Patterns are stored one per line; a pattern never contains a

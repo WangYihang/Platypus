@@ -2,7 +2,6 @@ package storage
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strings"
 )
@@ -47,7 +46,7 @@ func valuesList(n int, row string) string {
 // time so a large purge never holds the write lock for long. Returns the
 // rows deleted. Safe to run from several replicas at once: each batch
 // deletes what is still there. table and where are constants.
-func deleteWhere(ctx context.Context, db *sql.DB, table, where string, args []any, batch int) (int64, error) {
+func deleteWhere(ctx context.Context, db *Pool, table, where string, args []any, batch int) (int64, error) {
 	if batch <= 0 {
 		batch = 5000
 	}
@@ -70,7 +69,7 @@ func deleteWhere(ctx context.Context, db *sql.DB, table, where string, args []an
 // trimPerHost keeps the first maxPerHost rows of each host in order,
 // and returns the rows deleted and the hosts that had more. table and
 // order are constants.
-func trimPerHost(ctx context.Context, db *sql.DB, table, order string, maxPerHost int) (int64, []string, error) {
+func trimPerHost(ctx context.Context, db *Pool, table, order string, maxPerHost int) (int64, []string, error) {
 	if maxPerHost <= 0 {
 		return 0, nil, nil
 	}
@@ -98,7 +97,7 @@ func trimPerHost(ctx context.Context, db *sql.DB, table, order string, maxPerHos
 
 // hostsOver returns the hosts holding more than limit rows of table,
 // with their counts.
-func hostsOver(ctx context.Context, db *sql.DB, table string, limit int) (map[string]int, error) {
+func hostsOver(ctx context.Context, db *Pool, table string, limit int) (map[string]int, error) {
 	rows, err := db.QueryContext(ctx, `SELECT host_id, COUNT(*) FROM `+table+` GROUP BY host_id HAVING COUNT(*) > ?`, limit) //nolint:gosec // G202: constant name
 	if err != nil {
 		return nil, fmt.Errorf("%s: count per host: %w", table, err)

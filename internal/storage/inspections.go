@@ -148,9 +148,9 @@ type InspectionHost struct {
 }
 
 // InspectionsRepo stores inspections and their runs.
-type InspectionsRepo struct{ db *sql.DB }
+type InspectionsRepo struct{ db *Pool }
 
-func (db *DB) Inspections() *InspectionsRepo { return &InspectionsRepo{db: db.DB} }
+func (db *DB) Inspections() *InspectionsRepo { return &InspectionsRepo{db: db.Pool} }
 
 const inspectionCols = `id, project_id, name, checks, scope, schedule, next_run_at, only_new_failures, created_by, created_at, updated_by, updated_at`
 
@@ -251,7 +251,7 @@ func (r *InspectionsRepo) List(ctx context.Context, projectID string, page PageO
 
 // childPage is one page of what q selects, whose one argument is arg: the
 // inspections of a project, the runs of one, the scripts of a project.
-func childPage[T any](ctx context.Context, db *sql.DB, q, arg string, by listOrder, page PageOpts,
+func childPage[T any](ctx context.Context, db *Pool, q, arg string, by listOrder, page PageOpts,
 	scan func(rowScanner) (T, error), key func(T) []string,
 ) ([]T, string, error) {
 	args := []any{arg}

@@ -5,6 +5,7 @@ import (
 	"database/sql/driver"
 	"errors"
 	"sync"
+	"time"
 
 	"modernc.org/sqlite"
 
@@ -19,6 +20,7 @@ import (
 const template = "file:platypus-template?mode=memory&cache=shared"
 
 func init() {
+	storage.StuckForTest = 10 * time.Second
 	db, err := storage.Open(template)
 	if err != nil {
 		return // tests run the migrations themselves and say what is wrong

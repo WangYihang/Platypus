@@ -33,10 +33,10 @@ type HostReport struct {
 
 // HostReportsRepo stores reports on hosts. They go with the host's row.
 type HostReportsRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
-func (db *DB) HostReports() *HostReportsRepo { return &HostReportsRepo{db: db.DB} }
+func (db *DB) HostReports() *HostReportsRepo { return &HostReportsRepo{db: db.Pool} }
 
 // Create stores r and sets its SizeBytes.
 func (repo *HostReportsRepo) Create(ctx context.Context, r *HostReport) error {

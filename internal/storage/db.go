@@ -10,6 +10,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -39,10 +40,10 @@ var postgresBaselineFS embed.FS
 // stands for.
 const pgBaselineVersion = 44
 
-// DB is a *sql.DB and which backend it is. Repositories use the Dialect where
+// DB is a Pool and which backend it is. Repositories use the Dialect where
 // the SQL of the two differs, see dialect.go.
 type DB struct {
-	*sql.DB
+	*Pool
 	Dialect Dialect
 	// ReplicaID names the server replica using this handle in a
 	// multi-replica deployment; rows that only that replica can
@@ -64,9 +65,9 @@ type DB struct {
 }
 
 // newDB is the handle of an open and migrated database.
-func newDB(raw *sql.DB, dialect Dialect, s *saving) *DB {
+func newDB(pool *Pool, dialect Dialect, s *saving) *DB {
 	return s.opened(&DB{
-		DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}, permissionUses: newPermissionUses(raw), relayNews: &relayNews{},
+		Pool: pool, Dialect: dialect, commonKeys: &commonSSHKeys{}, permissionUses: newPermissionUses(pool), relayNews: &relayNews{},
 		unsaved: &unsavedBeats{}, saving: s,
 	})
 }
@@ -123,7 +124,7 @@ func open(ctx context.Context, path string, files fs.FS, fill func(*sql.DB, driv
 	if err := runMigrationsFrom(ctx, raw, dialect, files); err != nil {
 		return nil, closeWith(raw, err)
 	}
-	return newDB(raw, dialect, saves), nil
+	return newDB(newPool(raw, raw), dialect, saves), nil
 }
 
 // createPrivate creates a new database file as 0600: SQLite would take the
@@ -159,15 +160,14 @@ func openURLWith(url string, files fs.FS) (*DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open postgres: %w", err)
 	}
-	raw := otelsql.OpenDB(connector, dbTraceOptions(dialect)...)
-	limitConns(raw, DefaultMaxConns)
-	if err := raw.Ping(); err != nil {
-		return nil, closeWith(raw, fmt.Errorf("ping postgres: %w", err))
+	pool := openPGPool(connector)
+	if err := pool.Ping(); err != nil {
+		return nil, closeWith(pool, fmt.Errorf("ping postgres: %w", err))
 	}
-	if err := runMigrationsFrom(context.Background(), raw, dialect, files); err != nil {
-		return nil, closeWith(raw, err)
+	if err := runMigrationsFrom(context.Background(), pool.writer, dialect, files); err != nil {
+		return nil, closeWith(pool, err)
 	}
-	return newDB(raw, dialect, saves), nil
+	return newDB(pool, dialect, saves), nil
 }
 
 // DefaultMaxConns is how many database connections a server opens at most:
@@ -176,9 +176,13 @@ func openURLWith(url string, files fs.FS) (*DB, error) {
 // connection has a page cache, and many opened at once hold each other up.
 const DefaultMaxConns = 30
 
-// LimitConnections changes how many connections are open at most. Calls
-// beyond that wait for one.
-func (db *DB) LimitConnections(most int) { limitConns(db.DB, most) }
+// openPGPool opens nothing yet.
+func openPGPool(connector driver.Connector) *Pool {
+	open := func() *sql.DB { return otelsql.OpenDB(connector, dbTraceOptions(postgresDialect{})...) }
+	pool := newPool(open(), open())
+	pool.LimitConnections(DefaultMaxConns)
+	return pool
+}
 
 func limitConns(raw *sql.DB, most int) {
 	raw.SetMaxOpenConns(most)
@@ -243,7 +247,7 @@ func buildDSN(path string) string {
 
 // closeWith closes db, joining any close error with the original so we don't
 // silently drop either failure. Keeps the setup paths in Open() straight-line.
-func closeWith(db *sql.DB, orig error) error {
+func closeWith(db io.Closer, orig error) error {
 	if cerr := db.Close(); cerr != nil {
 		return errors.Join(orig, fmt.Errorf("close after error: %w", cerr))
 	}

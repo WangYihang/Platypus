@@ -87,10 +87,10 @@ type AutostartEntry struct {
 // AutostartRepo stores what starts by itself on each host: the head of
 // the last collection, its entries and its findings.
 type AutostartRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
-func (db *DB) Autostart() *AutostartRepo { return &AutostartRepo{db: db.DB} }
+func (db *DB) Autostart() *AutostartRepo { return &AutostartRepo{db: db.Pool} }
 
 const autostartTable = "host_autostart"
 

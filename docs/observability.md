@@ -123,7 +123,8 @@ as `other`. If the database does not answer, the metrics that come from it are m
 | `platypus_inventory_stored_rows`, `platypus_inventory_stored_bytes` | `kind` | Size of the [host inventory](host-inventory.md), counted once an hour. `env_snapshot_raw` is the size before compression. |
 | `platypus_inventory_gc_deleted_total` | `reason` = `retention`, `per_host_cap`, `unused` | Old rows of it that were deleted. |
 | `platypus_inventory_gc_duration_seconds` | | How long that took. |
-| `go_sql_*{db_name="platypus"}` | `db_name` | Connections to the database. |
+| `platypus_db_writers_waiting` | | Transactions that wait to write: for others of this server, or for another server. Short peaks are normal; if it stays high, the database is slow or another server holds the lock. |
+| `go_sql_*` | `db_name` = `platypus`, `platypus_writer` | Connections to the database. With PostgreSQL, `platypus_writer` is the one for transactions that write, and `platypus` are the others. |
 | `go_*`, `process_*`, `promhttp_*` | | The program itself: memory, CPU, open files. |
 
 With several replicas (`--cluster`) also:

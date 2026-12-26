@@ -63,9 +63,9 @@ type Script struct {
 }
 
 // ScriptsRepo stores scripts. Their runs are bulk tasks.
-type ScriptsRepo struct{ db *sql.DB }
+type ScriptsRepo struct{ db *Pool }
 
-func (db *DB) Scripts() *ScriptsRepo { return &ScriptsRepo{db: db.DB} }
+func (db *DB) Scripts() *ScriptsRepo { return &ScriptsRepo{db: db.Pool} }
 
 const scriptCols = `id, project_id, name, body, interpreter, timeout_sec, scope, schedule, next_run_at, new_hosts, stopped_at, skipped, skipped_at,
 	revision, created_by, created_at, updated_by, token_id, updated_at`

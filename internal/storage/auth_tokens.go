@@ -68,10 +68,10 @@ type UserSession struct {
 
 // AuthTokens returns the repo accessor. Mirrors the (db *DB).EnrollmentTokens()
 // pattern so callers don't learn about a different access shape per kind.
-func (db *DB) AuthTokens() *AuthTokenRepo { return &AuthTokenRepo{db: db.DB} }
+func (db *DB) AuthTokens() *AuthTokenRepo { return &AuthTokenRepo{db: db.Pool} }
 
 type AuthTokenRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // CreatePAT inserts a row representing a freshly-minted user PAT. The

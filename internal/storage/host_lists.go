@@ -31,7 +31,7 @@ func (r *HostListRepo) store(kind string) (snapshotStore, error) {
 	if table == "" {
 		return snapshotStore{}, fmt.Errorf("unknown host list %q", kind)
 	}
-	return snapshotStore{db: r.db.DB, table: table}, nil
+	return snapshotStore{db: r.db.Pool, table: table}, nil
 }
 
 // Save replaces the host's list; see snapshotStore.save.

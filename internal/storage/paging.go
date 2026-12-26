@@ -2,7 +2,6 @@ package storage
 
 import (
 	"context"
-	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -205,7 +204,7 @@ func (by listOrder) after(cursor string) (string, []any, error) {
 
 // queryPage runs q, a SELECT ending in its ORDER BY, for one page of
 // size rows: it reads size+1 rows with scan and cuts them with cutPage.
-func queryPage[T any](ctx context.Context, db *sql.DB, q string, args []any, size int,
+func queryPage[T any](ctx context.Context, db *Pool, q string, args []any, size int,
 	scan func(rowScanner) (T, error), key func(T) []string,
 ) ([]T, string, error) {
 	return queryPageOf(ctx, db, q, args, size, nil, scan, key)
@@ -213,7 +212,7 @@ func queryPage[T any](ctx context.Context, db *sql.DB, q string, args []any, siz
 
 // queryPageOf is queryPage of the rows for which visible is true, nil for all.
 // visible must not use the database.
-func queryPageOf[T any](ctx context.Context, db *sql.DB, q string, args []any, size int,
+func queryPageOf[T any](ctx context.Context, db *Pool, q string, args []any, size int,
 	visible func(T) bool, scan func(rowScanner) (T, error), key func(T) []string,
 ) ([]T, string, error) {
 	if visible == nil {

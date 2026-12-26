@@ -82,12 +82,12 @@ type InventoryStatus struct {
 
 // InventoryStatuses returns the repo handle.
 func (db *DB) InventoryStatuses() *InventoryStatusRepo {
-	return &InventoryStatusRepo{db: db.DB}
+	return &InventoryStatusRepo{db: db.Pool}
 }
 
 // InventoryStatusRepo stores host_inventory_status rows.
 type InventoryStatusRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // Record stores one attempt: errMsg "" is a success (resets the

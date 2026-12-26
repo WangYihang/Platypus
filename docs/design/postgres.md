@@ -75,6 +75,27 @@ unchanged on Postgres:
   Invariants that must hold regardless of transactions (one active
   resumable job, one primary link key, unique names) are partial unique
   indexes on both backends.
+- **One connection for writers.** The lock is taken on a connection, so
+  writers that wait for it used to take the whole pool, and reads, which need
+  no lock, had none left. Now `Pool` (`pool.go`) keeps one of the
+  connections (`--database-max-connections`, 30) for write transactions: the
+  writers of a server queue in `database/sql` before they hold a connection, at
+  most one waits in PostgreSQL for another replica, and 29 stay for reads and
+  autocommit statements. Nothing is lost, as writers run one after the other anyway.
+  `Pool.BeginTx` chooses the connection, and `Pool` hides its `*sql.DB`, so no
+  caller can go around it. `database/sql` frees the connection after a commit, a rollback, a
+  dead connection or the end of the context (`TestWriterIsFreed`).
+
+  With 160 writers at once and 30 connections on one machine, the slowest simple read took
+  140–203 ms before and under 1 ms after; with the lock held for 3 s by another server, 3 s
+  before and under 1 ms after. The 800 writes took as long or a little less. What
+  writes, such as a sign-in, still waits for the lock.
+
+  A write transaction must not begin within another: it would wait for ever. In
+  tests that ends the program with all stacks after 10 s (`StuckForTest`).
+  SQLite keeps a single pool; its writers queue in the driver
+  (`sqlitedriver.go`), and most tests give it one connection, so that a
+  transaction that needs a second one is found there.
 
 The global write lock is the conservative first step: it makes every
 existing transaction exactly as serialised as on SQLite, without auditing

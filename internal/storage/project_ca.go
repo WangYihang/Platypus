@@ -24,10 +24,10 @@ type ProjectCA struct {
 	RevokedReason string
 }
 
-func (db *DB) ProjectCA() *ProjectCARepo { return &ProjectCARepo{db: db.DB} }
+func (db *DB) ProjectCA() *ProjectCARepo { return &ProjectCARepo{db: db.Pool} }
 
 type ProjectCARepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // Create inserts a fresh CA row for a project. Returns an error if one

@@ -21,20 +21,20 @@ func BenchmarkPGWriteLock(b *testing.B) {
 	url := newPGDatabase(b)
 	for _, pools := range []int{1, 3} {
 		b.Run(fmt.Sprintf("locked/pools=%d", pools), func(b *testing.B) {
-			dbs := make([]*sql.DB, pools)
+			dbs := make([]beginner, pools)
 			for i := range dbs {
 				db, err := OpenURL(url)
 				if err != nil {
 					b.Fatal(err)
 				}
 				defer func() { _ = db.Close() }()
-				dbs[i] = db.DB
+				dbs[i] = db
 			}
 			benchWriteTx(b, dbs, `INSERT INTO cluster_leases (name, holder, epoch, acquired_at, expires_at)
 				VALUES (?, 'bench', 1, ?, ?) ON CONFLICT(name) DO UPDATE SET epoch = cluster_leases.epoch + 1`)
 		})
 		b.Run(fmt.Sprintf("unlocked/pools=%d", pools), func(b *testing.B) {
-			dbs := make([]*sql.DB, pools)
+			dbs := make([]beginner, pools)
 			for i := range dbs {
 				db, err := sql.Open("pgx", url)
 				if err != nil {
@@ -49,7 +49,11 @@ func BenchmarkPGWriteLock(b *testing.B) {
 	}
 }
 
-func benchWriteTx(b *testing.B, dbs []*sql.DB, upsert string) {
+type beginner interface {
+	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
+}
+
+func benchWriteTx(b *testing.B, dbs []beginner, upsert string) {
 	var next atomic.Int64
 	b.SetParallelism(4) // 4×GOMAXPROCS writers spread over the pools
 	b.ResetTimer()

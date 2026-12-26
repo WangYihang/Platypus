@@ -104,10 +104,10 @@ type ContainerImage struct {
 // ContainersRepo stores the containers and images of each host: the head
 // of the last collection, its items and its findings.
 type ContainersRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
-func (db *DB) Containers() *ContainersRepo { return &ContainersRepo{db: db.DB} }
+func (db *DB) Containers() *ContainersRepo { return &ContainersRepo{db: db.Pool} }
 
 const containersTable = "host_containers"
 

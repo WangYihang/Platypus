@@ -111,11 +111,11 @@ func (t *InstallDownloadToken) Status(now time.Time) InstallDownloadStatus {
 }
 
 func (db *DB) InstallDownloadTokens() *InstallDownloadTokenRepo {
-	return &InstallDownloadTokenRepo{db: db.DB}
+	return &InstallDownloadTokenRepo{db: db.Pool}
 }
 
 type InstallDownloadTokenRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // Create inserts a freshly-minted install download token. Caller hashes
@@ -453,11 +453,11 @@ type InstallDownloadEvent struct {
 }
 
 func (db *DB) InstallDownloadEvents() *InstallDownloadEventRepo {
-	return &InstallDownloadEventRepo{db: db.DB}
+	return &InstallDownloadEventRepo{db: db.Pool}
 }
 
 type InstallDownloadEventRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // Record appends one event row. Matches the PAT redemption pattern —

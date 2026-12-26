@@ -118,11 +118,11 @@ func (f ListFindingsFilter) limit() int {
 // SecurityScansRepo owns reads and writes against host_security_scans
 // + host_security_findings.
 type SecurityScansRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 func (db *DB) SecurityScans() *SecurityScansRepo {
-	return &SecurityScansRepo{db: db.DB}
+	return &SecurityScansRepo{db: db.Pool}
 }
 
 // Save stores a scan and its findings in one transaction. The counts by

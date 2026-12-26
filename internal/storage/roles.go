@@ -49,10 +49,10 @@ type RoleFilter struct {
 	IsProject *bool
 }
 
-func (db *DB) Roles() *RoleRepo { return &RoleRepo{db: db.DB} }
+func (db *DB) Roles() *RoleRepo { return &RoleRepo{db: db.Pool} }
 
 type RoleRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 const (

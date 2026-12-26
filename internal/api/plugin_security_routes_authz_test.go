@@ -27,7 +27,7 @@ func setupPluginSecurityAuthzEnv(t *testing.T) *hostAuthzEnv {
 	RegisterV1ConfigAuditRoutes(r, NewHostsHandler(db).WithAgentLinks(svc), e.fixture.RBAC)
 	RegisterV1SecurityFindingsRoutes(r, NewSecurityFindingsHandler(db), e.fixture.RBAC)
 	RegisterV1AgentPluginRoutes(r, NewAgentPluginsHandler(svc), e.fixture.RBAC)
-	RegisterV1MarketplaceRoutes(r, NewMarketplaceHandler(corepkg.New(db.DB, "")), e.fixture.RBAC)
+	RegisterV1MarketplaceRoutes(r, NewMarketplaceHandler(corepkg.New(db.Pool, "")), e.fixture.RBAC)
 	e.srv = httptest.NewServer(r)
 	t.Cleanup(e.srv.Close)
 	return e
