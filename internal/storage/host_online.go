@@ -20,9 +20,10 @@ import (
 
 // hostUnlinkedSQL is whether the links of the host in table (hosts, or
 // its alias) are all closed. A host without any has none to go by, as
-// when its first link could not be recorded.
+// when its first link could not be recorded. Not with NOT IN, for which each
+// read of one host would read the open links of all.
 func hostUnlinkedSQL(table string) string {
-	return `(` + table + `.id NOT IN (SELECT host_id FROM sessions WHERE disconnected_at IS NULL)
+	return `(NOT EXISTS (SELECT 1 FROM sessions o WHERE o.host_id = ` + table + `.id AND o.disconnected_at IS NULL)
 		AND EXISTS (SELECT 1 FROM sessions s WHERE s.host_id = ` + table + `.id))`
 }
 

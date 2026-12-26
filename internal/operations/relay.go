@@ -126,9 +126,11 @@ func (l *AgentLink) tellRelayHosts(ctx context.Context, sess *link.Session, seen
 		said.Addrs, said.Next = l.reported(seen)
 		said.Refuses = l.relay.Refuses
 	}
-	if err := l.s.db.Relay().SetReported(ctx, l.agent.AgentID, said, time.Now()); err != nil && ctx.Err() == nil {
-		log.L.Warn("relay: what the agent said is not stored", "agent_id", l.agent.AgentID, "error", err.Error())
-	}
+	l.s.recording.take(ctx, func() {
+		if err := l.s.db.Relay().SetReported(ctx, l.agent.AgentID, said, time.Now()); err != nil && ctx.Err() == nil {
+			log.L.Warn("relay: what the agent said is not stored", "agent_id", l.agent.AgentID, "error", err.Error())
+		}
+	})
 	if l.relay == nil {
 		return
 	}

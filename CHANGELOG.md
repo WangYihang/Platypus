@@ -30,6 +30,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   PostgreSQL and SQLite were affected: file integrity since v2.0.0, the permissions since v2.2.0.
 - (server) **With PostgreSQL, new hosts no longer slow the server down for everybody.** Storing the login events of a host read those of all hosts while
   nothing else could be written. When 1,000 hosts enrolled within 3 minutes, a sign-in took up to 15 s; now 2 s. SQLite was not affected.
+- (server) **After a restart with thousands of hosts, people wait much less.** The hosts that connect no longer take all connections to the database. With 5,000 hosts
+  on PostgreSQL all are online after 12 s in place of 29 s, and the host list opens within 3 s in place of 17 s. Every read of a host
+  read the open links of all hosts as well; migration 000156 adds an index for it.
 - (hosts) An enrolment that the server cannot check at the moment, as its database is too busy, is refused with 503 *the server could not read its key*. It
   said 421 *the install command pins another server's key*, which was wrong.
 
