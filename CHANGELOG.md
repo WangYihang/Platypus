@@ -205,6 +205,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.2.0)
 
+- (server) **The server no longer stops answering when many hosts connect at once.** Storing a check of file integrity could need a second connection
+  to the database while all others (30 by default) waited for it to end; nothing went on until it was given up, after up to two minutes. It needs one
+  connection now. PostgreSQL and SQLite were affected, since v2.0.0.
 - (terminal, api, scripts) In the first seconds of a new host, while its plugins are being installed, a terminal said that
   the agent is too old. The server now installs the plugins for terminals, commands and files first, and these wait up to
   8 seconds for them, also in bulk tasks and scheduled scripts. If they are not there by then, the error is

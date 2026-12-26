@@ -116,6 +116,11 @@ func (w *WriteReader) Member(ctx context.Context, projectID, userID string) (*Me
 	return memberOf(ctx, w.db, projectID, userID)
 }
 
+// MembershipsOf is ProjectRepo.MembershipsOf.
+func (w *WriteReader) MembershipsOf(ctx context.Context, userID string) ([]Membership, error) {
+	return membershipsOf(ctx, w.db, userID, "")
+}
+
 // HasPermission is RoleRepo.HasPermission.
 func (w *WriteReader) HasPermission(ctx context.Context, roleSlug, permSlug string) (bool, error) {
 	return hasPermission(ctx, w.db, roleSlug, permSlug)
