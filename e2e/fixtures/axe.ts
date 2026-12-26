@@ -1,6 +1,8 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { type Page, expect } from "@playwright/test";
 
+import { faded } from "./loaded";
+
 /** WCAG 2.2 A and AA, and good practice. */
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 /** Still tried out by axe: it takes hidden initials and numbers for the name. */
@@ -19,8 +21,7 @@ export async function expectAccessible(page: Page, but: string[] = []) {
     const before = page.viewportSize()!;
     for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
-        // While something fades in, its colours are weaker.
-        await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished)));
+        await faded(page);
         expect(await barriers(page, but)).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }

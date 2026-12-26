@@ -117,10 +117,12 @@ class Walk {
     }
 
     async check(where: string) {
+        // First the texts: what comes after them is then only data too many.
+        const shown = await texts(this.page);
         await Promise.all(this.answers.splice(0));
         const named = (d: string) => where.startsWith(`${P}/activity/events`) && actions.has(d);
         const data = [...this.data].filter((d) => d.length > 1 && (this.live || !translated.has(d) || named(d))).sort((a, b) => b.length - a.length);
-        for (const text of await texts(this.page)) {
+        for (const text of shown) {
             const words = english(text, data);
             if (words.length > 0) this.wrong.push(`${where}: ${words.join(" ")}   in "${text.slice(0, 120)}"`);
         }
