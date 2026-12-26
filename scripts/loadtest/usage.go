@@ -121,8 +121,10 @@ func usageSample(r *rand.Rand) *v2pb.HostMetricsSample {
 
 // sendLogs keeps the stream for log lines open, with the warning about the last
 // link that ended.
-func (h host) sendLogs(ctx context.Context, sess *link.Session) {
+func (h host) sendLogs(ctx context.Context, sess *link.Session, again bool) {
 	s := logship.New(logship.Options{MaxRecords: 16})
-	s.Enqueue(&v2pb.LogRecord{UnixNano: time.Now().UnixNano(), Level: v2pb.LogLevel_LOG_LEVEL_WARN, Message: "agent connect failed, retrying", Attrs: map[string]string{"error": "EOF", "next_retry_in": "2s"}})
+	if again {
+		s.Enqueue(&v2pb.LogRecord{UnixNano: time.Now().UnixNano(), Level: v2pb.LogLevel_LOG_LEVEL_WARN, Message: "agent connect failed, retrying", Attrs: map[string]string{"error": "EOF", "next_retry_in": "2s"}})
+	}
 	_ = s.Serve(ctx, sess)
 }

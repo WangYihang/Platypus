@@ -63,6 +63,8 @@ type fleet struct {
 	upgraded, lists atomic.Int64
 	// newer are the hosts whose agent was upgraded.
 	newer sync.Map
+	// seen are the hosts that were online before.
+	seen sync.Map
 	// dark is how many hosts, the first ones, have no line at the moment.
 	dark atomic.Int64
 	// lastError is of the last link that failed or ended.
@@ -155,13 +157,13 @@ func (l *line) Write(b []byte) (int, error) {
 	return l.Conn.Write(b)
 }
 
-// connected are the agent ids of the hosts that are online.
+// connected are the agent ids of the hosts that are online and have a line.
 func (f *fleet) connected() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	out := make([]string, 0, len(f.up))
 	for i := range f.identities {
-		if f.up[host(i)] {
+		if f.up[host(i)] && !f.isDark(host(i)) {
 			out = append(out, f.identities[i].AgentID)
 		}
 	}
@@ -304,6 +306,7 @@ func (f *fleet) connect(ctx context.Context, h host, backoff *agent.Backoff, up,
 	f.isUp(h, true)
 	defer f.isUp(h, false)
 	begin := time.Now()
+	_, again := f.seen.LoadOrStore(h, true)
 	up()
 	deps := h.handlers(f.has[h], collected)
 	if f.hangs(h) {
@@ -340,7 +343,7 @@ func (f *fleet) connect(ctx context.Context, h host, backoff *agent.Backoff, up,
 	case f.beside != nil:
 		f.beside(linkCtx, h, sess)
 	default:
-		go h.sendLogs(linkCtx, sess)
+		go h.sendLogs(linkCtx, sess, again)
 		go func() {
 			if err := h.sendUsage(linkCtx, sess); err != nil && linkCtx.Err() == nil {
 				f.lastError.Store("usage: " + err.Error())

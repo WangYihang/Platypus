@@ -42,8 +42,10 @@ type storms struct {
 	db      *storage.DB
 	admin   *person
 	project string
-	// hosts are those that may be asked: online.
+	// only are the storms to measure.
 	only []string
+	// tooLong are the simple things that took longer than they may.
+	tooLong []string
 }
 
 func measureStorms(ctx context.Context, c config, out string, res *result) error {
@@ -82,7 +84,19 @@ func measureStorms(ctx context.Context, c config, out string, res *result) error
 			return err
 		}
 	}
+	if len(s.tooLong) > 0 {
+		return fmt.Errorf("%w: %s", errTooLong, strings.Join(s.tooLong, "; "))
+	}
 	return nil
+}
+
+var errTooLong = errors.New("something simple took too long")
+
+// judge notes whether what took longest took longer than it may.
+func (s *storms) judge(storm, what string, worst time.Duration) {
+	if s.longest > 0 && worst > s.longest {
+		s.tooLong = append(s.tooLong, fmt.Sprintf("%s: %s took %.1f s", storm, what, worst.Seconds()))
+	}
 }
 
 func (s *storms) begin(ctx context.Context) (err error) {
@@ -133,7 +147,11 @@ func (s *storms) begin(ctx context.Context) (err error) {
 }
 
 func (s *storms) serve(ctx context.Context) (err error) {
-	if s.srv, err = startServer(s.server, s.place.data(), s.place.dsn, filepath.Join(s.out, "server.log")); err != nil {
+	var settings []string
+	if s.connections > 0 {
+		settings = append(settings, fmt.Sprintf("PLATYPUS_DATABASE_MAX_CONNECTIONS=%d", s.connections))
+	}
+	if s.srv, err = startServer(s.server, s.place.data(), s.place.dsn, filepath.Join(s.out, "server.log"), settings...); err != nil {
 		return err
 	}
 	return s.srv.ready(ctx)
@@ -204,9 +222,13 @@ func (s *storms) report(name string, p *probes) error {
 		s.add(name, q+", p50", "ms", ms(quantile(times, .5)))
 		s.add(name, q+", p95", "ms", ms(quantile(times, .95)))
 		s.add(name, q+", worst", "ms", ms(quantile(times, 1)))
+		s.judge(name, q, quantile(times, 1))
 	}
 	s.add(name, "requests that failed", "", float64(len(p.seen.failed)))
 	if len(p.seen.failed) > 0 {
+		if s.longest > 0 && name != stormRestart && name != stormCrash {
+			s.tooLong = append(s.tooLong, name+": "+p.seen.failed[0])
+		}
 		s.res.Notes = append(s.res.Notes, name+": first failed request: "+p.seen.failed[0])
 		say("  first failed request: %s", p.seen.failed[0])
 	}
@@ -250,7 +272,7 @@ func (s *storms) allCollected(ctx context.Context, name, what string, begin time
 			return err
 		}
 		if first < 0 {
-			first = n
+			first = max(n, s.enrolling(name))
 		}
 		took := time.Since(begin)
 		switch {
@@ -275,6 +297,15 @@ func (s *storms) allCollected(ctx context.Context, name, what string, begin time
 	}
 }
 
+// enrolling is how many hosts there were to do at the beginning of name, when
+// that is long ago by the time somebody counts.
+func (s *storms) enrolling(name string) int {
+	if name == stormEnrol {
+		return s.hosts
+	}
+	return 0
+}
+
 // enrolAll has all hosts installed within the spread.
 func (s *storms) enrolAll(ctx context.Context, p *probes) error {
 	begin := time.Now()
@@ -283,7 +314,16 @@ func (s *storms) enrolAll(ctx context.Context, p *probes) error {
 	if err := s.allOnline(ctx, stormEnrol, begin, s.hosts); err != nil {
 		return err
 	}
-	return s.allCollected(ctx, stormEnrol, "hosts collected", begin, func() (int, error) { return s.hosts - int(s.fleet.collected.Load()), nil })
+	lacking := func(what string) func() (int, error) {
+		return func() (n int, err error) {
+			err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM hosts h WHERE (SELECT COUNT(*) FROM `+what+`) = 0`).Scan(&n)
+			return n, err
+		}
+	}
+	// The files come last of all kinds.
+	return errors.Join(
+		s.allCollected(ctx, stormEnrol, "hosts with their plugins", begin, lacking("host_plugins p WHERE p.host_id = h.id")),
+		s.allCollected(ctx, stormEnrol, "hosts collected", begin, lacking("host_inventory_status i WHERE i.host_id = h.id AND i.kind = 'file_integrity'")))
 }
 
 // restarted ends the server and starts it again: after a signal, as an upgrade

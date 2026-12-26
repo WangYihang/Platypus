@@ -39,8 +39,9 @@ type server struct {
 }
 
 // startServer runs bin on dataDir, and on the PostgreSQL database dsn
-// unless it is empty. It returns before the server answers.
-func startServer(bin, dataDir, dsn, logPath string) (*server, error) {
+// unless it is empty, with settings, which are environment variables. It
+// returns before the server answers.
+func startServer(bin, dataDir, dsn, logPath string, settings ...string) (*server, error) {
 	logFile, err := os.Create(logPath)
 	if err != nil {
 		return nil, err
@@ -54,6 +55,7 @@ func startServer(bin, dataDir, dsn, logPath string) (*server, error) {
 		"PLATYPUS_BOOTSTRAP_ADMIN_USERNAME="+adminName, "PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD="+password, "PLATYPUS_BOOTSTRAP_PROJECT=default",
 		"PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN="+enrolToken, "PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_AUTO_APPROVE=true",
 	)
+	cmd.Env = append(cmd.Env, settings...)
 	s := &server{cmd: cmd, started: time.Now(), done: make(chan error, 1)}
 	if err := cmd.Start(); err != nil {
 		return nil, err
@@ -155,10 +157,11 @@ func (s *server) usage(t *traffic) (usage, error) {
 		u.traffic = t.bytes.Load()
 	}
 	var err error
-	if u.server, err = processCPU(s.cmd.Process.Pid); err != nil {
+	if u.server, err = processCPU(s.cmd.Process.Pid, true); err != nil {
 		return u, err
 	}
-	if u.self, err = processCPU(os.Getpid()); err != nil {
+	// Without its children: a server that ended is one.
+	if u.self, err = processCPU(os.Getpid(), false); err != nil {
 		return u, err
 	}
 	raw, err := os.ReadFile("/proc/stat")
@@ -175,7 +178,9 @@ func (s *server) usage(t *traffic) (usage, error) {
 	return u, nil
 }
 
-func processCPU(pid int) (time.Duration, error) {
+// processCPU is what pid used, and with children what the programs did that it
+// ran and waited for.
+func processCPU(pid int, children bool) (time.Duration, error) {
 	raw, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
 	if err != nil {
 		return 0, err
@@ -184,7 +189,9 @@ func processCPU(pid int) (time.Duration, error) {
 	fields := strings.Fields(string(raw[bytes.LastIndexByte(raw, ')')+1:]))
 	user, _ := strconv.ParseInt(fields[11], 10, 64)
 	system, _ := strconv.ParseInt(fields[12], 10, 64)
-	// The programs it ran and waited for count too.
+	if !children {
+		return time.Duration(user+system) * jiffy, nil
+	}
 	childUser, _ := strconv.ParseInt(fields[13], 10, 64)
 	childSystem, _ := strconv.ParseInt(fields[14], 10, 64)
 	return time.Duration(user+system+childUser+childSystem) * jiffy, nil

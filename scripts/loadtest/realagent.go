@@ -237,7 +237,7 @@ func (a *realAgent) until(ctx context.Context, begin time.Time, bytes int64) (us
 	if a.pid, err = strconv.Atoi(pid); err != nil {
 		return used{}, err
 	}
-	now, err := processCPU(a.pid)
+	now, err := processCPU(a.pid, true)
 	return used{cpu: now, mb: float64(a.traffic.bytes.Load()-bytes) / mega, took: time.Since(begin)}, err
 }
 
@@ -284,14 +284,14 @@ func (a *realAgent) collectedSince(ctx context.Context, begin time.Time) (bool, 
 
 func (a *realAgent) spend(do func() error) (used, error) {
 	begin, bytes := time.Now(), a.traffic.bytes.Load()
-	before, err := processCPU(a.pid)
+	before, err := processCPU(a.pid, true)
 	if err != nil {
 		return used{}, err
 	}
 	if err := do(); err != nil {
 		return used{}, err
 	}
-	after, err := processCPU(a.pid)
+	after, err := processCPU(a.pid, true)
 	return used{cpu: after - before, mb: float64(a.traffic.bytes.Load()-bytes) / mega, took: time.Since(begin)}, err
 }
 

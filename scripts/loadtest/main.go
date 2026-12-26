@@ -53,6 +53,10 @@ type config struct {
 	everything bool
 	spread     time.Duration
 	patience   time.Duration
+	// connections is how many the server opens to the database, 0 for its own choice.
+	connections int
+	// longest is what something simple may take during a storm, 0 for any time.
+	longest time.Duration
 }
 
 func numCPU() int { return runtime.NumCPU() }
@@ -96,6 +100,8 @@ func main() {
 	flag.BoolVar(&c.everything, "everything", false, "storms: with what is off by default but costs something: relays, neighbours, vulnerabilities")
 	flag.DurationVar(&c.spread, "spread", 3*time.Minute, "storms: within what time all hosts enrol")
 	flag.DurationVar(&c.patience, "patience", 5*time.Minute, "storms: how long to wait for what does not end before its pace is all that is said")
+	flag.IntVar(&c.connections, "connections", 0, "storms: how many connections to the database the server may open; 0 leaves it its default")
+	flag.DurationVar(&c.longest, "longest", 0, "storms: fail when a sign-in, the host list, a terminal, a command or a tag takes longer; 0 only measures")
 	flag.Parse()
 	if err := c.parse(flag.Args()); err != nil {
 		fmt.Fprintln(os.Stderr, "loadtest:", err)
@@ -171,7 +177,9 @@ func run(ctx context.Context, c config) error {
 		return err
 	}
 	res := &result{Started: time.Now().UTC(), Commit: commit(), Database: c.database, Hosts: c.hosts, Machine: machine()}
-	if err := measure(ctx, c, out, res); err != nil {
+	// What was too slow is shown as well.
+	failed := measure(ctx, c, out, res)
+	if err := failed; err != nil && !errors.Is(err, errTooLong) {
 		return fmt.Errorf("%w (logs are in %s)", err, out)
 	}
 	if err := res.save(filepath.Join(out, "result.json")); err != nil {
@@ -193,7 +201,7 @@ func run(ctx context.Context, c config) error {
 		return err
 	}
 	fmt.Printf("\nTable, JSON and profiles: %s\n", out)
-	return nil
+	return failed
 }
 
 // commit is what the working tree is at.

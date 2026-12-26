@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -187,11 +188,15 @@ type watcher struct {
 	log    int64
 	admin  *sql.DB
 
-	mu       sync.Mutex
-	samples  []sample
-	memory   float64
-	looked   int
-	lastLook time.Time
+	mu      sync.Mutex
+	samples []sample
+	// holders says how often a statement was seen while its transaction held
+	// the write lock, held how often anything did.
+	holders    map[string]int
+	held, seen int
+	memory     float64
+	looked     int
+	lastLook   time.Time
 }
 
 // sample is what pg_stat_activity says of the server's connections.
@@ -245,7 +250,34 @@ func (s *storms) watch(ctx context.Context, name string) (*watcher, error) {
 			w.mu.Unlock()
 		}
 	})
+	if w.admin != nil {
+		if err := s.resetStatements(ctx); err != nil {
+			return nil, err
+		}
+		w.holders = map[string]int{}
+		w.wg.Go(func() {
+			for pause(ctx, 200*time.Millisecond) {
+				w.holder(ctx)
+			}
+		})
+	}
 	return w, nil
+}
+
+// holder notes who has the lock that every write waits for (pgdriver.go).
+func (w *watcher) holder(ctx context.Context) {
+	var query string
+	err := w.admin.QueryRowContext(ctx, `SELECT left(regexp_replace(a.query, '\s+', ' ', 'g'), 110) FROM pg_locks l JOIN pg_stat_activity a USING (pid)
+		WHERE l.locktype = 'advisory' AND l.granted AND l.objid = 1886151028 AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database()) LIMIT 1`).Scan(&query)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.seen++; err == nil {
+		w.held++
+		w.holders[query]++
+	}
 }
 
 // evidence keeps what the server and the database are doing while something
@@ -327,6 +359,14 @@ func (w *watcher) end() error {
 		s.add(w.name, "connections that wait for a lock, p95", "", at95(locked))
 		s.add(w.name, "connections that wait for a lock, highest", "", most(locked))
 		s.add(w.name, "longest wait for a lock", "s", oldest)
+		s.add(w.name, "write lock held", "% of the time", 100*float64(w.held)/float64(max(w.seen, 1)))
+		var b bytes.Buffer
+		for _, q := range slices.SortedFunc(maps.Keys(w.holders), func(a, b string) int { return cmp.Compare(w.holders[b], w.holders[a]) }) {
+			fmt.Fprintf(&b, "%5.1f %%  %s\n", 100*float64(w.holders[q])/float64(w.held), q)
+		}
+		if err := errors.Join(os.WriteFile(filepath.Join(s.out, w.name+"-holders.txt"), b.Bytes(), 0o600), s.saveStatements(context.Background(), w.name+"-statements.txt")); err != nil {
+			return err
+		}
 	}
 	s.add(w.name, "stalls looked into", "", float64(w.looked))
 	return w.errors()
