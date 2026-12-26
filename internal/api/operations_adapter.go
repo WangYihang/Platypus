@@ -48,6 +48,8 @@ func restCaller(c *gin.Context) *operations.Caller {
 		IP:        c.ClientIP(),
 		UserAgent: c.Request.UserAgent(),
 		RequestID: c.GetString("request_id"),
+
+		SignInProof: c.GetHeader("X-Platypus-Sign-In-Proof"),
 	}
 }
 

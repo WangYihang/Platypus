@@ -30,3 +30,16 @@ func (s *Service) hasAccess(ctx context.Context, c *Call, userID string) error {
 	}
 	return err
 }
+
+// confirmProof takes the proof of the caller in place of their password. It
+// counts in the session it was given for, so a token has none.
+func (s *Service) confirmProof(ctx context.Context, c *Call) error {
+	if c.Caller.Token || c.Caller.TokenID == "" {
+		return Errorf(apierror.CodeSessionRequired, "an access token cannot confirm who you are like this: sign in")
+	}
+	err := signin.Confirm(ctx, s.db, c.Caller.UserID, c.Caller.TokenID, c.Caller.SignInProof)
+	if err == nil {
+		c.setMeta("confirmed_with", "sign_in")
+	}
+	return signInError(err, apierror.CodeConfirmationRequired)
+}

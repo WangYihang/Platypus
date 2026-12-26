@@ -38,6 +38,9 @@ type Caller struct {
 	IP        string
 	UserAgent string
 	RequestID string
+	// SignInProof stands in for the password where that is asked for again, if
+	// this edition knows such proofs (signin.Hooks.Confirm).
+	SignInProof string
 	// MaskInventoryValues hides every environment variable value from
 	// this caller, whatever its inventory:secrets permission. The MCP
 	// adapter sets it unless the server runs with

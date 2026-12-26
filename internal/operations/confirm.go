@@ -6,6 +6,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/secondfactor"
+	"github.com/WangYihang/Platypus/internal/signin"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -51,6 +52,9 @@ func (s *Service) changeOwnFactor(ctx context.Context, c *Call, p Proof, change 
 }
 
 func (s *Service) confirmPassword(ctx context.Context, c *Call, password string) error {
+	if signin.Confirms() && c.Caller.SignInProof != "" {
+		return s.confirmProof(ctx, c)
+	}
 	if password == "" {
 		c.skipAudit() // a client asks its user now
 		return Errorf(apierror.CodeConfirmationRequired, "this takes the password of your account again (account_password)")
