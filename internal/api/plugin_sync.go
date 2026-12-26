@@ -274,8 +274,9 @@ func (r *systemReconcile) install(ctx context.Context, plan []plannedInstall) (c
 	}
 	round := r.gate.begin(plan, r.haveInfo)
 	var failed []plannedInstall
-	for _, p := range plan {
-		if r.over(ctx) {
+	more := false
+	for _, p := range plan { // in the order of the groups
+		if more = operations.ForLater(ctx, p.info.ID); more || r.over(ctx) {
 			break
 		}
 		if r.push(ctx, p, round) {
@@ -291,7 +292,7 @@ func (r *systemReconcile) install(ctx context.Context, plan []plannedInstall) (c
 		round.Again(p.asPlanned())
 		changed = r.push(ctx, p, round) || changed
 	}
-	if r.cutOff(ctx) {
+	if more || r.cutOff(ctx) {
 		round.Suspend()
 	} else {
 		round.End(context.WithoutCancel(ctx), operations.PrepareTimeout)

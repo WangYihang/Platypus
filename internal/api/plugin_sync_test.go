@@ -593,24 +593,39 @@ func TestReconcileSystemPlugins_NotOnWindows(t *testing.T) {
 	}
 }
 
-// A plugin that failed is tried once more after the others, and a link that
-// ends, or a server that stops, leaves the rest to the next one. The round says so.
-func TestReconcileSystemPlugins_FailedOrCutOff(t *testing.T) {
+// When many hosts are new at once, each gets what people wait for first. The
+// rest comes in the same round, later.
+func TestReconcileSystemPlugins_FirstWhatPeopleWaitFor(t *testing.T) {
+	f, host, reconcile := newRounds(t)
+	got, round := reconcile(operations.WithFirstPlugins(t.Context()), &fakeSession{})
+	if !slices.Equal(got, []string{"sys-process", "sys-files-read"}) || round.EndedAt != 0 || round.Total != 3 || round.Done != 2 {
+		t.Fatalf("first: %v, %+v", got, round)
+	}
+	got, round = reconcile(t.Context(), &fakeSession{
+		installedVersions: map[string]string{"com.platypus.sys-process": "1.0.0", "com.platypus.sys-files-read": "1.0.0"},
+	})
+	if !slices.Equal(got, []string{"sys-info"}) || round.EndedAt == 0 || round.Total != 3 || round.Done != 3 {
+		t.Errorf("then: %v, %+v", got, round)
+	}
+	if kept, _ := f.DB.HostPreparations().List(t.Context(), host.ID); len(kept) != 1 {
+		t.Errorf("%d rounds, want one", len(kept))
+	}
+}
+
+// newRounds are three plugins and a new host, and what reconciles it.
+func newRounds(t *testing.T) (f *agentRouteFixture, host *storage.Host, reconcile func(context.Context, *fakeSession) ([]string, *storage.HostPreparation)) {
+	t.Helper()
 	root := t.TempDir()
 	stagePublisherKey(t, root)
 	for _, id := range []string{"sys-process", "sys-files-read", "sys-info"} {
 		stageBundle(t, root, "com.platypus."+id, "1.0.0", nil)
 	}
-	f := newAgentRouteFixture(t, "agent-round")
-	ctx := context.Background()
-	host, err := f.DB.Hosts().GetByAgentID(ctx, f.AgentID)
+	f = newAgentRouteFixture(t, "agent-round")
+	host, err := f.DB.Hosts().GetByAgentID(t.Context(), f.AgentID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	recorder := activity.New(f.DB)
-	activity.SetRecorder(recorder)
-	t.Cleanup(func() { activity.SetRecorder(nil) })
-	reconcile := func(ctx context.Context, sess *fakeSession) (installs []string, round *storage.HostPreparation) {
+	return f, host, func(ctx context.Context, sess *fakeSession) (installs []string, round *storage.HostPreparation) {
 		t.Helper()
 		gate := newPluginGate(ctx, f.DB, host.AgentID)
 		gate.support, gate.warnf = plugincompat.Resolve(currentAdvertisement()), t.Logf
@@ -631,6 +646,16 @@ func TestReconcileSystemPlugins_FailedOrCutOff(t *testing.T) {
 		}
 		return installs, round
 	}
+}
+
+// A plugin that failed is tried once more after the others, and a link that
+// ends, or a server that stops, leaves the rest to the next one. The round says so.
+func TestReconcileSystemPlugins_FailedOrCutOff(t *testing.T) {
+	f, host, reconcile := newRounds(t)
+	ctx := context.Background()
+	recorder := activity.New(f.DB)
+	activity.SetRecorder(recorder)
+	t.Cleanup(func() { activity.SetRecorder(nil) })
 
 	got, round := reconcile(ctx, &fakeSession{closesAfter: 2}) // the list, and one install
 	if !slices.Equal(got, []string{"sys-process"}) || round.EndedAt != 0 || round.Total != 3 {

@@ -155,8 +155,17 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	prepare := func(do func()) bool { return l.s.pluginTurns.take(ctx, do) }
 	// First, as plugins may be called already, and again after those of the
 	// server: a new version starts without settings.
-	if !prepare(func() { l.s.giveAgentSettings(ctx, agentID) }) || !prepare(func() { l.reconcile(ctx, sess, host, fn) }) ||
-		!prepare(func() { l.s.giveAgentSettings(ctx, agentID) }) {
+	steps := []func(){
+		func() { l.s.giveAgentSettings(ctx, agentID) },
+		func() { l.reconcile(ctx, sess, host, fn) },
+		func() { l.s.giveAgentSettings(ctx, agentID) },
+	}
+	// When many new hosts come at once, each gets a terminal and files before
+	// any gets the rest, which would take the last of them minutes.
+	if host != nil && host.MachineID == "" {
+		steps = slices.Insert(steps, 1, func() { l.reconcile(WithFirstPlugins(ctx), sess, host, fn) })
+	}
+	if slices.ContainsFunc(steps, func(step func()) bool { return !prepare(step) }) {
 		return
 	}
 	if ctx.Err() != nil {

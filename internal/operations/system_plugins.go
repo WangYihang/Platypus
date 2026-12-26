@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"context"
 	"slices"
 
 	"github.com/WangYihang/Platypus/internal/inventory"
@@ -140,4 +141,17 @@ func UpdateOfChosen(installed *v2pb.PluginInfo, manifest []byte, keyID string) (
 		return granted, !ch.PublisherChanged, nil
 	}
 	return granted, !ch.Widens && len(ch.NewlyDeclared) == 0, nil
+}
+
+type firstPlugins struct{}
+
+// WithFirstPlugins marks a round that installs only what people wait for.
+func WithFirstPlugins(ctx context.Context) context.Context {
+	return context.WithValue(ctx, firstPlugins{}, true)
+}
+
+// ForLater reports whether the round of ctx leaves the plugin to the next one.
+func ForLater(ctx context.Context, id string) bool {
+	group, _ := PluginGroupOf(id)
+	return ctx.Value(firstPlugins{}) != nil && group != GroupTerminal && group != GroupFiles
 }
