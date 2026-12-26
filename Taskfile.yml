@@ -1293,6 +1293,7 @@ tasks:
   _test:sdk-ts:
     internal: true
     dir: sdk/typescript
+    deps: [_deps:sdk-ts]
     cmds:
       - npm test
 
