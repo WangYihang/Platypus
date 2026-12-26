@@ -225,7 +225,7 @@ remove a member, change their role or limit their hosts name the keys of that pe
 **The database**: migration 000151 adds a column and two tables; other data stays as it is.
 
 **Back to v2.5.0**: revoke all join keys first, then start the old version on the same database. Hosts that have joined stay. The old version takes a key that
-is not revoked for an install token that needs no approval: its end and number of hosts still count, but not its allowed networks, its tags or the switch of the project.
+is not revoked for an enrollment token that needs no approval: its end and number of hosts still count, but not its allowed networks, its tags or the switch of the project.
 
 ## From v2.4.0 to v2.5.0
 

@@ -91,7 +91,7 @@ Capability lifecycle:
    `fs.write.paths`, `process.commands`, `net.dial.targets`,
    `net.listen.binds`, `net.http.hosts`).
 2. **Granted.** At install time the operator confirms a subset (via
-   the desktop UI dialog or the REST endpoint's
+   the web UI dialog or the REST endpoint's
    `granted_capabilities`). The granted set is the **enforced** set;
    the manifest's request is just an upper bound.
 3. **Enforced.** Every host function checks the granted set on every

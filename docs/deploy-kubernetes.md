@@ -653,8 +653,8 @@ ExternalSecrets, in a separate Application with a lower
 starts.
 
 To upgrade, change `targetRevision`. Read the
-[upgrade notes](#upgrading) first. Argo CD's self-heal undoes a manual
-`kubectl scale` during backups.
+[upgrade notes](#upgrading) first. Argo CD's self-heal undoes the manual
+`kubectl scale` of a restore.
 
 ## Without Helm: kustomize
 

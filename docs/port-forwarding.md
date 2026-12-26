@@ -20,7 +20,7 @@ port for this.
 
 It is off until both are on:
 
-1. **For the server**: *Admin → Settings → Port forwarding* (permission
+1. **For the server**: *Admin → Server settings → Port forwarding* (permission
    `admin:settings`). The limits are there too: tunnels per user, per host
    and in all, and how long they last.
 2. **For the project**: *Settings → Port forwarding* in the project

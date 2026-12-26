@@ -1,7 +1,7 @@
 # Python、Go 和 TypeScript SDK
 
-用于编写管理主机的程序：列出主机、运行命令、复制文件。三个 SDK 提供相同的简短调用。
-它们从 2.1.0 版开始提供，可用于同版本及之后的所有第 2 版服务端。
+用于编写管理主机的程序：列出主机、执行命令、复制文件。三个 SDK 提供相同的简短调用。
+它们从 2.1.0 版开始提供，可用于同版本及之后的所有 2.x 版本的服务端。
 
 [English](../sdk.md)
 
@@ -9,7 +9,7 @@
 - [安装](#安装)
 - [连接](#连接)
 - [列出主机](#列出主机)
-- [运行命令](#运行命令)
+- [执行命令](#执行命令)
 - [复制文件](#复制文件)
 - [错误和重试](#错误和重试)
 - [更多](#更多)
@@ -28,10 +28,10 @@
 | | 需要 | 安装 |
 |---|---|---|
 | Python | Python 3.11 | `pip install platypus-client` |
-| Go | Go 1.26，在一个模块里（`go mod init`） | `go get github.com/WangYihang/Platypus/sdk/go/v2` |
+| Go | Go 1.26，在一个模块中（`go mod init`） | `go get github.com/WangYihang/Platypus/sdk/go/v2` |
 | TypeScript | Node.js 22.18 | `npm install platypus-client` |
 
-更新的版本也可以。运行程序用 `python list_hosts.py`、`go run .` 或 `node list-hosts.ts`。TypeScript SDK 不能用在网页里：那样所有人都能看到令牌。
+更新的版本也可以。运行程序用 `python list_hosts.py`、`go run .` 或 `node list-hosts.ts`。TypeScript SDK 不能用在网页中：那样所有人都能看到令牌。
 
 ## 连接
 
@@ -104,11 +104,11 @@ for await (const host of client.hosts()) {
 
 如果只要其中一部分，可以按标签、文字或状态（例如 `offline`）筛选。
 
-下面各节接着使用 `client`。这些代码连同所有导入语句，在仓库里是一个完整的程序：
+下面各节接着使用 `client`。这些代码连同所有导入语句，在仓库中是一个完整的程序：
 [Python](../../sdk/python/examples/guide.py)、[Go](../../sdk/go/examples/guide/main.go)、
 [TypeScript](../../sdk/typescript/examples/guide.ts)。
 
-## 运行命令
+## 执行命令
 
 在一台主机上：
 
@@ -168,7 +168,7 @@ for await (const result of task.results()) {
 }
 ```
 
-`state` 是 `succeeded` 或 `failed`；主机没有连接时是 `offline`；`unknown` 表示命令可能已经运行。不写筛选条件会报错，以免误在所有主机上运行命令。
+`state` 是 `succeeded` 或 `failed`；主机没有连接时是 `offline`；`unknown` 表示命令可能已经执行。不写筛选条件会报错，以免误在所有主机上执行命令。
 
 ## 复制文件
 
@@ -227,24 +227,24 @@ try {
 }
 ```
 
-| 发生了什么 | Python（`errors`） | Go | TypeScript |
+| 情况 | Python（`errors`） | Go | TypeScript |
 |---|---|---|---|
 | 主机没有连接 | `Offline` | `ErrOffline` | 代码 `offline` |
 | 缺少权限，`permission` 写明是哪个 | `Forbidden` | `ErrForbidden` | 代码 `forbidden` |
 | 没有这个名称的主机或项目 | `NotFound` | `ErrNotFound` | 代码 `not_found` |
-| 命令没能启动 | `NotRun` | `ErrNotRun` | `NotRun` |
+| 命令未能启动 | `NotRun` | `ErrNotRun` | `NotRun` |
 | 没有响应，或证书不受信任 | `ConnectionFailed` | `net/http` 的错误 | `ConnectionFailed` |
 
 其他代码见 [API 指南](api.md#错误)。
 
-SDK 会自动重试，最多 3 次，但只在安全的时候：服务端太忙，或者读取数据时没有得到响应。
+SDK 会自动重试，最多 3 次，但只在安全的时候：服务端繁忙，或者读取数据时没有得到响应。
 命令和其他改动可能已经执行，所以不会重试。复制文件时如果连接中断，会从中断的地方继续。
 
 ## 更多
 
-- **终端**：如果程序要回答提问，或要停留在某个目录里，用 `host.terminal`，见
+- **终端**：如果程序要回答提问，或要停留在某个目录中，用 `host.terminal`，见
   [Python](../../sdk/python/README.md#a-terminal)、[Go](../../sdk/go/README.md#use) 和
   [TypeScript](../../sdk/typescript/README.md#a-terminal) 的说明（英文）。
 - **全部调用**见各 SDK 的 README（英文）：[Python](../../sdk/python/README.md#use)、
   [Go](../../sdk/go/README.md#use)、[TypeScript](../../sdk/typescript/README.md#use)。
-- **REST API 的其他操作**都在 `client.api` 里，Go 是 `client.API()`，名称与 [swagger.yaml](../swagger.yaml) 一致。
+- **REST API 的其他操作**都在 `client.api` 中，Go 是 `client.API()`，名称与 [swagger.yaml](../swagger.yaml) 一致。

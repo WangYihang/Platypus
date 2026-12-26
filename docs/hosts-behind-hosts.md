@@ -10,7 +10,7 @@ seconds. Terminals, files, collections and upgrades work as on any other host.
 
 It is off until both are on:
 
-1. **For the server**: *Admin → Settings → Hosts behind hosts* (permission
+1. **For the server**: *Admin → Server settings → Hosts behind hosts* (permission
    `admin:settings`).
 2. **For the project**: *Settings → General → Hosts without a way to the server*
    (permission `projects:settings`).
