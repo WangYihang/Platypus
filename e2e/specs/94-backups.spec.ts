@@ -4,7 +4,7 @@ import { fakeFleet } from "../fixtures/fleet";
 
 // Whether the backups that a project expects are there (#585).
 const PAGE = "/projects/default/inventory/backups";
-const NOT_RESTORED = "This says that a file is there, not that it can be restored.";
+const NOT_RESTORED = "The check only shows that a file is there, not that it can be restored.";
 
 test("the list of checks has the problem first and leads to the host", async ({ page }) => {
     await fakeFleet(page);

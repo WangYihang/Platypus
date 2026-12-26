@@ -26,7 +26,7 @@ var (
 	lastSeenAgo   = translate.Both("last seen %s, %s ago", "最后在线 %s，%s前")
 	wasOfflineFor = translate.Both("offline for %s, %s", "离线 %s，%s")
 	onlineAt      = translate.Both("online since %s", "上线时间 %s")
-	hostRestarted = translate.Both("The host was restarted, it booted at %s", "主机重新启动过，开机时间 %s")
+	hostRestarted = translate.Both("The host was restarted, it booted at %s", "主机已重启，开机时间 %s")
 	readAtTime    = translate.Both("%s (as of %s)", "%s（%s 的数据）")
 
 	diskFull         = translate.Both("Disk %s is full: %d%%", "磁盘 %s 已满：%d%%")
@@ -36,16 +36,16 @@ var (
 	memoryShort      = translate.Both("memory %d%%", "内存 %d%%")
 	swapHigh         = translate.Both("Swap is %d%% used", "交换空间已用 %d%%")
 	swapShort        = translate.Both("swap %d%%", "交换 %d%%")
-	oomBeforeOffline = amount{"%d process was ended for lack of memory in the hour before", "%d processes were ended for lack of memory in the hour before", "离线前一小时内有 %d 个进程因内存不足被结束"}
-	oomSinceOnline   = amount{"%d process was ended for lack of memory", "%d processes were ended for lack of memory", "有 %d 个进程因内存不足被结束"}
+	oomBeforeOffline = amount{"%d process was ended for lack of memory in the hour before", "%d processes were ended for lack of memory in the hour before", "离线前一小时内有 %d 个进程因内存不足被终止"}
+	oomSinceOnline   = amount{"%d process was ended for lack of memory", "%d processes were ended for lack of memory", "有 %d 个进程因内存不足被终止"}
 	oomShort         = translate.Both("out of memory", "内存不足")
 	serviceFailed    = translate.Both("Service %s failed", "服务 %s 运行失败")
 	serviceLoops     = translate.Both("Service %s keeps restarting", "服务 %s 反复重启")
-	serviceShort     = translate.Both("%s failed", "%s 异常")
-	moreServices     = amount{"%d more service failed", "%d more services failed", "另有 %d 个服务异常"}
+	serviceShort     = translate.Both("%s failed", "%s 运行失败")
+	moreServices     = amount{"%d more service failed", "%d more services failed", "另有 %d 个服务运行失败"}
 	alertsOpen       = amount{"%d alert is open", "%d alerts are open", "%d 条告警未结束"}
 	alertsShort      = amount{"%d alert", "%d alerts", "%d 条告警"}
-	restartedShort   = translate.Both("restarted", "重新启动过")
+	restartedShort   = translate.Both("restarted", "已重启")
 	changedShort     = translate.Both("changed: %s", "有变化：%s")
 
 	titleUsage   = translate.Both("Usage before, at %s", "离线前的用量（%s）")

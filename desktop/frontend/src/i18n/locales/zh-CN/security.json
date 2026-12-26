@@ -5,7 +5,7 @@
     },
     "lastScanned": "上次扫描：{{when}}",
     "neverScanned": "这台主机还没有扫描过。",
-    "neverScannedHint": "扫描后可以看到需要加固的地方（内核、sysctl、SSH、文件系统）。",
+    "neverScannedHint": "扫描后可查看需要加固的配置（内核、sysctl、SSH、文件系统）。",
     "empty": {
         "title": "没有安全问题",
         "subtitle": "所有检查项都通过了。"
@@ -62,7 +62,7 @@
     },
     "checklist": {
         "heading": "检查项",
-        "subheading": "点开一行可以看到它的安全问题，右侧的按钮只重新运行这一项。",
+        "subheading": "点击一行可展开其安全问题，右侧按钮仅重新运行该项检查。",
         "statusNotRun": "还没有运行",
         "statusRunning": "正在检查…",
         "statusPass": "通过",
@@ -76,9 +76,9 @@
     },
     "coverage": {
         "heading": "检查范围",
-        "intro": "这里是这个 agent 的全部检查项。点开可以看到每一项检查什么，以及对应哪些行业标准。",
+        "intro": "此处列出该 agent 的全部检查项。点击可展开查看每项的检查内容和对应的行业标准。",
         "scopeNote": "适用范围",
-        "scopeBody": "这个扫描用来快速、定期地找出最需要加固的地方，重点是正在被利用的 CVE 和影响最大的错误配置。它不能代替 CIS、Lynis 或 OpenSCAP，那些工具各有 200 多个检查项。需要完整审计时，直接在主机上运行 lynis 或 oscap；这里只列出最值得马上处理的问题。",
+        "scopeBody": "此扫描用于快速、定期地发现最需要加固的配置，重点是正在被利用的 CVE 和影响最大的错误配置。它不能代替 CIS、Lynis 或 OpenSCAP，这些工具各有 200 多个检查项。如需完整审计，请直接在主机上运行 lynis 或 oscap；此处只列出最需要立即处理的问题。",
         "applicable": "适用于这台主机",
         "notApplicable": "不适用",
         "referencesLabel": "参考",
@@ -86,7 +86,7 @@
     },
     "page": {
         "title": "安全",
-        "subtitle": "项目的主机上现有的安全问题，以及保留每次结果的巡检。"
+        "subtitle": "此项目的主机当前存在的安全问题，以及保留历次结果的巡检。"
     },
     "indicator": {
         "tooltip": "{{critical}} 个严重，{{high}} 个高危，{{medium}} 个中危",

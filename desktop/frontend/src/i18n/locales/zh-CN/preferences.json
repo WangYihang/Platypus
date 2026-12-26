@@ -1,6 +1,6 @@
 {
     "title": "偏好设置",
-    "subtitle": "你自己的界面设置，只保存在这个浏览器里。",
+    "subtitle": "个人界面设置，仅保存在当前浏览器中。",
     "tabs": {
         "display": "显示",
         "terminal": "终端",
@@ -13,7 +13,7 @@
     "notifications": {
         "hostOnline": {
             "label": "主机上线时通知",
-            "description": "已批准的主机上线时，弹出桌面通知，显示主机的基本信息。这个浏览器里开着 Platypus 页面时才会通知。",
+            "description": "已批准的主机上线时弹出桌面通知，显示主机的基本信息。仅当此浏览器中打开了 Platypus 页面时才会通知。",
             "permission": "浏览器权限：{{status}}",
             "status": {
                 "granted": "已允许",
@@ -21,25 +21,25 @@
                 "default": "还没有询问",
                 "unsupported": "不支持"
             },
-            "denied": "浏览器阻止了通知。在浏览器的网站设置里允许后再试。",
+            "denied": "浏览器阻止了通知。请在浏览器的网站设置中允许通知，然后重试。",
             "notGranted": "没有得到通知权限。",
             "unsupported": "这个浏览器不支持桌面通知。"
         },
         "test": {
             "label": "测试通知",
-            "description": "发一条示例通知，看看浏览器能不能正常显示。",
+            "description": "发送一条示例通知，确认浏览器可以正常显示。",
             "button": "发送"
         }
     },
     "density": {
         "label": "界面密度",
-        "description": "宽松更好读，紧凑能在小屏幕上显示更多行。",
+        "description": "宽松模式更易阅读，紧凑模式可在小屏幕上显示更多行。",
         "comfortable": "宽松",
         "compact": "紧凑"
     },
     "range": {
         "label": "活动的默认时间范围",
-        "description": "打开活动日志时先显示多长时间的内容。",
+        "description": "打开活动页面时默认显示的时间范围。",
         "24h": "最近 24 小时",
         "7d": "最近 7 天",
         "30d": "最近 30 天",
@@ -55,11 +55,11 @@
     },
     "scrollback": {
         "label": "回滚行数",
-        "description": "每个终端保留多少行可以往回翻的内容。"
+        "description": "每个终端保留的可回滚行数。"
     },
     "confirmDelete": {
         "label": "删除前确认",
-        "description": "执行删除等无法撤销的操作前先询问。关闭后会直接执行，确信自己不会手滑再关。"
+        "description": "执行删除等无法撤销的操作前显示确认对话框。关闭后将直接执行，请谨慎关闭。"
     },
     "singleKeys": {
         "label": "单键快捷键",
@@ -71,7 +71,7 @@
         "all": "默认值：{{values}}",
         "reset": "恢复默认值",
         "name": {
-            "density": "行距",
+            "density": "界面密度",
             "columns": "列",
             "defaultRange": "时间范围",
             "fontSize": "字号",

@@ -38,8 +38,8 @@
         "compact": "Compact"
     },
     "range": {
-        "label": "Activities default range",
-        "description": "Time window applied when first opening Activities.",
+        "label": "Default time range of Activity",
+        "description": "Time range shown when you open Activity.",
         "24h": "Last 24 hours",
         "7d": "Last 7 days",
         "30d": "Last 30 days",

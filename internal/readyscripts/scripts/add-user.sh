@@ -1,7 +1,7 @@
 #!/bin/sh
 USER_NAME=''  # the name to log in with / 登录名
-PUBLIC_KEY='' # one line of a .pub file / .pub 文件里的一行
-SUDO=no       # yes: may do all as root, without a password / yes：可以免密码以 root 身份执行一切
+PUBLIC_KEY='' # one line of a .pub file / .pub 文件中的一行
+SUDO=no       # yes: may do all as root, without a password / yes：无需密码即可以 root 身份执行所有命令
 set -eu
 
 fail() {

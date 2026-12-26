@@ -34,7 +34,7 @@ const TEXTS = {
         serverChannel: "运维组",
         hostMessage: {
             title: "{{.Host}} {{if .Online}}恢复在线{{else}}离线{{end}}",
-            text: "{{if .Bad}}问题：{{.Bad}}\n{{end}}最后在线：{{.LastSeenText}}\n内存：{{.MemorySummary}}\n最满的磁盘：{{.DiskSummary}}",
+            text: "{{if .Bad}}问题：{{.Bad}}\n{{end}}最后在线：{{.LastSeenText}}\n内存：{{.MemorySummary}}\n使用率最高的磁盘：{{.DiskSummary}}",
             bad: "磁盘 /var 已用 96%",
             parts: {
                 bad: ["磁盘 /var 已用 96%"],

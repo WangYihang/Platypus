@@ -111,7 +111,7 @@ maximum. A gap means that nothing was recorded, because the agent was off or off
 columns *CPU used*, *Memory used* and *Fullest disk*, hidden at first. To be told when something is full, make an
 [alert rule](alerts.md#rules).
 
-| Setting (Admin → Settings → metrics) | Default | |
+| Setting (Admin → Server settings → metrics) | Default | |
 |---|---|---|
 | `metrics.interval_minutes` | 1 | Minutes between two records, 60 at most. `0` records nothing. |
 | `metrics.minutes_retention_days` | 7 | After this many days only an average and maximum for each hour are left. `0` keeps every minute. |
@@ -399,7 +399,7 @@ once; its tooltip says how old the page is. Your filters, input and terminals st
 - *Services*, *Files*, *Processes* and other live views ask the host again.
 - Data that the server keeps, such as the environment or a security scan, is only read again. To
   make the host report anew, use **Collect now** or **Re-run all**. For the marketplace use **Sync index**.
-- Searching again in [*Inventory*](host-inventory.md#fleet-search-and-export) writes to the audit log again.
+- Searching again in [*Inventory*](host-inventory.md#fleet-search-and-export) writes to the activity log again.
 
 ## Bulk actions
 
@@ -505,7 +505,7 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
   who may run commands can read it. The command itself is encrypted with the [KEK](configuration.md#the-ca-key-encryption-key); without a KEK
   there are no bulk tasks.
 - Tasks are kept for ever. To delete them some days after they ended, set
-  `bulk_tasks.retention_days` under *Admin → Settings*.
+  `bulk_tasks.retention_days` under *Admin → Server settings*.
 - AI agents cannot start or see bulk tasks ([MCP](mcp.md)).
 
 ### Upgrade agents

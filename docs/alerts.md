@@ -138,7 +138,7 @@ more, [use a webhook](alert-webhook.md).
   logins, which may be passwords.
 
 Alerts are kept for ever. To delete finished ones after some days, set `alerts.retention_days` under
-*Admin → Settings*.
+*Admin → Server settings*.
 
 ## Who works on an alert
 
@@ -482,7 +482,7 @@ With a proxy, the server only sends to:
 So **name a webhook receiver on the internet in `--allow-internal-address`**, or it is refused. If the proxy fails, the server tries
 again later and never sends directly. Without a proxy, a host name in that setting does nothing: allow the address.
 
-**A proxy that opens TLS, with a certificate authority that the server trusts, sees the messages and the secrets in the URLs.**
+**A proxy that decrypts TLS, with a certificate authority that the server trusts, sees the messages and the secrets in the URLs.**
 
 ## Permissions
 

@@ -526,8 +526,8 @@
     "address": {
         "loopback": "loopback",
         "private": "private",
-        "loopbackLong": "Loopback (本机)",
-        "privateLong": "Private / reserved (内网)",
+        "loopbackLong": "Loopback (this machine)",
+        "privateLong": "Private / reserved (internal network)",
         "unknown": "No enrichment data available"
     },
     "role": {

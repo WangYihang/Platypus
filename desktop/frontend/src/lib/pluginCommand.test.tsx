@@ -9,9 +9,9 @@ afterEach(() => setLanguage("en-US"));
 const LINES: [line: string, chinese: string][] = [
     [
         `sizes, as user postgres, up to 8 s: /usr/bin/psql (or /usr/local/bin/psql) (or '/opt/a b/psql') -c "SELECT 'x (or y)'"`,
-        `sizes，以用户 postgres 的身份运行，最长 8 秒：/usr/bin/psql （或 /usr/local/bin/psql） （或 '/opt/a b/psql'） -c "SELECT 'x (or y)'"`,
+        `sizes，以用户 postgres 的身份执行，最长 8 秒：/usr/bin/psql （或 /usr/local/bin/psql） （或 '/opt/a b/psql'） -c "SELECT 'x (or y)'"`,
     ],
-    ["nginx-version, as the user of the agent, up to 5 s: /usr/sbin/nginx -V", "nginx-version，以运行 agent 的用户身份运行，最长 5 秒：/usr/sbin/nginx -V"],
+    ["nginx-version, as the user of the agent, up to 5 s: /usr/sbin/nginx -V", "nginx-version，以运行 agent 的用户身份执行，最长 5 秒：/usr/sbin/nginx -V"],
     ["/usr/bin/tool, as user root", "/usr/bin/tool, as user root"],
 ];
 

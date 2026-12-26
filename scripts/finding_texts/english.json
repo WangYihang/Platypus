@@ -359,22 +359,22 @@
             "title": "A group can change what starts by itself"
         },
         "backups.backup_empty": {
-            "description": "The newest file is empty or smaller than the check allows, and has not changed for 15 minutes. This says that a file is there, not that it can be restored.",
+            "description": "The newest file is empty or smaller than the check allows, and has not changed for 15 minutes. The check only shows that a file is there, not that it can be restored.",
             "remediation": "Look at the log of the job. A dump that is empty often could not log in, or the disk was full.",
             "title": "Backup empty or too small"
         },
         "backups.backup_missing": {
-            "description": "The directory or unit of the check is not there, or no file matches its path. This says that a file is there, not that it can be restored.",
+            "description": "The directory or unit of the check is not there, or no file matches its path. The check only shows that a file is there, not that it can be restored.",
             "remediation": "See whether the job runs, whether its disk or share is mounted, and whether the path of the check is right.",
             "title": "Backup missing"
         },
         "backups.backup_old": {
-            "description": "The newest file, or the last good run of the unit, is older than the check allows. This says that a file is there, not that it can be restored.",
+            "description": "The newest file, or the last good run of the unit, is older than the check allows. The check only shows that a file is there, not that it can be restored.",
             "remediation": "Look at the job that makes it: its log, its timer or its line in cron, and the space left on the target.",
             "title": "Backup too old"
         },
         "backups.backup_small": {
-            "description": "The newest file has less than half of the usual size, the median of up to 5 files before it. This says that a file is there, not that it can be restored.",
+            "description": "The newest file has less than half of the usual size, the median of up to 5 files before it. The check only shows that a file is there, not that it can be restored.",
             "remediation": "See whether data is missing in it. After a cleanup it can be right: then mark it as expected.",
             "title": "Backup much smaller than before"
         },
@@ -711,7 +711,7 @@
             "title": "The host asks a public DNS server that is not a well-known one"
         },
         "network_security.weak_certificate": {
-            "description": "RSA keys under 2048 bits, and signatures with MD5 or SHA-1, can be forged with enough effort. Current clients refuse them. Whether something uses it is not known.",
+            "description": "RSA keys under 2048 bits can be broken, and signatures with MD5 or SHA-1 can be forged, with enough effort. Current clients refuse them. Whether something uses it is not known.",
             "remediation": "Issue a new one with RSA 2048 or ECDSA P-256 and SHA-256.",
             "title": "A certificate uses weak cryptography"
         },
@@ -741,7 +741,7 @@
             "title": "Others than root can change where packages come from"
         },
         "package_audit.restart_needed": {
-            "description": "Fixes in the kernel, or in what the system asks a restart for, do not work before that. Windows installs no further updates until then.",
+            "description": "Fixes in the kernel, and others for which the system asks for a restart, take effect only after it. Windows installs no further updates until then.",
             "remediation": "Restart the host when it suits.",
             "title": "The host needs a restart to finish an update"
         },
@@ -890,7 +890,7 @@
             "title": "Many authentication attempts per connection"
         },
         "ssh_audit.password_authentication": {
-            "description": "Passwords can be guessed and reused. Keys cannot.",
+            "description": "Passwords can be guessed, and one that leaked elsewhere may work here too. Keys do not have these problems.",
             "remediation": "Give every user a key and try it, then set `PasswordAuthentication no` and reload sshd. Keep your session open until a new login works.",
             "title": "sshd accepts passwords"
         },
@@ -1505,7 +1505,7 @@
             "text": "The last run had no failures."
         },
         "script_new_fine": {
-            "text": "No new host is left on which it failed."
+            "text": "The script no longer has failures on new hosts."
         },
         "script_runs_again": {
             "text": "The schedule was started again."
@@ -1514,7 +1514,7 @@
             "text": "The schedule of {{name}} has stopped"
         },
         "script_stopped_why": {
-            "text": "Who saved the script last may no longer run commands. Save it to start the schedule again."
+            "text": "The user who last saved the script is no longer allowed to run commands. Save it to start the schedule again."
         },
         "script_unscheduled": {
             "text": "The script no longer runs by itself."
@@ -1547,7 +1547,7 @@
             "text": "It is not known which updates fix a security flaw: {{reason}}"
         },
         "updates_missing": {
-            "text": "The numbers of updates are missing."
+            "text": "There is no data on the number of updates."
         },
         "updates_not_marked": {
             "text": "Of {{count}} pending updates it is not known whether they fix a security flaw."

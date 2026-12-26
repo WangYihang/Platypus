@@ -24,6 +24,8 @@ const HOST = `${PROJECT}/hosts/host-web`;
 
 test.beforeEach(async ({ page }) => {
     await stopClock(page);
+    // The name is of the images only: the server does not know it, and would ask whether its address has changed.
+    await page.addInitScript(() => localStorage.setItem("platypus.pref.ui.otherServerAddresses", '["platypus.example.com:443"]'));
     await fakeFleet(page, { project: true });
     await loginWithForm(page, "https://platypus.example.com");
 });

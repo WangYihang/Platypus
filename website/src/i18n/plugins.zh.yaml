@@ -45,7 +45,7 @@ page:
   others: "<strong>此插件由 {author} 编写，不属于 Platypus 项目。</strong>收录前已人工查看 {version} 版所需的权限，但这不代表代码没有问题。安装前请查看下面的权限。"
   example: '<strong>此插件为示例。</strong>目前尚无官方插件市场。<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）介绍构建、用自有密钥签名和通过文件安装的方法。'
   may: 权限
-  may_nothing: 无法对主机执行任何操作：不能读写文件、运行命令或访问网络，只能响应调用。
+  may_nothing: 无法对主机执行任何操作：不能读写文件、执行命令或访问网络，只能响应调用。
   everything: 运行 agent 的用户能访问的所有内容：
   package: 包名
   version: 版本

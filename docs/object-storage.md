@@ -88,7 +88,7 @@ then a download answers `410 Gone`.
 
 ### Turning recording off and retention
 
-*Admin → Settings → Recordings*. Changes work at once:
+*Admin → Server settings → Recordings*. Changes work at once:
 
 | Setting | Default | Effect |
 |---|---|---|

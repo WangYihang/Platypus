@@ -19,7 +19,7 @@ test("starts the collection of the second line", async ({ page, demo }) => {
 test("offers the next story when one is solved", async ({ page, demo }) => {
     await demo.open("plant/hosts/host-files-01/usage", "zh");
     const bar = page.getByTestId("demo-bar");
-    await expect(bar).toContainText("files-01 的磁盘将满");
+    await expect(bar).toContainText("files-01 的磁盘空间不足");
     await page.getByRole("button", { name: "打开终端", exact: true }).click();
     await expect(page.locator(".xterm-rows")).toContainText("root@files-01:~#");
     await command(page, "rm -r /srv/backup/old");

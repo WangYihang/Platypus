@@ -80,7 +80,7 @@ describe("BackupsView", () => {
         await loadTexts("backups", "findings", "problems");
         await setLanguage("zh-CN");
         show(BACKUPS);
-        expect(await screen.findByText("备份太旧")).toBeInTheDocument();
+        expect(await screen.findByText("备份过旧")).toBeInTheDocument();
         expect(screen.getByText(/不代表能恢复/)).toBeInTheDocument();
         await setLanguage("en-US");
     });

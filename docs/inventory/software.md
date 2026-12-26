@@ -289,7 +289,7 @@ An [inspection](../inspections.md#checks) can judge the last result with
 *Vulnerabilities*, on a host's page and for all hosts under *Inventory*, lists the
 installed packages that have a known vulnerability according to their
 distribution, how serious it is, and the version that repairs it. It is **off**
-until an admin turns it on under *Admin → Settings → Known vulnerabilities*.
+until an admin turns it on under *Admin → Server settings → Known vulnerabilities*.
 
 **The lists of packages never leave the server.** It gets the data of the
 distributions and compares by itself. Once a day it asks for a new file, only for

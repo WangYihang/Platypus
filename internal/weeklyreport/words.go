@@ -8,7 +8,7 @@ var (
 	kindWord      = both("Weekly report", "每周报告")
 	footerText    = both("%s: %s, %s to %s", "%s：%s，%s至%s")
 	contentsWord  = both("Table of contents", "目录")
-	aboutText     = both("Made with Platypus, open source host management.", "由开源主机管理平台 Platypus 生成。")
+	aboutText     = both("Made with Platypus, open source host management.", "由开源主机管理系统 Platypus 生成。")
 	cutText       = both("Cut here: the section is too long for the PDF. The web pages have all of it.", "内容在此截断：本节过长，完整内容请在网页中查看。")
 	dateFormat    = both("Jan 2, 2006", "2006年1月2日")
 	dayFormat     = both("Jan 2", "1月2日")
@@ -26,7 +26,7 @@ var (
 // Titles of the chapters.
 var (
 	overviewTitle = both("Overview", "概览")
-	disksTitle    = both("Disks nearly full", "磁盘将满")
+	disksTitle    = both("Disks nearly full", "磁盘空间不足")
 	fillingTitle  = both("Disks full within 14 days", "预计 14 天内写满的磁盘")
 	updatesTitle  = both("Security updates not installed", "安全更新未安装")
 	alertsTitle   = both("Alerts of the week", "本周告警")
@@ -50,7 +50,7 @@ var (
 // The overview.
 var (
 	introText     = both("This report covers the %d hosts of the project %s from %s to %s.", "本报告涵盖项目“%[2]s”的 %[1]d 台主机，时间为 %[3]s 至 %[4]s。")
-	disksFigure   = both("Disks nearly full", "磁盘将满")
+	disksFigure   = both("Disks nearly full", "磁盘空间不足")
 	fillingNote   = both("%d full within 14 days", "14 天内写满：%d 台")
 	updatesFigure = both("Updates missing", "缺少安全更新")
 	alertsFigure  = both("Alerts", "本周告警")
@@ -76,9 +76,9 @@ var (
 
 // The chapters.
 var (
-	disksIntro    = both("These hosts have a disk that is at least 90% full; the fullest one is shown. The change is that of the last 7 days.", "以下主机有磁盘已用 90% 或以上，每台列出最满的一个。变化是与 7 天前相比。")
-	disksCaption  = both("The fullest disk of each host", "各主机最满的磁盘")
-	fillingIntro  = both("These disks have grown steadily for 17 days and will be full within 14 days at this rate. The date is an estimate. For each host the first one is shown, unless it is in the list above.", "以下磁盘最近 17 天持续增长，按此速度将在 14 天内写满，日期为估计值。每台主机列出最早写满的一个；已在“磁盘将满”中列出的不再重复。")
+	disksIntro    = both("These hosts have a disk that is at least 90% full; the fullest one is shown. The change is that of the last 7 days.", "以下主机至少有一个磁盘的使用率达到 90%，每台仅列出使用率最高的磁盘。变化为与 7 天前相比。")
+	disksCaption  = both("The fullest disk of each host", "各主机使用率最高的磁盘")
+	fillingIntro  = both("These disks have grown steadily for 17 days and will be full within 14 days at this rate. The date is an estimate. For each host the first one is shown, unless it is in the list above.", "以下磁盘最近 17 天持续增长，按此速度将在 14 天内写满，日期为估计值。每台主机列出最早写满的一个；已在“磁盘空间不足”中列出的不再重复。")
 	firstCaption  = both("The disks that will be full first", "最早写满的磁盘")
 	diskColumn    = both("Disk", "磁盘")
 	usedColumn    = both("Used", "已用")
@@ -108,7 +108,7 @@ var (
 	sinceColumn   = both("Since", "产生时间")
 	holderColumn  = both("Taken by", "处理人")
 	nobody        = both("nobody", "无人处理")
-	offlineIntro  = both("These hosts have not been in touch with the server for more than a day. They are in no other chapter but that on alerts.", "以下主机已超过一天没有联系服务端。除告警外，其他各章不包含它们。")
+	offlineIntro  = both("These hosts have not been in touch with the server for more than a day. They are in no other chapter but that on alerts.", "以下主机已超过一天没有联系服务端。除告警一章外，其他各章不包含这些主机。")
 	goneCaption   = both("Hosts that are offline, the longest first", "离线主机，时间长的在前")
 	lastColumn    = both("Last seen", "最后在线")
 	forColumn     = both("Offline for", "离线时长")

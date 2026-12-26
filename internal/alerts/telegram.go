@@ -158,7 +158,7 @@ func (a telegramAnswer) refusal() *notify.SendError {
 	switch a.Code {
 	case http.StatusTooManyRequests:
 		out.Retry, out.Wait = true, notify.CapWait(time.Duration(a.Parameters.RetryAfter)*time.Second)
-		out.Reason = "Telegram's limit of messages is reached"
+		out.Reason = "Telegram's rate limit for messages is reached"
 		return out
 	case http.StatusUnauthorized, http.StatusNotFound:
 		out.Reason = telegramNoToken

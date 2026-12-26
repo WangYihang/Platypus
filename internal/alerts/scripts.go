@@ -97,7 +97,7 @@ func (r rule) newHosts(ctx context.Context, db *storage.DB, s *storage.Script, f
 	}
 	if len(failed) == 0 {
 		if active {
-			out.Resolve = append(out.Resolve, r.over(s.ID+onNewHosts, sentence.Of("script_new_fine", "No new host is left on which it failed.")))
+			out.Resolve = append(out.Resolve, r.over(s.ID+onNewHosts, sentence.Of("script_new_fine", "The script no longer has failures on new hosts.")))
 		}
 		return nil
 	}
@@ -156,7 +156,7 @@ func (r rule) script(ctx context.Context, db *storage.DB, s *storage.Script, las
 
 func (r rule) stopped(s *storage.Script) storage.AlertRaise {
 	return r.aboutScript(s, sentence.Of(scriptStopped, "The schedule of %s has stopped", "name", s.Name),
-		sentence.Of("script_stopped_why", "Who saved the script last may no longer run commands. Save it to start the schedule again."))
+		sentence.Of("script_stopped_why", "The user who last saved the script is no longer allowed to run commands. Save it to start the schedule again."))
 }
 
 func (r rule) aboutScript(s *storage.Script, title, detail sentence.Text) storage.AlertRaise {

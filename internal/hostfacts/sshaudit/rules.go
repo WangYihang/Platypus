@@ -31,7 +31,7 @@ var Rules = []hostaudit.Rule{
 	{
 		ID:          "password_authentication",
 		Title:       "sshd accepts passwords",
-		Description: "Passwords can be guessed and reused. Keys cannot.",
+		Description: "Passwords can be guessed, and one that leaked elsewhere may work here too. Keys do not have these problems.",
 		Remediation: "Give every user a key and try it, then set `PasswordAuthentication no` and reload sshd. Keep your session open until a new login works.",
 	},
 	{

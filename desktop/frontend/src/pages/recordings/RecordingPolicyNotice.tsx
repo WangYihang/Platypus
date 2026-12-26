@@ -17,7 +17,7 @@ export function emptyRecordingsDescription(policy?: RecordingPolicy): string {
 }
 
 // RecordingPolicyNotice tells the operator what the server's recording
-// settings (Admin → Settings → Terminal recordings, #519) mean for this
+// settings (Admin → Server settings → Terminal recordings, #519) mean for this
 // page: that new sessions are not being recorded, and when old
 // recordings are deleted. Renders nothing for the defaults, or while
 // the list (policy) has not loaded.

@@ -177,7 +177,7 @@ func (j *judge) doubt(k *storage.InspectedKind, p storage.InspectionCheck, at in
 // there are none, nil when it does.
 func updatesDoubt(items []json.RawMessage) sentence.Text {
 	if len(items) == 0 {
-		return sentence.Of("updates_missing", "The numbers of updates are missing.")
+		return sentence.Of("updates_missing", "There is no data on the number of updates.")
 	}
 	var it packageaudit.Item
 	if err := json.Unmarshal(items[0], &it); err != nil || it.Updates == nil {

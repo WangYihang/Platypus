@@ -170,7 +170,7 @@ One small loss remains: rows that the new version wrote in a new format in that 
 - **Which release:** the highest version, not the newest date. A release candidate hears of candidates and final versions, others only of final ones. A build of `main` is told nothing.
 - **Security:** `secure_from` in the signed `release.json` is the oldest version without a known, fixed security problem. Who runs an older one sees "fixes security problems", also when the newest release itself fixes none. The maintainer sets it as a step of the release checklist.
 - **Shown** to administrators: the version, a link to what is new, a link to the upgrade guide. It can be hidden for that version, for all administrators.
-- **Off:** a switch in *Admin → Settings*. `--release-url off` switches it off as well.
+- **Off:** a switch in *Admin → Server settings*. `--release-url off` switches it off as well.
 
 ## How others do it
 
