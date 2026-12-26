@@ -8,6 +8,7 @@ declare module "@/i18n/keys" {
 
 export const texts: Record<string, () => Promise<object>> = {
     "en-US/sample": async () => (await import("./en-US.json")).default,
+    "zh-CN/details": async () => ({ sample: [["the sample is late by %d days", "示例晚了 %s 天"]] }),
     "zh-CN/sample": async () => (await import("./zh-CN.json")).default,
 };
 
