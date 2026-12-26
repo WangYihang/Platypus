@@ -1,9 +1,9 @@
 {
     "map": {
-        "source": "位置是按 IP 地址估计的，只是大概；主机经过代理或 VPN 时，显示的是出口的位置。数据：GeoNames、Natural Earth。",
+        "source": "位置根据 IP 地址估计，并不精确；主机经过代理或 VPN 时，显示的是出口的位置。数据：GeoNames、Natural Earth。",
         "what": "地图",
         "noDatabase": "没有安装位置库",
-        "noDatabaseWhy": "地图用 ip2region 数据库按 IP 地址查找主机的位置。服务端第一次启动时会下载它；如果不能上网，把 ip2region_v4.xdb 和 ip2region_v6.xdb 放到数据目录的 geo 文件夹里，再重启服务端。",
+        "noDatabaseWhy": "地图使用 ip2region 数据库，按 IP 地址查找主机的位置。服务端首次启动时会下载该数据库；如果无法访问互联网，请将 ip2region_v4.xdb 和 ip2region_v6.xdb 放到数据目录的 geo 文件夹中，然后重启服务端。",
         "label": "主机地图。方向键移动，加号和减号缩放，0 显示所有主机。",
         "projection": "地图样式",
         "flat": "平面",
@@ -12,16 +12,16 @@
     },
     "elsewhere": {
         "noAddress": "没有公网地址",
-        "noAddressWhy": "服务端看不到这些主机的公网地址。",
+        "noAddressWhy": "服务端无法获取这些主机的公网地址。",
         "unknown": "位置未知",
-        "unknownWhy": "位置库里没有它们的地址。",
+        "unknownWhy": "位置库中没有它们的地址。",
         "title": "不在地图上"
     },
     "places": {
         "title": "地点",
         "close_other": "{{count}} 个相邻的地点",
         "count_other": "{{count}} 个地点",
-        "none": "没有一台主机的地址能查到位置。",
+        "none": "所有主机的地址均无法确定位置。",
         "more": "显示更多",
         "all": "所有地点",
         "dismiss": "关闭地点列表",
@@ -34,13 +34,13 @@
         "cityUnknown": "城市未知",
         "hosts_other": "{{count}} 台主机，{{online}} 台在线",
         "andMore_other": "{{place}}和另外 {{count}} 个地点",
-        "alerts_other": "{{count}} 条未确认告警，最高级别为{{worst}}"
+        "alerts_other": "{{count}} 条未确认告警，最高严重程度为{{worst}}"
     },
     "graph": {
         "server": "服务端",
         "showAll": "显示全部",
         "what": "拓扑",
-        "none": "拓扑里还没有主机",
+        "none": "拓扑中还没有主机",
         "noneHint": "主机注册后就会出现在这里。",
         "label": "拓扑图：{{hosts}}，{{links}}",
         "links_other": "{{count}} 条连接",
@@ -61,7 +61,7 @@
         "info": "主机信息",
         "os": "操作系统",
         "kernel": "内核",
-        "lastSeen": "最近在线",
+        "lastSeen": "最后在线",
         "memory": "内存总量",
         "open": "打开主机",
         "links": "连接",
@@ -70,7 +70,7 @@
         "toHost": "发往主机",
         "fromHost": "来自主机",
         "memoryUsed": "内存使用率",
-        "disk": "最满的磁盘"
+        "disk": "使用率最高的磁盘"
     },
     "usage": {
         "cpu": "CPU",

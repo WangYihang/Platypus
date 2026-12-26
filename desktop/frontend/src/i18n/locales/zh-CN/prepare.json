@@ -60,7 +60,7 @@
         "pending": "主机正在等待批准，批准后开始安装插件。",
         "open": "查看主机",
         "terminal": "打开终端",
-        "terminalWhat": "在这台主机上运行命令",
+        "terminalWhat": "在这台主机上执行命令",
         "tags": "标签",
         "tagsWhat": "按用途或环境分组，便于筛选和批量操作",
         "more": "继续添加主机",
@@ -71,6 +71,6 @@
         "upgrade_other": "更新了 {{count}} 个插件，用时 {{time}}",
         "partly": "已安装 {{total}} 个插件中的 {{done}} 个，用时 {{time}}",
         "failed": "插件“{{name}}”未能安装：{{reason}}",
-        "retry": "重新安装了缺少的插件"
+        "retry": "已重新开始安装缺少的插件"
     }
 }

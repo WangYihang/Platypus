@@ -12,7 +12,7 @@
         "search": "搜索主机名、地址或指纹",
         "expire": "24 小时后过期",
         "none": "没有待批准的主机",
-        "noneWhy": "新注册的主机会出现在这里。批准之前，服务端会用 HTTP 425 拒绝它的 agent 连接；agent 会不断重试，你批准后就会自动连上。",
+        "noneWhy": "新注册的主机显示在此处。批准之前，服务端用 HTTP 425 拒绝其 agent 的连接；agent 会持续重试，批准后自动连接。",
         "reasonFor": "{{host}} 的审批理由",
         "reason": "理由（可选）"
     },
@@ -22,24 +22,24 @@
         "done": "完成，查看主机",
         "next": "下一步",
         "failed": "无法生成安装命令：{{error}}",
-        "hint": "为新主机生成一条安装命令。安装链接默认只能用一次；批量安装时可以调大使用次数。agent 连上服务端后，主机就会出现在列表里。",
+        "hint": "为新主机生成一条安装命令。安装链接默认只能使用一次；批量安装时可增加使用次数。agent 连接服务端后，主机会显示在列表中。",
         "image": "主机来自镜像，或需要批量添加？可使用<to>加入密钥</to>，主机会自行加入。"
     },
     "wait": {
         "one": "{{host}} 已注册",
         "many": "{{n}} 台主机已注册",
         "open": "打开主机",
-        "stale": "还没有等到新主机",
-        "staleHint": "还没有新主机连上来。在目标机器上重新运行安装命令，或检查它能不能连到这个服务端。",
+        "stale": "尚无新主机连接",
+        "staleHint": "尚无新主机连接。请在目标机器上重新执行安装命令，或检查目标机器是否可以连接此服务端。",
         "waiting": "正在等待新主机注册",
         "waitingHint": "在目标机器上运行安装命令。新主机会自动出现在这里，一般不超过 10 秒。"
     },
     "platform": {
         "label": "目标平台",
         "loading": "正在加载平台列表…",
-        "emptyHowTo": "发布渠道“{{channel}}”里还没有 agent。运行 agent-publisher sidecar（或把文件放进 MinIO）后，这里才有平台可选。安装命令仍然能用，运行时会自动识别平台。",
-        "empty": "发布渠道“{{channel}}”里还没有 agent。安装命令仍然能用，运行时会自动识别平台。",
-        "failed": "无法加载平台列表：{{error}}。安装命令仍然能用，运行时会自动识别平台。",
+        "emptyHowTo": "发布渠道“{{channel}}”中还没有 agent。运行 agent-publisher sidecar（或将文件放入 MinIO）后，此处才会列出平台。安装命令仍可使用，运行时会自动识别平台。",
+        "empty": "发布渠道“{{channel}}”中还没有 agent。安装命令仍可使用，运行时会自动识别平台。",
+        "failed": "无法加载平台列表：{{error}}。安装命令仍可使用，运行时会自动识别平台。",
         "pinned": "只用于 {{platform}}。",
         "pickArch": "选择一个架构；不选操作系统则在运行时自动识别。",
         "pickBoth": "都不选时，安装命令会自动识别；也可以先选操作系统，再选架构。",
@@ -50,7 +50,7 @@
         "chooseArch": "选择 <os>{{os}}</os> 的架构。不选则由安装脚本自动识别。",
         "chooseOs": "选择目标机器的操作系统；跳过则由安装脚本自动识别。",
         "pickOs": "不选时，安装命令会自动识别目标机器的操作系统。",
-        "limited": "只能选服务端镜像里自带的 agent：{{why}}。"
+        "limited": "只能选服务端镜像中自带的 agent：{{why}}。"
     },
     "status": {
         "pending": "未使用",
@@ -65,28 +65,28 @@
         "dial": "agent 连接的地址",
         "dialHint": "主机:端口，默认是这个服务端的统一接入地址",
         "ttl": "有效期（秒）",
-        "installTtl": "安装链接多久内有效。默认 300（5 分钟）；30 天填 2592000，1 年填 31536000。",
-        "installTtlIs": "安装链接多久内有效。当前为 {{time}}",
+        "installTtl": "安装链接的有效时长。默认 300（5 分钟）；30 天填 2592000，1 年填 31536000。",
+        "installTtlIs": "安装链接的有效时长。当前为 {{time}}",
         "installTtlExample": "300（5 分钟）",
         "maxUses": "最多使用次数",
-        "installUses": "安装链接可以获取几次。每次获取都会生成一个新的一次性注册令牌。默认 1 次；调大就能重复使用。",
+        "installUses": "安装链接可获取的次数。每次获取都会生成一个新的一次性注册令牌。默认 1 次；增加次数后可重复使用。",
         "skipApproval": "跳过管理员批准（用于自动化）",
-        "skipApprovalLong": "默认不勾选：用这个链接安装的主机先进入 <code>pending</code> 状态，管理员在“待批准”里批准后，agent 才能连接。没有人值守的流程（Ansible、CI、cloud-init）可以勾选。",
+        "skipApprovalLong": "默认不勾选：用此链接安装的主机先进入 <code>pending</code> 状态，管理员在“待批准”中批准后，agent 才能连接。无人值守的流程（Ansible、CI、cloud-init）可以勾选。",
         "skipApprovalShort": "默认不勾选：新主机先进入 <code>pending</code> 状态，管理员批准后才能连接。",
         "tokenTitle": "签发注册令牌",
-        "tokenHint": "agent 向 /enroll 提交的令牌。CI 或脚本里不能运行安装命令时，用它来注册。",
+        "tokenHint": "agent 向 /enroll 提交的令牌，用于无法执行安装命令的 CI 或脚本。",
         "issue": "签发",
         "note": "说明",
-        "noteHint": "随意填写，会显示在列表里。",
+        "noteHint": "内容不限，显示在列表中。",
         "noteExample": "部署 web-01",
-        "tokenTtl": "注册令牌多久内有效。默认 3600（1 小时）。",
-        "tokenTtlIs": "注册令牌多久内有效。当前为 {{time}}",
+        "tokenTtl": "注册令牌的有效时长。默认 3600（1 小时）。",
+        "tokenTtlIs": "注册令牌的有效时长。当前为 {{time}}",
         "tokenTtlExample": "3600（1 小时）",
         "tokenUses": "默认 1 次。",
         "machine": "限定机器",
-        "machineHint": "可选。填入主机上 <code>/etc/machine-id</code> 的内容（其他系统填主机页面上显示的机器 ID），其他主机上的 agent 会被拒绝。这可以防止用错，但挡不住偷到令牌的人。",
+        "machineHint": "可选。填入主机上 <code>/etc/machine-id</code> 的内容（其他系统填主机页面上显示的机器 ID），其他主机上的 agent 会被拒绝。此限制可防止误用，但无法阻止窃取令牌的人。",
         "machineExample": "machine-id（可选）",
-        "installHint": "一条 `curl ... | sh` 命令，每次获取都会生成一个新的注册令牌。默认只能用一次；批量安装时可以调大使用次数，重复使用同一个链接。"
+        "installHint": "一条 `curl ... | sh` 命令，每次获取都会生成一个新的注册令牌。默认只能使用一次；批量安装时可增加使用次数，重复使用同一个链接。"
     },
     "list": {
         "active": "有效",
@@ -111,7 +111,7 @@
         "lastUsed": "最近使用"
     },
     "issued": {
-        "next": "命令运行几秒后，新主机就会出现在“主机”里。",
+        "next": "命令运行几秒后，新主机就会出现在“主机”中。",
         "openHosts": "查看主机",
         "title": "已生成安装命令",
         "times_other": "这个链接最多可以获取 {{count}} 次。",
@@ -120,12 +120,12 @@
         "scriptHint": "在目标机器上运行。它会下载 agent，再用新生成的注册令牌注册。",
         "bundleHint": "用于离线的主机，或不适合用 <code>| sh</code> 的脚本。下载工具会取回一个包含全部信息的 <code>pinst_</code> 令牌，直接传给 <code>platypus-agent</code> 即可（主机上要先有这个程序）。",
         "downloader": "下载工具",
-        "skipTlsWhy": "下载安装文件时不验证 TLS 证书。默认打开，因为 Platypus 服务端刚装好时大多用自签名证书。服务端有系统信任的正式证书时，请关闭。",
+        "skipTlsWhy": "下载安装文件时不验证 TLS 证书。默认开启，因为 Platypus 服务端初次启动时大多使用自签名证书。如果服务端使用系统信任的正式证书，请关闭。",
         "skipTls": "跳过 TLS 验证"
     },
     "through": {
-        "title": "主机无法连接服务端？",
-        "what": "改用这条命令，它会经由这个项目里能连接服务端的主机来安装 agent。请选一台新主机能访问的主机。新主机上需要有 curl。",
+        "title": "主机无法连接服务端时",
+        "what": "请改用以下命令，经由此项目中可以连接服务端的主机安装 agent。请选择新主机能够访问的主机。新主机上需要有 curl。",
         "until": "有效期到<time></time>。",
         "host": "经由主机"
     },
@@ -224,25 +224,25 @@
         "noPlugins": "（没有额外插件）",
         "pluginList": "{{n}} 个：{{plugins}}",
         "noNote": "（无）",
-        "hint": "生成安装命令前，先核对一下设置。"
+        "hint": "请在生成安装命令之前核对设置。"
     },
     "tls": {
-        "choose": "选择安装命令下载文件时要不要跳过 TLS 证书验证。",
+        "choose": "选择安装命令下载文件时是否跳过 TLS 证书验证。",
         "effect": "对生成的命令和安装脚本内部的下载都有效。",
-        "hint": "服务端用自签名证书时保持打开；用操作系统信任的正式证书时关闭。"
+        "hint": "服务端使用自签名证书时保持开启；使用操作系统信任的正式证书时关闭。"
     },
     "note": {
-        "hint": "可选，会显示在审计记录和安装命令的记录里。"
+        "hint": "可选，显示在活动日志和安装命令的记录中。"
     },
     "uses": {
-        "tokenHint": "这个安装链接生成的每个注册令牌最多能用几次。（链接本身能获取几次，在上一步设置。）",
+        "tokenHint": "此安装链接生成的每个注册令牌的最多使用次数。（链接本身可获取的次数在上一步设置。）",
         "token": "令牌最多使用次数",
         "tokenDefault": "默认 1 次。",
-        "hint": "设置安装链接多久内有效、可以获取几次。",
+        "hint": "设置安装链接的有效时长和可获取的次数。",
         "current": "当前：{{time}}",
         "ttlDefault": "默认 300 秒（5 分钟）。30 天填 2592000，1 年填 31536000。",
         "url": "链接最多使用次数",
-        "urlHint": "每次获取都会生成一个新的一次性注册令牌。默认 1 次；调大就能重复使用。"
+        "urlHint": "每次获取都会生成一个新的一次性注册令牌。默认 1 次；增加次数后可重复使用。"
     },
     "server": {
         "hint": "agent 安装后要连接的地址（主机:端口）。",
@@ -261,8 +261,8 @@
         "what": "预设",
         "loadFailed": "无法加载预设：{{error}}",
         "blankInstead": "不用预设，从头设置",
-        "hint": "选一个保存过的预设，直接跳到核对；或者从头设置每一项。",
-        "none": "这个项目还没有预设。先从头设置一次，在“核对”这一步点“保存为预设”，下次就能直接用。",
+        "hint": "选择已保存的预设可直接进入“核对”步骤，也可以从头设置每一项。",
+        "none": "此项目还没有预设。请先从头设置一次，在“核对”步骤中点击“保存为预设”，之后即可直接使用。",
         "blank": "从头设置",
         "ttl": "有效期 {{time}}",
         "uses": "链接可用 {{n}} 次",
@@ -271,31 +271,31 @@
         "manual": "管理员批准",
         "plugins_other": "{{count}} 个插件",
         "system": "系统",
-        "stale": "预设里的服务端地址与现在的不同（{{saved}} → {{current}}），选用后会使用现在的地址。",
+        "stale": "预设中的服务端地址与现在的不同（{{saved}} → {{current}}），选用后会使用现在的地址。",
         "use": "使用",
-        "edit": "在向导里编辑",
+        "edit": "在向导中编辑",
         "editNamed": "编辑预设 {{name}}",
         "deleteFailed": "无法删除预设：{{error}}",
         "delete": "删除预设",
         "deleteNamed": "删除预设 {{name}}"
     },
     "run": {
-        "hint": "在目标机器上运行。agent 连上服务端后，主机会自动出现在列表里，一般不超过 10 秒。",
+        "hint": "在目标机器上运行。agent 连上服务端后，主机会自动出现在列表中，一般不超过 10 秒。",
         "bundleHint": "用于不能联网的机器，或不适合用 <code>| sh</code> 的脚本。下载工具会取回一个包含全部信息的 <code>pinst_</code> 令牌，直接传给 <code>platypus-agent</code> 即可。",
         "bundleHintWindows": "用于不能联网的机器，或不适合用 <code>iwr | iex</code> 的脚本。<code>Invoke-RestMethod</code> 会取回一个包含全部信息的 <code>pinst_</code> 令牌，直接传给 <code>platypus-agent.exe</code> 即可。",
-        "windows": "请在“以管理员身份运行”的 PowerShell 里执行：agent 会安装为 Windows 服务，随系统启动。"
+        "windows": "请在“以管理员身份运行”的 PowerShell 中执行：agent 会安装为 Windows 服务，随系统启动。"
     },
     "plugins": {
         "what": "系统插件",
         "none": "没有可用的系统插件",
-        "noneWhy": "服务端还没有系统插件。开发环境里，第一次运行 `docker compose up` 时 agent-publisher sidecar 会放好它们；生产环境里，需要管理员把签过名的插件包放到 <data-dir>/system-plugins/。",
+        "noneWhy": "服务端还没有系统插件。在开发环境中，首次运行 `docker compose up` 时由 agent-publisher sidecar 提供；在生产环境中，需由运维人员将已签名的插件包放到 <data-dir>/system-plugins/。",
         "hint": "agent 第一次连接时安装的插件。必需的插件每台主机都会安装，这里勾选需要额外安装的。以后也可以在主机的“插件”页安装。",
         "noneSelected": "没有额外选择，只安装必需的插件。",
         "selected_other": "已选 {{count}} 个插件。",
         "presets": "预装插件的预设",
         "required": {
             "title": "只装必需的插件",
-            "what": "每台主机都会安装：文件、终端、进程、清单和检查。"
+            "what": "每台主机都会安装：文件、终端、进程、主机资产和检查。"
         },
         "all": {
             "title": "全部",

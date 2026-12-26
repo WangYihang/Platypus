@@ -90,7 +90,7 @@ describe("the project's settings", () => {
         await setLanguage("zh-CN");
         settings();
         expect(await screen.findByText(zh.targets.wide)).toBeInTheDocument();
-        expect(screen.getByText(/操作员和管理员/)).toBeInTheDocument();
+        expect(screen.getByText(/Operator 和 Admin/)).toBeInTheDocument();
     });
 
     it("add a target, warn if it includes metadata, and remove one", async () => {

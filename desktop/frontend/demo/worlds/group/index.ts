@@ -105,7 +105,7 @@ export const group: World = {
     tokens: ["个人电脑上的助手", "每周主机清单", "助手（首次试用）"],
     reportPDF: { host: "files-01", made: "2026-12-24", load: () => import("./files-01.pdf?inline") },
     stories: [
-        fullDisk("files-01", "试一试：files-01 的磁盘将满，请找出旧的备份。"),
+        fullDisk("files-01", "试一试：files-01 的磁盘空间不足，请找出旧的备份。"),
         stoppedService("line-02", "LineCollector", "再试一试：二号线没有数据，请在 line-02 上启动采集服务。"),
         passwordLogins("jump-01", "再试一试：jump-01 允许密码登录，请在终端中修改 sshd 的配置。"),
         halfRelease("web-02", NEW_VERSION, "再试一试：web-02 仍是旧版本，请在 /srv/mall 中更新容器。"),

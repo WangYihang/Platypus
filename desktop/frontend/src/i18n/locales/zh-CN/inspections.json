@@ -19,19 +19,19 @@
     "about": {
         "ssh_logins": "允许 root 登录、密码登录或空密码登录",
         "ssh_keys": "强度弱、没有限制、多处共用或保护不当的密钥",
-        "ssh_server": "SSH 审计发现的其他问题，比如弱加密算法",
+        "ssh_server": "SSH 审计发现的其他问题，例如弱加密算法",
         "sudo": "不需要密码或对所有人生效的规则",
         "persistence": "服务、定时器和 cron 任务的安全问题",
-        "containers": "容器的安全问题，比如以特权模式运行",
+        "containers": "容器的安全问题，例如以特权模式运行",
         "credential_files": "其他用户可以读写的凭据文件",
         "exposed_services": "外部可以访问的数据库和明文服务，没有防火墙",
-        "certificates": "已过期、快过期或强度弱的证书",
-        "allowed_ports": "外部可以访问、但不在你的列表里的端口",
-        "disk": "快满的文件系统",
-        "hardware": "硬件和内核的问题，比如 RAID 降级",
-        "updates": "有安全更新没有安装、需要重启，或者很久没有检查更新",
+        "certificates": "已过期、即将到期或强度弱的证书",
+        "allowed_ports": "外部可以访问、但不在你的列表中的端口",
+        "disk": "空间不足的文件系统",
+        "hardware": "硬件和内核的问题，例如 RAID 降级",
+        "updates": "存在未安装的安全更新、需要重启，或长时间未检查更新",
         "package_sources": "没有签名，或者其他用户可以修改的软件源",
-        "changed_files": "和软件包里不一致的程序，需要先有人检查过文件"
+        "changed_files": "与软件包不一致的程序，需先检查软件包的文件"
     },
     "result": {
         "failed": "未通过",
@@ -87,7 +87,7 @@
     "notRun": {
         "title": "还没有运行过",
         "due": "第一次运行：{{time}}。",
-        "byHand": "只在有人启动时才运行。"
+        "byHand": "仅在手动启动时运行。"
     },
     "next": "下次运行：{{time}}",
     "column": {
@@ -98,7 +98,7 @@
         "startedBy": "发起人",
         "took": "用时",
         "checks": "检查项",
-        "runs": "运行时间",
+        "runs": "运行计划",
         "lastRun": "上次运行",
         "actions": "操作",
         "check": "检查项",
@@ -117,16 +117,16 @@
     "allRuns": "所有运行记录",
     "compared": {
         "with": "对比的是 <run>{{time}} 的运行</run>。",
-        "goneChecks": "只有那次才有的检查项：{{checks}}。",
-        "goneHosts": "只有那次才有的主机：{{hosts}}。",
-        "goneHostsMore": "只有那次才有的主机：{{hosts}}，另有 {{n}} 台。",
-        "none": "之前没有运行过，没有可以对比的。"
+        "goneChecks": "仅该次运行包含的检查项：{{checks}}。",
+        "goneHosts": "仅该次运行包含的主机：{{hosts}}。",
+        "goneHostsMore": "仅该次运行包含的主机：{{hosts}}，另有 {{n}} 台。",
+        "none": "没有更早的运行可供对比。"
     },
     "hostsWith": "{{n}} 台{{what}}",
     "limit": {
         "severity": "严重程度：{{severity}}",
         "orWorse": "严重程度：{{severity}}或以上",
-        "full": "用量达到 {{percent}}%",
+        "full": "使用率达到 {{percent}}%",
         "otherPorts": "{{ports}} 以外的端口",
         "anyPort": "任何端口"
     },
@@ -137,7 +137,7 @@
         "noneYet": "还没有结果",
         "noneYetWhy": "检查主机的过程中，结果会陆续显示在这里。",
         "none": "没有结果",
-        "noneWhy": "这次运行的范围里没有主机。",
+        "noneWhy": "这次运行的范围中没有主机。",
         "nothingFailed": "没有检查项未通过",
         "nothingFailedWhy": "这里显示的检查项，在适用的每台主机上都通过了。",
         "showAll": "显示全部结果"
@@ -160,13 +160,13 @@
         "name": "名称",
         "exceptHint": "用于不要求通过的主机。",
         "onlyNew": "只在有新增未通过时通知渠道",
-        "onlyNewHint": "对在“告警 → 渠道”里打开了“巡检结束”的渠道有效。",
-        "checksHint": "低于所选严重程度的安全问题只算警告。主机的数据超过允许的时间时，结果是未知。",
+        "onlyNewHint": "仅对在“告警 → 渠道”中开启了“巡检结束”的渠道有效。",
+        "checksHint": "低于所选严重程度的安全问题仅视为警告。主机的数据早于允许的时限时，结果为未知。",
         "severityOf": "{{check}}：未通过的最低严重程度",
         "percentOf": "{{check}}：百分比",
         "full": "% 即未通过",
         "upTo": "数据不超过",
-        "ageOf": "{{check}}：数据最多多少小时以前",
+        "ageOf": "{{check}}：数据的最长时限（小时）",
         "hoursOld": "小时",
         "portsOf": "{{check}}：端口"
     }

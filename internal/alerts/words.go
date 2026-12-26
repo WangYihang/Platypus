@@ -22,7 +22,7 @@ var (
 	newAlerts    = amount{"%d new alert", "%d new alerts", "%d 条新告警"}
 	alertsOver   = amount{"%d alert is over", "%d alerts are over", "%d 条告警已结束"}
 	alertsTaken  = amount{"%d alert taken", "%d alerts taken", "%d 条告警开始处理"}
-	alertsFreed  = amount{"%d alert given back", "%d alerts given back", "%d 条告警无人处理"}
+	alertsFreed  = amount{"%d alert given back", "%d alerts given back", "%d 条告警已放弃处理"}
 	hostsOffline = amount{"%d host went offline", "%d hosts went offline", "%d 台主机离线"}
 	hostsOnline  = amount{"%d host came online", "%d hosts came online", "%d 台主机上线"}
 
@@ -98,7 +98,7 @@ var (
 	titleSummary = translate.Both("%s: weekly summary, %s to %s", "%s：%s至%s的每周摘要")
 	openOverview = translate.Both("Open overview", "查看概览")
 
-	disksFull        = amount{"Disks nearly full: %d host", "Disks nearly full: %d hosts", "磁盘将满：%d 台主机"}
+	disksFull        = amount{"Disks nearly full: %d host", "Disks nearly full: %d hosts", "磁盘空间不足：%d 台主机"}
 	disksFilling     = amount{"Disks full within 14 days: %d host", "Disks full within 14 days: %d hosts", "磁盘预计 14 天内写满：%d 台主机"}
 	updatesMissing   = amount{"Security updates not installed: %d host", "Security updates not installed: %d hosts", "安全更新未安装：%d 台主机"}
 	hostsGone        = amount{"Offline for more than a day: %d host", "Offline for more than a day: %d hosts", "离线超过 1 天：%d 台主机"}
@@ -134,25 +134,25 @@ var (
 
 	manyAlerts    = translate.Both("[%s] %d hosts (%s): %s", "[%s] %d 台主机（%s）：%s")
 	manyOffline   = translate.Both("[%s] %d hosts offline: %s", "[%s] %d 台主机离线：%s")
-	manyBack      = translate.Both("[%s] %d hosts back online: %s", "[%s] %d 台主机重新上线：%s")
+	manyBack      = translate.Both("[%s] %d hosts back online: %s", "[%s] %d 台主机恢复在线：%s")
 	manyHosts     = translate.Both("[%s] %d hosts: %s", "[%s] %d 台主机：%s")
 	suchAs        = translate.Both("%s, such as: %s", "%s，例如：%s")
-	isOver        = translate.Both("It is over by now.", "现在已经结束。")
+	isOver        = translate.Both("It is over by now.", "现已结束。")
 	isOverSince   = translate.Both("It is over since %s.", "已于 %s 结束。")
 	takenBy       = translate.Both("%s is working on it.", "%s 正在处理。")
 	takenByOne    = translate.Both("Somebody is working on it.", "有人正在处理。")
 	nobodyHas     = translate.Both("It was given back: nobody is working on it now.", "处理人已放弃处理，目前无人处理。")
-	theyAre       = translate.Both("They are %s by now.", "现在已经%s。")
+	theyAre       = translate.Both("They are %s by now.", "目前均已%s。")
 	itIsSince     = translate.Both("It is %s since %s.", "之后在 %[2]s %[1]s。")
 	onlineSince   = translate.Both("[%s] %s: since %s", "[%s] %s，上线时间：%s")
 	offlineSince  = translate.Both("[%s] %s: last seen %s", "[%s] %s，最后在线：%s")
 	beforeVersion = translate.Both("before %s", "原版本 %s")
-	likeAnother   = translate.Both("looks like a host that exists", "看起来和已有的一台主机相同")
+	likeAnother   = translate.Both("looks like a host that exists", "可能与已有的一台主机相同")
 	byToken       = translate.Both("by its token", "由注册令牌自动批准")
 	byUser        = translate.Both("by %s", "操作人：%s")
 	diskRoom      = translate.Both("%s has %s free of %s", "%s 剩余 %s，共 %s")
 	hostsFailed   = translate.Both("%s: %d of %d hosts failed", "%[1]s：%[3]d 台主机中有 %[2]d 台未通过")
-	givenUp       = translate.Both("given up before the last host", "没有检查完所有主机就放弃了")
+	givenUp       = translate.Both("given up before the last host", "巡检提前中止，未检查全部主机")
 )
 
 // What only mails say.
@@ -168,11 +168,11 @@ var (
 	seeAttached  = translate.Both("The attached PDF has the details.", "详情见附件。")
 	notAttached  = translate.Both("The PDF report could not be made this time.", "本次未能生成 PDF 报告。")
 	reportName   = translate.Both("Weekly report %s %s to %s.pdf", "每周报告-%s-%s至%s.pdf")
-	mailLate     = translate.Both("This mail is late: the first of what it tells was due at %s.", "这封邮件晚到了：其中最早的内容本应在 %s 发送。")
+	mailLate     = translate.Both("This mail is late: the first of what it tells was due at %s.", "此邮件延迟送达：其中最早的内容应于 %s 发送。")
 	mailWhy      = translate.Both("You get this because an admin of the project %s on Platypus entered your address in the channel %s. They can remove it.",
-		"你收到这封邮件，是因为 Platypus 上项目“%s”的管理员在渠道“%s”里填写了你的地址。他们可以删除它。")
+		"Platypus 上项目“%s”的管理员在渠道“%s”中填写了你的地址，因此你会收到此邮件。如需停止接收，请联系项目管理员删除该地址。")
 	mailWhyServer = translate.Both("You get this because an administrator of the Platypus server entered your address in the channel %s, which is for all projects. They can remove it.",
-		"你收到这封邮件，是因为 Platypus 服务端的管理员在渠道“%s”里填写了你的地址，这个渠道用于所有项目。他们可以删除它。")
+		"Platypus 服务端的管理员在用于所有项目的渠道“%s”中填写了你的地址，因此你会收到此邮件。如需停止接收，请联系服务端管理员删除该地址。")
 )
 
 // words of values that the web UI has no word for. English shows the value.

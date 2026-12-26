@@ -9,7 +9,7 @@
         "waiting": "等待中"
     },
     "now": {
-        "pausing": "传完这一段后暂停",
+        "pausing": "当前分段传输完成后暂停",
         "paused": "已暂停",
         "noConnection": "等待网络恢复",
         "noHost": "等待主机上线",
@@ -17,7 +17,7 @@
         "finishing": "正在校验主机上的文件",
         "targetChanged": "主机上的文件在此期间有改动",
         "left": "重新选择文件以继续",
-        "leftComplete": "已全部传完，但还没有放到目标位置",
+        "leftComplete": "已全部传输，但尚未移动到目标位置",
         "leftByOther": "等待上传者处理",
         "keptUntil": "保留到 {{day}}"
     },
@@ -49,16 +49,16 @@
         "notFinished": "主机无法完成这次上传。",
         "canceled": "上传已取消。",
         "failed": "上传失败。",
-        "fileGone": "上传期间，这台电脑上的文件被修改、移动或删除了。重新上传一次。",
+        "fileGone": "上传期间，这台电脑上的文件被修改、移动或删除。请重新上传。",
         "noAgent": "这台主机没有 agent。",
-        "incomplete": "主机只确认了 {{written}} / {{sent}} 字节，那里的文件可能不完整",
+        "incomplete": "主机只确认了 {{written}} / {{sent}} 字节，主机上的文件可能不完整",
         "listingStopped": "{{path}}：列出 {{n}} 项后中断，这个版本的 agent 无法列出其余内容，请升级 agent",
         "listingChanged": "{{path}}：读取期间目录一直在变化，请重试"
     },
     "search": "搜索路径",
     "empty": {
         "title": "还没有传输",
-        "description": "在文件浏览器里的下载和上传会显示在这里。"
+        "description": "在文件浏览器中的下载和上传会显示在这里。"
     },
     "kind": {
         "archive": "归档",

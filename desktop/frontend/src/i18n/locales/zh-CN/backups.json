@@ -7,7 +7,7 @@
     "more": "加载更多",
     "deleted": "检查已删除",
     "deleteTitle": "删除检查“{{name}}”？",
-    "deleteWhat": "它在主机上的结果、历史和故障会一起删除。备份本身不受影响。",
+    "deleteWhat": "该检查在主机上的结果、历史和故障会一并删除。备份本身不受影响。",
     "full": "每个项目最多 {{max}} 项检查。",
     "hours_other": "{{count}} 小时",
     "days_other": "{{count}} 天",
@@ -25,23 +25,23 @@
         "absent": "不在此主机"
     },
     "meaning": {
-        "stale": "之前正常，但已经超过一天没能检查",
+        "stale": "此前正常，但已超过一天未能检查",
         "none": "主机在线时，一分钟内会检查",
         "absent": "这台主机上从未有过该目录或单元。这项检查针对所有主机，所以不算故障"
     },
     "why": {
-        "over_limit": "文件或目录太多，没有检查",
+        "over_limit": "文件或目录过多，未检查",
         "unreadable": "agent 没有权限读取某个目录",
         "invalid": "agent 无法识别这个路径",
-        "future": "最新文件的时间在未来，无法判断有多旧",
+        "future": "最新文件的时间晚于当前时间，无法判断备份的时间",
         "plugin": "插件 sys-files-read 没有安装，或版本低于 1.2.0。请在“插件”页面更新；如果那里没有可用的更新，说明服务端还没有这个版本",
-        "no_services": "不清楚这台主机的服务情况，查看它的“服务”页面",
+        "no_services": "此主机的服务信息未知，请查看该主机的“服务”页面",
         "no_results": "OpenRC 不记录任务的运行结果",
         "no_run": "还没有看到成功的运行"
     },
     "empty": {
         "title": "还没有检查任何备份",
-        "why": "填写备份的位置后，Platypus 每小时检查最新的备份是否存在、有多旧、有多大。不会打开文件，也不需要任何密码。",
+        "why": "填写备份的位置后，Platypus 每小时检查最新的备份是否存在，以及备份的时间和大小。不会打开文件，也不需要任何密码。",
         "mayNot": "有 inventory:policy 权限的成员可以添加检查。"
     },
     "scope": {
@@ -57,7 +57,7 @@
         "maxAge": "最长间隔",
         "minSize": "最小大小",
         "size": "大小",
-        "ageOnly": "不判断，只看时间",
+        "ageOnly": "不判断大小，只判断时间",
         "usualSize": "平时大小",
         "matched": "符合的文件数",
         "links": "链接",
@@ -69,7 +69,7 @@
         "change": "编辑备份检查",
         "save": "保存",
         "saved": "检查已保存，在线的主机会在一分钟内检查。",
-        "kind": "检查什么",
+        "kind": "检查对象",
         "kinds": {
             "files": "文件或目录",
             "restic": "restic 仓库",
@@ -86,7 +86,7 @@
         "nameExample": "数据库转储",
         "pathHint": "完整路径。* 和 ? 代表一级名称中的任意字符。",
         "unitHint": "例如 backup.timer 或 backup.service。",
-        "maxAgeHint": "每天备份时，设为比一天稍长。",
+        "maxAgeHint": "如果每天备份，建议设为略长于一天。",
         "ageUnit": "时间单位",
         "hours": "小时",
         "days": "天",
