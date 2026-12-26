@@ -178,7 +178,7 @@ test("the server's figures are on the Admin page, and the status bar is quiet", 
     await loginAsAdmin(page);
     await page.goto("/admin/server");
     await expect(page.getByText("Goroutines", { exact: true })).toBeVisible();
-    const version = page.getByRole("link", { name: /^v\d/ });
+    const version = page.getByTestId("shell-content-frame").getByRole("link", { name: /^v\d/ });
     await expect(version).toBeVisible();
     expect(await version.textContent()).not.toMatch(/^vv/);
 
