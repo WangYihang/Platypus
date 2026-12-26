@@ -71,6 +71,12 @@ type sqliteConn struct {
 	writing bool
 }
 
+// CheckNamedValue converts each argument, also of prepared statements.
+func (c *sqliteConn) CheckNamedValue(arg *driver.NamedValue) (err error) {
+	arg.Value, err = storableArg(arg.Value)
+	return err
+}
+
 // write waits for the writer's place and returns the function that gives it
 // back.
 func (c *sqliteConn) write(ctx context.Context) (done func(), err error) {

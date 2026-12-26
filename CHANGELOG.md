@@ -27,6 +27,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.9.0)
 
+- (server) With PostgreSQL, one NUL character in a host's shell history kept all of that history from being stored, and `db migrate-to-postgres` failed on one in
+  SQLite. In any text NUL and broken UTF-8 now become `�`, with both databases. An error of the move names the table and the row.
 - (server) **Thousands of new hosts are ready about three times sooner.** With PostgreSQL, hosts that got their plugins and hosts that reported their inventories
   waited for each other. When 5,000 hosts enrol within 5 minutes, all have their plugins after 9 minutes and all inventories after 47. Each host now gets the terminal,
   commands and files before any gets the rest. An inventory is no longer thrown away because the database was busy.

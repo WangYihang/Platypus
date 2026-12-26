@@ -2,7 +2,6 @@ package storage
 
 import (
 	"context"
-	"database/sql"
 	"database/sql/driver"
 	"time"
 
@@ -19,6 +18,7 @@ import (
 //     statements without arguments, such as migrations.
 //   - bool arguments become 1 or 0: the flags are integer columns, as in
 //     SQLite.
+//   - Text is made storable (storableArg), as with SQLite.
 //   - Times are truncated to microseconds, which PostgreSQL would round.
 //   - A write transaction takes one advisory lock right after BEGIN, as
 //     _txlock=immediate does in SQLite: several transactions that read and
@@ -69,20 +69,16 @@ func (c *pgConn) Prepare(query string) (driver.Stmt, error) {
 }
 
 func (c *pgConn) PrepareContext(ctx context.Context, query string) (driver.Stmt, error) {
-	st, err := c.Conn.PrepareContext(ctx, postgresDialect{}.Rebind(query))
-	if err != nil {
-		return nil, err
-	}
-	return &pgStmt{Stmt: st.(*stdlib.Stmt)}, nil
+	return c.Conn.PrepareContext(ctx, postgresDialect{}.Rebind(query))
 }
 
 func (c *pgConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
-	res, err := c.Conn.ExecContext(ctx, pgQuery(query, args), pgArgs(args))
+	res, err := c.Conn.ExecContext(ctx, pgQuery(query, args), args)
 	return res, c.saves.noted(err)
 }
 
 func (c *pgConn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
-	rows, err := c.Conn.QueryContext(ctx, pgQuery(query, args), pgArgs(args))
+	rows, err := c.Conn.QueryContext(ctx, pgQuery(query, args), args)
 	return rows, c.saves.noted(err)
 }
 
@@ -127,17 +123,6 @@ func (t *pgTx) Rollback() error {
 	return t.Tx.Rollback()
 }
 
-// pgStmt converts arguments of prepared statements the same way.
-type pgStmt struct{ *stdlib.Stmt }
-
-func (s *pgStmt) ExecContext(ctx context.Context, args []driver.NamedValue) (driver.Result, error) {
-	return s.Stmt.ExecContext(ctx, pgArgs(args))
-}
-
-func (s *pgStmt) QueryContext(ctx context.Context, args []driver.NamedValue) (driver.Rows, error) {
-	return s.Stmt.QueryContext(ctx, pgArgs(args))
-}
-
 // pgQuery rebinds placeholders when the statement carries arguments.
 func pgQuery(query string, args []driver.NamedValue) string {
 	if len(args) == 0 {
@@ -146,34 +131,25 @@ func pgQuery(query string, args []driver.NamedValue) string {
 	return postgresDialect{}.Rebind(query)
 }
 
-// pgArgs converts boolean arguments to the 0/1 integers the schema stores.
-func pgArgs(args []driver.NamedValue) []driver.NamedValue {
-	for i := range args {
-		args[i].Value = pgValue(args[i].Value)
+// CheckNamedValue converts each argument, also of prepared statements. What
+// database/sql has no type for, such as a list, is for pgx, and so is its own
+// option (planEach).
+func (c *pgConn) CheckNamedValue(arg *driver.NamedValue) error {
+	if _, ok := arg.Value.(pgx.QueryExecMode); ok {
+		return nil
 	}
-	return args
+	if v, err := storableArg(arg.Value); err == nil {
+		arg.Value = pgValue(v)
+	}
+	return nil
 }
 
+// pgValue converts what the schema stores in another way.
 func pgValue(v any) any {
 	switch x := v.(type) {
 	case bool:
 		return boolInt(x)
-	case *bool:
-		if x == nil {
-			return nil
-		}
-		return boolInt(*x)
-	case sql.NullBool:
-		if !x.Valid {
-			return nil
-		}
-		return boolInt(x.Bool)
 	case time.Time:
-		return x.Truncate(time.Microsecond)
-	case *time.Time:
-		if x == nil {
-			return nil
-		}
 		return x.Truncate(time.Microsecond)
 	default:
 		return v

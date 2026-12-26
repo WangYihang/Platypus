@@ -108,8 +108,8 @@ func TestPGArgsConvertBoolsAndTimes(t *testing.T) {
 	}
 	want := []any{int64(1), int64(0), int64(1), nil, int64(1), nil,
 		time.Date(2026, 1, 2, 3, 4, 5, 123456000, time.UTC), "s"}
-	for i, a := range pgArgs(args) {
-		if a.Value != want[i] {
+	for i, a := range args {
+		if err := (&pgConn{}).CheckNamedValue(&a); err != nil || a.Value != want[i] {
 			t.Errorf("arg %d = %#v; want %#v", i+1, a.Value, want[i])
 		}
 	}

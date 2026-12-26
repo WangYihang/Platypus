@@ -7,12 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // CopyOptions tunes CopySQLiteToPostgres.
@@ -28,6 +30,9 @@ type CopyOptions struct {
 // CopyReport lists the copied tables and their row counts, in copy order.
 type CopyReport struct {
 	Tables []TableCount
+	// CleanedTexts had a NUL or broken UTF-8, which an older server stored in
+	// SQLite; they have U+FFFD in its place now.
+	CleanedTexts int64
 }
 
 // TableCount is one table's verified row count.
@@ -107,11 +112,12 @@ func copyAll(ctx context.Context, src *DB, conn *sql.Conn, tx *sql.Tx, overwrite
 	}
 	report := &CopyReport{}
 	for _, t := range tables {
-		n, err := copyTableRows(ctx, src, conn, tx, t)
+		n, cleaned, err := copyTableRows(ctx, src, conn, tx, t)
 		if err != nil {
 			return nil, fmt.Errorf("copy %s: %w", t, err)
 		}
 		report.Tables = append(report.Tables, TableCount{Table: t, Rows: n})
+		report.CleanedTexts += cleaned
 		_, _ = fmt.Fprintf(progress, "copied %-30s %d rows\n", t, n)
 	}
 	_, _ = fmt.Fprintf(progress, "building %d indexes and foreign keys\n", len(rebuild))
@@ -295,53 +301,120 @@ func clearTarget(ctx context.Context, tx *sql.Tx, tables []string, overwrite boo
 
 // copyTableRows copies one table and verifies the target's count against
 // the source's. conn is the connection of tx.
-func copyTableRows(ctx context.Context, src *DB, conn *sql.Conn, tx *sql.Tx, table string) (int64, error) {
+func copyTableRows(ctx context.Context, src *DB, conn *sql.Conn, tx *sql.Tx, table string) (copied, cleaned int64, err error) {
 	cols, err := targetColumns(ctx, tx, table)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	names, quoted := make([]string, len(cols)), make([]string, len(cols))
 	for i, c := range cols {
 		names[i], quoted[i] = c.name, quoteIdent(c.name)
 	}
-	rows, err := src.QueryContext(ctx, `SELECT `+strings.Join(quoted, ", ")+` FROM `+quoteIdent(table))
+	query := `SELECT ` + strings.Join(quoted, ", ") + ` FROM ` + quoteIdent(table)
+	rows, err := src.QueryContext(ctx, query)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	defer func() { _ = rows.Close() }()
-	var copied int64
+	source := newCopySource(rows, cols)
 	err = conn.Raw(func(c any) error {
 		pg, err := pgxConn(c)
 		if err != nil {
 			return err
 		}
-		copied, err = pg.CopyFrom(ctx, pgx.Identifier{table}, names, rowsForCopy(rows, cols))
+		copied, err = pg.CopyFrom(ctx, pgx.Identifier{table}, names, pgx.CopyFromFunc(source.next))
 		return err
 	})
 	if err != nil {
-		return 0, err
+		return 0, 0, source.explain(ctx, src, query, table, err)
 	}
-	return verifyCount(ctx, src, tx, table, copied)
+	copied, err = verifyCount(ctx, src, tx, table, copied)
+	return copied, source.cleaned, err
 }
 
-// rowsForCopy gives rows of SQLite the types of cols.
-func rowsForCopy(rows *sql.Rows, cols []copyColumn) pgx.CopyFromSource {
-	vals, ptrs := make([]any, len(cols)), make([]any, len(cols))
-	for i := range vals {
-		ptrs[i] = &vals[i]
+// copySource gives rows of SQLite the types of cols.
+type copySource struct {
+	rows          *sql.Rows
+	cols          []copyColumn
+	vals, ptrs    []any
+	read, cleaned int64
+}
+
+func newCopySource(rows *sql.Rows, cols []copyColumn) *copySource {
+	c := &copySource{rows: rows, cols: cols, vals: make([]any, len(cols)), ptrs: make([]any, len(cols))}
+	for i := range c.vals {
+		c.ptrs[i] = &c.vals[i]
 	}
-	return pgx.CopyFromFunc(func() ([]any, error) {
-		if !rows.Next() {
-			return nil, rows.Err()
+	return c
+}
+
+func (c *copySource) next() ([]any, error) {
+	if !c.rows.Next() {
+		return nil, c.rows.Err()
+	}
+	c.read++
+	if err := c.rows.Scan(c.ptrs...); err != nil {
+		return nil, err
+	}
+	for i, v := range c.vals {
+		v = copyValue(v, c.cols[i].dataType)
+		if s, ok := v.(string); ok && !isStorable(s) {
+			v = storableText(s)
+			c.cleaned++
 		}
-		if err := rows.Scan(ptrs...); err != nil {
+		c.vals[i] = pgValue(v)
+	}
+	return c.vals, nil
+}
+
+const pgQueryCanceled = "57014"
+
+var copyLine = regexp.MustCompile(`, line (\d+)`)
+
+// explain adds to err which row it is about: the one PostgreSQL names by its
+// number, or the last one read when pgx could not send it and broke off.
+func (c *copySource) explain(ctx context.Context, src *DB, query, table string, err error) error {
+	row := c.read
+	if pg, ok := errors.AsType[*pgconn.PgError](err); ok {
+		if at := copyLine.FindStringSubmatch(pg.Where); at != nil {
+			row, _ = strconv.ParseInt(at[1], 10, 64)
+		} else if pg.Code != pgQueryCanceled {
+			return err
+		}
+	}
+	_ = c.rows.Close() // it may have the only connection
+	keys, kerr := primaryKey(ctx, src, table)
+	if kerr != nil || len(keys) == 0 || row < 1 {
+		return err
+	}
+	// The same query gives the same order, as nothing else writes the source.
+	if src.QueryRowContext(ctx, query+` LIMIT 1 OFFSET ?`, row-1).Scan(c.ptrs...) != nil {
+		return err
+	}
+	for i, col := range c.cols {
+		if at := slices.Index(keys, col.name); at >= 0 {
+			keys[at] = fmt.Sprintf("%s = %q", col.name, fmt.Sprint(c.vals[i]))
+		}
+	}
+	return fmt.Errorf("row with %s: %w", strings.Join(keys, ", "), err)
+}
+
+// primaryKey names the columns of a table's key in SQLite.
+func primaryKey(ctx context.Context, db *DB, table string) ([]string, error) {
+	rows, err := db.QueryContext(ctx, `SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk`, table)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var keys []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
 			return nil, err
 		}
-		for i, v := range vals {
-			vals[i] = pgValue(copyValue(v, cols[i].dataType))
-		}
-		return vals, nil
-	})
+		keys = append(keys, k)
+	}
+	return keys, rows.Err()
 }
 
 // pgxConn is what is within a connection of the pool.

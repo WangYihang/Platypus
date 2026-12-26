@@ -35,7 +35,7 @@ func (r *AlertsRepo) AddComment(ctx context.Context, c *AlertComment, most int, 
 	if err != nil {
 		return err
 	}
-	c.ID, c.Body, c.CreatedAt = id.String(), plainText(c.Body), now.UnixMilli()
+	c.ID, c.Body, c.CreatedAt = id.String(), storableText(c.Body), now.UnixMilli()
 	res, err := checkedExec(ctx, r.db, `INSERT INTO alert_comments (`+alertCommentCols+`) SELECT ?, id, ?, ?, ? FROM alerts
 		WHERE id = ? AND (SELECT COUNT(*) FROM alert_comments WHERE alert_id = ?) < ?`,
 		c.ID, c.UserID, c.Body, c.CreatedAt, c.AlertID, c.AlertID, most)

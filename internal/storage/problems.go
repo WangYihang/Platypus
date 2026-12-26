@@ -109,7 +109,7 @@ func replaceProblems(ctx context.Context, tx *sql.Tx, kind string, snap *HostSna
 		}
 		values[i] = []any{
 			id, snap.HostID, snap.ProjectID, kind, p.Item, p.Problem, p.Severity, severityRank(p.Severity),
-			plainText(p.Name), plainText(p.Title), plainText(p.Detail), first, snap.CollectedAtUnix,
+			p.Name, p.Title, p.Detail, first, snap.CollectedAtUnix,
 		}
 	}
 	_, err = insertRows(ctx, tx, "host_problems", `id, host_id, project_id, kind, item, problem, severity, severity_rank,

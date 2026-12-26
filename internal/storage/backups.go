@@ -357,7 +357,7 @@ func (r *BackupsRepo) AddFiles(ctx context.Context, hostID string, files map[str
 			// The check may be deleted by now.
 			if _, err := tx.ExecContext(ctx, `INSERT INTO backup_files (id, host_id, check_id, path, size, made_at_unix)
 				SELECT ?, ?, id, ?, ?, ? FROM backup_checks WHERE id = ? ON CONFLICT DO NOTHING`,
-				id.String(), hostID, plainText(f.Path), f.Size, f.MadeAtUnix, check); err != nil {
+				id.String(), hostID, f.Path, f.Size, f.MadeAtUnix, check); err != nil {
 				return fmt.Errorf("backup_files: %w", err)
 			}
 		}

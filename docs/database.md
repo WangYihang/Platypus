@@ -138,7 +138,8 @@ server has already confirmed. With 1,000 hosts and a year of data the database t
 4. Keep the SQLite file as a backup until you are sure that everything works.
 
 In a test, 11 GB of 1,000 hosts took 6 minutes. The command brings both databases to the version of the program, copies
-everything and compares the number of rows. If something fails, PostgreSQL keeps none
+everything and compares the number of rows. PostgreSQL does not store the character NUL or broken UTF-8, which a shell
+history can have: they become `�`, and the last line says in how many texts. If something fails, PostgreSQL keeps none
 of the copied data: fix the cause and run it again. It refuses a database that
 already has data; `--truncate` **replaces that data**.
 

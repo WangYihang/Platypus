@@ -167,7 +167,7 @@ func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string,
 			(id, project_id, kind, title, request, secrets, build_key, selector, max_concurrency, retry_of, created_by, token_id, created_at,
 				script_id, scheduled, stop_after, new_hosts, host_user)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			t.ID, t.ProjectID, t.Kind, sealed[0], sealed[1], sealed[2], t.BuildKey, plainText(t.Selector), t.MaxConcurrency,
+			t.ID, t.ProjectID, t.Kind, sealed[0], sealed[1], sealed[2], t.BuildKey, t.Selector, t.MaxConcurrency,
 			t.RetryOf, t.CreatedBy, t.TokenID, t.CreatedAt, t.ScriptID, boolInt(t.Scheduled), t.StopAfter, boolInt(t.NewHosts), t.HostUser); err != nil {
 			return err
 		}
@@ -209,7 +209,7 @@ func insertBulkHosts(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*Bulk
 		} else {
 			h.FinishedAt, ended = t.CreatedAt, &t.CreatedAt
 		}
-		rows[i] = []any{t.ID, i, h.HostID, h.AgentID, plainText(h.Hostname), h.State, h.Code, plainText(h.Error), ended}
+		rows[i] = []any{t.ID, i, h.HostID, h.AgentID, h.Hostname, h.State, h.Code, h.Error, ended}
 	}
 	_, err := insertRows(ctx, tx, "bulk_task_hosts", "task_id, seq, host_id, agent_id, hostname, state, code, error, finished_at", "", rows)
 	if err != nil {
@@ -682,7 +682,7 @@ func (r *BulkTasksRepo) Settle(ctx context.Context, h *BulkTaskHost, now time.Ti
 		n, err := execCount(ctx, tx, `UPDATE bulk_task_hosts
 			SET state = ?, code = ?, error = ?, result = ?, finished_at = ?
 			WHERE task_id = ? AND seq = ? AND runner = ? AND state IN ('running', 'unknown')`,
-			h.State, h.Code, plainText(h.Error), h.Result, now.UnixMilli(), h.TaskID, h.Seq, h.Runner)
+			h.State, h.Code, h.Error, h.Result, now.UnixMilli(), h.TaskID, h.Seq, h.Runner)
 		if err != nil || n == 0 {
 			return err
 		}
@@ -707,7 +707,7 @@ func (r *BulkTasksRepo) CloseQueued(ctx context.Context, reach HostReach, taskID
 	err = r.inTx(ctx, "close queued", func(tx *sql.Tx) error {
 		seen, args := bulkHostsIn(reach, "bulk_task_hosts")
 		n, err := execCount(ctx, tx, `UPDATE bulk_task_hosts SET state = ?, code = ?, error = ?, finished_at = ?
-			WHERE task_id = ? AND state = 'queued'`+seen, append([]any{state, code, plainText(reason), now.UnixMilli(), taskID}, args...)...)
+			WHERE task_id = ? AND state = 'queued'`+seen, append([]any{state, code, reason, now.UnixMilli(), taskID}, args...)...)
 		if err != nil || n == 0 {
 			return err
 		}
@@ -830,12 +830,6 @@ func execCount(ctx context.Context, tx *sql.Tx, q string, args ...any) (int64, e
 		return 0, err
 	}
 	return res.RowsAffected()
-}
-
-// plainText makes s storable in a TEXT column on both databases:
-// PostgreSQL takes neither a NUL nor invalid UTF-8.
-func plainText(s string) string {
-	return strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "\uFFFD")
 }
 
 // sealText seals s with the key-encryption key into one TEXT value; ""
