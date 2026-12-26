@@ -193,7 +193,7 @@ func (v *TokenVerifier) refreshOwner(ctx context.Context, verified *optoken.Veri
 	verified.Role, verified.Username = u.Role, u.Username
 	if kind == optoken.KindUserSession {
 		verified.Scopes = ceiling
-		if verified.MustSetUp, err = v.mustSetUp(ctx, u, ceiling); err != nil {
+		if verified.MustSetUp, err = v.mustSetUp(ctx, u, verified.TokenID, ceiling); err != nil {
 			return false
 		}
 	}
@@ -334,7 +334,7 @@ func (v *TokenVerifier) Recheck(ctx context.Context, p *Principal) (*Principal, 
 	cur.Role, cur.Username = u.Role, u.Username
 	if pat == nil {
 		cur.Scopes = ceiling
-		if cur.MustSetUp, err = v.mustSetUp(ctx, u, ceiling); err != nil {
+		if cur.MustSetUp, err = v.mustSetUp(ctx, u, p.TokenID, ceiling); err != nil {
 			return nil, err
 		}
 	} else {

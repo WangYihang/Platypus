@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/WangYihang/Platypus/internal/secondfactor"
+	"github.com/WangYihang/Platypus/internal/signin"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -32,15 +33,17 @@ func (v *TokenVerifier) secondFactorRequired(ctx context.Context, u *user.User, 
 	return err == nil && secondfactor.RequiredOf(require, u.Role, permissions), err
 }
 
-// mustSetUp reports whether u must have a second factor and has none.
-func (v *TokenVerifier) mustSetUp(ctx context.Context, u *user.User, permissions []string) (bool, error) {
+// mustSetUp reports whether u must have a second factor and has none, in a
+// session where it was not asked for elsewhere.
+func (v *TokenVerifier) mustSetUp(ctx context.Context, u *user.User, sessionID string, permissions []string) (bool, error) {
 	required, err := v.secondFactorRequired(ctx, u, permissions)
 	if err != nil || !required {
 		return false, err
 	}
 	_, err = v.db.SecondFactors().Get(ctx, u.ID)
 	if errors.Is(err, storage.ErrNotFound) {
-		return true, nil
+		done, err := signin.FactorDone(ctx, v.db, sessionID)
+		return !done || err != nil, err
 	}
 	return false, err
 }
