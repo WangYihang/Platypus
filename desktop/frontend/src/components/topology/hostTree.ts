@@ -1,4 +1,5 @@
 import type { TopologyLink, TopologyMachine, TopologySnapshot } from "@/lib/api";
+import { byName } from "@/lib/byName";
 import { hostName } from "@/lib/hostName";
 import { hostPending } from "@/lib/time";
 
@@ -55,7 +56,7 @@ export function hostTree({ machines, mesh_nodes, links }: Pick<TopologySnapshot,
     const known = (machines ?? [])
         .filter((m) => m.approval_status !== "rejected")
         .map((machine) => ({ id: machine.host_id, name: hostName({ ...machine, id: machine.host_id }), machine }))
-        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || (a.id < b.id ? -1 : 1));
+        .sort((a, b) => byName(a.name, b.name) || (a.id < b.id ? -1 : 1));
     const place = new Map([SERVER, ...known.map((h) => h.id)].map((id, i) => [id, i]));
 
     const between = linksBetween(mesh_nodes ?? [], links ?? [], place);

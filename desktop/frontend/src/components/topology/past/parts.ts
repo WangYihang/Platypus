@@ -1,3 +1,5 @@
+import { byName } from "@/lib/byName";
+
 import type { Point, Size } from "../arrange";
 import { SERVER } from "../hostTree";
 import { type Links, nextOf, type State } from "./model";
@@ -58,7 +60,7 @@ function upOf(nets: readonly string[], links: Links, netOf: (host: string) => st
 /** Where the boxes are: the same for the whole window, so nothing moves. */
 export function partsOf(links: Links, netOf: (host: string) => string, window: Window, room: Size): Parts {
     const hosts = Map.groupBy([...links.keys()], netOf);
-    const nets = [...hosts.keys()].sort((a, b) => Number(a === NO_NET) - Number(b === NO_NET) || a.localeCompare(b, undefined, { numeric: true }));
+    const nets = [...hosts.keys()].sort((a, b) => Number(a === NO_NET) - Number(b === NO_NET) || byName(a, b));
     const up = upOf(nets, links, netOf, window);
     const part = (net: string, at: Point): Part => ({ net, hosts: hosts.get(net)!, up: up.get(net) ?? SERVER, width: WIDTH, height: heightOf(hosts.get(net)!.length), ...at });
 

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import StatusDot from "@/components/StatusDot";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
+import { byName } from "@/lib/byName";
 import { cn } from "@/lib/cn";
 import { written } from "@/lib/nouns";
 
@@ -17,7 +18,7 @@ function behindOf(state: State, nameOf: Seen["nameOf"]): Map<string, string[]> {
         const via = nextOf(state.get(host)?.link);
         return state.has(via) ? via : SERVER;
     };
-    return Map.groupBy([...state.keys()].sort((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true })), next);
+    return Map.groupBy([...state.keys()].sort((a, b) => byName(nameOf(a), nameOf(b))), next);
 }
 
 /** Where there is no room for cards, as on a phone: only a host that others

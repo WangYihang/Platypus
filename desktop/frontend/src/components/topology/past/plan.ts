@@ -1,3 +1,4 @@
+import { byName } from "@/lib/byName";
 import { hostName } from "@/lib/hostName";
 import type { TopologyMachine } from "@/lib/api";
 
@@ -46,5 +47,5 @@ export function treeAt(state: State, machines: ReadonlyMap<string, TopologyMachi
             ...(online ? { link: { a: parents.get(id)!, b: id, up: true, rtt_ns: link.rtt === undefined ? undefined : Math.max(link.rtt, 0.5) * 1e6, ...(link.via === HIDDEN && { through_another: true }) } } : { since: sinceText(since) }),
         }];
     });
-    return { hosts: hosts.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || (a.id < b.id ? -1 : 1)), others: [] };
+    return { hosts: hosts.sort((a, b) => byName(a.name, b.name) || (a.id < b.id ? -1 : 1)), others: [] };
 }

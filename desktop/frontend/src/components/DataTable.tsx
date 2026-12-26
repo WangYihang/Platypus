@@ -37,6 +37,7 @@ import { useRowWindow } from "@/components/useRowWindow";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui/table";
+import { byText } from "@/lib/byName";
 import { cn } from "@/lib/cn";
 import { nth } from "@/lib/list";
 import { type Noun, counted, nameOf, spaced, written } from "@/lib/nouns";
@@ -449,7 +450,7 @@ function columnDef<T extends object>(c: Column<T>): Def<T> {
 
 function compare(a: string | number | undefined, b: string | number | undefined): number {
     if (typeof a === "number" && typeof b === "number") return a - b;
-    return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+    return byText(String(a), String(b));
 }
 
 // filterOf is what the toolbar offers to filter a column by. With every
