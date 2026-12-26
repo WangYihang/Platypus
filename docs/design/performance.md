@@ -351,6 +351,9 @@ Tried and left out:
   comparison with other tables needs a cast then, and SQLite has no such type.
 - **BRIN** on the usage by the minute: PostgreSQL did not use it.
 - **JIT off**: no difference.
+- **SQLite with a larger cache** (16 and 64 MB) or files mapped into memory (1 GB): pages and counts within
+  5% of before, the count of a search 10% slower with 64 MB.
+- **`PRAGMA optimize`** on SQLite: 83 s for the first time with 1,000 hosts, and no page faster.
 
 Not tried: partitions for login events. Their unique key has no time in it, and a
 partitioned table needs it there.
