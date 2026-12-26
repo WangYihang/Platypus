@@ -153,7 +153,7 @@ func (u *upload) status(ctx context.Context) func() (*api.UploadStatus, error) {
 // the upload is, and does the step again unless that says that it is done.
 func (u *upload) persist(ctx context.Context, step func() (*api.UploadStatus, error), done func(*api.UploadStatus) bool) (*api.UploadStatus, error) {
 	st, err := step()
-	for try := 0; err != nil && passes(ctx, err) && try < copyTries; try++ {
+	for try := 0; err != nil && passes(ctx, err, try+1) && try < copyTries; try++ {
 		if pauseErr := pause(ctx, min(time.Second<<try, copyMaxPause)); pauseErr != nil {
 			return nil, pauseErr
 		}
@@ -170,9 +170,9 @@ func (u *upload) persist(ctx context.Context, step func() (*api.UploadStatus, er
 	return st, err
 }
 
-// passes: a later try may work. The position is at another place if an answer
-// was lost.
-func passes(ctx context.Context, err error) bool {
+// passes: a later try may work, after so many failures in a row. The position is
+// at another place if an answer was lost.
+func passes(ctx context.Context, err error, failures int) bool {
 	e, answered := errors.AsType[*Error](err)
 	if !answered {
 		return ctx.Err() == nil && !errors.Is(err, api.ErrNotPlatypus)
@@ -180,6 +180,8 @@ func passes(ctx context.Context, err error) bool {
 	switch e.Code {
 	case api.CodeOffline, api.CodeUnavailable, api.CodeTimeout, api.CodeRequestTimeout, api.CodeRateLimited, api.CodeUploadPosition:
 		return true
+	case api.CodeUpstream:
+		return failures < upstreamTries
 	case "": // a proxy, while the server restarts
 		return e.Status >= 500
 	}

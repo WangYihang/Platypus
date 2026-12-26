@@ -7451,6 +7451,12 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "503": {
+                        "description": "the server stops; the part does not count, send it again",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "504": {
                         "description": "nothing was sent for a minute",
                         "schema": {

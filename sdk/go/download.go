@@ -84,7 +84,7 @@ func (h *Host) download(ctx context.Context, remote string, to io.Writer, progre
 	d := &download{api: h.client.api, project: project, agent: h.AgentID, remote: remote, to: to, progress: progress}
 	for try := 0; ; try++ {
 		before := d.at
-		again, err := d.next(ctx)
+		again, err := d.next(ctx, try+1)
 		if !again {
 			return err
 		}
@@ -110,15 +110,16 @@ type download struct {
 	progress               func(done, total int64)
 }
 
-// next asks for the rest and writes it. again: a later try may work.
-func (d *download) next(ctx context.Context) (again bool, err error) {
+// next asks for the rest and writes it. again: a later try may work, if this is
+// not the last of so many failures in a row.
+func (d *download) next(ctx context.Context, failures int) (again bool, err error) {
 	var q *api.FSDownloadQuery
 	if d.id != "" {
 		q = &api.FSDownloadQuery{XTransferID: d.id, Range: fmt.Sprintf("bytes=%d-", d.at)}
 	}
 	res, err := d.api.FSDownload(ctx, d.project, d.agent, d.remote, q)
 	if err != nil {
-		return d.id != "" && passes(ctx, err), err
+		return d.id != "" && passes(ctx, err, failures), err
 	}
 	defer func() { _ = res.Body.Close() }()
 	id := res.Header.Get("X-Transfer-Id")

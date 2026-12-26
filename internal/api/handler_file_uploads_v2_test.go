@@ -28,6 +28,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -50,6 +51,7 @@ type uploadEnv struct {
 	rec     *activity.Recorder
 	uploads []*operations.FileUploads
 	servers []*httptest.Server
+	drain   *drain.State // of both
 	// before, when set, runs before the agent serves a step.
 	before atomic.Pointer[func(*v2pb.FileUploadRequest)]
 	// refuse, when set, is the code the agent refuses uploads in parts with.
@@ -122,7 +124,7 @@ func newUploadEnv(t *testing.T) *uploadEnv {
 	}
 	e := &uploadEnv{
 		agentRouteFixture: newAgentRouteFixture(t, "agent-uploads"), t: t, dir: dir,
-		links: core.NewAgentLinkService(), reg: writePlugin(t), policy: &testUploadPolicy{keep: time.Hour},
+		links: core.NewAgentLinkService(), reg: writePlugin(t), policy: &testUploadPolicy{keep: time.Hour}, drain: drain.New(),
 	}
 	e.RBAC.accessRecheck = 50 * time.Millisecond
 	adv := agentplugin.Advertisement()
@@ -138,7 +140,7 @@ func newUploadEnv(t *testing.T) *uploadEnv {
 		cancels := NewTransferCancelRegistry()
 		r := gin.New()
 		RegisterV2FileArchiveRoutes(r, FileArchiveDeps{
-			Service: e.links, RBAC: e.RBAC, Recorder: NewDBTransferRecorder(e.DB), Cancels: cancels, Activity: audit, Uploads: uploads,
+			Service: e.links, RBAC: e.RBAC, Recorder: NewDBTransferRecorder(e.DB), Cancels: cancels, Activity: audit, Uploads: uploads, Drain: e.drain,
 		})
 		RegisterV1TransferRoutes(r, TransferRoutesDeps{DB: e.DB, RBAC: e.RBAC, Cancels: cancels, Uploads: uploads})
 		srv := httptest.NewServer(r)
@@ -734,6 +736,36 @@ func TestFileUploads_Access(t *testing.T) {
 
 // loseAccess signs the fixture's admin out.
 func (e *uploadEnv) loseAccess() { accessLosses["session revoked"](e.t, e.agentRouteFixture) }
+
+// A server that stops says that it is not the host that failed.
+func TestFileUploads_LinkEndsDuringPart(t *testing.T) {
+	for _, tc := range []struct {
+		stops  bool
+		status int
+		code   string
+	}{{true, http.StatusServiceUnavailable, "unavailable"}, {false, http.StatusBadGateway, "upstream"}} {
+		t.Run(tc.code, func(t *testing.T) {
+			e := newUploadEnv(t)
+			data := uploadData(1000)
+			st := e.mustStart("f", data)
+			before := func(*v2pb.FileUploadRequest) {
+				if tc.stops {
+					e.drain.Begin()
+				}
+				e.disconnect()
+			}
+			e.before.Store(&before)
+			if code, a := e.call(0, http.MethodPut, partURL(st), bytes.NewReader(data)); code != tc.status || a.Code != tc.code {
+				t.Fatalf("answer %d %+v", code, a)
+			}
+			e.before.Store(nil)
+			e.connect()
+			if st = e.sendAll(st, data); st.Received != int64(len(data)) {
+				t.Errorf("received %d", st.Received)
+			}
+		})
+	}
+}
 
 // A part on its way when the access ends does not count, and the upload
 // can go on after signing in again.

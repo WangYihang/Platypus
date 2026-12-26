@@ -96,7 +96,7 @@ class _Upload:
                         return now
                 return step()
             except errors.PlatypusError as e:
-                if not passes(e) or tries == TRIES:
+                if not passes(e, tries + 1) or tries == TRIES:
                     raise
                 failure = e
                 pause(tries)

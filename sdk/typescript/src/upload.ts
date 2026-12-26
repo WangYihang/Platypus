@@ -108,7 +108,7 @@ class Upload {
                 }
                 return await step();
             } catch (e) {
-                if (!passes(e) || tries >= TRIES) throw e;
+                if (!passes(e, tries + 1) || tries >= TRIES) throw e;
                 await pause(tries);
             }
         }

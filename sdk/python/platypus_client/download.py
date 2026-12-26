@@ -62,7 +62,7 @@ class _Download:
             except errors.PlatypusError as e:
                 if self.at > before:
                     tries = 0
-                if not self.id or not passes(e) or tries >= TRIES:
+                if not self.id or not passes(e, tries + 1) or tries >= TRIES:
                     raise
             pause(tries)
             tries += 1

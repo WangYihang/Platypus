@@ -209,8 +209,10 @@ func sendUploadPart(ctx context.Context, files *HostFiles, p uploadPart, body Up
 		body.Stop()
 	})
 	answer := make(chan error, 1)
+	linkEnded := false
 	go func() {
 		_, err := readUploadReply(stream)
+		linkEnded = err != nil && ctx.Err() == nil // and nothing here ended it
 		answer <- err
 		if err != nil {
 			stopSending() // else it has the whole part, and the next one needs body
@@ -231,6 +233,8 @@ func sendUploadPart(ctx context.Context, files *HostFiles, p uploadPart, body Up
 		return nil, err
 	case sendErr != nil && KindOf(sendErr) == apierror.CodeTimeout:
 		return nil, sendErr
+	case linkEnded: // sendErr and ctx only follow from that
+		return nil, err
 	case ctx.Err() != nil:
 		return nil, &Error{Kind: apierror.CodeCanceled, Msg: "canceled", Err: ctx.Err()}
 	}

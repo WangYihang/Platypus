@@ -72,7 +72,7 @@ class Download {
                 return await this.#next();
             } catch (e) {
                 if (this.#at > before) tries = 0;
-                if (!this.#id || !passes(e) || tries >= TRIES) throw e;
+                if (!this.#id || !passes(e, tries + 1) || tries >= TRIES) throw e;
             }
             await pause(tries);
         }

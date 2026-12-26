@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -217,6 +218,7 @@ func fileUploadStatus(deps FileArchiveDeps) gin.HandlerFunc {
 // @Failure     410 {object} errorJSON "the upload has ended"
 // @Failure     413 {object} errorJSON "larger than any part"
 // @Failure     502 {object} errorJSON "the agent failed"
+// @Failure     503 {object} errorJSON "the server stops; the part does not count, send it again"
 // @Failure     504 {object} errorJSON "nothing was sent for a minute"
 // @Failure     507 {object} errorJSON "no room on the host; make room and send the part again"
 // @Security    BearerAuth
@@ -242,6 +244,9 @@ func fileUploadPart(deps FileArchiveDeps) gin.HandlerFunc {
 			ID: c.Param("id"), Offset: offset, Chain: c.Query("chain"), Length: c.Request.ContentLength, Digest: digest,
 			Arrived: c.GetHeader(directPartHeader) != "",
 		}, newUploadBody(c))
+		if operations.KindOf(err) == apierror.CodeUpstream && deps.on(files).cutReason(c.Request.Context(), err) == drain.MovedMessage {
+			err = &operations.Error{Kind: apierror.CodeUnavailable, Msg: "the server stops; send the part again", Err: err}
+		}
 		if err != nil {
 			writeCutError(c, err)
 			return

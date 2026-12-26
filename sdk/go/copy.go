@@ -7,6 +7,9 @@ const (
 	// the pauses it is about two minutes: a server may restart meanwhile.
 	copyTries    = 8
 	copyMaxPause = 30 * time.Second
+	// upstreamTries is how often in a row a copy may fail when the last failure is
+	// that of the host: its link ends while the server stops, but it may last.
+	upstreamTries = 6
 )
 
 // CopyOption changes Upload and Download.
