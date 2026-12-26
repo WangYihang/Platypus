@@ -198,7 +198,7 @@ func (f *fleet) enrolOne(ctx context.Context, h host, token string) error {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.has[h] = &installed{all: f.plugins, only: map[string]bool{}}
+	f.has[h] = &installed{all: f.plugins, only: map[string]bool{}, began: time.Now()}
 	f.identities[h] = identity{AgentID: res.AgentID, Key: res.PrivateKey, Cert: res.Identity.CertPEM}
 	return nil
 }

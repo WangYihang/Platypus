@@ -30,11 +30,12 @@ const (
 	stormDue     = "due"
 	stormAlerts  = "alerts"
 	stormBulk    = "bulk"
+	stormBulkAll = "bulkall"
 	stormUpgrade = "upgrade"
 	stormRelay   = "relay"
 )
 
-var stormNames = []string{stormEnrol, stormQuiet, stormRestart, stormCrash, stormDrop, stormDue, stormAlerts, stormBulk, stormUpgrade, stormRelay}
+var stormNames = []string{stormEnrol, stormQuiet, stormRestart, stormCrash, stormDrop, stormDue, stormAlerts, stormBulk, stormBulkAll, stormUpgrade, stormRelay}
 
 // storms is one run of them.
 type storms struct {
@@ -74,7 +75,8 @@ func measureStorms(ctx context.Context, c config, out string, res *result) error
 		do   func(context.Context, *probes) error
 	}{
 		{stormQuiet, func(ctx context.Context, _ *probes) error { pause(ctx, s.quiet); return nil }},
-		{stormBulk, s.bulkCommand}, {stormRestart, s.restarted(false)}, {stormCrash, s.restarted(true)}, {stormDrop, s.dropAndReturn},
+		{stormBulk, s.bulkCommand(stormBulk, bulkMost, 10)}, {stormBulkAll, s.bulkCommand(stormBulkAll, s.hosts, 3)},
+		{stormRestart, s.restarted(false)}, {stormCrash, s.restarted(true)}, {stormDrop, s.dropAndReturn},
 		{stormDue, s.allDue}, {stormAlerts, s.allNew}, {stormUpgrade, s.upgradeAll}, {stormRelay, s.relayOn},
 	} {
 		if !slices.Contains(s.only, next.name) {
@@ -328,8 +330,12 @@ func (s *storms) enrolAll(ctx context.Context, p *probes) error {
 		}
 	}
 	// The files come last of all kinds.
-	return errors.Join(
-		s.allCollected(ctx, stormEnrol, "hosts with their plugins", begin, lacking("host_plugins p WHERE p.host_id = h.id")),
+	err := s.allCollected(ctx, stormEnrol, "hosts with their plugins", begin, lacking("host_plugins p WHERE p.host_id = h.id AND p.plugin_id = 'com.platypus.sys-file-caps-linux'"))
+	if waited := s.fleet.usable(); len(waited) > 0 {
+		s.add(stormEnrol, "a new host has a terminal and files, p50", "s", quantile(waited, .5).Seconds())
+		s.add(stormEnrol, "a new host has a terminal and files, worst", "s", quantile(waited, 1).Seconds())
+	}
+	return errors.Join(err,
 		s.allCollected(ctx, stormEnrol, "hosts collected", begin, lacking("host_inventory_status i WHERE i.host_id = h.id AND i.kind = 'file_integrity'")))
 }
 
@@ -424,20 +430,22 @@ func (s *storms) agents() []string {
 	return out
 }
 
-func (s *storms) bulkCommand(ctx context.Context, _ *probes) error {
-	c := &crowd{people: []*person{s.admin}, project: s.project, agents: s.agents()[:min(bulkMost, s.hosts)]}
-	var took []time.Duration
-	for range 10 {
-		t, err := c.bulk(ctx)
-		if err != nil {
-			return err
+func (s *storms) bulkCommand(name string, most, times int) func(context.Context, *probes) error {
+	return func(ctx context.Context, _ *probes) error {
+		c := &crowd{people: []*person{s.admin}, project: s.project, agents: s.agents()[:min(most, s.hosts)]}
+		var took []time.Duration
+		for range times {
+			t, err := c.bulk(ctx)
+			if err != nil {
+				return err
+			}
+			took = append(took, t)
+			pause(ctx, time.Second)
 		}
-		took = append(took, t)
-		pause(ctx, time.Second)
+		s.add(name, fmt.Sprintf("command on %d hosts, p50", len(c.agents)), "ms", ms(quantile(took, .5)))
+		s.add(name, fmt.Sprintf("command on %d hosts, worst", len(c.agents)), "ms", ms(quantile(took, 1)))
+		return nil
 	}
-	s.add(stormBulk, fmt.Sprintf("command on %d hosts, p50", len(c.agents)), "ms", ms(quantile(took, .5)))
-	s.add(stormBulk, fmt.Sprintf("command on %d hosts, worst", len(c.agents)), "ms", ms(quantile(took, 1)))
-	return nil
 }
 
 // upgradeAll starts the batches for all hosts, as many as one may have.

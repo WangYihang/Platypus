@@ -2,10 +2,12 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
+	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -154,4 +156,11 @@ func WithFirstPlugins(ctx context.Context) context.Context {
 func ForLater(ctx context.Context, id string) bool {
 	group, _ := PluginGroupOf(id)
 	return ctx.Value(firstPlugins{}) != nil && group != GroupTerminal && group != GroupFiles
+}
+
+// lacksFirstPlugins reports whether the host never had the last of those that
+// people wait for.
+func (s *Service) lacksFirstPlugins(ctx context.Context, hostID string) bool {
+	_, err := s.db.HostPlugins().Get(ctx, hostID, "com.platypus.sys-files-write")
+	return errors.Is(err, storage.ErrNotFound)
 }

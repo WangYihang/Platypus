@@ -162,7 +162,7 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	}
 	// When many new hosts come at once, each gets a terminal and files before
 	// any gets the rest, which would take the last of them minutes.
-	if host != nil && host.MachineID == "" {
+	if host != nil && l.s.lacksFirstPlugins(ctx, host.ID) {
 		steps = slices.Insert(steps, 1, func() { l.reconcile(WithFirstPlugins(ctx), sess, host, fn) })
 	}
 	if slices.ContainsFunc(steps, func(step func()) bool { return !prepare(step) }) {
