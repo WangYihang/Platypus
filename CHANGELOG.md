@@ -89,6 +89,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.3.0)
 
+- (server) **With PostgreSQL, new hosts no longer slow the server down for everybody.** Storing the login events of a host read those of all hosts while
+  nothing else could be written. When 1,000 hosts enrolled within 3 minutes, a sign-in took up to 15 s; now 2 s. SQLite was not affected.
+- (hosts) An enrolment that the server cannot check at the moment, as its database is too busy, is refused with 503 *the server could not read its key*. It
+  said 421 *the install command pins another server's key*, which was wrong.
 - (server) **A full disk of the server no longer shows every host as offline**: a host whose agent is connected is online
   whether the database takes writes or not, and nobody is told that hosts went offline because the server could not write. The web UI
   says on every page that the disk is full, to administrators with how much is free and what to do. The log has one line for it,
