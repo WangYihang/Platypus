@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"io"
@@ -10,6 +11,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // CopyOptions tunes CopySQLiteToPostgres.
@@ -48,7 +51,8 @@ var seedTables = map[string]bool{"permissions": true, "roles": true, "role_permi
 // It is one transaction on the target with every count checked, so a failed
 // run can simply be repeated. Triggers are off, as the source already has what
 // they would derive; afterwards the search vectors are rebuilt and the
-// sequences moved past the copied ids.
+// sequences moved past the copied ids. Indexes and foreign keys are made anew
+// after the rows, which takes a fraction of the time that each row would.
 func CopySQLiteToPostgres(ctx context.Context, src, dst *DB, opts CopyOptions) (*CopyReport, error) {
 	if dialectOf(src) != dialectSQLite || dialectOf(dst) != dialectPostgres {
 		return nil, errors.New("copy: source must be SQLite and target PostgreSQL")
@@ -56,7 +60,12 @@ func CopySQLiteToPostgres(ctx context.Context, src, dst *DB, opts CopyOptions) (
 	if err := sameSchemaVersion(ctx, src, dst); err != nil {
 		return nil, err
 	}
-	tx, err := dst.BeginTx(ctx, nil)
+	conn, err := dst.writer.Conn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = conn.Close() }()
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -72,22 +81,73 @@ func CopySQLiteToPostgres(ctx context.Context, src, dst *DB, opts CopyOptions) (
 	if err := clearTarget(ctx, tx, tables, opts.Overwrite); err != nil {
 		return nil, err
 	}
+	rebuild, err := dropForCopy(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	progress := opts.Progress
+	if progress == nil {
+		progress = io.Discard
+	}
 	report := &CopyReport{}
 	for _, t := range tables {
-		n, err := copyTableRows(ctx, src, tx, t)
+		n, err := copyTableRows(ctx, src, conn, tx, t)
 		if err != nil {
 			return nil, fmt.Errorf("copy %s: %w", t, err)
 		}
 		report.Tables = append(report.Tables, TableCount{Table: t, Rows: n})
-		if opts.Progress != nil {
-			_, _ = fmt.Fprintf(opts.Progress, "copied %-30s %d rows\n", t, n)
-		}
+		_, _ = fmt.Fprintf(progress, "copied %-30s %d rows\n", t, n)
 	}
-	if err := finishCopy(ctx, tx, tables); err != nil {
+	_, _ = fmt.Fprintf(progress, "building %d indexes and foreign keys\n", len(rebuild))
+	if err := finishCopy(ctx, tx, tables, rebuild); err != nil {
 		return nil, err
 	}
-	return report, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	// Until autovacuum comes to it, PostgreSQL would plan for empty tables.
+	if _, err := conn.ExecContext(ctx, "VACUUM ANALYZE"); err != nil {
+		_, _ = fmt.Fprintf(progress, "all is copied, but VACUUM ANALYZE failed; run it yourself: %v\n", err)
+	}
+	return report, nil
 }
+
+// dropForCopy drops the foreign keys, and the indexes that no constraint
+// needs, and returns the statements that make them again.
+func dropForCopy(ctx context.Context, tx *sql.Tx) (rebuild []string, err error) {
+	const schema = `current_schema()::regnamespace`
+	for _, kind := range []struct{ drop, create string }{
+		{
+			`SELECT format('ALTER TABLE %s DROP CONSTRAINT %I', conrelid::regclass, conname) FROM pg_constraint WHERE contype = 'f' AND connamespace = ` + schema + ` ORDER BY oid`,
+			`SELECT format('ALTER TABLE %s ADD CONSTRAINT %I %s', conrelid::regclass, conname, pg_get_constraintdef(oid)) FROM pg_constraint WHERE contype = 'f' AND connamespace = ` + schema + ` ORDER BY oid`,
+		},
+		{
+			`SELECT format('DROP INDEX %s', indexrelid::regclass) FROM ` + looseIndexes + ` ORDER BY indexrelid`,
+			`SELECT pg_get_indexdef(indexrelid) FROM ` + looseIndexes + ` ORDER BY indexrelid`,
+		},
+	} {
+		create, err := txStrings(ctx, tx, kind.create)
+		if err != nil {
+			return nil, err
+		}
+		drop, err := txStrings(ctx, tx, kind.drop)
+		if err != nil {
+			return nil, err
+		}
+		// The keys come after the indexes, which they are checked with.
+		rebuild = append(create, rebuild...)
+		if len(drop) == 0 {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, strings.Join(drop, ";\n")); err != nil {
+			return nil, err
+		}
+	}
+	return rebuild, nil
+}
+
+const looseIndexes = `pg_index JOIN pg_class c ON c.oid = indexrelid WHERE c.relnamespace = current_schema()::regnamespace
+	AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conindid = indexrelid)`
 
 func sameSchemaVersion(ctx context.Context, src, dst *DB) error {
 	sv, err := src.SchemaVersion(ctx)
@@ -227,32 +287,62 @@ func clearTarget(ctx context.Context, tx *sql.Tx, tables []string, overwrite boo
 	return nil
 }
 
-// copyBatchParams bounds the placeholders of one multi-row INSERT, well
-// under PostgreSQL's limit of 65535.
-const copyBatchParams = 30000
-
 // copyTableRows copies one table and verifies the target's count against
-// the source's.
-func copyTableRows(ctx context.Context, src *DB, tx *sql.Tx, table string) (int64, error) {
+// the source's. conn is the connection of tx.
+func copyTableRows(ctx context.Context, src *DB, conn *sql.Conn, tx *sql.Tx, table string) (int64, error) {
 	cols, err := targetColumns(ctx, tx, table)
 	if err != nil {
 		return 0, err
 	}
-	names := make([]string, len(cols))
+	names, quoted := make([]string, len(cols)), make([]string, len(cols))
 	for i, c := range cols {
-		names[i] = quoteIdent(c.name)
+		names[i], quoted[i] = c.name, quoteIdent(c.name)
 	}
-	rows, err := src.QueryContext(ctx, `SELECT `+strings.Join(names, ", ")+` FROM `+quoteIdent(table))
+	rows, err := src.QueryContext(ctx, `SELECT `+strings.Join(quoted, ", ")+` FROM `+quoteIdent(table))
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = rows.Close() }()
-	b := &rowBatcher{ctx: ctx, tx: tx, cols: cols,
-		head: `INSERT INTO ` + quoteIdent(table) + ` (` + strings.Join(names, ", ") + `) VALUES `}
-	if err := b.drain(rows); err != nil {
+	vals, ptrs := make([]any, len(cols)), make([]any, len(cols))
+	for i := range vals {
+		ptrs[i] = &vals[i]
+	}
+	var copied int64
+	err = conn.Raw(func(c any) error {
+		pg, err := pgxConn(c)
+		if err != nil {
+			return err
+		}
+		copied, err = pg.CopyFrom(ctx, pgx.Identifier{table}, names, pgx.CopyFromFunc(func() ([]any, error) {
+			if !rows.Next() {
+				return nil, rows.Err()
+			}
+			if err := rows.Scan(ptrs...); err != nil {
+				return nil, err
+			}
+			for i, v := range vals {
+				vals[i] = pgValue(copyValue(v, cols[i].dataType))
+			}
+			return vals, nil
+		}))
+		return err
+	})
+	if err != nil {
 		return 0, err
 	}
-	return verifyCount(ctx, src, tx, table, b.total)
+	return verifyCount(ctx, src, tx, table, copied)
+}
+
+// pgxConn is what is within a connection of the pool.
+func pgxConn(c any) (*pgx.Conn, error) {
+	if traced, ok := c.(interface{ Raw() driver.Conn }); ok {
+		c = traced.Raw()
+	}
+	pg, ok := c.(*pgConn)
+	if !ok {
+		return nil, fmt.Errorf("copy: %T is no connection to PostgreSQL", c)
+	}
+	return pg.Conn.Conn(), nil
 }
 
 func verifyCount(ctx context.Context, src *DB, tx *sql.Tx, table string, copied int64) (int64, error) {
@@ -294,71 +384,6 @@ func targetColumns(ctx context.Context, tx *sql.Tx, table string) ([]copyColumn,
 	return cols, rows.Err()
 }
 
-// rowBatcher accumulates source rows into multi-row INSERTs.
-type rowBatcher struct {
-	ctx   context.Context
-	tx    *sql.Tx
-	cols  []copyColumn
-	head  string
-	args  []any
-	rows  int
-	total int64
-}
-
-func (b *rowBatcher) drain(rows *sql.Rows) error {
-	perBatch := max(1, copyBatchParams/len(b.cols))
-	for rows.Next() {
-		vals := make([]any, len(b.cols))
-		ptrs := make([]any, len(b.cols))
-		for i := range vals {
-			ptrs[i] = &vals[i]
-		}
-		if err := rows.Scan(ptrs...); err != nil {
-			return err
-		}
-		for i, v := range vals {
-			b.args = append(b.args, copyValue(v, b.cols[i].dataType))
-		}
-		b.rows++
-		if b.rows == perBatch {
-			if err := b.flush(); err != nil {
-				return err
-			}
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	return b.flush()
-}
-
-func (b *rowBatcher) flush() error {
-	if b.rows == 0 {
-		return nil
-	}
-	var q strings.Builder
-	q.WriteString(b.head)
-	for r := 0; r < b.rows; r++ {
-		if r > 0 {
-			q.WriteString(", ")
-		}
-		q.WriteByte('(')
-		for c := range b.cols {
-			if c > 0 {
-				q.WriteString(", ")
-			}
-			q.WriteByte('?')
-		}
-		q.WriteByte(')')
-	}
-	if _, err := b.tx.ExecContext(b.ctx, q.String(), b.args...); err != nil {
-		return err
-	}
-	b.total += int64(b.rows)
-	b.args, b.rows = b.args[:0], 0
-	return nil
-}
-
 // copyValue adapts a SQLite value to the target column: SQLite's loose
 // typing can hand back bytes for a TEXT column or text for a BLOB one.
 func copyValue(v any, dataType string) any {
@@ -367,7 +392,7 @@ func copyValue(v any, dataType string) any {
 		if dataType == "text" {
 			return string(x)
 		}
-		return append([]byte(nil), x...)
+		return x
 	case string:
 		if dataType == "bytea" {
 			return []byte(x)
@@ -376,13 +401,18 @@ func copyValue(v any, dataType string) any {
 	return v
 }
 
-// finishCopy rebuilds what the disabled triggers would have maintained,
-// moves identity sequences past the copied ids and re-enables triggers.
-func finishCopy(ctx context.Context, tx *sql.Tx, tables []string) error {
+// finishCopy rebuilds what was dropped and what the disabled triggers would
+// have maintained, moves identity sequences past the copied ids and re-enables triggers.
+func finishCopy(ctx context.Context, tx *sql.Tx, tables, rebuild []string) error {
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE activities SET search_vec = activities_search_vector(action, target_label, meta),
 			search_full = activities_search_full(action, target_label, meta, full_command)`); err != nil {
 		return fmt.Errorf("rebuild activity search index: %w", err)
+	}
+	for _, q := range rebuild {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return fmt.Errorf("%s: %w", q, err)
+		}
 	}
 	idents, err := txStrings(ctx, tx, `SELECT table_name || ' ' || column_name FROM information_schema.columns
 		WHERE table_schema = current_schema() AND is_identity = 'YES'`)
