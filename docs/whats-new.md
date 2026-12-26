@@ -15,6 +15,8 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 - **Upgrade soon** if roles or access tokens of your own manage alert channels: this release repairs
   a security problem with them.
+- **Upgrade soon too** if you add many hosts at once: from about 30 new hosts, the server could stop answering
+  for up to two minutes, again and again.
 - **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and
   upgrades the server; with PostgreSQL, make a dump yourself before.
 - **The Swagger UI is gone.** Its address leads to the API reference under *Help*, after a
