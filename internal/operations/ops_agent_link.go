@@ -256,6 +256,7 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	if fn == nil {
 		return
 	}
+	ctx = storage.InBackground(ctx)
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
 	collect := func(do func()) bool { return l.s.collecting.take(ctx, do) }
 	// First, as plugins may be called already, and again after those of the

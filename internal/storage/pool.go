@@ -25,10 +25,22 @@ type Pool struct {
 	// gives a free connection to any of those that wait, at random; behind
 	// next they get it in the order in which they came.
 	next chan struct{}
+	// later is held by the one of the InBackground that stands behind next.
+	later chan struct{}
+}
+
+type background struct{}
+
+// InBackground marks the work for which nobody waits, such as an inventory.
+// Its write transactions wait in a line of their own, and only the first of
+// them stands in the one of everybody else. With thousands of hosts there is
+// always a long line of them.
+func InBackground(ctx context.Context) context.Context {
+	return context.WithValue(ctx, background{}, true)
 }
 
 func newPool(raw, writer *sql.DB) *Pool {
-	return &Pool{connections: raw, writer: writer, next: make(chan struct{}, 1)}
+	return &Pool{connections: raw, writer: writer, next: make(chan struct{}, 1), later: make(chan struct{}, 1)}
 }
 
 // BeginTx is that of sql.DB. A write transaction waits for the one before it,
@@ -43,11 +55,17 @@ func (p *Pool) BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error
 		defer time.AfterFunc(StuckForTest, stuck).Stop()
 	}
 	if p.writer != p.connections {
-		select {
-		case p.next <- struct{}{}:
-			defer func() { <-p.next }()
-		case <-ctx.Done():
-			return nil, ctx.Err()
+		lines := []chan struct{}{p.later, p.next}
+		if ctx.Value(background{}) == nil {
+			lines = lines[1:]
+		}
+		for _, line := range lines {
+			select {
+			case line <- struct{}{}:
+				defer func() { <-line }()
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
 		}
 	}
 	return p.writer.BeginTx(ctx, opts)

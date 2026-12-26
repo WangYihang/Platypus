@@ -334,6 +334,7 @@ func addFileVersions(ctx context.Context, tx *sql.Tx, hostID string, versions []
 // does not have. It is part of the scan: a content is never there without a
 // version, so that no clean-up deletes it before.
 func saveContents(ctx context.Context, tx *sql.Tx, scan *FileScan) error {
+	var rows [][]any
 	for _, v := range slices.Concat(scan.Versions, scan.Update) {
 		content, ok := scan.Contents[v.ContentHash]
 		if !ok {
@@ -344,12 +345,10 @@ func saveContents(ctx context.Context, tx *sql.Tx, scan *FileScan) error {
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO file_contents (project_id, hash, size, encoding, body) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-			scan.Head.ProjectID, v.ContentHash, len(content), encoding, body); err != nil {
-			return fmt.Errorf("file_contents: save: %w", err)
-		}
+		rows = append(rows, []any{scan.Head.ProjectID, v.ContentHash, len(content), encoding, body})
 	}
-	return nil
+	_, err := insertRows(ctx, tx, "file_contents", "project_id, hash, size, encoding, body", "ON CONFLICT DO NOTHING", rows)
+	return err
 }
 
 // Content returns the project's content with this hash, or ErrNotFound.

@@ -250,3 +250,41 @@ func TestWritersKeepTheirOrder(t *testing.T) {
 		want++
 	}
 }
+
+// However many collections wait, a person's write is behind one of them only.
+func TestBackgroundWritersLetOthersPass(t *testing.T) {
+	db, _ := twoServers(t)
+	first := begin(t, t.Context(), db)
+	const n = 20
+	began := make(chan bool, n+1)
+	var wg sync.WaitGroup
+	write := func(ctx context.Context, person bool) {
+		wg.Go(func() {
+			tx, err := db.BeginTx(ctx, nil)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			began <- person
+			_ = tx.Rollback()
+		})
+	}
+	for range n {
+		write(InBackground(t.Context()), false)
+	}
+	eventually(t, "all wait", func() bool { return db.PoolStats().Waiting() == n })
+	time.Sleep(20 * time.Millisecond) // from the count to the queue
+	write(t.Context(), true)
+	eventually(t, "the person waits", func() bool { return db.PoolStats().Waiting() == n+1 })
+	time.Sleep(20 * time.Millisecond)
+	_ = first.Rollback()
+	wg.Wait()
+	for before := 0; ; before++ {
+		if <-began {
+			if before > 2 { // the one that has begun, and the one in the queue
+				t.Errorf("%d collections came first", before)
+			}
+			return
+		}
+	}
+}
