@@ -1,7 +1,7 @@
 # Performance
 
-What a server needs for 100 and for 1,000 hosts, and what an agent costs. More
-than 1,000 hosts are not measured.
+What a server needs for 100, 1,000 and 5,000 hosts, and what an agent costs. More
+than 5,000 hosts are not measured.
 
 The numbers come from a virtual machine with 4 cores (2.10 GHz), 16 GB of memory and a slow
 disk, in December 2026. The server, the database and the simulated agents and users shared it. Add
@@ -26,6 +26,26 @@ With a year of data, and 3 or 10 people at work:
 The memory of PostgreSQL itself is not in the table. For large exports and recordings of 1 GB,
 five at once, the server with 1,000 hosts took up to 493 MB.
 
+### 5,000 hosts
+
+One server carries 5,000 hosts, with PostgreSQL. That was measured on a new server, with everything
+the hosts report at first but not with a year of data, and once each:
+
+| | |
+|---|---|
+| Memory of the server, highest | 2.3 GB |
+| CPU cores, nobody works | 0.75, and 0.32 for PostgreSQL and the system |
+| Signing in, 95 of 100 times within; the longest in an hour | 0.35 s; 1.1 s |
+| Host list, terminal or command on one host, the longest in an hour | 0.6 s |
+| One command on 500 hosts | 3.3 s |
+| After a restart, all hosts online | 14 s |
+
+**The first seconds after a restart are slow**: the server answers after about 4 s, and signing in took
+up to 4.5 s while all hosts connected.
+
+**New hosts need time.** When all 5,000 enrol within 5 minutes, each has a terminal and files within 4 s.
+The first inventories of all take about an hour, and the server can be used meanwhile.
+
 ### SQLite or PostgreSQL
 
 SQLite needs less space and is ready sooner after a restart. PostgreSQL needs less CPU, is faster
@@ -45,9 +65,24 @@ An average host adds about 8 MB a year on SQLite and 10 MB on PostgreSQL:
 In addition, each host has up to 1.5 MB that does not grow, and up to 2.8 MB of usage by the minute.
 The files of the recordings are not counted.
 
+So plan this much for PostgreSQL after a year. Only the number for 1,000 is measured, the others are
+calculated from it:
+
+| Hosts | Database | Disk for it |
+|---|---|---|
+| 100 | 1.5 GB | 5 GB |
+| 1,000 | 14.4 GB | 30 GB |
+| 5,000 | 72 GB | 150 GB |
+| 10,000 | 144 GB | 300 GB |
+
+The disk has room for the database twice, which an upgrade can need when it builds large tables or indexes
+anew. Backups on the same disk come on top.
+
 **If many of your hosts are open to the internet, limit how long login events are
 kept**: set `inventory.auth_events_retention_days` ([host inventory](host-inventory.md)). They
-are kept for ever by default, and a host with 1,000 a day adds about 260 MB a year.
+are kept for ever by default, and a host with 1,000 a day adds about 260 MB a year on SQLite and 370 MB
+on PostgreSQL. With 40,000 a day it is 40 times as much: 10 or 15 GB a year for one host. A failed login that two
+logs record counts twice.
 
 An SQLite file does not get smaller by itself:
 [database](database.md#the-size-of-an-sqlite-file).

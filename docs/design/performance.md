@@ -112,6 +112,13 @@ The web UI has a measurement of its own, 15 minutes:
 scripts/task perf:web                # tables, and JSON in build/perf/web
 ```
 
+The bad moments, one after the other, on a new server and without data made before:
+
+```sh
+scripts/task perf -- -storms all -spread 5m -patience 60m -quiet 60m postgres 5000
+scripts/task test:many-hosts         # 160 hosts, three minutes, fails above 2 s
+```
+
 Linux only; PostgreSQL and the agent need Docker. The first run for a size
 makes the data: 2 minutes for 100 hosts, more than an hour for 1,000, which
 also takes 13 GB (SQLite) and 16 GB (PostgreSQL), and as much again while
@@ -136,7 +143,8 @@ two targets:
 its many failed logins. [The web UI](#the-web-ui) misses four: the first visit
 to a host and to its files, the files again, and a key in the search box.
 
-5,000 hosts are not measured. The numbers of the agent are older (commit
+5,000 hosts are measured [apart](#5000-hosts-and-the-bad-moments), without a year of
+data. The numbers of the agent are older (commit
 `2022dbb`), and #562 works on them.
 
 ### The machine
@@ -233,6 +241,50 @@ every third with a new container:
 No alert was missing. The rules look at one host after the other, so the last
 alert comes about a minute after the last collection. The rule for high usage
 was on but had nothing to report.
+
+### 5,000 hosts and the bad moments
+
+A test with many real hosts hung, though none of the measurements above showed anything:
+the simulated hosts did not send what triggers it, and only the restart was measured. So the simulated
+hosts now send what a real one does (all inventories, with the contents of watched files, metrics, logs, plugins), take as long for
+each answer, and come back with the agent's own delays. `scripts/loadtest -storms` puts 5,000 of them through the
+bad moments. During each somebody signs in, opens the host list and a terminal, runs a command and sets a
+tag once a second. Whatever takes over 2 s has the state of server and database written down.
+
+PostgreSQL 17 on 4 cores (2.80 GHz) that server, database and load share, December 2026, one run each. "Before" is the server
+with only the first repairs, turns for hosts that connect and a line for writers; "-" was not measured.
+
+| | Before | Now: result | Now: worst sign-in / command |
+|---|---|---|---|
+| An hour at rest | - | server 0.75 cores | 1.1 / 0.5 s |
+| Command on 500 hosts | 16.6 s | 3.3 s; 4.7 s during the first inventories | 0.5 / 0.4 s |
+| Command on 5,000 hosts, 500 at a time | - | 21 s | 0.6 / 0.5 s |
+| Restart, all online | 12.6 s | 14.0 s | 4.5 / 3.1 s |
+| Kill, all online | - | 13.9 s | 4.2 / 2.9 s |
+| 2,000 hosts drop and return | 39 s | 39 s | 1.0 / 1.0 s, before - / 4.7 s |
+| Every inventory due again | 840 a minute | 813 a minute | 0.7 / 0.5 s, before 4.3 / 8.3 s |
+| Something new on every host, alerts a minute | - | 539 | 0.8 / 0.9 s, before 3.4 / 5.3 s |
+| Upgrade of all agents | 286 a minute | 428 a minute | 2.3 / 1.7 s, before 17.9 / 31.6 s |
+| Relays turned on | - | | 4.1 / 4.1 s, before 21 / 25 s |
+
+5,000 new hosts within 5 minutes: all online after 304 s, terminal and files on half of them after 0.8 s and on
+the slowest after 3.9 s, all plugins after 324 s, all inventories after 47 and 57 minutes in two runs.
+
+What limits it, each found by what waited:
+
+- **The first inventories**: one transaction writes at a time, and shell history and login events fill it. The
+  time goes to their indexes: a plain `INSERT ... SELECT` in the database is no faster. A lock for each host in place
+  of one for all made people wait longer, see [replicas](multi-replica.md).
+- **The first seconds after a start**: some 1,300 agents are in the handshake at once. Here the load generator pays for its half
+  of them on the same cores. A server of its own should do better, but that is a guess.
+- **The upgrade**: the load generator takes 2 cores and the server 1.1, so the server can do more than the table says.
+- **Memory**: up to 2.3 GB, 0.3 GB over the target.
+
+**Queries after a mass disconnect.** The statistics of PostgreSQL then still say that nearly no link has ended. A query that
+joined hosts and links compared each with each, 46 s for one host list. The statistics cannot be right at that moment, so a query
+about all hosts must be written so that no plan is bad; `waitingSinceQuery` is the example.
+
+Not measured: 10,000 hosts, a year of data with 5,000, SQLite with these storms, and the web UI with 5,000 hosts.
 
 ### Growth of the database
 

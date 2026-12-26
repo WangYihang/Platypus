@@ -30,8 +30,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server) With PostgreSQL, one NUL character in a host's shell history kept all of that history from being stored, and `db migrate-to-postgres` failed on one in
   SQLite. In any text NUL and broken UTF-8 now become `�`, with both databases. An error of the move names the table and the row.
 - (server) **Thousands of new hosts are ready about three times sooner.** With PostgreSQL, hosts that got their plugins and hosts that reported their inventories
-  waited for each other. When 5,000 hosts enrol within 5 minutes, all have their plugins after 9 minutes and all inventories after 47. Each host now gets the terminal,
-  commands and files before any gets the rest. An inventory is no longer thrown away because the database was busy.
+  waited for each other. When 5,000 hosts enrol within 5 minutes, each has a terminal, commands and files within 4 seconds, all have
+  all plugins after 5 and a half minutes, and all inventories are there within an hour. An inventory is no longer thrown away because the database was busy.
 - (server, agent) **A new host needs about a third of the traffic for its plugins.** The server sends them compressed, once an agent has this version or a later one.
 - (agent) Hosts behind other hosts settle sooner. Those several hosts away from a gateway knew only minutes later how many it carried, so too many left it
   for another one, and some came back. Now a host asks for the present numbers before it changes to a way that carries fewer. Agents older than this answer as before.
