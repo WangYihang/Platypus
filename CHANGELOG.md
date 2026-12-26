@@ -13,6 +13,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- Platypus has a new logo, in the web UI, the desktop app, the PDF reports, the mails and on the website. The drawings are in [docs/brand](docs/brand/README.md).
 - (server) PostgreSQL gets the extension `pg_trgm`, which comes with it. If the user of the server may not create it, all works, but the search in the
   command history stays slow, and the log says at each start what to run: `database.search_index_missing`.
 - (server) Faster with much data. With PostgreSQL the search in the command history finds a rare text in milliseconds, in the history of 5,000 hosts
