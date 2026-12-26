@@ -393,8 +393,7 @@ func (s *Service) loginFactor(ctx context.Context, c *Call, u *user.User, f *sto
 			"a code of the second factor is needed too; programs use an access token", f)
 	}
 	used, err := s.useCode(ctx, u.ID, code, apierror.CodeSecondFactorRequired, nil)
-	var refused *SecondFactorRefused
-	if errors.As(err, &refused) {
+	if refused, ok := errors.AsType[*SecondFactorRefused](err); ok {
 		reason := map[string]string{CodeLocked: "code_locked"}[refused.Reason]
 		loginFailed(c, cmp.Or(reason, "wrong_code"), "the code of the second factor: "+refused.Reason)
 	}

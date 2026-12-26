@@ -1,6 +1,9 @@
 package pdfbook
 
-import "strconv"
+import (
+	"slices"
+	"strconv"
+)
 
 // Figure is a number that counts, what it is, and a note such as its change.
 type Figure struct{ Value, Label, Note string }
@@ -111,8 +114,8 @@ func (p *paper) stacks(b *Block) {
 
 func (p *paper) legend(parts []string, size float64) {
 	x := pageWidth - marginX
-	for i := len(parts) - 1; i >= 0; i-- {
-		gs := p.glyphs(Text(parts[i]), size)
+	for i, part := range slices.Backward(parts) {
+		gs := p.glyphs(Text(part), size)
 		x -= widthOf(gs)
 		p.set(x, p.y, gs, size)
 		x -= 11
