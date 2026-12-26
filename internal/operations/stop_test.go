@@ -190,6 +190,7 @@ func TestARowThatWasNotConfirmedIsClosed(t *testing.T) {
 		return // it mostly confirms that it cancelled
 	}
 	l.agent.ProjectID = fleet.Projects[0].ID
+	db.LimitConnections(2)
 	other, err := db.BeginTx(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)

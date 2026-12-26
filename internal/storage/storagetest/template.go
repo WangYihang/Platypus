@@ -34,7 +34,12 @@ func init() {
 // filled: tests open the same new file twice at once.
 var copying sync.Mutex
 
+// copyTemplate also leaves the database one connection: what needs a second
+// one while it holds the first hangs here, not on a busy server, where all
+// others may wait for the first. A test that means to use more calls
+// LimitConnections.
 func copyTemplate(raw *sql.DB, conn driver.Conn) error {
+	raw.SetMaxOpenConns(1)
 	copying.Lock()
 	defer copying.Unlock()
 	var tables int

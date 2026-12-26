@@ -34,7 +34,7 @@ Whatever the deployment:
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
 
-**Going back.** Always make the backup: a migration cannot be undone. From v2.3.0 [to v2.2.0](#from-v220-to-v230) you need it. From v2.7.0
+**Going back.** Always make the backup: a migration cannot be undone. From v2.3.0 [to v2.2.0](#from-v220-to-v230) you need it. From v2.8.0 [to v2.7.0](#from-v270-to-v280), from v2.7.0
 [to v2.6.0](#from-v260-to-v270), from v2.6.0
 [to v2.5.0](#from-v250-to-v260), after its join keys are revoked, from v2.5.0
 [to v2.4.0](#from-v240-to-v250), from v2.4.0 [to v2.3.0](#from-v230-to-v240) and from v2.2.0 [to v2.1.0](#from-v210-to-v220) you do not need it unless the data
@@ -184,6 +184,23 @@ sudo systemctl start platypus-server
 Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again. The upgrade ends open terminals; their tabs
 stay, with a button for a new one.
+
+## From v2.7.0 to v2.8.0
+
+The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does them. The agents go on working as they are.
+
+**Pages that are open** stay as they are during this upgrade: load them again once. From v2.8.0 on the status bar offers it.
+
+**`GET /api/v1/info`** has the numbers of hosts and sessions over all projects only for global administrators. For others the fields are absent.
+
+**Look at *Admin → Server status* after the upgrade.** It now checks [more than the disk and the backup](observability.md#server-status-in-the-web-ui), so it may name
+problems that were there before.
+
+**With several replicas**, update them one after the other. An older replica says nothing of itself, so its row is *not known* until it is new.
+
+**The database**: migration 000155 adds a column to the alert channels and two to the replicas; other data stays as it is.
+
+**Back to v2.7.0**: start the old version on the same database, SQLite or PostgreSQL. Nothing is lost.
 
 ## From v2.6.0 to v2.7.0
 

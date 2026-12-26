@@ -203,7 +203,7 @@ In `internal`, besides `agent`:
 - the programs: `cmd/server`, `cmd/agent` and `cmd/cli` have the flags, the
   subcommands and the start, everything that a `main.go` calls
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
-- who may do what: `authn`, `authz`, `user`, `optoken`, `secondfactor`,
+- who may do what: `authn`, `authz`, `user`, `optoken`, `secondfactor`, `signin` (hooks of another edition),
   `enrollment`, `accessdoc` (a role or a token as JSON)
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
 - connections: `link`, `relay` (hosts that carry others), `direct` (a computer and a host without the server between), `joinkey` (a new host and the hosts of its project recognise each other), `core`, `cluster`, `drain`,
@@ -221,7 +221,7 @@ In `internal`, besides `agent`:
 - plugins and shipped files: `pluginbundle` (manifest, signature and
   permissions, for both sides; `internal/agent/plugin` runs it),
   `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
-- logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
+- logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`, `checks` (whether the server is well)
 - the rest: `settings`, `backup` (of the server), `datadisk` and `diskfree` (its own disks), `utils`, `apierror`, `httpgzip`,
   `hostuser` (names of users of a host), `llm`, `shellquote`, `stun` (codec, client and server), `ipinfo`, `geoplace`, `recording`, `desktoprec` (recordings of desktops),
   `rfb` and `rdp` (the protocols of VNC and RDP), `zmodem`, `website` (its address)

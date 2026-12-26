@@ -154,8 +154,8 @@
     "date": "2026-12-25"
   },
   "docs/zh/backup.md": {
-    "hash": "6bd34a1279b60856",
-    "date": "2026-12-25"
+    "hash": "d0ac002dbe917db6",
+    "date": "2026-12-26"
   },
   "docs/zh/big-screen.md": {
     "hash": "c44e1ad81b7df7f0",
@@ -170,8 +170,8 @@
     "date": "2026-12-25"
   },
   "docs/zh/database.md": {
-    "hash": "b52de1622925fc45",
-    "date": "2026-12-25"
+    "hash": "cc01b33745b63780",
+    "date": "2026-12-26"
   },
   "docs/zh/deploy-compose.md": {
     "hash": "1b408a1337a69c13",
@@ -254,8 +254,8 @@
     "date": "2026-12-26"
   },
   "docs/zh/observability.md": {
-    "hash": "f19373299a1200be",
-    "date": "2026-12-25"
+    "hash": "48b17e250d01413c",
+    "date": "2026-12-26"
   },
   "docs/zh/performance.md": {
     "hash": "97541b52436b15aa",
@@ -310,11 +310,11 @@
     "date": "2026-12-26"
   },
   "docs/zh/upgrading.md": {
-    "hash": "f66c73b59aaa869a",
+    "hash": "259a67dc6ed5bafe",
     "date": "2026-12-26"
   },
   "docs/zh/whats-new.md": {
-    "hash": "adc10b3810de594c",
-    "date": "2026-12-25"
+    "hash": "0cb004b43489b8c4",
+    "date": "2026-12-26"
   }
 }

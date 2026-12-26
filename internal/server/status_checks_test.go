@@ -263,6 +263,19 @@ func TestReplicaChecks(t *testing.T) {
 	if c := look("disk /data problem disk_low_part, replicas ok replicas_ok, disk ok disk_replicas_ok")[0]; c.Replica != "platypus-1" {
 		t.Errorf("%+v", c)
 	}
+	a.room.disks[0].Level = datadisk.Critical
+	if rows := look("disk /data problem disk_low_part, disk /data problem disk_low_part, replicas ok replicas_ok"); rows[0].Replica != "platypus-0" {
+		t.Errorf("%+v", rows)
+	}
+	a.replica, b.replica = b.replica, a.replica // the other one answers
+	beat("platypus-0", now)
+	tell()
+	if rows := look("disk /data problem disk_low_part, disk /data problem disk_low_part, replicas ok replicas_ok"); rows[0].Replica != "platypus-0" {
+		t.Errorf("another replica has another order: %+v", rows)
+	}
+	a.replica, b.replica = b.replica, a.replica
+	a.room.disks[0].Level = datadisk.Enough
+	tell()
 	now = now.Add(10 * time.Minute) // both are gone but this one
 	beat("platypus-0", now)
 	look("replicas problem replicas_no_leader, replica platypus-1 warning replica_gone, disk ok disk_replicas_ok")

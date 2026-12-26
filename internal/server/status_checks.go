@@ -188,23 +188,7 @@ func (s *statusChecks) disk(context.Context) ([]checks.Check, error) {
 	disks, failed := s.disks.All()
 	var rows []checks.Check
 	for _, d := range disks {
-		c := checks.Check{Name: "disk", About: d.Path, State: checks.OK, Reason: text("disk_ok", values{"free_bytes": d.Free, "total_bytes": d.Total})}
-		if d.Level != datadisk.Enough {
-			c.State, c.Reason.Code, c.Fix = checks.Warning, "disk_low", fix("disk", nil)
-			if d.Level == datadisk.Critical {
-				c.State = checks.Problem
-			}
-			if slices.Contains(d.Holds, "data") {
-				if part := s.largestPart(); part.Name != "" && part.Name != "other" {
-					c.Reason.Code = "disk_low_part"
-					c.Reason.Values["largest_part"], c.Reason.Values["largest_bytes"] = part.Name, part.Bytes
-					if part.Name == "recordings" {
-						c.Fix, c.Link = fix("disk_recordings", nil), "/admin/settings"
-					}
-				}
-			}
-		}
-		rows = append(rows, c)
+		rows = append(rows, s.diskRow(d))
 	}
 	for i, dir := range failed {
 		if !slices.ContainsFunc(failed[:i], func(up string) bool { return dir == up || strings.HasPrefix(dir, up+string(filepath.Separator)) }) {
@@ -212,6 +196,30 @@ func (s *statusChecks) disk(context.Context) ([]checks.Check, error) {
 		}
 	}
 	return rows, nil
+}
+
+func (s *statusChecks) diskRow(d datadisk.Disk) checks.Check {
+	c := checks.Check{Name: "disk", About: d.Path, State: checks.OK, Reason: text("disk_ok", values{"free_bytes": d.Free, "total_bytes": d.Total})}
+	if d.Level == datadisk.Enough {
+		return c
+	}
+	c.State, c.Reason.Code, c.Fix = checks.Warning, "disk_low", fix("disk", nil)
+	if d.Level == datadisk.Critical {
+		c.State = checks.Problem
+	}
+	if !slices.Contains(d.Holds, "data") {
+		return c
+	}
+	part := s.largestPart()
+	if part.Name == "" || part.Name == "other" {
+		return c
+	}
+	c.Reason.Code = "disk_low_part"
+	c.Reason.Values["largest_part"], c.Reason.Values["largest_bytes"] = part.Name, part.Bytes
+	if part.Name == "recordings" {
+		c.Fix, c.Link = fix("disk_recordings", nil), "/admin/settings"
+	}
+	return c
 }
 
 // largestPart is what takes the most room in the data directory. To add it up
@@ -427,6 +435,8 @@ func (s *statusChecks) together(ctx context.Context, own []checks.Check) ([]chec
 			rows = append(rows, checks.Check{Name: "replica", About: r.ID, State: checks.Unknown, Reason: text("replica_silent", nil), Fix: fix("replica_silent", nil)})
 		}
 	}
+	// Not this one first: each replica gives the same page.
+	slices.SortStableFunc(rows, func(a, b checks.Check) int { return cmp.Compare(a.Replica, b.Replica) })
 	return mergeWell(rows), nil
 }
 
