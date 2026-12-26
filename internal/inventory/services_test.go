@@ -7,6 +7,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -86,6 +87,7 @@ func TestCollectServices(t *testing.T) {
 // 5,000 hosts are asked every 5 minutes, so a collection that found nothing
 // new may not write every service again.
 func TestUnchangedServicesWriteLittle(t *testing.T) {
+	t.Setenv(pgtest.EnvBackend, "") // it counts the writes in the way of SQLite
 	ctx := context.Background()
 	db, host := newInventoryTestDB(t)
 	host.AgentID = "agent-services"

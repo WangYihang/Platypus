@@ -463,6 +463,21 @@ func TestFileIntegrity_CleanUpDuringAScan(t *testing.T) {
 	}
 }
 
+// While a scan is stored nobody else writes, and those who wait may have all
+// other connections: it must not need a second one.
+func TestFileIntegrity_IsStoredWithOneConnection(t *testing.T) {
+	w := newFileWorld(t, map[string]string{"/etc/hosts": "1\n"})
+	w.db.LimitConnections(1)
+	w.scan()
+	w.deliver("/etc/pam.d/su", "1\n", "login") // its checksum is that of a stored content
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	if _, err := collectFiles(ctx, fakePluginAgent(t, w.host.AgentID, w.answer), w.db, w.host, w.now); err != nil {
+		t.Fatalf("the scan waits for a connection: %v", err)
+	}
+	w.want("/etc/pam.d/su added package login")
+}
+
 func hashOf(text string) string {
 	sum := sha256.Sum256([]byte(text))
 	return hex.EncodeToString(sum[:])

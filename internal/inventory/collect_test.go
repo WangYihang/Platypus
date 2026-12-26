@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -19,7 +20,11 @@ import (
 // newInventoryTestDB opens a database with one project and one host.
 func newInventoryTestDB(t testing.TB) (*storage.DB, *storage.Host) {
 	t.Helper()
-	db, err := storage.Open(":memory:")
+	url := ":memory:"
+	if pgtest.Enabled() {
+		url = pgtest.NewDatabase(t, "")
+	}
+	db, err := storage.OpenURL(url)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -82,7 +82,7 @@ func (a *Authorizer) Reach(ctx context.Context, p *Principal) (storage.HostReach
 	case p.Grant != nil, p.Agent != nil, p.IsGlobalAdmin():
 		return storage.AllHosts(), nil
 	}
-	memberships, err := a.db.Projects().MembershipsOf(ctx, p.UserID)
+	memberships, err := a.roles.MembershipsOf(ctx, p.UserID)
 	if err != nil {
 		return storage.HostReach{}, fmt.Errorf("project member lookup: %w", err)
 	}
