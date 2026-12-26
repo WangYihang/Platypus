@@ -53,14 +53,15 @@ sqlite3 /var/lib/platypus/platypus.db 'VACUUM;'
 
 ## PostgreSQL
 
-Platypus 不自带 PostgreSQL。可以使用托管的数据库、由 Kubernetes operator 运行的数据库（例如
+使用 Compose 时，[`.env` 中的一行](deploy-compose.md#postgresql)就能在服务端旁边运行 PostgreSQL。也可以使用托管的数据库、由 Kubernetes operator 运行的数据库（例如
 [CloudNativePG](https://cloudnative-pg.io/) 或 [Zalando postgres-operator](https://github.com/zalando/postgres-operator)），
-或自行管理的数据库。然后为服务端设置 URL：在 Compose 中设置 `PLATYPUS_DATABASE_URL`；在 Helm chart 中设置
+或自行管理的数据库。使用后几种时，为服务端设置 URL：在 Compose 中设置 `PLATYPUS_DATABASE_URL`；在 Helm chart 中设置
 `secrets.databaseUrl`，或者在 `secrets.existingSecret` 中放一个 `database-url` 键。
 
 - **版本**：13 或更新；用 17 测试过。
 - **权限**：数据库用户要能在自己的 schema 中创建表、函数和触发器，并能创建 `unaccent` 扩展。数据库的所有者具有这些权限。
-  首次启动时会创建所有内容。
+  首次启动时会创建所有内容，其中包括 `pg_trgm` 扩展，它能加快命令历史的搜索。如果没有创建它的权限，这项搜索会比较慢，
+  服务端每次启动时会在日志中写明需要运行的命令：`database.search_index_missing`。
 - **连接数**：一个服务端最多打开 30 个连接（`--database-max-connections`），使用 `--cluster` 时再多一个。所有副本的连接，
   加上滚动更新时多出的一个副本，总数必须小于数据库的 `max_connections`（默认 100）。连接用完时，查询会等待。
   30 个连接中，1 个专用于写入事务，其余 29 个用于其他操作。
@@ -74,6 +75,21 @@ Platypus 不自带 PostgreSQL。可以使用托管的数据库、由 Kubernetes 
 - **写入**在整个数据库中依次执行，与 SQLite 相同。读取可以并行执行，也不受等待中的写入影响。
   如果一个服务端等待另一个服务端的写入达到 2 秒，日志中会有 `database.write_waited`。
   正在等待的写入数见[指标](observability.md#服务端指标) `platypus_db_writers_waiting`。
+
+### PostgreSQL 的设置
+
+PostgreSQL 的默认设置是为很小的机器准备的。下面的设置适合 Platypus；使用 Compose 时，它们由 `PLATYPUS_POSTGRES_MEMORY`
+自动算出。使用云数据库时可以照此设置，也可以保留服务商按规格给出的值。
+
+| 设置 | 值 | 2 GB | 8 GB | 16 GB |
+|---|---|---|---|---|
+| `shared_buffers` | 内存的四分之一 | 512MB | 2GB | 4GB |
+| `effective_cache_size` | 内存的四分之三 | 1536MB | 6GB | 12GB |
+| `maintenance_work_mem` | 内存的十六分之一 | 128MB | 512MB | 1GB |
+| `max_wal_size` | `4GB` | | | |
+| `random_page_cost` | 使用 SSD 时为 `1.1` | | | |
+
+不要关闭 `synchronous_commit` 和 `fsync`：关闭后，一旦崩溃，服务端已经确认的数据会丢失。1,000 台主机一年的数据大约占用 14 GB。
 
 ## 把已有的 SQLite 部署迁移到 PostgreSQL
 
@@ -90,7 +106,7 @@ Platypus 不自带 PostgreSQL。可以使用托管的数据库、由 Kubernetes 
 3. 把 `--database-url` 设为同一个 URL，然后启动服务端。
 4. 确认一切正常之前，保留 SQLite 文件作为备份。
 
-这条命令把两个数据库都升级到这个程序的版本，复制所有内容，并核对行数。中途出错时，PostgreSQL 中不会留下复制的数据，
+在一次测试中，1,000 台主机的 11 GB 数据用了 6 分钟。这条命令把两个数据库都升级到这个程序的版本，复制所有内容，并核对行数。中途出错时，PostgreSQL 中不会留下复制的数据，
 解决问题后重新运行即可。如果目标数据库中已有数据，命令会拒绝运行；加上 `--truncate` 会**覆盖那些数据**。
 
 ## 升级

@@ -113,7 +113,7 @@
 | `platypus_inventory_gc_deleted_total` | `reason` = `retention`、`per_host_cap`、`unused` | 清理时删除的旧资产行数。 |
 | `platypus_inventory_gc_duration_seconds` | | 清理的耗时。 |
 | `platypus_db_writers_waiting` | | 正在等待写入的事务数：等待这个服务端的其他写入，或等待另一个服务端。短暂升高属于正常；持续较高说明数据库较慢，或另一个服务端占用着写锁。 |
-| `go_sql_*` | `db_name` = `platypus`、`platypus_writer`、`platypus_host_writers` | 数据库连接。使用 PostgreSQL 时，`platypus_writer` 是专用于写入事务的那个连接，`platypus_host_writers` 用于写入登录事件和命令历史，`platypus` 是其余的连接。 |
+| `go_sql_*` | `db_name` = `platypus`、`platypus_writer` | 数据库连接。使用 PostgreSQL 时，`platypus_writer` 是专用于写入事务的那个连接，`platypus` 是其余的连接。 |
 | `go_*`、`process_*`、`promhttp_*` | | 程序本身：内存、CPU、打开的文件。 |
 
 有多个副本（`--cluster`）时还有：

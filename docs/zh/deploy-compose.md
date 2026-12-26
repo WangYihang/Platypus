@@ -10,6 +10,7 @@
 | `prometheus`、`loki`、`tempo`、`pyroscope` | `observability` | 无 | 指标、日志、链路追踪、性能剖析 |
 | `grafana` | `observability` | `127.0.0.1:${GRAFANA_PORT:-3000}` | 仪表盘 |
 | `caddy` | `proxy` | `80`、`443` | 用公开受信任的证书提供 TLS |
+| `postgres` | [`postgres.yml`](#postgresql) | 无 | 代替 SQLite 的数据库 |
 
 服务端的运维端口 9464（`/metrics`、`/debug/pprof/` 和健康检查）只能从 Compose 网络内访问，供 Prometheus 使用，
 不会对外发布。如需在源码目录中开发，请改用仓库根目录的 `docker-compose.dev.yml`：
@@ -18,6 +19,7 @@
 * [快速开始](#快速开始)
 * [沿用简易 Compose 文件的数据](#沿用简易-compose-文件的数据)
 * [配置](#配置)
+* [PostgreSQL](#postgresql)
 * [升级](#升级)
 * [备份和恢复](#备份和恢复)
 * [可观测性 profile](#可观测性-profile)
@@ -144,6 +146,8 @@ docker compose up -d --wait
 | `PLATYPUS_RELEASE_URL` | `https://github.com` | agent 和地理位置数据的下载地址；`off` 表示不下载。 |
 | `PLATYPUS_OBJECTS_*` | `local` | 把录像、agent 程序和插件文件存到兼容 S3 的存储桶，见[对象存储](object-storage.md)。 |
 | `PLATYPUS_CPUS`、`PLATYPUS_MEMORY` | `2`、`2g` | 资源上限。 |
+| `COMPOSE_FILE` | `docker-compose.yml` | 设为 `docker-compose.yml:postgres.yml` 时使用 [PostgreSQL](#postgresql)。 |
+| `PLATYPUS_POSTGRES_MEMORY` | `2g` | PostgreSQL 的内存。 |
 | `COMPOSE_PROFILES` | | `observability`、`proxy`，或两个都写，用逗号分隔。 |
 
 服务端容器以 uid 65532 运行，根文件系统只读，只有 `/app/data` 和一个很小的 `/tmp` 可写；没有任何 capability，
@@ -171,6 +175,66 @@ secrets:
 - 让它监听其他副本能访问到的内网地址（`PLATYPUS_REPLICA_LISTEN: 10.0.3.7:9444`）；
 - 不要在公网网卡上发布这个端口（`ports:`）；
 - 所有副本使用同一个密钥，至少 32 字节（`openssl rand -hex 32`）。密钥太短，服务端会拒绝启动。
+
+## PostgreSQL
+
+几百台主机以内，SQLite 就够用。主机更多时，可以在服务端旁边运行 PostgreSQL：
+
+1. 生成 secret 文件，内容是一个 URL，其中的密码只在这里使用。服务端以 uid 65532 运行，必须能读取这个文件：
+
+   ```bash
+   (umask 077 && echo "postgres://platypus:$(openssl rand -hex 32)@postgres:5432/platypus?sslmode=disable" > secrets/database-url)
+   sudo chown 65532:65532 secrets/database-url
+   ```
+
+2. 在 `.env` 中加上这一行：
+
+   ```bash
+   COMPOSE_FILE=docker-compose.yml:postgres.yml
+   ```
+
+   加上这一行后，Compose 不再自动读取 `docker-compose.override.yml`。如果你有这个文件，请在末尾加上
+   `:docker-compose.override.yml`。
+
+3. 如果是新的服务端，运行 `docker compose up -d --wait`。如果 SQLite 中已有数据，请在服务端停止时把数据迁移过来：
+
+   ```bash
+   docker compose stop platypus-server
+   docker compose up -d --wait postgres
+   docker compose run --rm platypus-server db migrate-to-postgres \
+     --from /app/data/platypus.db --to "$(sudo cat secrets/database-url)"
+   docker compose up -d --wait
+   ```
+
+   在一次测试中，1,000 台主机的 11 GB 数据用了 6 分钟。SQLite 文件仍保留在数据卷中。要换回 SQLite，从 `.env` 中删除这一行即可，
+   但迁移之后产生的数据会丢失。
+
+PostgreSQL 默认使用 2 GB 内存，[它的设置](database.md#postgresql-的设置)根据内存自动算出。机器内存充足时，可以在 `.env` 中调大，例如
+`PLATYPUS_POSTGRES_MEMORY=8g`。密码只在创建数据库时生效：之后只修改文件中的密码，服务端会无法连接数据库。
+
+**备份**：`platypus-server backup` 不包含这个数据库，需要另外导出：
+
+```bash
+docker compose exec -T postgres pg_dump -U platypus -Fc platypus > platypus.dump
+```
+
+导出的文件没有加密。其余内容见 [PostgreSQL 和 S3](backup.md#postgresql-和-s3)。
+
+**PostgreSQL 的新主版本**不能读取旧版本的数据文件，需要先导出，再导入：
+
+```bash
+docker compose stop platypus-server
+docker compose exec -T postgres pg_dump -U platypus -Fc platypus > platypus.dump
+docker compose exec -T postgres pg_restore --list < platypus.dump > /dev/null && echo readable
+docker compose down
+docker volume rm platypus_postgres_data        # 旧的数据库：确认导出的文件已妥善保存后再删除
+# 把 .env 中的 PLATYPUS_POSTGRES_IMAGE 改为新版本
+docker compose up -d --wait postgres
+docker compose exec -T postgres pg_restore -U platypus -d platypus --exit-on-error < platypus.dump
+docker compose up -d --wait
+```
+
+恢复备份时也使用最后三条命令。小版本升级（例如从 17.12 到 17.13）不需要导出。
 
 ## 升级
 

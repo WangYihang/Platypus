@@ -72,8 +72,8 @@ With PostgreSQL the same happens when its own disk is full or it is read-only, s
 
 ## PostgreSQL
 
-Platypus brings no PostgreSQL of its own. Use a managed one, one that a
-Kubernetes operator runs (such as [CloudNativePG](https://cloudnative-pg.io/) or the
+With Compose, [one line in `.env`](deploy-compose.md#postgresql) runs PostgreSQL beside the server. Or use a
+managed one, one that a Kubernetes operator runs (such as [CloudNativePG](https://cloudnative-pg.io/) or the
 [Zalando postgres-operator](https://github.com/zalando/postgres-operator)), or your own. Give its URL to
 the server: in Compose `PLATYPUS_DATABASE_URL`, in the Helm chart
 `secrets.databaseUrl`, or the key `database-url` in `secrets.existingSecret`.
@@ -81,7 +81,9 @@ the server: in Compose `PLATYPUS_DATABASE_URL`, in the Helm chart
 - **Version** 13 or later; tested with 17.
 - **Rights**: the user must be able to create tables, functions and triggers
   in its schema, and the extension `unaccent`. The owner of the database can.
-  The first start creates everything.
+  The first start creates everything. It also creates the extension `pg_trgm`, for a fast search in the
+  command history. Without the right to do so that search is slow, and the log says at each start what to run:
+  `database.search_index_missing`.
 - **Connections**: a server opens at most 30 (`--database-max-connections`), and
   one more with `--cluster`. All replicas together, and one more replica during
   a rolling update, must stay below `max_connections` of the database (100 by
@@ -102,6 +104,23 @@ the server: in Compose `PLATYPUS_DATABASE_URL`, in the Helm chart
   another one, its log says so: `database.write_waited`. How many writes wait now is the
   [metric](observability.md#server-metrics) `platypus_db_writers_waiting`.
 
+### Settings of PostgreSQL
+
+PostgreSQL comes set for a very small machine. These settings suit Platypus; the ones for
+Compose follow from `PLATYPUS_POSTGRES_MEMORY`. Give a managed database the same, or
+keep what its provider chose for its size.
+
+| Setting | Value | 2 GB | 8 GB | 16 GB |
+|---|---|---|---|---|
+| `shared_buffers` | a quarter of the memory | 512MB | 2GB | 4GB |
+| `effective_cache_size` | three quarters | 1536MB | 6GB | 12GB |
+| `maintenance_work_mem` | a sixteenth | 128MB | 512MB | 1GB |
+| `max_wal_size` | `4GB` | | | |
+| `random_page_cost` | `1.1` with an SSD | | | |
+
+Leave `synchronous_commit` and `fsync` on: without them a crash loses what the
+server has already confirmed. With 1,000 hosts and a year of data the database takes about 14 GB.
+
 ## Migrating an existing SQLite deployment to PostgreSQL
 
 1. Stop the server.
@@ -118,7 +137,7 @@ the server: in Compose `PLATYPUS_DATABASE_URL`, in the Helm chart
 3. Set `--database-url` to the same URL and start the server.
 4. Keep the SQLite file as a backup until you are sure that everything works.
 
-The command brings both databases to the version of the program, copies
+In a test, 11 GB of 1,000 hosts took 6 minutes. The command brings both databases to the version of the program, copies
 everything and compares the number of rows. If something fails, PostgreSQL keeps none
 of the copied data: fix the cause and run it again. It refuses a database that
 already has data; `--truncate` **replaces that data**.

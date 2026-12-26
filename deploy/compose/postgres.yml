@@ -1,0 +1,66 @@
+# PostgreSQL beside the server, in place of SQLite. One line in .env adds it:
+#
+#   COMPOSE_FILE=docker-compose.yml:postgres.yml
+#
+# and one secret, the URL with a password that is only used here:
+#
+#   echo "postgres://platypus:$(openssl rand -hex 32)@postgres:5432/platypus?sslmode=disable" > secrets/database-url
+#   sudo chown 65532:65532 secrets/database-url && sudo chmod 400 secrets/database-url
+#
+# docs/deploy-compose.md#postgresql covers the move from SQLite, backups and
+# new major versions.
+
+services:
+  platypus-server:
+    environment:
+      PLATYPUS_DATABASE_URL: ""
+      PLATYPUS_DATABASE_URL_FILE: /run/secrets/platypus_database_url
+    secrets:
+      - platypus_database_url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: ${PLATYPUS_POSTGRES_IMAGE:-postgres:17.12}
+    restart: unless-stopped
+    # Reads the password from the URL, and sets PostgreSQL up for its memory.
+    entrypoint: ["/bin/sh", "/etc/platypus/postgres.sh"]
+    environment:
+      POSTGRES_USER: platypus
+      POSTGRES_DB: platypus
+    volumes:
+      - ./config/postgres.sh:/etc/platypus/postgres.sh:ro
+      - postgres_data:/var/lib/postgresql/data
+    secrets:
+      - platypus_database_url
+    # Parallel queries need more than the 64 MB of a container.
+    shm_size: 256m
+    # On SIGINT, which the image asks for, it ends connections and writes
+    # everything to disk.
+    stop_grace_period: 2m
+    healthcheck:
+      # Over TCP: while the image makes a new database, only the socket answers.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "platypus"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # A start after a crash reads what was written since the last checkpoint.
+      start_period: 10m
+      start_interval: 1s
+    deploy:
+      resources:
+        limits:
+          memory: ${PLATYPUS_POSTGRES_MEMORY:-2g}
+    logging:
+      driver: json-file
+      options:
+        max-size: 50m
+        max-file: "5"
+
+secrets:
+  platypus_database_url:
+    file: ${PLATYPUS_DATABASE_URL_SECRET:-./secrets/database-url}
+
+volumes:
+  postgres_data:

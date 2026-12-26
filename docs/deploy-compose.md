@@ -11,6 +11,7 @@ a local observability stack and a reverse proxy with automatic HTTPS.
 | `prometheus`, `loki`, `tempo`, `pyroscope` | `observability` | no | metrics, logs, traces, profiles |
 | `grafana` | `observability` | `127.0.0.1:${GRAFANA_PORT:-3000}` | dashboards |
 | `caddy` | `proxy` | `80`, `443` | TLS with a publicly trusted certificate |
+| `postgres` | [`postgres.yml`](#postgresql) | no | the database, in place of SQLite |
 
 The server's ops listener (`/metrics`, `/debug/pprof/`, probes on port
 9464) is reachable on the Compose network only, for Prometheus; it is
@@ -21,6 +22,7 @@ images and runs the dev agent publisher).
 * [Quickstart](#quickstart)
 * [From the quick file](#from-the-quick-file)
 * [Configuration](#configuration)
+* [PostgreSQL](#postgresql)
 * [Upgrading](#upgrading)
 * [Backup and restore](#backup-and-restore)
 * [Observability profile](#observability-profile)
@@ -166,6 +168,8 @@ and `PLATYPUS_CA_KEK_FILE=/run/secrets/platypus_ca_kek`.
 | `PLATYPUS_RELEASE_URL` | `https://github.com` | Where agent binaries and geo data are fetched from; `off` for none. |
 | `PLATYPUS_OBJECTS_*` | `local` | Keep recordings, agent binaries and plugin artefacts in an S3-compatible bucket. See [object storage](object-storage.md). |
 | `PLATYPUS_CPUS`, `PLATYPUS_MEMORY` | `2`, `2g` | Resource limits. |
+| `COMPOSE_FILE` | `docker-compose.yml` | `docker-compose.yml:postgres.yml` adds [PostgreSQL](#postgresql). |
+| `PLATYPUS_POSTGRES_MEMORY` | `2g` | Memory of PostgreSQL. |
 | `COMPOSE_PROFILES` | | `observability`, `proxy`, or both, comma-separated. |
 
 The server container runs as uid 65532 with a read-only root
@@ -198,6 +202,68 @@ hosts, bind it to the private address the other replicas reach
 (`ports:`) on a public interface, and give every replica the same
 secret of at least 32 bytes (`openssl rand -hex 32`); the server
 refuses to start with a shorter one.
+
+## PostgreSQL
+
+SQLite is enough for some hundred hosts. For more, run PostgreSQL beside the server:
+
+1. Make the secret, a URL with a password that is used only here. The server, uid 65532, must be able to read it:
+
+   ```bash
+   (umask 077 && echo "postgres://platypus:$(openssl rand -hex 32)@postgres:5432/platypus?sslmode=disable" > secrets/database-url)
+   sudo chown 65532:65532 secrets/database-url
+   ```
+
+2. Add this line to `.env`:
+
+   ```bash
+   COMPOSE_FILE=docker-compose.yml:postgres.yml
+   ```
+
+   With this line Compose no longer reads a `docker-compose.override.yml` by itself: if you have one, add
+   `:docker-compose.override.yml` at the end.
+
+3. A new server: `docker compose up -d --wait`. A server that has data in SQLite: take it along, while the server is
+   stopped.
+
+   ```bash
+   docker compose stop platypus-server
+   docker compose up -d --wait postgres
+   docker compose run --rm platypus-server db migrate-to-postgres \
+     --from /app/data/platypus.db --to "$(sudo cat secrets/database-url)"
+   docker compose up -d --wait
+   ```
+
+   In a test, 11 GB of 1,000 hosts took 6 minutes. The SQLite file stays in the data volume. To go back to it, remove the
+   line from `.env`; what happened since the move is lost then.
+
+PostgreSQL gets 2 GB of memory, and [its settings](database.md#settings-of-postgresql) follow from that. Give it more with
+`PLATYPUS_POSTGRES_MEMORY=8g` in `.env` if the machine has it. The password counts only when the database is
+made: a new one in the file alone locks the server out.
+
+**Backup.** `platypus-server backup` does not hold this database. Dump it too:
+
+```bash
+docker compose exec -T postgres pg_dump -U platypus -Fc platypus > platypus.dump
+```
+
+The dump is not encrypted. See [PostgreSQL and S3](backup.md#postgresql-and-s3) for the rest.
+
+**A new major version of PostgreSQL** cannot read the files of the old one. Go through a dump:
+
+```bash
+docker compose stop platypus-server
+docker compose exec -T postgres pg_dump -U platypus -Fc platypus > platypus.dump
+docker compose exec -T postgres pg_restore --list < platypus.dump > /dev/null && echo readable
+docker compose down
+docker volume rm platypus_postgres_data        # the old database: only once the dump is safe
+# set PLATYPUS_POSTGRES_IMAGE in .env to the new version
+docker compose up -d --wait postgres
+docker compose exec -T postgres pg_restore -U platypus -d platypus --exit-on-error < platypus.dump
+docker compose up -d --wait
+```
+
+The last three commands also restore a backup. Minor versions, such as 17.12 to 17.13, need no dump.
 
 ## Upgrading
 

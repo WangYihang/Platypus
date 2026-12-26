@@ -244,6 +244,7 @@ pg_dump -Fc "$PLATYPUS_DATABASE_URL" > platypus.dump
 platypus-server backup --without-database -o platypus.tar.gz.age
 ```
 
+With the [PostgreSQL of our Compose files](deploy-compose.md#postgresql) the dump runs in its container.
 `pg_dump` must be at least as new as the PostgreSQL server. The dump is not
 encrypted. To restore, stop all servers, run `pg_restore -d "$PLATYPUS_DATABASE_URL"
 platypus.dump` into an empty database, and then `platypus-server restore`.

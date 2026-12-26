@@ -43,7 +43,7 @@ func writeCompose(deploy, version, out string, at time.Time) error {
 		}
 		entries = append(entries, entry{"platypus/" + name, data})
 	}
-	for _, dir := range []string{"compose/config", "grafana"} {
+	for _, dir := range []string{"compose/postgres.yml", "compose/config", "grafana"} {
 		err := filepath.WalkDir(filepath.Join(deploy, dir), func(path string, d os.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err
