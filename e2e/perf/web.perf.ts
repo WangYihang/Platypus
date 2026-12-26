@@ -11,7 +11,7 @@ import { busyProject, fakeOverview } from "../fixtures/overview";
 import { topology } from "../fixtures/topology";
 import { longest, openProbe, report, round, slowest } from "./probe";
 
-const HOSTS = 1000;
+const HOSTS = Number(process.env.PERF_HOSTS ?? 1000);
 const ROWS = 5000;
 /** Rows the host list loads at a time. */
 const PAGE = 100;
@@ -44,6 +44,15 @@ async function after(page: Page, act: () => Promise<unknown>, selector: string) 
 
 const MAP = "[aria-label^='Map of the hosts'] canvas";
 const GRAPH = "[aria-label^='Topology of'] a";
+
+// As with the mouse: a real click of a slow machine can miss the button, which
+// moves while the new rows get their real height.
+async function loadMore(page: Page) {
+    const more = page.getByRole("button", { name: /^Load more/ });
+    await more.evaluate((e) => e.scrollIntoView({ block: "end" }));
+    await more.dispatchEvent("click", { detail: 1 });
+}
+
 /** How long a page may answer nothing before the measurement gives up. */
 const FROZEN_MS = 60_000;
 
@@ -155,25 +164,24 @@ test(`host list with ${HOSTS} hosts`, async ({ page }) => {
     await page.goto(`${PROJECT}/hosts`, { waitUntil: "commit" });
     await add("Open", Math.round(await shownAt(page, row("hosts"))));
 
-    const more = page.getByRole("button", { name: /^Load more/ });
     const loadTo = async (from: number, to: number) => {
         let last = 0;
-        for (let n = from; n < to; n += PAGE) last = await after(page, () => more.click(), row("hosts", n + 1));
+        for (let n = from; n < to; n += PAGE) last = await after(page, () => loadMore(page), row("hosts", n + 1));
         return last;
     };
     await add("Load the 2nd page", await loadTo(PAGE, 2 * PAGE));
     await loadTo(2 * PAGE, HOSTS - PAGE);
     await probe.reset();
-    await add(`Load the 10th page`, await loadTo(HOSTS - PAGE, HOSTS));
+    await add(`Load the last page of ${HOSTS / PAGE}`, await loadTo(HOSTS - PAGE, HOSTS));
 
     // The last page begins in view, where it was just loaded.
     const box = page.locator(`[data-testid=hosts-table] tbody tr${nth(HOSTS - PAGE + 5)} [role=checkbox]`);
-    await add("Select a host, 1,000 shown", await after(page, () => box.click(), "[data-testid=selection-bar]"));
+    await add(`Select a host, ${HOSTS} shown`, await after(page, () => box.click(), "[data-testid=selection-bar]"));
     await add("Take it back", await after(page, () => box.click(), "[data-testid=hosts-table] input"));
 
     const search = page.getByPlaceholder("Search name, OS or IP");
     const none = "[data-testid=hosts-table] tbody:not(:has(tr ~ tr))";
-    await add("Search, 1,000 shown", await after(page, () => search.pressSequentially("node-777"), none));
+    await add(`Search, ${HOSTS} shown`, await after(page, () => search.pressSequentially(`node-${HOSTS - 4}`), none));
     report("hosts", `Host list with ${HOSTS} hosts, processor 4x slower`, rows);
 });
 
@@ -210,7 +218,7 @@ test("Overview with map and topology", async ({ page }) => {
     await probe.slowMachine();
     await page.goto(PROJECT, { waitUntil: "commit" });
     await add("Map of 150 places", Math.round(await shownAt(page, MAP)));
-    for (const hosts of [50, 300, HOSTS, 5000]) {
+    for (const hosts of new Set([50, 300, 1000, HOSTS, 5000])) {
         show.hosts = hosts;
         await page.goto(PROJECT, { waitUntil: "commit" });
         await shownAt(page, MAP);
@@ -224,7 +232,7 @@ test("Overview with map and topology", async ({ page }) => {
             rows.push({ Step, "Until shown (ms)": `over ${FROZEN_MS}` });
             break;
         }
-        await page.getByTestId("overview-hosts-switch").getByText("Map").click();
+        await page.getByTestId("overview-hosts-switch").getByText("Flat").click();
     }
     report("overview", "Overview, processor 4x slower", rows);
 });
@@ -316,7 +324,7 @@ test(`${HOSTS} hosts come back within a minute`, async ({ page }) => {
         await probe.slowMachine(false);
         await page.goto(url, { waitUntil: "commit" });
         await shownAt(page, usable);
-        for (let n = 1; n < pages; n++) await after(page, () => page.getByRole("button", { name: /^Load more/ }).click(), row("hosts", n * PAGE + 1));
+        for (let n = 1; n < pages; n++) await after(page, () => loadMore(page), row("hosts", n * PAGE + 1));
         await live.ready();
         await page.waitForTimeout(2000);
         await probe.slowMachine();
@@ -326,7 +334,7 @@ test(`${HOSTS} hosts come back within a minute`, async ({ page }) => {
         const rounds = 60_000 / NOTIFY_MS;
         for (let i = 0; i < rounds; i++) {
             live.send("hosts.changed", { project_id: projectID() });
-            for (let h = 0; h < HOSTS / rounds; h++) live.send("host.online", { project_id: projectID(), host_id: `host-node-${i * 50 + h}`, hostname: "node" });
+            for (let h = 0; h < HOSTS / rounds; h++) live.send("host.online", { project_id: projectID(), host_id: `host-node-${i * (HOSTS / rounds) + h}`, hostname: "node" });
             await page.waitForTimeout(NOTIFY_MS);
         }
         const c = await probe.counters();

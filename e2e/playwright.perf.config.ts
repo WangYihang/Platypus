@@ -17,6 +17,7 @@ export default defineConfig({
         baseURL: backendURL,
         ignoreHTTPSErrors: true,
         actionTimeout: 60_000,
+        launchOptions: { executablePath: process.env.CHROMIUM_PATH },
         trace: "off",
         video: "off",
     },

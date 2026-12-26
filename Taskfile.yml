@@ -882,7 +882,8 @@ tasks:
     summary: |
       Boots the same stack as e2e:run and measures the web UI that the
       server embeds, with made-up hosts (e2e/perf), in about 15 minutes.
-      Prints tables and keeps them as JSON in build/perf/web.
+      Prints tables and keeps them as JSON in build/perf/web. PERF_HOSTS=5000
+      measures with another number of hosts.
     cmds:
       - task: _e2e
         vars: { SCRIPT: perf }
