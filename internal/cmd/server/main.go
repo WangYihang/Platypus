@@ -174,7 +174,7 @@ func parseFlags() (*serverCLI, string) {
 	parser, err := config.NewParser(&cli,
 		kong.Name("platypus-server"),
 		kong.Description("Platypus host management hub. Configure via flags, PLATYPUS_* env vars or a YAML file (--config); see docs/configuration.md."),
-		kong.Vars{"version": version.Version},
+		kong.Vars{"version": version.Full()},
 		kong.UsageOnError(),
 	)
 	if err != nil {

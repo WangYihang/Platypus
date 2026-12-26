@@ -54,7 +54,7 @@ func Run(cfg *config.Options) {
 	}
 	api.SetDevMode(cfg.Dev)
 	api.SetMaxRequestSize(int64(cfg.MaxRequestSize) << 20)
-	log.L.Info("server_starting", "version", version.Version,
+	log.L.Info("server_starting", "version", version.Full(),
 		"data_dir", cfg.DataDir,
 		"listen", cfg.Listen,
 		"external_addr", cfg.ExternalAddr,

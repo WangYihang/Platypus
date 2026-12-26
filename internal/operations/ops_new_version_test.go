@@ -41,6 +41,11 @@ func TestNewVersion(t *testing.T) {
 			t.Errorf("%s with %s out: %+v, want %+v", c.running, c.newest, got, c.want)
 		}
 	}
+	version.Edition = "example.1"
+	other := told("v2.1.0", "v2.2.0", "v2.2.0")
+	if version.Edition = ""; other != (NewVersion{}) {
+		t.Errorf("another edition: %+v", other)
+	}
 	if _, err := f.svc.hideNewVersion(t.Context(), &Call{}, &HideNewVersionRequest{Version: "v2.2.0"}); err != nil {
 		t.Fatal(err)
 	}

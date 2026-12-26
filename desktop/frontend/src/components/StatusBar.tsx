@@ -1,9 +1,10 @@
 import StatusDot from "@/components/StatusDot";
 import { humanizeError } from "@/lib/humanizeError";
-import { hostnameFromURL } from "@/lib/servers";
+import { defaultServerURL, hostnameFromURL } from "@/lib/servers";
 import { useServerPing, useServerURL } from "@/lib/useServerPing";
 
 import AdminNotices from "./AdminNotices";
+import NewBuild from "./NewBuild";
 import RunningTasks from "./RunningTasks";
 import { TransfersButton } from "./TransfersDrawer";
 import { useT } from "@/i18n";
@@ -47,6 +48,7 @@ export default function StatusBar() {
                 </span>
             )}
             <span className="ml-auto flex items-center gap-4">
+                {ping.data !== undefined && url === defaultServerURL() && <NewBuild build={ping.data.build} />}
                 <AdminNotices />
                 <RunningTasks />
                 <TransfersButton />

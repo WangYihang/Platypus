@@ -40,8 +40,9 @@ func (s *Service) getNewVersion(ctx context.Context, _ *Call, _ *SettingsRequest
 	if _, err := s.db.State(ctx, storage.StateHiddenVersion, &hidden); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read the hidden version", Err: err}
 	}
-	// The answer can be from before an upgrade.
-	if known.Version == "" || known.Version == hidden || !version.OlderRelease(version.Version, known.Version) {
+	// The answer can be from before an upgrade, or from the open edition: the
+	// releases are of that.
+	if version.Edition != "" || known.Version == "" || known.Version == hidden || !version.OlderRelease(version.Version, known.Version) {
 		return &NewVersion{}, nil
 	}
 	return &NewVersion{

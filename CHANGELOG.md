@@ -5,6 +5,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.8.0)
+
+- (ui) The status bar offers to load the page again when the server was updated since. It asks first if that would close a terminal, stop a transfer or
+  lose changes. Until now a page stayed as it was until it needed code that is gone.
+
 ### Changed (v2.8.0)
 
 - (api) `GET /api/v1/info` has the numbers of hosts and sessions over all projects (`session_count`, `live_session_count`, `total_session_count`,

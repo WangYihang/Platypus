@@ -11,6 +11,7 @@ import PageShell from "@/components/PageShell";
 import Sparkline from "@/components/Sparkline";
 import StateView from "@/components/StateView";
 import { type ServerInfo, getServerInfo } from "@/lib/api";
+import { fullVersion, versionLabel } from "@/lib/build";
 import { formatBytes, formatUptimeSeconds } from "@/lib/format";
 import { qk } from "@/lib/queryKeys";
 import { locale, useT } from "@/i18n";
@@ -38,9 +39,6 @@ function useServerMetrics() {
         series: (m: Metric) => history.samples.map((s) => s[m]).filter((v): v is number => v !== undefined),
     };
 }
-
-// The server reports its version with or without the "v" of its tag.
-export const versionLabel = (v: string) => `v${v.replace(/^v+/, "")}`;
 
 // AdminServer is /admin/server: how the server process is doing, and what
 // it runs.
@@ -110,7 +108,10 @@ function Build({ info }: { info: ServerInfo }) {
             items={[
                 {
                     label: t("admin:server.version"),
-                    value: (
+                    // The releases are of the open edition.
+                    value: info.edition ? (
+                        <Mono>{fullVersion(info)}</Mono>
+                    ) : (
                         <a
                             href={`https://github.com/${repo}/releases/tag/${version}`}
                             target="_blank"

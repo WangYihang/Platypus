@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { getServerInfo } from "@/lib/api";
 import { getSession, onActiveChange, onSessionChange } from "@/lib/auth";
+import { buildOf } from "@/lib/build";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
 
 const PING_MS = 5_000;
@@ -18,15 +19,15 @@ export function useServerURL(): string {
 }
 
 /** Asks the server every few seconds how it is: how long the answer took in milliseconds,
- *  and what keeps it from saving anything. */
+ *  what keeps it from saving anything, and which build it is. */
 export function useServerPing() {
     const url = useServerURL();
     return useQuery({
         queryKey: ["serverPing", url],
         queryFn: async () => {
             const start = performance.now();
-            const { cannot_save: cannotSave } = await getServerInfo();
-            return { ms: Math.round(performance.now() - start), cannotSave };
+            const info = await getServerInfo();
+            return { ms: Math.round(performance.now() - start), cannotSave: info.cannot_save, build: buildOf(info) };
         },
         refetchInterval: PING_MS,
         meta: NOT_OF_PAGE,

@@ -2818,6 +2818,8 @@ export interface Display {
     alerts: DisplayAlerts;
     /** AtMs is the time of the server, in Unix milliseconds. */
     at_ms: number;
+    /** Edition is absent in the open edition. */
+    edition?: string;
     elsewhere: HostCount;
     hosts: number;
     /** Names says that the hosts are named. */
@@ -7878,6 +7880,8 @@ export interface ServerInfoResponse {
     /** Of one core: above 100 several are busy. */
     cpu_percent: number;
     date: string;
+    /** Edition is absent in the open edition. */
+    edition?: string;
     git_repo: string;
     /** Runtime stats — sampled per request. */
     goroutines: number;
@@ -9003,6 +9007,8 @@ export interface V2RPCExecBody {
 export interface VersionResponse {
     commit: string;
     date: string;
+    /** Edition is absent in the open edition. */
+    edition?: string;
     version: string;
 }
 

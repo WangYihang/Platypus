@@ -433,7 +433,8 @@
         "diskLow": "Disk of the server: {{free}} free",
         "backupDue": "Time for a server backup",
         "newVersion": "{{version}} is out",
-        "securityFix": "{{version}}: security update"
+        "securityFix": "{{version}}: security update",
+        "newBuild": "Server updated: reload the page"
     },
     "cannotSave": {
         "diskFull": "The server's disk is full. New data cannot be saved for now",
@@ -443,6 +444,10 @@
         "effect": "Hosts stay connected; terminals, commands and downloads go on. Settings cannot be changed, signing in and uploading files do not work, and recordings and usage are not saved. Entries of the activity log wait in memory and are written later.",
         "makeRoom": "Make room on the disk of the server. It goes on by itself after that. Do not delete platypus.db or platypus.db-wal: they are the database.",
         "checkDatabase": "Check the database and its disk; the cause is in the server's log. The server goes on by itself once it can write again."
+    },
+    "newBuild": {
+        "title": "Reload the page?",
+        "cost": "The server runs another version now, and this page is still of the one before. Reloading {{cost}}."
     },
     "missingPart": {
         "title": "Part of the page could not be loaded",

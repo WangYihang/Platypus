@@ -28,7 +28,7 @@ vi.stubGlobal("__APP_COMMIT__", "abc1234");
 
 import { getServerInfo } from "@/lib/api";
 
-import AdminServer, { versionLabel } from "./AdminServer";
+import AdminServer from "./AdminServer";
 
 describe("AdminServer", () => {
     it("shows the metrics the status bar used to have", async () => {
@@ -50,7 +50,10 @@ describe("AdminServer", () => {
         expect(screen.queryByText(/in all projects/)).not.toBeInTheDocument();
     });
 
-    it("writes one v before a version", () => {
-        expect(["2.6.0", "v2.6.0", "vv2.6.0"].map(versionLabel)).toEqual(["v2.6.0", "v2.6.0", "v2.6.0"]);
+    it("names an edition, which has no release to link to", async () => {
+        vi.mocked(getServerInfo).mockResolvedValueOnce({ ...(await getServerInfo()), edition: "example.1" });
+        render(<AdminServer />);
+        expect(await screen.findByText("v2.6.0 (Example 1)")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: /v2\.6\.0/ })).not.toBeInTheDocument();
     });
 });

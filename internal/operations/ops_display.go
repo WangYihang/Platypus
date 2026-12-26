@@ -35,6 +35,8 @@ type Display struct {
 	// AtMs is the time of the server, in Unix milliseconds.
 	AtMs    int64  `json:"at_ms"`
 	Version string `json:"version"`
+	// Edition is absent in the open edition.
+	Edition string `json:"edition,omitempty"`
 	Hosts   int    `json:"hosts"`
 	Online  int    `json:"online"`
 	// Places have the most hosts first; Elsewhere counts the hosts without a
@@ -130,7 +132,7 @@ func (s *Service) makeDisplay(ctx context.Context, c *Call, kinds []string, last
 	places := &HostPlacesResult{}
 	places.sort(placed.places)
 	out := &Display{
-		Project: project.Name, Names: true, AtMs: now.UnixMilli(), Version: version.Version,
+		Project: project.Name, Names: true, AtMs: now.UnixMilli(), Version: version.Version, Edition: version.Edition,
 		Hosts: len(placed.at), Online: len(placed.online), Places: places.Places, Elsewhere: places.NoAddress.plus(places.Unknown),
 	}
 	if out.Alerts, err = s.displayAlerts(ctx, c, kinds, placed.at); err != nil {

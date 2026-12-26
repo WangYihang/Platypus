@@ -45,6 +45,8 @@ var PublicAddr = func(context.Context) string { return "" }
 type serverInfoResponse struct {
 	// Build metadata.
 	Version string `json:"version"`
+	// Edition is absent in the open edition.
+	Edition string `json:"edition,omitempty"`
 	Commit  string `json:"commit"`
 	Date    string `json:"date"`
 	GitRepo string `json:"git_repo"`
@@ -95,6 +97,7 @@ func GetServerInfoV1(c *gin.Context) {
 
 	info := serverInfoResponse{
 		Version: version.Version,
+		Edition: version.Edition,
 		Commit:  version.Commit,
 		Date:    version.Date,
 		GitRepo: version.Repo,
@@ -133,6 +136,8 @@ func GetServerInfoV1(c *gin.Context) {
 // for a token first.
 type versionResponse struct {
 	Version string `json:"version"`
+	// Edition is absent in the open edition.
+	Edition string `json:"edition,omitempty"`
 	Commit  string `json:"commit"`
 	Date    string `json:"date"`
 }
@@ -151,6 +156,7 @@ type versionResponse struct {
 func GetVersionV1(c *gin.Context) {
 	c.JSON(http.StatusOK, versionResponse{
 		Version: version.Version,
+		Edition: version.Edition,
 		Commit:  version.Commit,
 		Date:    version.Date,
 	})

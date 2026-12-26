@@ -5463,6 +5463,9 @@ definitions:
       at_ms:
         description: AtMs is the time of the server, in Unix milliseconds.
         type: integer
+      edition:
+        description: Edition is absent in the open edition.
+        type: string
       elsewhere:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostCount'
       hosts:
@@ -17719,6 +17722,9 @@ definitions:
         type: number
       date:
         type: string
+      edition:
+        description: Edition is absent in the open edition.
+        type: string
       git_repo:
         type: string
       goroutines:
@@ -18693,6 +18699,9 @@ definitions:
       commit:
         type: string
       date:
+        type: string
+      edition:
+        description: Edition is absent in the open edition.
         type: string
       version:
         type: string

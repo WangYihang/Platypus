@@ -89,7 +89,7 @@ describe("<Display>", () => {
         const head = vi.fn(async () => ({ ok: false }));
         vi.stubGlobal("fetch", head);
         await open();
-        api.readDisplay.mockImplementation(async () => numbers({ version: "v2.3.1" }));
+        api.readDisplay.mockImplementation(async () => numbers({ edition: "example.1" }));
         await pass(120_000);
         expect(head).toHaveBeenCalled();
         expect(reload).not.toHaveBeenCalled();

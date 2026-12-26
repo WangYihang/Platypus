@@ -44,6 +44,9 @@ func upgradeCheck(ctx context.Context, cfg *config.Options, cmd upgradeCheckCmd,
 	if cmd.Identity {
 		return printIdentity(ctx, cfg, out)
 	}
+	if version.Edition != "" {
+		return fmt.Errorf("this server is %s, and the releases that this command knows are of the open edition: get the new version where you got this one", version.Full())
+	}
 	to, err := upgradeTarget(ctx, cmd.To)
 	if err != nil {
 		return err

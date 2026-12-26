@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 
 import type { Display } from "@/lib/api";
+import { buildOf } from "@/lib/build";
 
 const KEY = "platypus.display.loaded";
 /** Two versions behind one balancer must not make a loop. */
@@ -22,10 +23,10 @@ export function untilNight(now: Date): number {
     return at.getTime() - now.getTime() + Math.random() * 2 * HOUR;
 }
 
-/** Whether version is another than the first one, and the page was not loaded again a moment ago. */
-const outdated = (first: string | undefined, version: string | undefined) => {
+/** Whether build is another than the first one, and the page was not loaded again a moment ago. */
+const outdated = (first: string | undefined, build: string | undefined) => {
     const before = Number(sessionStorage.getItem(KEY) ?? 0);
-    return first !== undefined && version !== undefined && version !== first && Date.now() - before > AGAIN_AFTER_MS;
+    return first !== undefined && build !== undefined && build !== first && Date.now() - before > AGAIN_AFTER_MS;
 };
 
 export async function reload() {
@@ -41,8 +42,9 @@ export function useReload(display: Display | undefined) {
     const first = useRef<string>(undefined);
     const timer = useRef<number>(undefined);
     useEffect(() => {
-        first.current ??= display?.version;
-        if (timer.current !== undefined || !outdated(first.current, display?.version)) return;
+        const build = display && buildOf(display);
+        first.current ??= build;
+        if (timer.current !== undefined || !outdated(first.current, build)) return;
         // Without the page, one of the next answers tries it again.
         timer.current = window.setTimeout(() => void reload().finally(() => (timer.current = undefined)), Math.random() * WITHIN_MS);
     }, [display]);

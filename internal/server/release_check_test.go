@@ -13,6 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/releases"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 func TestReleaseCheckAsksOnceADay(t *testing.T) {
@@ -74,6 +75,9 @@ func TestReleaseCheckAsksOnceADay(t *testing.T) {
 	if _, err := db.State(t.Context(), storage.StateNewVersion, &known); err != nil || known.Version != "v2.2.0" {
 		t.Errorf("a failure forgets the answer: %+v, %v", known, err)
 	}
+	version.Edition = "example.1"
+	check(releaseCheckEvery, 2)
+	version.Edition = ""
 	down, noFile = false, true
 	check(releaseCheckEvery, 3)
 	if _, err := db.State(t.Context(), storage.StateNewVersion, &known); err != nil || known.SecureFrom != "v2.1.1" {

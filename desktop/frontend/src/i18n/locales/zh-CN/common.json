@@ -291,7 +291,8 @@
         "diskLow": "服务端磁盘仅剩 {{free}}",
         "backupDue": "该备份服务端了",
         "newVersion": "{{version}} 已发布",
-        "securityFix": "{{version}}：安全更新"
+        "securityFix": "{{version}}：安全更新",
+        "newBuild": "服务端已更新，请重新加载页面"
     },
     "cannotSave": {
         "diskFull": "服务端磁盘已满，暂时不能保存新的数据",
@@ -301,6 +302,10 @@
         "effect": "主机仍然保持连接，终端、命令和下载可以继续使用。暂时无法更改设置、登录和上传文件，录像和用量记录也不会保存。活动日志的记录暂存在内存中，恢复后写入。",
         "makeRoom": "请在服务端的磁盘上腾出空间，之后会自动恢复。不要删除 platypus.db 和 platypus.db-wal，它们就是数据库。",
         "checkDatabase": "请检查数据库和它所在的磁盘，原因见服务端日志。恢复写入后，服务端会自动继续。"
+    },
+    "newBuild": {
+        "title": "重新加载页面？",
+        "cost": "服务端已运行新的版本，而此页面仍是旧版本。重新加载会{{cost}}。"
     },
     "missingPart": {
         "title": "页面的一部分无法加载",

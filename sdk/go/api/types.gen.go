@@ -2650,7 +2650,9 @@ type DispatchV2Request struct {
 type Display struct {
 	Alerts DisplayAlerts `json:"alerts"`
 	// AtMs is the time of the server, in Unix milliseconds.
-	AtMs      int64     `json:"at_ms"`
+	AtMs int64 `json:"at_ms"`
+	// Edition is absent in the open edition.
+	Edition   string    `json:"edition,omitzero"`
 	Elsewhere HostCount `json:"elsewhere"`
 	Hosts     int64     `json:"hosts"`
 	// Names says that the hosts are named.
@@ -7453,7 +7455,9 @@ type ServerInfoResponse struct {
 	// Of one core: above 100 several are busy.
 	CPUPercent float64 `json:"cpu_percent"`
 	Date       string  `json:"date"`
-	GitRepo    string  `json:"git_repo"`
+	// Edition is absent in the open edition.
+	Edition string `json:"edition,omitzero"`
+	GitRepo string `json:"git_repo"`
 	// Runtime stats — sampled per request.
 	Goroutines       int64 `json:"goroutines"`
 	HostCount        int64 `json:"host_count,omitzero"`
@@ -8507,8 +8511,10 @@ type V2RPCExecBody struct {
 }
 
 type VersionResponse struct {
-	Commit  string `json:"commit"`
-	Date    string `json:"date"`
+	Commit string `json:"commit"`
+	Date   string `json:"date"`
+	// Edition is absent in the open edition.
+	Edition string `json:"edition,omitzero"`
 	Version string `json:"version"`
 }
 

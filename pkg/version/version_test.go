@@ -96,3 +96,13 @@ func TestCompare(t *testing.T) {
 		}
 	}
 }
+
+func TestFull(t *testing.T) {
+	defer func(v, e string) { Version, Edition = v, e }(Version, Edition)
+	Version = "v2.8.0"
+	for edition, want := range map[string]string{"": "v2.8.0", "example.12": "v2.8.0 (Example 12)", "x": "v2.8.0 (X)"} {
+		if Edition = edition; Full() != want {
+			t.Errorf("%q: %q, want %q", edition, Full(), want)
+		}
+	}
+}

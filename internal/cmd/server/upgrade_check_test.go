@@ -32,6 +32,11 @@ func TestUpgradeCheck(t *testing.T) {
 	}
 	defer func(key, v string) { releases.PublicKey, version.Version = key, v }(releases.PublicKey, version.Version)
 	releases.PublicKey, version.Version = base64.StdEncoding.EncodeToString(pub), "v2.1.0"
+	version.Edition = "example.1"
+	err = upgradeCheck(t.Context(), &config.Options{}, upgradeCheckCmd{To: "v2.2.0"}, io.Discard, io.Discard)
+	if version.Edition = ""; err == nil || !strings.Contains(err.Error(), "v2.1.0 (Example 1)") {
+		t.Errorf("another edition: %v", err)
+	}
 	schema, err := storage.ExpectedSchemaVersion()
 	if err != nil {
 		t.Fatal(err)

@@ -47,7 +47,7 @@ func (r *releaseCheck) Run(ctx context.Context) {
 }
 
 func (r *releaseCheck) checkIfDue(ctx context.Context) {
-	if !r.settings.NewVersionNotice() {
+	if version.Edition != "" || !r.settings.NewVersionNotice() { // the releases are of the open edition
 		return
 	}
 	var known storage.NewVersion

@@ -25,6 +25,11 @@ var (
 	// Version is the release tag (vMAJOR.MINOR.PATCH[-pre]) set via
 	// -ldflags, or DevVersion+"+<short sha>" for unreleased builds.
 	Version = DevVersion
+	// Edition names a build that has more than the open edition, and counts
+	// the builds of it for one Version, such as "example.1". It is empty in
+	// the open edition. Nothing that compares versions, or downloads what
+	// belongs to one, looks at it.
+	Edition = ""
 	// Commit is the git commit hash of the build.
 	Commit = ""
 	// Date is the build date (RFC 3339).
@@ -144,6 +149,14 @@ func IsPrerelease(v string) bool {
 		v = v[:i]
 	}
 	return strings.Contains(v, "-")
+}
+
+// Full is the version for people: v2.8.0, or "v2.8.0 (Example 1)" with an edition.
+func Full() string {
+	if Edition == "" {
+		return Version
+	}
+	return Version + " (" + strings.ToUpper(Edition[:1]) + strings.Replace(Edition[1:], ".", " ", 1) + ")"
 }
 
 // GetVersion returns the version information as a JSON object.
