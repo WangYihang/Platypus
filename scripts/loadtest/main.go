@@ -5,6 +5,9 @@
 //	loadtest [flags] sqlite|postgres HOSTS
 //	loadtest [flags] agent
 //
+// With -storms it measures the bad moments of an empty server with N hosts:
+// all enrol, a restart, an outage. -longest makes a test of that.
+//
 // It is a development tool: no release has it.
 package main
 
@@ -48,6 +51,15 @@ type config struct {
 	image    string
 	prepare  bool
 	more     bool
+	// storms are the bad moments to measure, "" for none of them.
+	storms     string
+	everything bool
+	spread     time.Duration
+	patience   time.Duration
+	// connections is how many the server opens to the database, 0 for its own choice.
+	connections int
+	// longest is what something simple may take during a storm, 0 for any time.
+	longest time.Duration
 }
 
 func numCPU() int { return runtime.NumCPU() }
@@ -87,6 +99,12 @@ func main() {
 	flag.IntVar(&c.sooner, "sooner", 0, "how many hosts have a suspicious login at once, and are collected sooner; only that is measured")
 	flag.BoolVar(&c.more, "more", false, "measure large recordings and exports, and something new on every host with every alert rule on, in place of the work")
 	flag.BoolVar(&c.prepare, "prepare", false, "only make the data")
+	flag.StringVar(&c.storms, "storms", "", "measure bad moments on a new server, in place of all else: all, or some of "+strings.Join(stormNames, ","))
+	flag.BoolVar(&c.everything, "everything", false, "storms: with what is off by default but costs something: relays, neighbours, vulnerabilities")
+	flag.DurationVar(&c.spread, "spread", 3*time.Minute, "storms: within what time all hosts enrol")
+	flag.DurationVar(&c.patience, "patience", 5*time.Minute, "storms: how long to wait for what does not end before its pace is all that is said")
+	flag.IntVar(&c.connections, "connections", 0, "storms: how many connections to the database the server may open; 0 leaves it its default")
+	flag.DurationVar(&c.longest, "longest", 0, "storms: fail when a sign-in, the host list, a terminal, a command or a tag takes longer; 0 only measures")
 	flag.Parse()
 	if err := c.parse(flag.Args()); err != nil {
 		fmt.Fprintln(os.Stderr, "loadtest:", err)
@@ -103,7 +121,7 @@ func main() {
 
 // parse reads what to measure.
 func (c *config) parse(args []string) error {
-	if len(args) == 1 && (args[0] == modeAgent || args[0] == modeBusy) {
+	if len(args) == 1 && (args[0] == modeAgent || args[0] == modeBusy || args[0] == modeTruth || args[0] == modeRecord) {
 		c.database = args[0]
 		return nil
 	}
@@ -140,6 +158,9 @@ func run(ctx context.Context, c config) error {
 			return err
 		}
 	}
+	if c.database == modeRecord {
+		return recordAgent(ctx)
+	}
 	if c.prepare {
 		_, err := prepare(ctx, c)
 		return err
@@ -148,12 +169,20 @@ func run(ctx context.Context, c config) error {
 	if c.database == modeAgent || c.database == modeBusy {
 		name, measure = c.database, measureAgent
 	}
+	if c.database == modeTruth {
+		name, measure = modeTruth, measureTruth
+	}
+	if c.storms != "" {
+		name, measure = "storms-"+name, measureStorms
+	}
 	out := filepath.Join(c.dir, "results", name+"-"+time.Now().Format("20060102-150405"))
 	if err := os.MkdirAll(out, 0o750); err != nil {
 		return err
 	}
 	res := &result{Started: time.Now().UTC(), Commit: commit(), Database: c.database, Hosts: c.hosts, Machine: machine()}
-	if err := measure(ctx, c, out, res); err != nil {
+	// What was too slow is shown as well.
+	failed := measure(ctx, c, out, res)
+	if err := failed; err != nil && !errors.Is(err, errTooLong) {
 		return fmt.Errorf("%w (logs are in %s)", err, out)
 	}
 	if err := res.save(filepath.Join(out, "result.json")); err != nil {
@@ -175,7 +204,7 @@ func run(ctx context.Context, c config) error {
 		return err
 	}
 	fmt.Printf("\nTable, JSON and profiles: %s\n", out)
-	return nil
+	return failed
 }
 
 // commit is what the working tree is at.

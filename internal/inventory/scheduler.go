@@ -108,7 +108,7 @@ func NewScheduler(db *storage.DB, svc *core.AgentLinkService, settings ScheduleS
 		now:       time.Now,
 		connected: svc.IDs,
 		collect: func(ctx context.Context, host *storage.Host, kind, trigger string) error {
-			return Refresh(ctx, svc, db, host, kind, trigger)
+			return Refresh(storage.InBackground(ctx), svc, db, host, kind, trigger)
 		},
 	}
 }

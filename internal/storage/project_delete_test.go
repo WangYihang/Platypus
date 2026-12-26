@@ -38,7 +38,7 @@ func TestDeleteProjectTakesEveryTable(t *testing.T) {
 	}
 	kept := []string{
 		"activities",
-		"agent_link_presence",   // goes with the link, which the caller closes
+		"agent_link_presence", // goes with the link, which the caller closes
 	}
 	for _, table := range s.tables {
 		for _, c := range s.columns[table] {

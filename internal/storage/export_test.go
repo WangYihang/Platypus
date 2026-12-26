@@ -34,3 +34,6 @@ func SearchHistoryBothWays(ctx context.Context, db *DB, f CommandHistorySearch) 
 	scans, errs[2] = r.scans(ctx, f)
 	return index, scan, scans, errors.Join(errs[:]...)
 }
+
+// HostUnlinkedSQL is the condition for a host without an open link.
+var HostUnlinkedSQL = hostUnlinkedSQL

@@ -219,11 +219,22 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 		)
 		return
 	}
-	agent, accepted, welcome := h.accept(c, peer)
+	var (
+		agent    authz.Agent
+		accepted *operations.AgentLink
+		welcome  link.Welcome
+		ingress  string
+	)
+	if !h.operations().AcceptTurn(c.Request.Context(), func() {
+		if agent, accepted, welcome = h.accept(c, peer); welcome.Status == link.WelcomeOK {
+			welcome.ServerKeys = h.serverKeysToPin(c.Request.Context())
+			ingress = h.dialled(c.Request.Context(), peer.Host)
+		}
+	}) {
+		welcome = link.Welcome{Status: link.WelcomeError, Message: "the server stops or the agent is gone"}
+	}
 	metrics.AgentConnect(welcome.Status)
-	if welcome.Status == link.WelcomeOK {
-		welcome.ServerKeys = h.serverKeysToPin(c.Request.Context())
-	} else {
+	if welcome.Status != link.WelcomeOK {
 		// The certificate may be from anybody.
 		log.L.Warn("link.refused",
 			"agent_id", fmt.Sprintf("%.200s", agent.AgentID),
@@ -246,7 +257,7 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 		ClientIP:    c.ClientIP(),
 		UserAgent:   c.Request.UserAgent(),
 		Seen:        hostAddress(c.Request, c.ClientIP(), h.plain),
-		IngressAddr: h.dialled(c.Request.Context(), peer.Host),
+		IngressAddr: ingress,
 		Start:       linkStart,
 	})
 }

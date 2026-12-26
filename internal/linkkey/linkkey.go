@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -39,6 +41,7 @@ var ErrNoPrimary = errors.New("linkkey: no primary server link key")
 type Store struct {
 	db *storage.DB
 
+	looks singleflight.Group
 	mu    sync.Mutex
 	cache map[link.KeyID]link.StaticKey // unsealed private keys by id
 }
@@ -149,13 +152,15 @@ func (s *Store) Retire(ctx context.Context) (int64, error) {
 func (s *Store) Resolve(id link.KeyID) (link.StaticKey, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	row, err := s.db.ServerLinkKeys().Get(ctx, id.String())
+	// Many agents that come at once share a look.
+	look, err, _ := s.looks.Do(id.String(), func() (any, error) { return s.db.ServerLinkKeys().Get(ctx, id.String()) })
 	if errors.Is(err, storage.ErrNotFound) {
 		return link.StaticKey{}, link.ErrUnknownServerKey
 	}
 	if err != nil {
 		return link.StaticKey{}, fmt.Errorf("linkkey: lookup %s: %w", id, err)
 	}
+	row := look.(*storage.ServerLinkKey)
 	if row.State == storage.LinkKeyRetired {
 		return link.StaticKey{}, fmt.Errorf("%w: key %s is retired", link.ErrUnknownServerKey, id)
 	}

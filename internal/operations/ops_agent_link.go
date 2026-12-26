@@ -129,7 +129,7 @@ func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer
 
 	// The agent reads as online now: wake jobs waiting for it.
 	if fn := l.s.agentLinks.OnConnect; fn != nil {
-		fn(agentID)
+		l.s.recording.take(ctx, func() { fn(agentID) })
 	}
 	if l.s.db != nil {
 		stop := l.startHostBookkeeping(ctx, sess, peer)
@@ -138,9 +138,10 @@ func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer
 	l.acceptStreams(ctx, sess, linkSessionID, peer.Start)
 }
 
-// maxConnectWork is how many connecting agents are refreshed, and how many
-// collected from, at once. More are not faster, as the database has one
-// writer.
+// maxConnectWork is how many connecting agents are checked, how many recorded,
+// how many refreshed, and how many collected from, at once. More are not
+// faster, as the database has one writer. When all come at once after a
+// restart, everybody else would wait behind them for a connection to it.
 const maxConnectWork = 8
 
 // turnMost is how long a turn lasts. A step usually takes well under a
@@ -172,6 +173,10 @@ func (t turns) take(ctx context.Context, do func()) bool {
 	return true
 }
 
+// AcceptTurn runs do, which decides about an agent that connects, at its turn.
+// It returns false, without running it, when ctx ends first.
+func (s *Service) AcceptTurn(ctx context.Context, do func()) bool { return s.accepting.take(ctx, do) }
+
 // startHostBookkeeping launches the per-link background work and
 // returns the function that ends it.
 func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session, peer AgentLinkPeer) func() {
@@ -196,7 +201,8 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	}()
 	// Keep hosts.last_seen_at and the latency fresh for the whole of a
 	// quiet link.
-	live := &liveSession{id: l.startLiveSession(workCtx, peer)} // none after the drain has closed all
+	live := &liveSession{} // none after the drain has closed all
+	l.s.recording.take(workCtx, func() { live.id = l.startLiveSession(workCtx, peer) })
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
@@ -250,6 +256,7 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	if fn == nil {
 		return
 	}
+	ctx = storage.InBackground(ctx)
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
 	collect := func(do func()) bool { return l.s.collecting.take(ctx, do) }
 	// First, as plugins may be called already, and again after those of the
@@ -468,7 +475,7 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 	var pings recentPings
 	beats := l.s.db.Heartbeat(l.agent.AgentID)
 	defer beats.End()
-	for {
+	for first := true; ; first = false {
 		var latency *int64
 		// A failed ping says nothing: the link's keepalive ends a dead one.
 		if rtt, err := sess.Ping(); err == nil {
@@ -478,14 +485,21 @@ func (l *AgentLink) heartbeat(ctx context.Context, sess *link.Session, peer Agen
 		if ctx.Err() != nil {
 			return
 		}
-		l.tellAddresses(ctx, sess)
-		err := beats.Beat(ctx, time.Now(), latency)
-		// Not found: the re-check of live links ends this one.
-		if err != nil && !errors.Is(err, storage.ErrNotFound) {
-			log.Debug("agent link: heartbeat last_seen for %s: %v", l.agent.AgentID, err)
+		beat := func() {
+			l.tellAddresses(ctx, sess)
+			err := beats.Beat(ctx, time.Now(), latency)
+			// Not found: the re-check of live links ends this one.
+			if err != nil && !errors.Is(err, storage.ErrNotFound) {
+				log.Debug("agent link: heartbeat last_seen for %s: %v", l.agent.AgentID, err)
+			}
+			// After the heartbeat, which a slow write must not hold up.
+			l.measured(ctx, live, latency)
 		}
-		// After the heartbeat, which a slow write must not hold up.
-		l.measured(ctx, live, latency)
+		if first {
+			l.s.recording.take(ctx, beat)
+		} else {
+			beat()
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -548,7 +562,11 @@ func (l *AgentLink) serveLogStream(ctx context.Context, stream io.ReadWriter) {
 		_ = logingest.Reject(stream, "unsupported_type", "log forwarding is not enabled on this server")
 		return
 	}
-	labels, level := l.logStreamContext(ctx)
+	var labels logingest.Labels
+	var level logfwd.Level
+	if !l.s.recording.take(ctx, func() { labels, level = l.logStreamContext(ctx) }) {
+		return
+	}
 	if err := hub.Serve(ctx, stream, labels, level); err != nil && ctx.Err() == nil {
 		log.L.Debug("link.log_stream_ended", "agent_id", l.agent.AgentID, "project_id", l.agent.ProjectID, "error", err.Error())
 	}

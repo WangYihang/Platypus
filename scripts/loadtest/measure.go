@@ -344,7 +344,7 @@ func (s *scenario) workPhase(ctx context.Context) error {
 	if len(failed) > 0 {
 		s.res.Notes = append(s.res.Notes, "First failed request: "+failed[0])
 	}
-	return errors.Join(err, s.srv.profile("heap", filepath.Join(s.out, "work-heap.pprof")), s.saveStatements(ctx))
+	return errors.Join(err, s.srv.profile("heap", filepath.Join(s.out, "work-heap.pprof")), s.saveStatements(ctx, "statements.txt"))
 }
 
 // database reports the size after a year, calculated when the data covers
@@ -388,13 +388,13 @@ func (s *scenario) resetStatements(ctx context.Context) error {
 
 // saveStatements keeps the statements that took PostgreSQL the longest
 // while people worked.
-func (s *scenario) saveStatements(ctx context.Context) error {
+func (s *scenario) saveStatements(ctx context.Context, name string) error {
 	lines, err := s.statements(ctx, `SELECT format('%s ms in %s calls, %s ms each, %s rows: %s', round(total_exec_time), calls, round(mean_exec_time::numeric, 1), rows, query)
 		FROM pg_stat_statements WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database()) ORDER BY total_exec_time DESC LIMIT 40`)
 	if err != nil || len(lines) == 0 {
 		return err
 	}
-	return os.WriteFile(filepath.Join(s.out, "statements.txt"), []byte(strings.Join(lines, "\n\n")+"\n"), 0o600)
+	return os.WriteFile(filepath.Join(s.out, name), []byte(strings.Join(lines, "\n\n")+"\n"), 0o600)
 }
 
 func (s *scenario) statements(ctx context.Context, query string) ([]string, error) {

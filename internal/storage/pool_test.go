@@ -224,3 +224,74 @@ func TestReadsWhileWritersWait(t *testing.T) {
 		t.Errorf("%d lines about the wait, want 1: %s", n, said.String())
 	}
 }
+
+// Write transactions begin in the order in which they were asked for: sql.DB
+// alone picks one at random, and somebody waits many times as long as the rest.
+func TestWritersKeepTheirOrder(t *testing.T) {
+	db, _ := twoServers(t)
+	first := begin(t, t.Context(), db)
+	const n = 20
+	began := make(chan int, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			tx, err := db.BeginTx(t.Context(), nil)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			began <- i
+			_ = tx.Rollback()
+		})
+		eventually(t, "the next one waits", func() bool { return db.PoolStats().Waiting() == int64(i+1) })
+		time.Sleep(2 * time.Millisecond) // from the count to the queue
+	}
+	_ = first.Rollback()
+	wg.Wait()
+	close(began)
+	want := 0
+	for got := range began {
+		if got != want {
+			t.Fatalf("number %d began as number %d", got, want)
+		}
+		want++
+	}
+}
+
+// However many collections wait, a person's write is behind one of them only.
+func TestBackgroundWritersLetOthersPass(t *testing.T) {
+	db, _ := twoServers(t)
+	first := begin(t, t.Context(), db)
+	const n = 20
+	began := make(chan bool, n+1)
+	var wg sync.WaitGroup
+	write := func(ctx context.Context, person bool) {
+		wg.Go(func() {
+			tx, err := db.BeginTx(ctx, nil)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			began <- person
+			_ = tx.Rollback()
+		})
+	}
+	for range n {
+		write(InBackground(t.Context()), false)
+	}
+	eventually(t, "all wait", func() bool { return db.PoolStats().Waiting() == n })
+	time.Sleep(20 * time.Millisecond) // from the count to the queue
+	write(t.Context(), true)
+	eventually(t, "the person waits", func() bool { return db.PoolStats().Waiting() == n+1 })
+	time.Sleep(20 * time.Millisecond)
+	_ = first.Rollback()
+	wg.Wait()
+	for before := 0; ; before++ {
+		if <-began {
+			if before > 2 { // the one that has begun, and the one in the queue
+				t.Errorf("%d collections came first", before)
+			}
+			return
+		}
+	}
+}

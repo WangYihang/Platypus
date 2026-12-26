@@ -7,6 +7,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"slices"
@@ -40,15 +41,38 @@ type fleet struct {
 	tls        *tls.Config
 	plugins    []*v2pb.PluginInfo
 	identities []identity
-	traffic    traffic
+	// has is what each host has installed; one that was enrolled in this run
+	// begins with nothing.
+	has []*installed
+	// relayed is the share of the hosts that reach the server through another
+	// one, in percent. The bytes still go straight to it: only what the server
+	// is told and stores is the same.
+	relayed int
+	traffic traffic
 	// hang is how many of the hosts answer nothing.
 	hang int
+	// dress, if not nil, changes what answers on a link.
+	dress func(h host, sess *link.Session, deps agent.AgentHandlerDeps) agent.AgentHandlerDeps
+	// beside, if not nil, is what the agent itself sends on a link, in place of
+	// the made-up usage.
+	beside func(ctx context.Context, h host, sess *link.Session)
 
 	online, collected atomic.Int64
+	// upgraded are the agents that installed the new version, lists the lists
+	// of hosts that agents were sent.
+	upgraded, lists atomic.Int64
+	// newer are the hosts whose agent was upgraded.
+	newer sync.Map
+	// seen are the hosts that were online before.
+	seen sync.Map
+	// dark is how many hosts, the first ones, have no line at the moment.
+	dark atomic.Int64
 	// lastError is of the last link that failed or ended.
 	lastError atomic.Value
 
 	mu sync.Mutex
+	// up are the hosts that are online.
+	up map[host]bool
 	// upAfter is how long each agent took to connect the first time.
 	upAfter []time.Duration
 	stop    context.CancelFunc
@@ -64,35 +88,147 @@ func newFleet(addr string, t trust, identities []identity) (*fleet, error) {
 	if err != nil {
 		return nil, err
 	}
-	plugins, err := installedPlugins()
+	plugins, err := allPlugins()
 	if err != nil {
 		return nil, err
 	}
-	return &fleet{addr: addr, key: key, tls: tlsConfig, plugins: plugins, identities: identities}, nil
+	f := &fleet{addr: addr, key: key, tls: tlsConfig, plugins: plugins, identities: identities, up: map[host]bool{}}
+	for range identities {
+		f.has = append(f.has, &installed{all: plugins})
+	}
+	return f, nil
 }
 
 // client is one agent's own connection.
-func (f *fleet) client() *http.Client {
-	return &http.Client{Transport: &http.Transport{TLSClientConfig: f.tls.Clone(), DialContext: f.traffic.dial, DisableKeepAlives: true}}
+func (f *fleet) client(h host) *http.Client {
+	return &http.Client{Transport: &http.Transport{TLSClientConfig: f.tls.Clone(), DisableKeepAlives: true, DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if f.isDark(h) {
+			// Nobody answers.
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		c, err := f.traffic.dial(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		return &line{Conn: c, f: f, h: h}, nil
+	}}}
+}
+
+func (f *fleet) isDark(h host) bool { return int64(h) < f.dark.Load() }
+
+// cut takes the line away from the first n hosts, and gives it back to all
+// others.
+func (f *fleet) cut(n int) { f.dark.Store(int64(n)) }
+
+// line is a connection that can lose all that is sent on it. Neither side is
+// told; what is lost does not come again, so it is of no use after that.
+type line struct {
+	net.Conn
+	f    *fleet
+	h    host
+	lost atomic.Bool
+}
+
+var errLost = errors.New("the line was down")
+
+func (l *line) Read(b []byte) (int, error) {
+	n, err := l.Conn.Read(b)
+	if l.f.isDark(l.h) {
+		l.lost.Store(true)
+	}
+	if !l.lost.Load() {
+		return n, err
+	}
+	for err == nil && l.f.isDark(l.h) {
+		_, err = l.Conn.Read(b)
+	}
+	return 0, errLost
+}
+
+func (l *line) Write(b []byte) (int, error) {
+	if l.f.isDark(l.h) {
+		l.lost.Store(true)
+		return len(b), nil
+	}
+	if l.lost.Load() {
+		return 0, errLost
+	}
+	return l.Conn.Write(b)
+}
+
+// connected are the agent ids of the hosts that are online and have a line.
+func (f *fleet) connected() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]string, 0, len(f.up))
+	for i := range f.identities {
+		if f.up[host(i)] && !f.isDark(host(i)) {
+			out = append(out, f.identities[i].AgentID)
+		}
+	}
+	return out
+}
+
+func (f *fleet) isUp(h host, up bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if up {
+		f.up[h] = true
+	} else {
+		delete(f.up, h)
+	}
 }
 
 // enrol gives the first n hosts an identity, a few at a time as an
 // installer that goes over the fleet does.
 func (f *fleet) enrol(ctx context.Context, n int, token string) error {
-	f.identities = make([]identity, n)
-	return parallel(n, 16, func(i int) error {
-		h := host(i)
-		info := h.sysInfo()
-		res, err := agent.Enroll(ctx, agent.EnrollOptions{
-			ServerURL: "https://" + f.addr, PAT: token, Hostname: h.name(), MachineID: info.GetMachineId(), HTTPClient: f.client(), ServerKey: f.key,
-			BuildVersion: info.GetBuildVersion(), ProtocolVersion: link.ProtocolVersion, SysInfo: info,
-		})
-		if err != nil {
-			return fmt.Errorf("enrol host %d: %w", i, err)
-		}
-		f.identities[i] = identity{AgentID: res.AgentID, Key: res.PrivateKey, Cert: res.Identity.CertPEM}
-		return nil
+	f.identities, f.has = make([]identity, n), make([]*installed, n)
+	return parallel(n, 16, func(i int) error { return f.enrolOne(ctx, host(i), token) })
+}
+
+func (f *fleet) enrolOne(ctx context.Context, h host, token string) error {
+	info := h.sysInfo()
+	res, err := agent.Enroll(ctx, agent.EnrollOptions{
+		ServerURL: "https://" + f.addr, PAT: token, Hostname: h.name(), MachineID: info.GetMachineId(), HTTPClient: f.client(h), ServerKey: f.key,
+		BuildVersion: info.GetBuildVersion(), ProtocolVersion: link.ProtocolVersion, SysInfo: info,
 	})
+	if err != nil {
+		return fmt.Errorf("enrol host %d: %w", h, err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.has[h] = &installed{all: f.plugins, only: map[string]bool{}}
+	f.identities[h] = identity{AgentID: res.AgentID, Key: res.PrivateKey, Cert: res.Identity.CertPEM}
+	return nil
+}
+
+// arrive has n new hosts enrol, evenly within spread, and stay connected until
+// halt. One that cannot enrol tries again as the agent does.
+func (f *fleet) arrive(n int, spread time.Duration, token string) {
+	ctx, cancel := context.WithCancel(context.Background())
+	f.stop = cancel
+	f.identities, f.has = make([]identity, n), make([]*installed, n)
+	begin := time.Now()
+	for i := range n {
+		f.running.Go(func() {
+			h := host(i)
+			if !pause(ctx, spread*time.Duration(i)/time.Duration(n)) {
+				return
+			}
+			for wait := agent.NewBackoff(); ; {
+				err := f.enrolOne(ctx, h, token)
+				if err == nil {
+					break
+				}
+				f.lastError.Store(err.Error())
+				if !pause(ctx, wait.Next()) {
+					return
+				}
+			}
+			f.run(ctx, h, begin, false)
+		})
+	}
 }
 
 // start connects every agent, and keeps it connected until halt. Unless
@@ -159,23 +295,55 @@ func (f *fleet) connect(ctx context.Context, h host, backoff *agent.Backoff, up,
 	dialCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	sess, err := link.Dial(dialCtx, link.DialOptions{
-		URL: "wss://" + f.addr + "/api/v1/agent/link", HTTPClient: f.client(), ServerKey: f.key, Static: static, Cert: block.Bytes,
+		URL: "wss://" + f.addr + "/api/v1/agent/link", HTTPClient: f.client(h), ServerKey: f.key, Static: static, Cert: block.Bytes,
+		Addresses: true, Relay: func() *link.HelloRelay { return f.reach(h) },
 	})
 	if err != nil {
 		return 0, err
 	}
 	f.online.Add(1)
 	defer f.online.Add(-1)
+	f.isUp(h, true)
+	defer f.isUp(h, false)
 	begin := time.Now()
+	_, again := f.seen.LoadOrStore(h, true)
 	up()
-	deps := h.handlers(f.plugins, collected)
+	deps := h.handlers(f.has[h], collected)
 	if f.hangs(h) {
 		deps = hanging()
 	}
+	if f.dress != nil {
+		deps = f.dress(h, sess, deps)
+	}
+	if deps.OnRelayHosts == nil {
+		deps.OnRelayHosts = func(*v2pb.RelayHosts) { f.lists.Add(1) }
+	}
+	if deps.Upgrade == nil {
+		deps.Upgrade = func(ctx context.Context, stream io.ReadWriteCloser, _ *v2pb.AgentUpgradeRequest) error {
+			defer sess.Close() //nolint:errcheck // the new agent connects anew
+			return f.upgrade(ctx, h, stream)
+		}
+	}
+	sysInfo := deps.RPC.SysInfo
+	if sysInfo != nil {
+		deps.RPC.SysInfo = func(ctx context.Context, req *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
+			info := sysInfo(ctx, req)
+			if _, newer := f.newer.Load(h); newer && info != nil {
+				info.BuildVersion = newVersion
+			}
+			return info
+		}
+	}
+	deps.OnServerAddresses = func([]string) {}
 	deps.OnDrain = func(within time.Duration, _ string) { backoff.Drained(within) }
 	linkCtx, ended := context.WithCancel(ctx)
 	defer ended()
-	if !f.hangs(h) {
+	switch {
+	case f.hangs(h):
+	case f.beside != nil:
+		f.beside(linkCtx, h, sess)
+	default:
+		go h.sendLogs(linkCtx, sess, again)
 		go func() {
 			if err := h.sendUsage(linkCtx, sess); err != nil && linkCtx.Err() == nil {
 				f.lastError.Store("usage: " + err.Error())
@@ -184,6 +352,46 @@ func (f *fleet) connect(ctx context.Context, h host, backoff *agent.Backoff, up,
 	}
 	err = agent.ServeLink(ctx, sess, deps)
 	return time.Since(begin), err
+}
+
+// upgrade fetches what the agent does and says so. The agent that comes after
+// it has the new version.
+func (f *fleet) upgrade(ctx context.Context, h host, stream io.ReadWriteCloser) error {
+	defer func() { _ = stream.Close() }()
+	client := f.client(h)
+	for _, path := range []string{"/v1/manifest/stable?os=linux&arch=amd64", "/v1/manifest/stable/signature?os=linux&arch=amd64", "/v1/artifacts/linux/amd64/" + newVersion} {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+f.addr+path, nil)
+		if err != nil {
+			return err
+		}
+		res, err := client.Do(req)
+		if err != nil {
+			f.lastError.Store("upgrade: " + err.Error())
+			return link.WriteFrame(stream, &v2pb.UpgradeProgress{Phase: v2pb.UpgradeProgress_PHASE_FAILED, ErrorCode: "artifact_fetch_failed", ErrorMessage: err.Error()})
+		}
+		_, err = io.Copy(io.Discard, res.Body)
+		_ = res.Body.Close()
+		if err != nil || res.StatusCode != http.StatusOK {
+			f.lastError.Store(fmt.Sprintf("upgrade: %s: %s %v", path, res.Status, err))
+			return link.WriteFrame(stream, &v2pb.UpgradeProgress{Phase: v2pb.UpgradeProgress_PHASE_FAILED, ErrorCode: "artifact_fetch_failed", ErrorMessage: res.Status})
+		}
+		if err := link.WriteFrame(stream, &v2pb.UpgradeProgress{Phase: v2pb.UpgradeProgress_PHASE_DOWNLOAD}); err != nil {
+			return err
+		}
+	}
+	f.newer.Store(h, true)
+	f.upgraded.Add(1)
+	return link.WriteFrame(stream, &v2pb.UpgradeProgress{Phase: v2pb.UpgradeProgress_PHASE_EXITING})
+}
+
+// reach is what h says about its way to the server.
+func (f *fleet) reach(h host) *link.HelloRelay {
+	r := &link.HelloRelay{Addrs: []string{fmt.Sprintf("10.%d.%d.%d:7420", h>>16&255, h>>8&255, h&255)}, Why: link.LeftEnded}
+	if int(h)%100 < f.relayed {
+		// Through a host that has a way of its own.
+		r.Next = f.identities[min(int(h)/100*100+f.relayed+int(h)%10, len(f.identities)-1)].AgentID
+	}
+	return r
 }
 
 // hangs reports whether h is one of the hosts that answer nothing. They are

@@ -260,7 +260,7 @@ request, `nightly.yaml` for tier 3.
 | 1. While you work: under 2 minutes for most changes | `task test:quick` | what changed since `dev`, committed or not (`-- <commit>`: since that one): Go packages the change reaches, on SQLite and without the race detector; the web tests it reaches; the plugins, if one changed |
 | 2. Before a merge: under 10 minutes on each of two machines with 4 cores | `task test:merge -- server` | linters and complexity of Go and Rust, one build for each kind of system, the plugins' own tests, the Python, Go and TypeScript clients, the website with the guides and its links, all Go tests of the server, the agent and the desktop app with the race detector, on SQLite, PostgreSQL and S3 |
 | | `task test:merge -- web` | types and linter of the web UI, all Vitest tests, all of `e2e` in a real browser |
-| 3. Every night and before a release: about half an hour, longer with empty caches | `task test:nightly` | folders of 100,000 files, two tests that collect all there is on this machine, the language choice of the website, system plugins on real Linux systems, every platform of a release, fuzzing, known vulnerabilities |
+| 3. Every night and before a release: about half an hour, longer with empty caches | `task test:nightly` | folders of 100,000 files, two tests that collect all there is on this machine, the language choice of the website, system plugins on real Linux systems, every platform of a release, 160 simulated hosts that connect at once, fuzzing, known vulnerabilities |
 
 A test belongs in tier 2, unless it is slow because of the amount of data or
 depends on the machine or the network. The Go tests that wait for the night are

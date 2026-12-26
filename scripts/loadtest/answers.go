@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -25,9 +27,9 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// installedPlugins lists the bundled Linux plugins, as an agent that has
-// them all does, so the server installs none.
-func installedPlugins() ([]*v2pb.PluginInfo, error) {
+// allPlugins lists the bundled Linux plugins, as an agent that has them all
+// does.
+func allPlugins() ([]*v2pb.PluginInfo, error) {
 	bundle := sysplugins.PrebuiltFS()
 	raw, err := fs.ReadFile(bundle, "publisher.pub")
 	if err != nil {
@@ -70,17 +72,22 @@ func installedPlugins() ([]*v2pb.PluginInfo, error) {
 
 // handlers answers the server's calls in the name of h, in place of the
 // plugin runtime. collected is called when the last collector was asked.
-func (h host) handlers(plugins []*v2pb.PluginInfo, collected func()) agent.AgentHandlerDeps {
+func (h host) handlers(plugins *installed, collected func()) agent.AgentHandlerDeps {
 	return agent.AgentHandlerDeps{
 		RPC: agent.AgentRPCHandlers{
-			SysInfo: func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInfoResponse { return h.sysInfo() },
+			SysInfo: func(ctx context.Context, _ *v2pb.SysInfoRequest) *v2pb.SysInfoResponse {
+				work(ctx, "sys info")
+				return h.sysInfo()
+			},
+			Neighbours: func(context.Context, *v2pb.NeighboursRequest) *v2pb.NeighboursResponse { return h.neighbours() },
 			ProcessList: func(_ context.Context, req *v2pb.ProcessListRequest) *v2pb.ProcessListResponse {
 				return h.processes(int(req.GetTopN()))
 			},
 			Exec: func(context.Context, *v2pb.ExecRequest) *v2pb.ExecResponse {
 				return &v2pb.ExecResponse{Stdout: fmt.Appendf(nil, "%s\n 10:12:44 up 40 days,  3:12,  1 user,  load average: 0.52, 0.58, 0.59\n", h.name())}
 			},
-			PluginCall: func(_ context.Context, req *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+			PluginCall: func(ctx context.Context, req *v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+				work(ctx, req.GetMethod())
 				answer, err := h.pluginCall(req.GetMethod(), req.GetPayload())
 				if err != nil {
 					return &v2pb.PluginCallResponse{Error: err.Error()}
@@ -88,16 +95,14 @@ func (h host) handlers(plugins []*v2pb.PluginInfo, collected func()) agent.Agent
 				if req.GetMethod() == lastCollector {
 					collected()
 				}
-				return &v2pb.PluginCallResponse{Payload: answer}
+				res := &v2pb.PluginCallResponse{Payload: answer}
+				if req.GetAcceptGzip() {
+					zipped(res)
+				}
+				return res
 			},
 		},
-		PluginMgmt: func(_ context.Context, stream io.ReadWriteCloser, req *v2pb.PluginMgmtRequest) error {
-			defer func() { _ = stream.Close() }()
-			if req.GetList() == nil {
-				return link.WriteFrame(stream, &v2pb.PluginMgmtResponse{Error: "a simulated agent only lists its plugins"})
-			}
-			return link.WriteFrame(stream, &v2pb.PluginMgmtResponse{Result: &v2pb.PluginMgmtResponse_List{List: &v2pb.PluginListResponse{Plugins: plugins}}})
-		},
+		PluginMgmt: plugins.serve,
 		PluginStream: func(_ context.Context, t v2pb.StreamType, stream io.ReadWriteCloser, _ []byte) (bool, error) {
 			if t != v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN {
 				return false, nil
@@ -150,10 +155,13 @@ type pluginRequest struct {
 	Sources    []string         `json:"sources"`
 	Since      map[string]int64 `json:"since"`
 	Now        int64            `json:"now"`
+	MaxBytes   int              `json:"max_bytes"`
+	Paths      []string         `json:"paths"`
 }
 
-// lastCollector is what the server asks for last after an agent connects.
-const lastCollector = "collect_containers"
+// lastCollector is what the server asks for last after an agent connects, but
+// for the packages when known vulnerabilities are on.
+const lastCollector = "collect_services"
 
 func (h host) pluginCall(method string, payload []byte) ([]byte, error) {
 	var req pluginRequest
@@ -178,14 +186,49 @@ func (h host) pluginCall(method string, payload []byte) ([]byte, error) {
 		answer = h.loginsPage(req)
 	case "collect_autostart":
 		answer = map[string]any{"items": h.autostart(), "done": true}
-	case lastCollector:
-		answer = map[string]any{"items": h.containers(), "done": true}
+	case "collect_containers":
+		answer = h.containersPage(req)
 	case "write_proof":
-		answer = map[string]any{"path": "/root/.platypus-proof"}
+		answer = map[string]any{"path": "/root/.platypus/proof.json", "bytes_written": 206, "status": "written"}
+	case "install_reboot":
+		answer = map[string]any{"status": "skipped", "path": "/etc/cron.d/platypus-agent", "command_len": 0}
 	default:
-		answer = map[string]any{}
+		answer = h.fact(method, req)
 	}
 	return json.Marshal(answer)
+}
+
+// fact answers the collectors of facts.go.
+func (h host) fact(method string, req pluginRequest) any {
+	switch method {
+	case lastCollector:
+		return h.services()
+	case "collect_network_security":
+		return h.networkSecurity()
+	case "firewall_state":
+		return firewall()
+	case "collect_package_audit":
+		return h.packageAudit()
+	case "pending_updates":
+		return h.pendingUpdates()
+	case "collect_hardware":
+		return h.hardware()
+	case "collect_credential_files":
+		return h.credentialFiles()
+	case "collect_devtools":
+		return devtools()
+	case "collect_git_repos":
+		return items([]item{})
+	case "hash_files":
+		return h.hashFiles()
+	case "file_contents":
+		return h.fileContents(req)
+	case "config_checksums":
+		return h.checksums(req)
+	case "list_installed":
+		return h.packages()
+	}
+	return map[string]any{}
 }
 
 // page cuts items at the cursor, which counts them.
@@ -373,6 +416,30 @@ func (h host) autostart() []any {
 		items = append(items, withFields(e, map[string]any{"item": "entry"}))
 	}
 	return items
+}
+
+// containersPage asks each of the three runtimes in a call of its own, as the
+// collector does.
+func (h host) containersPage(req pluginRequest) any {
+	switch req.Cursor {
+	case "":
+		return map[string]any{"items": h.containers(), "next_cursor": "1", "done": false}
+	case "1":
+		return map[string]any{"items": []any{map[string]any{"item": "runtime", "runtime": "podman", "status": "missing"}}, "next_cursor": "2", "done": false}
+	}
+	return map[string]any{"items": []any{map[string]any{"item": "runtime", "runtime": "cri", "status": "missing"}}, "next_cursor": "", "done": true}
+}
+
+// zipped is the agent's own compression of large answers.
+func zipped(res *v2pb.PluginCallResponse) {
+	if len(res.GetPayload()) < 4<<10 {
+		return
+	}
+	var buf bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&buf, gzip.BestSpeed)
+	if _, err := zw.Write(res.GetPayload()); err == nil && zw.Close() == nil {
+		res.Payload, res.PayloadGzip = buf.Bytes(), true
+	}
 }
 
 // containers runs Docker on every third host.

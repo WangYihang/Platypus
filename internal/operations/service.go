@@ -217,6 +217,9 @@ type Service struct {
 	comparing, reporting places
 	// refreshing and collecting limit what connecting agents start.
 	refreshing, collecting turns
+	// accepting and recording limit what the links of connecting agents ask of
+	// the database, before and after they are let in.
+	accepting, recording turns
 	// busy has a lock for each agent whose plugins are being installed.
 	busy sync.Map
 	// fileChecks has the hosts whose installed files are being checked.
@@ -775,6 +778,7 @@ func New(d Deps) *Service {
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, checks: d.Checks, restores: d.Restores, now: time.Now, started: time.Now(),
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
+		accepting: make(turns, maxConnectWork), recording: make(turns, maxConnectWork),
 	}
 	if s.bulk == nil {
 		s.bulk = NewBulkTasks(d.DB, d.Links, d.Distributor)

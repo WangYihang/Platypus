@@ -334,6 +334,7 @@ func addFileVersions(ctx context.Context, tx *sql.Tx, hostID string, versions []
 // does not have. It is part of the scan: a content is never there without a
 // version, so that no clean-up deletes it before.
 func saveContents(ctx context.Context, tx *sql.Tx, scan *FileScan) error {
+	var rows [][]any
 	for _, v := range slices.Concat(scan.Versions, scan.Update) {
 		content, ok := scan.Contents[v.ContentHash]
 		if !ok {
@@ -344,12 +345,10 @@ func saveContents(ctx context.Context, tx *sql.Tx, scan *FileScan) error {
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO file_contents (project_id, hash, size, encoding, body) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-			scan.Head.ProjectID, v.ContentHash, len(content), encoding, body); err != nil {
-			return fmt.Errorf("file_contents: save: %w", err)
-		}
+		rows = append(rows, []any{scan.Head.ProjectID, v.ContentHash, len(content), encoding, body})
 	}
-	return nil
+	_, err := insertRows(ctx, tx, "file_contents", "project_id, hash, size, encoding, body", "ON CONFLICT DO NOTHING", rows)
+	return err
 }
 
 // Content returns the project's content with this hash, or ErrNotFound.
@@ -395,6 +394,27 @@ func knownContents(ctx context.Context, q queryer, projectID string, hashes []st
 		}
 		for _, hash := range found {
 			out[hash] = true
+		}
+	}
+	return out, nil
+}
+
+// Contents returns the project's contents with these hashes that it has, for a
+// scan to read before it begins: no other write can go on during one.
+func (r *FileIntegrityRepo) Contents(ctx context.Context, projectID string, hashes []string) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	for chunk := range slices.Chunk(hashes, batchOfIDs) {
+		in, args := inList(chunk)
+		_, err := selectAll(ctx, r.db, func(s rowScanner) (struct{}, error) {
+			var hash, encoding, body string
+			err := s.Scan(&hash, &encoding, &body)
+			if err == nil {
+				out[hash] = decodeSnapshotPayload(body, encoding)
+			}
+			return struct{}{}, err
+		}, `SELECT hash, encoding, body FROM file_contents WHERE project_id = ? AND hash IN (`+in+`)`, append([]any{projectID}, args...)...)
+		if err != nil {
+			return nil, fmt.Errorf("file_contents: read: %w", err)
 		}
 	}
 	return out, nil
