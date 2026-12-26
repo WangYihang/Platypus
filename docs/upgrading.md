@@ -189,7 +189,7 @@ stay, with a button for a new one.
 
 The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does them. The agents go on working as they are.
 
-**The database**: migration 000156 deletes the agent upgrades from before v2.2.0, which no version shows any more; other data stays as it is.
+**The database**: migration 000157 deletes the agent upgrades from before v2.2.0, which no version shows any more; other data stays as it is.
 
 **Back to v2.8.0**: start the old version on the same database, SQLite or PostgreSQL. Nothing is lost.
 
