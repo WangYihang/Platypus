@@ -2,10 +2,13 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/signin"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -91,6 +94,21 @@ func TestTokensDoNotChangeTheirOwnersAccount(t *testing.T) {
 	for _, name := range []string{"revoke_auth_session", "new_pat_secret", "end_old_pat_secret", "revoke_pat", "issue_pat"} {
 		if err := changes[name](root); err != nil {
 			t.Errorf("%s in a session: %v", name, err)
+		}
+	}
+}
+
+// Work that somebody left behind asks for their access as well.
+func TestStoredCallerWithoutAccess(t *testing.T) {
+	f := newAdminFixture(t)
+	t.Cleanup(func() { signin.Use(signin.Hooks{}) })
+	down := errors.New("a table is gone")
+	for _, answer := range []error{nil, &signin.Refused{Msg: "said no"}, down} {
+		signin.Use(signin.Hooks{Access: func(context.Context, *storage.DB, string) error { return answer }})
+		c, err := storedCaller(t.Context(), f.db, f.callers["global-admin"].UserID, "", OriginMCP)
+		_, denied := errors.AsType[*authz.Denied](err)
+		if (c != nil) != (answer == nil) || (err != nil) != (answer != nil) || denied != (answer != nil && !errors.Is(answer, down)) {
+			t.Errorf("%v: %+v, %v", answer, c, err)
 		}
 	}
 }
