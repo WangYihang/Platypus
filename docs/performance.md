@@ -28,8 +28,9 @@ five at once, the server with 1,000 hosts took up to 493 MB.
 
 ### 5,000 hosts
 
-One server carries 5,000 hosts, with PostgreSQL. That was measured on a new server, with everything
-the hosts report at first but not with a year of data, and once each:
+One server carries 5,000 hosts, with PostgreSQL. That was measured once each, with simulated hosts on a new
+server: with everything they report at first, but not with a year of data. Server, PostgreSQL and simulated hosts
+shared 4 cores, here of 2.80 GHz:
 
 | | |
 |---|---|
@@ -94,11 +95,12 @@ them, and 2 kB for each change of a small file.
 
 - **After a restart**, signing in takes about 2 s while 1,000 agents connect. Agents try
   again at least every 20 seconds.
-- **Search in the shell history** reads every command of the project. With 1 million commands it
-  takes 0.4 to 1 s on SQLite and 0.3 to 0.5 s on PostgreSQL, twice that with 2 million, and
-  longest for a word that is rare. The first search after a restart of the machine can take 1.5 s
-  on SQLite. For people who may not see passwords in commands it takes 2 s on SQLite and 0.7 s on
-  PostgreSQL. PostgreSQL is the better choice from about 2 million commands on.
+- **Search in the shell history** reads every command of the project on SQLite. With 1 million commands it
+  takes 0.4 to 1 s, twice that with 2 million, and longest for a word that is rare. The first search after a
+  restart of the machine can take 1.5 s. PostgreSQL has an index for it since v2.9.0: with 1.5 million commands a word
+  that is in none takes 16 ms, and one in 15% of them 0.17 s. The index does not help for words of two letters. For people
+  who may not see passwords in commands a search takes longer: 2 s on SQLite, and 0.7 s on PostgreSQL before v2.9.0.
+  PostgreSQL is the better choice from about 2 million commands on.
 - **Search for a value in the environment that no host has** takes about 1 s with 1,000 hosts, and longer for
   people who may not see the values.
 - **Alerts after a large outage**: when all 1,000 hosts came back with something new
@@ -118,6 +120,9 @@ On a small host, and on a busy one with 2,000 processes, 50 users, 4 GB of logs 
 | Memory, highest | 91 MB | 99 MB |
 | First connection, with its plugins | 9.3 MB, 4.6 s | 23 MB, 94 s |
 | Later connections | 0.07 MB, 3.7 s | 8.3 MB, 63 s |
+
+The first connection was measured before v2.9.0. Since then the server sends the plugins compressed,
+which is about a third of their traffic.
 
 While it collects something, the agent uses about one core. On the busy host the logins take
 36 s each hour, and the shell history 18 s each day.

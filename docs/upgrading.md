@@ -193,6 +193,7 @@ The [usual steps](#upgrading-the-server) are enough with one server, and [one co
 [are not ready any more](#the-two-release-rule), and one that restarts refuses to start.
 
 **The database**: migration 000157 drops the agent upgrades from before v2.2.0, which no version shows any more; other data stays as it is.
+Migration 000158 exchanges indexes. With 1,000 hosts and a year of data the server is ready after about a minute at most: see [how long it takes](#migrations-that-take-long).
 
 **Back to v2.8.0**: you need the backup from before the upgrade.
 

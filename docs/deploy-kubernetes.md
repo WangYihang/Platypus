@@ -121,7 +121,7 @@ unknown keys and wrong types. The main values:
 | `service.type` | `ClusterIP` | `LoadBalancer` exposes the server directly. |
 | `service.stun` | `false` | Open the port for UDP too, where agents learn their [public address](hosts.md#the-public-address). For `NodePort`, and for `LoadBalancer` if yours takes TCP and UDP in one Service; set `service.externalTrafficPolicy: Local` with it, or the server may see a node instead of the host. An Ingress carries no UDP. |
 | `ingress.*`, `httpRoute.*` | off | See [Exposing the server](#exposing-the-server). |
-| `resources` | 100m CPU and 256Mi requested, 2Gi memory limit | |
+| `resources` | 100m CPU and 256Mi requested, 2Gi memory limit | Enough for 1,000 hosts. With 5,000 the server took up to 2.3 GB, so set `resources.limits.memory` higher, for example `4Gi`. See [performance](performance.md#5000-hosts). |
 | `networkPolicy.enabled` | `true` | The main port is open to anyone, or to `networkPolicy.ingressFrom`. The ops port is open to this namespace and to `networkPolicy.metricsFrom`. Egress is open unless `networkPolicy.egress` is set. |
 | `replicaCount`, `cluster.*` | `1` | See [Several replicas](#several-replicas). |
 | `server.shutdownGraceSeconds`, `server.preStopDelaySeconds`, `terminationGracePeriodSeconds` | `20`, `5`, `45` | Graceful shutdown: the preStop sleep, then the drain grace (`--shutdown-grace`). The chart refuses a termination grace below preStop + grace + 15 s. See [upgrading](upgrading.md#kubernetes). |

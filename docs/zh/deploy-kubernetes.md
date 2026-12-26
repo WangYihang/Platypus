@@ -111,7 +111,7 @@ Helm chart `deploy/helm/platypus` 以 StatefulSet 运行 `platypus-server`，数
 | `service.type` | `ClusterIP` | `LoadBalancer` 会直接对外开放服务端。 |
 | `service.stun` | `false` | 同时开放该端口的 UDP，供 agent 获取主机的[公网地址](hosts.md#公网地址)。适用于 `NodePort`，以及支持在同一个 Service 中使用 TCP 和 UDP 的 `LoadBalancer`。请同时设置 `service.externalTrafficPolicy: Local`，否则服务端得到的可能是节点的地址，而不是主机的地址。Ingress 不转发 UDP。 |
 | `ingress.*`、`httpRoute.*` | 关闭 | 见[对外开放服务端](#对外开放服务端)。 |
-| `resources` | 请求 100m CPU 和 256Mi 内存，内存上限 2Gi | |
+| `resources` | 请求 100m CPU 和 256Mi 内存，内存上限 2Gi | 足够管理 1,000 台主机。有 5,000 台主机时，服务端最多用了 2.3 GB，请调高 `resources.limits.memory`，例如 `4Gi`。见[性能](performance.md#5000-台主机)。 |
 | `networkPolicy.enabled` | `true` | 主端口对所有来源开放，或只对 `networkPolicy.ingressFrom` 开放。运维端口对本命名空间和 `networkPolicy.metricsFrom` 开放。出站不受限制，除非设置了 `networkPolicy.egress`。 |
 | `replicaCount`、`cluster.*` | `1` | 见[多副本](#多副本)。 |
 | `server.shutdownGraceSeconds`、`server.preStopDelaySeconds`、`terminationGracePeriodSeconds` | `20`、`5`、`45` | 停止 pod 时的三个时间，单位是秒。依次是：处理完现有请求和连接的时限（`--shutdown-grace`）、在这之前的 preStop 等待、强制结束 pod 之前的总时限。总时限小于前两者之和加 15 秒时，chart 会报错。见[升级服务端](upgrading.md#kubernetes)。 |
