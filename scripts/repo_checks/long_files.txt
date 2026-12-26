@@ -38,7 +38,6 @@ internal/operations/bulk_runner_test.go
 internal/operations/file_uploads.go
 internal/operations/host_report_sections.go
 internal/operations/interceptors.go
-internal/operations/ops_agent_link.go
 internal/operations/ops_alert_channels.go
 internal/operations/ops_alerts.go
 internal/operations/ops_auth_events.go
