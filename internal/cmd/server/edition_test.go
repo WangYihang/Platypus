@@ -227,6 +227,12 @@ func TestEdition(t *testing.T) {
 	if !strings.Contains(text, "platypus_sample_notes_total 1") {
 		t.Error("the metric is not there")
 	}
+	sample.do(t, http.MethodGet, sample.api+"/admin/checks", token, "", &text)
+	for _, want := range []string{`"name":"sample:notes","state":"warning"`, `"name":"sample:down","state":"unknown"`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %s in the server status: %s", want, text)
+		}
+	}
 	samplePeople(t, sample, token)
 	sample.stop()
 

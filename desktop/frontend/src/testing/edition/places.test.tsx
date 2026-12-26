@@ -15,6 +15,10 @@ vi.mock("@/lib/api", async (original) => ({
     getServerInfo: vi.fn().mockResolvedValue({ version: "v2.8.0", started_at: "2026-12-01T00:00:00Z" }),
     getServerBackup: vi.fn().mockResolvedValue({}),
     getServerStorage: vi.fn().mockResolvedValue({ disks: [], parts: [] }),
+    getServerChecks: vi.fn().mockResolvedValue({
+        checks: [{ name: "sample:notes", state: "warning", reason: { code: "sample:many", values: { count: 2 } }, fix: { code: "sample:fewer" }, as_of: "2026-12-01T00:00:00Z" }],
+        problems: 1, unknown: 0,
+    }),
     getNewVersion: vi.fn().mockResolvedValue({}),
 }));
 
@@ -46,6 +50,8 @@ describe("an edition", () => {
         renderWithQueryClient(<MemoryRouter><AdminNotices /><AdminServer /></MemoryRouter>);
         expect(await screen.findByRole("note")).toHaveTextContent("The sample says");
         expect(await screen.findByRole("region", { name: "Sample card" })).toBeInTheDocument();
+        const row = await screen.findByRole("listitem");
+        for (const words of ["Notes", "2 notes", "Take fewer notes."]) expect(row).toHaveTextContent(words);
     });
 
     it("adds a page with texts of its own, and its line in the menu", async () => {

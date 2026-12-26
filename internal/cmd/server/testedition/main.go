@@ -19,6 +19,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/checks"
 	servercmd "github.com/WangYihang/Platypus/internal/cmd/server"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -164,6 +165,14 @@ func (o *options) start(h server.Host) error {
 		}
 		c.JSON(http.StatusOK, out)
 	})
+	h.Checks.Add("sample:notes", func(ctx context.Context) ([]checks.Check, error) {
+		var n int
+		err := h.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM sample_notes`).Scan(&n)
+		return []checks.Check{{
+			Name: "sample:notes", State: checks.Warning, Reason: checks.Text{Code: "sample:many", Values: map[string]any{"count": n}},
+		}}, err
+	})
+	h.Checks.Add("sample:down", func(context.Context) ([]checks.Check, error) { return nil, errors.New("it is down") })
 	people(h)
 	return nil
 }

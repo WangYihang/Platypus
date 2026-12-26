@@ -1,1 +1,17 @@
-{ "title": "The sample page", "nav": "Sample", "said": "The sample says" }
+{
+    "title": "The sample page",
+    "nav": "Sample",
+    "said": "The sample says",
+    "checks": {
+        "name": {
+            "notes": "Notes"
+        },
+        "reason": {
+            "many_one": "{{count}} note",
+            "many_other": "{{count}} notes"
+        },
+        "fix": {
+            "fewer": "Take fewer notes."
+        }
+    }
+}

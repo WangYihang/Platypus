@@ -1,1 +1,16 @@
-{ "title": "示例页面", "nav": "示例", "said": "示例的文字" }
+{
+    "title": "示例页面",
+    "nav": "示例",
+    "said": "示例的文字",
+    "checks": {
+        "name": {
+            "notes": "笔记"
+        },
+        "reason": {
+            "many_other": "{{count}} 条笔记"
+        },
+        "fix": {
+            "fewer": "少记一些笔记。"
+        }
+    }
+}

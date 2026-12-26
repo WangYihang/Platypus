@@ -7,7 +7,7 @@ import Card from "@/components/Card";
 import GuideLink from "@/components/GuideLink";
 import InlineError from "@/components/InlineError";
 import StateSign from "@/components/StateSign";
-import { type TextKey, locale, useT, word } from "@/i18n";
+import { type TextGroup, type TextKey, locale, useT, word } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import { type ServerCheck, type ServerCheckState, type ServerChecks as Checks, getServerChecks } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -106,10 +106,10 @@ function Row({ check, at }: { check: ServerCheck; at: number }) {
             </span>
             <span className={cn("wrap-anywhere text-text-primary max-md:col-start-1 max-md:row-start-1", !ok && "font-medium")}>{nameOf(t, check)}</span>
             <div className={cn("wrap-anywhere max-md:row-start-2", !ok && "max-md:col-span-2")}>
-                <Trans k={`admin:checks.reason.${check.reason.code}` as TextKey} values={shown(check.reason.values)} parts={{}} />
+                <Trans k={keyOf("reason", check.reason.code)} values={shown(check.reason.values)} parts={{}} />
                 {check.fix && (
                     <p className="mt-1 text-text-secondary">
-                        <Trans k={`admin:checks.fix.${check.fix.code}` as TextKey} values={shown(check.fix.values)} parts={links(check)} />
+                        <Trans k={keyOf("fix", check.fix.code)} values={shown(check.fix.values)} parts={links(check)} />
                     </p>
                 )}
             </div>
@@ -120,9 +120,25 @@ function Row({ check, at }: { check: ServerCheck; at: number }) {
     );
 }
 
+/** Where the words of a code are: those of another edition have its namespace
+ *  in front, as in "sample:late". */
+function wordsOf(group: "name" | "about" | "reason" | "fix", code: string): { in: TextGroup; id: string } {
+    const [ns, id] = code.split(":", 2);
+    return id ? { in: `${ns}:checks.${group}` as TextGroup, id } : { in: `admin:checks.${group}`, id: code };
+}
+
+const keyOf = (group: "reason" | "fix", code: string) => {
+    const words = wordsOf(group, code);
+    return `${words.in}.${words.id}` as TextKey;
+};
+
 function nameOf(t: ReturnType<typeof useT>, { name, about = "", replica }: ServerCheck): string {
-    const of = about && word("admin:checks.about", name, "");
-    const full = of ? of.replace("{{about}}", () => about) : word("admin:checks.name", name);
+    const words = (group: "name" | "about", fallback?: string) => {
+        const { in: where, id } = wordsOf(group, name);
+        return word(where, id, fallback);
+    };
+    const of = about && words("about", "");
+    const full = of ? of.replace("{{about}}", () => about) : words("name");
     return replica ? t("admin:checks.onReplica", { name: full, replica }) : full;
 }
 

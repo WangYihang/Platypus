@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/backup"
+	"github.com/WangYihang/Platypus/internal/checks"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/signin"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -60,6 +61,11 @@ type Host struct {
 	UserChanged func(userID string)
 	// Leader adds work that one replica does at a time, until its context ends.
 	Leader func(name string, run func(context.Context))
+	// Checks takes more rows of the server status. The Name of a row and the
+	// Codes of its texts have the namespace of the edition's own words in front,
+	// as in "sample:notes" for sample:checks.name.notes. A source that fails or
+	// does not answer is a row that is not known, never a good one.
+	Checks *checks.List
 	// Metrics adds to /metrics.
 	Metrics func(...prometheus.Collector)
 }
