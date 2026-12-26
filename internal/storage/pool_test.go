@@ -363,3 +363,15 @@ func TestWritersThatGiveUpLeaveTheLine(t *testing.T) {
 		}
 	}
 }
+
+// Each host that connects reports its plugins. With thousands of them at once
+// that must not stand in line behind their inventories.
+func TestReportedPluginsWaitForNoOtherWrite(t *testing.T) {
+	db, _ := twoServers(t)
+	defer func(tx *sql.Tx) { _ = tx.Rollback() }(begin(t, t.Context(), db))
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if err := db.HostPlugins().ReplaceReported(ctx, "h", nil, time.Now()); err != nil {
+		t.Errorf("while another write goes on: %v", err)
+	}
+}

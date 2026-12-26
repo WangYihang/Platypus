@@ -45,16 +45,16 @@ type PluginVersionCount struct {
 // ReplaceReported writes hostID's reported plugin list: each plugin is
 // upserted installed, and every other row of the host still installed
 // is marked removed. The rows' config and schema version are kept.
+//
+// These are two statements and no transaction, which would wait for every other
+// write of the database: thousands of hosts that connect at once would do
+// so. They concern the rows of one host only. In between, what was removed
+// still counts as installed, and if the second one fails, until the host connects again.
 func (r *HostPluginRepo) ReplaceReported(ctx context.Context, hostID string, plugins []ReportedPlugin, now time.Time) error {
 	if hostID == "" {
 		return errors.New("host_plugins: host_id required")
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if err := upsertReported(ctx, tx, hostID, plugins, now); err != nil {
+	if err := upsertReported(ctx, r.db, hostID, plugins, now); err != nil {
 		return err
 	}
 	ids := make([]string, 0, len(plugins))
@@ -69,10 +69,8 @@ func (r *HostPluginRepo) ReplaceReported(ctx context.Context, hostID string, plu
 		q += ` AND plugin_id NOT IN (` + ph + `)` //nolint:gosec // G202: placeholders only
 		args = append(args, in...)
 	}
-	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-		return err
-	}
-	return tx.Commit()
+	_, err := r.db.ExecContext(ctx, q, args...)
+	return err
 }
 
 // RecordReported upserts one reported plugin of hostID, leaving the
@@ -81,15 +79,7 @@ func (r *HostPluginRepo) RecordReported(ctx context.Context, hostID string, p Re
 	if hostID == "" {
 		return errors.New("host_plugins: host_id required")
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if err := upsertReported(ctx, tx, hostID, []ReportedPlugin{p}, now); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return upsertReported(ctx, r.db, hostID, []ReportedPlugin{p}, now)
 }
 
 // reportedAtOnce is how many plugins go in one statement.
@@ -97,7 +87,7 @@ const reportedAtOnce = 1000
 
 // upsertReported stores plugins, of one that is there twice the last. With a
 // statement for each, a busy server would hold the write lock for minutes.
-func upsertReported(ctx context.Context, tx *sql.Tx, hostID string, plugins []ReportedPlugin, now time.Time) error {
+func upsertReported(ctx context.Context, tx execer, hostID string, plugins []ReportedPlugin, now time.Time) error {
 	last := make(map[string]int, len(plugins))
 	for i, p := range plugins {
 		last[p.PluginID] = i
