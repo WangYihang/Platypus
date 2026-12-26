@@ -241,6 +241,20 @@ func (s *fileScan) askPackages(changed []*fileintegrity.Seen) {
 	}
 }
 
+// contentsIn finds the contents of the scan, and those that tx sees stored.
+func (s *fileScan) contentsIn(ctx context.Context, tx *storage.FileScanTx) func(sha string) []byte {
+	return func(sha string) []byte {
+		if c, ok := s.contents[sha]; ok {
+			return c
+		}
+		c, err := tx.Content(ctx, s.project, sha)
+		if err != nil {
+			return nil
+		}
+		return c
+	}
+}
+
 func (s *fileScan) save(ctx context.Context, host *storage.Host) (*fileintegrity.Head, error) {
 	var head *fileintegrity.Head
 	err := s.repo.Scan(ctx, host.ID, func(tx *storage.FileScanTx, last *storage.HostSnapshot, files []*storage.WatchedFile) (*storage.FileScan, error) {
@@ -263,16 +277,7 @@ func (s *fileScan) save(ctx context.Context, host *storage.Host) (*fileintegrity
 		for sha := range s.contents {
 			s.Stored[sha] = true
 		}
-		s.Contents = func(sha string) []byte {
-			if c, ok := s.contents[sha]; ok {
-				return c
-			}
-			c, err := tx.Content(ctx, s.project, sha)
-			if err != nil {
-				return nil
-			}
-			return c
-		}
+		s.Contents = s.contentsIn(ctx, tx)
 		var scan *storage.FileScan
 		if head, scan, err = s.Compare(old, files, recent); err != nil {
 			return nil, err

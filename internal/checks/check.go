@@ -8,7 +8,7 @@ import (
 )
 
 // State of a check. Unknown is never shown as good.
-type State string // @name ServerCheckState
+type State string // @name checks.ServerCheckState
 
 // States of a check. Warnings and problems both count as problems.
 const (
@@ -24,7 +24,7 @@ const (
 type Text struct {
 	Code   string         `json:"code"`
 	Values map[string]any `json:"values,omitempty"`
-} // @name ServerCheckText
+} // @name checks.ServerCheckText
 
 // Check is one row.
 type Check struct {
@@ -51,7 +51,7 @@ type Check struct {
 	// Project is the one whose alert channel it is about, for the caller's
 	// rights.
 	Project string `json:"-"`
-} // @name ServerCheck
+} // @name checks.ServerCheck
 
 // Source returns the rows of what it checks, none when there is nothing to
 // check. An error, or no answer in time, is a row that is not known.

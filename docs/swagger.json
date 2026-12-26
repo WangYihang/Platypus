@@ -31807,7 +31807,7 @@
         }
     },
     "definitions": {
-        "ServerCheck": {
+        "checks.ServerCheck": {
             "type": "object",
             "required": [
                 "as_of",
@@ -31832,7 +31832,7 @@
                     "description": "Fix is what to do about it. \u003clink\u003e in its words leads to Link, a path\nof the web UI or an https address.",
                     "allOf": [
                         {
-                            "$ref": "#/definitions/ServerCheckText"
+                            "$ref": "#/definitions/checks.ServerCheckText"
                         }
                     ]
                 },
@@ -31844,7 +31844,7 @@
                     "type": "string"
                 },
                 "reason": {
-                    "$ref": "#/definitions/ServerCheckText"
+                    "$ref": "#/definitions/checks.ServerCheckText"
                 },
                 "replica": {
                     "description": "Replica is the server that it is about, empty for all of them.",
@@ -31855,11 +31855,11 @@
                     "type": "string"
                 },
                 "state": {
-                    "$ref": "#/definitions/ServerCheckState"
+                    "$ref": "#/definitions/checks.ServerCheckState"
                 }
             }
         },
-        "ServerCheckState": {
+        "checks.ServerCheckState": {
             "type": "string",
             "enum": [
                 "ok",
@@ -31874,7 +31874,7 @@
                 "Unknown"
             ]
         },
-        "ServerCheckText": {
+        "checks.ServerCheckText": {
             "type": "object",
             "required": [
                 "code"
@@ -46494,7 +46494,7 @@
                     "description": "Checks are the rows, the worst first.",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/ServerCheck"
+                        "$ref": "#/definitions/checks.ServerCheck"
                     }
                 },
                 "problems": {
