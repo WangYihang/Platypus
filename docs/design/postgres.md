@@ -90,6 +90,14 @@ unchanged on Postgres:
   140–203 ms before and under 1 ms after; with the lock held for 3 s by another server, 3 s
   before and under 1 ms after. The 800 writes took as long or a little less. What
   writes, such as a sign-in, still waits for the lock.
+- **Two lines before that connection.** `database/sql` gives a free connection
+  to any of those that wait, at random. So only one writer waits there, and the
+  others behind it in the order they came (`TestWritersKeepTheirOrder`). Work for which
+  nobody waits, marked with `storage.InBackground` (the inventories and the plugins of
+  a host that connects), has a line of its own, and only the first of it stands in the
+  common one. With 5,000 hosts there are always 30 to 100 of them, and a person's
+  write is behind one (`TestBackgroundWritersLetOthersPass`).
+  The numbers are in [performance](performance.md#5000-hosts-and-the-bad-moments).
 
   A write transaction must not begin within another: it would wait for ever. In
   tests that ends the program with all stacks after 10 s (`StuckForTest`).
