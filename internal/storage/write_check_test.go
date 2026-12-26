@@ -2,7 +2,9 @@ package storage_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -78,5 +80,51 @@ func TestTheCheckedPasswordIsStillTheOne(t *testing.T) {
 	}
 	if now, err := db.Users().GetByID(ctx, u.ID); err != nil || now.PasswordHash != "second" {
 		t.Errorf("%v %v", now, err)
+	}
+}
+
+// A package with tables of its own writes under the same checks as the
+// repositories, and may ask for one more.
+func TestChangeIsChecked(t *testing.T) {
+	db, ctx := newTestDB(t), t.Context()
+	u := seedUser(t, db, "maker", user.RoleAdmin)
+	no := errors.New("no")
+	rename := func(ctx context.Context, name string) error {
+		return db.Change(ctx, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, db.Dialect.Rebind(`UPDATE users SET username = ? WHERE id = ?`), name, u.ID)
+			return err
+		})
+	}
+	name := func() (got string) {
+		if err := db.QueryRowContext(ctx, db.Dialect.Rebind(`SELECT username FROM users WHERE id = ?`), u.ID).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	var asked []string
+	check := func(who string, answer error) storage.WriteCheck {
+		return func(ctx context.Context, w *storage.WriteReader) error {
+			asked = append(asked, who)
+			var n int
+			return errors.Join(answer, w.QueryRow(ctx, `SELECT COUNT(*) FROM users`).Scan(&n))
+		}
+	}
+	both := storage.AlsoWriteCheck(storage.AlsoWriteCheck(ctx, check("first", nil)), check("second", nil))
+	if err := rename(both, "changed"); err != nil || name() != "changed" || !slices.Equal(asked, []string{"first", "second"}) {
+		t.Errorf("%v, %q, asked %v", err, name(), asked)
+	}
+	for _, refused := range []context.Context{
+		storage.AlsoWriteCheck(both, check("third", no)),
+		storage.AlsoWriteCheck(storage.WithWriteCheck(ctx, check("first", no)), check("second", nil)),
+	} {
+		if err := rename(refused, "refused"); !errors.Is(err, no) || name() != "changed" {
+			t.Errorf("%v, %q", err, name())
+		}
+	}
+	if err := db.Change(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE users SET username = 'half'`)
+		return errors.Join(err, no)
+	}); !errors.Is(err, no) || name() != "changed" {
+		t.Errorf("a change that fails: %v, %q", err, name())
 	}
 }

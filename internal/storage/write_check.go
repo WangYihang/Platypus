@@ -25,6 +25,20 @@ func WithWriteCheck(ctx context.Context, check WriteCheck) context.Context {
 	return context.WithValue(ctx, writeCheckKey{}, check)
 }
 
+// AlsoWriteCheck is WithWriteCheck with check after the one that ctx has.
+func AlsoWriteCheck(ctx context.Context, check WriteCheck) context.Context {
+	first := writeCheck(ctx)
+	if first == nil {
+		return WithWriteCheck(ctx, check)
+	}
+	return WithWriteCheck(ctx, func(ctx context.Context, w *WriteReader) error {
+		if err := first(ctx, w); err != nil {
+			return err
+		}
+		return check(ctx, w)
+	})
+}
+
 // AskWriteCheck asks the check of ctx, if it has one, outside a transaction: for
 // what the call does elsewhere, such as on a host.
 func AskWriteCheck(ctx context.Context, db *DB) error {
@@ -106,6 +120,11 @@ func (w *WriteReader) HoldToken(ctx context.Context, tokenID string) error {
 	return err
 }
 
+// QueryRow is for packages with tables of their own.
+func (w *WriteReader) QueryRow(ctx context.Context, q string, args ...any) *sql.Row {
+	return w.db.QueryRowContext(ctx, q, args...)
+}
+
 // UserRole is the user's role on the server, or ErrNotFound.
 func (w *WriteReader) UserRole(ctx context.Context, userID string) (user.Role, error) {
 	return queryRole(ctx, w.db, `SELECT role FROM users WHERE id = ? AND `+living, userID)
@@ -138,4 +157,23 @@ func queryRole(ctx context.Context, db queryRower, q string, args ...any) (user.
 		return "", ErrNotFound
 	}
 	return user.Role(role), err
+}
+
+// Change runs change in a write transaction, as the repositories do for their
+// own writes. It is for packages with tables of their own. If change takes
+// memberships away, the displays of who had them end too; the last
+// administrator of a project may go.
+func (db *DB) Change(ctx context.Context, change func(*sql.Tx) error) error {
+	tx, err := checkedTx(ctx, db.DB)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := change(tx); err != nil {
+		return err
+	}
+	if err := endDisplays(ctx, tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
