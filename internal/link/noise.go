@@ -67,6 +67,9 @@ var (
 	// ErrUnknownServerKey means the agent pinned a server key this
 	// server does not hold (or has retired).
 	ErrUnknownServerKey = errors.New("link: unknown server key")
+	// ErrKeyNotRead means that the server could not look the pinned key up, so
+	// it says nothing about the key: try again.
+	ErrKeyNotRead = errors.New("link: the server could not read its key")
 	// ErrHostNotAllowed means the agent dialled a hostname this server
 	// is not configured to answer for.
 	ErrHostNotAllowed = errors.New("link: hostname not allowed")
@@ -260,6 +263,9 @@ func resolveResponder(cfg ServerConfig, p preamble, purpose string) (StaticKey, 
 		return StaticKey{}, nil, fmt.Errorf("%w: %q", ErrHostNotAllowed, p.host)
 	}
 	key, err := cfg.Keys(p.keyID)
+	if err != nil && !errors.Is(err, ErrUnknownServerKey) {
+		return StaticKey{}, nil, fmt.Errorf("%w: %s: %w", ErrKeyNotRead, p.keyID, err)
+	}
 	if err != nil {
 		return StaticKey{}, nil, fmt.Errorf("%w: %s: %v", ErrUnknownServerKey, p.keyID, err)
 	}
