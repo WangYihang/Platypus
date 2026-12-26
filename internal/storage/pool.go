@@ -35,6 +35,10 @@ type background struct{}
 // Its write transactions wait in a line of their own, and only the first of
 // them stands in the one of everybody else. With thousands of hosts there is
 // always a long line of them.
+//
+// They cannot starve: the first of them keeps its place in the common line, and
+// whoever comes later is behind it. On a busy server they get at least one turn
+// for each time that everybody who waits has had one.
 func InBackground(ctx context.Context) context.Context {
 	return context.WithValue(ctx, background{}, true)
 }

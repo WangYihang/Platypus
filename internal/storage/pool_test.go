@@ -288,3 +288,78 @@ func TestBackgroundWritersLetOthersPass(t *testing.T) {
 		}
 	}
 }
+
+// A server that always has people waiting stores the inventories all the same.
+func TestBackgroundWritersDoNotStarve(t *testing.T) {
+	db, _ := twoServers(t)
+	stop := make(chan struct{})
+	var people sync.WaitGroup
+	defer people.Wait()
+	defer close(stop)
+	for range 5 {
+		people.Go(func() {
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				tx, err := db.BeginTx(t.Context(), nil)
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				time.Sleep(time.Millisecond)
+				_ = tx.Rollback()
+			}
+		})
+	}
+	eventually(t, "people wait", func() bool { return db.PoolStats().Waiting() >= 3 })
+	ctx, cancel := context.WithTimeout(InBackground(t.Context()), 20*time.Second)
+	defer cancel()
+	for i := range 50 {
+		tx, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatalf("inventory %d never had its turn: %v", i, err)
+		}
+		_ = tx.Rollback()
+	}
+}
+
+// Who gives up while waiting leaves its line, and those behind it go on.
+func TestWritersThatGiveUpLeaveTheLine(t *testing.T) {
+	db, _ := twoServers(t)
+	for _, all := range []func(context.Context) context.Context{
+		func(ctx context.Context) context.Context { return ctx }, InBackground,
+	} {
+		first := begin(t, t.Context(), db)
+		gone, leave := context.WithCancel(all(t.Context()))
+		var left, stayed sync.WaitGroup
+		wait := func(wg *sync.WaitGroup, ctx context.Context, ok bool) { //nolint:revive // the group first, as with Go
+			n := db.PoolStats().Waiting()
+			wg.Go(func() {
+				tx, err := db.BeginTx(ctx, nil)
+				if (err == nil) != ok {
+					t.Errorf("error %v, want one: %v", err, !ok)
+				}
+				if err == nil {
+					_ = tx.Rollback()
+				}
+			})
+			eventually(t, "it waits", func() bool { return db.PoolStats().Waiting() > n })
+			time.Sleep(2 * time.Millisecond)
+		}
+		// The first of a line, one in the middle, and others between them.
+		for range 3 {
+			wait(&left, gone, false)
+			wait(&stayed, all(t.Context()), true)
+		}
+		leave()
+		left.Wait() // while the lock is still held
+		_ = first.Rollback()
+		stayed.Wait()
+		if n := db.PoolStats().Waiting(); n != 0 {
+			t.Errorf("%d still wait", n)
+		}
+	}
+}
