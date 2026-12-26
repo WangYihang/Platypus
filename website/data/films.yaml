@@ -1,0 +1,46 @@
+# The films, in the order in which a page shows them. They lie at MEDIA
+# (site.config.ts), not in the repository. A changed film gets a new file name,
+# -v2, as browsers keep the old one. Its poster is public/films/<the same name>.webp,
+# 1440 px wide and below 60 kB:
+#   ffmpeg -ss 13.8 -i FILM.mp4 -frames:v 1 -vf scale=1440:-2 -quality 70 FILM.webp
+#
+# release   the version that a film shows. Before it is released, and in the docs of
+#           older ones, the film is not there.
+# on        "/", or a page of docs/: at the end of its introduction, or below the
+#           heading with the English id after the "#".
+# more      the page of docs/ that a film on the first page leads to.
+# en, zh    a page shows only a film in its own language.
+- id: wrong-rule
+  release: v2.2.0
+  on: /
+  more: hosts-behind-hosts.md
+  zh:
+    file: wrong-rule-zh-v1.mp4
+    seconds: 30
+    title: 防火墙规则写错后恢复 SSH
+    text: 在 web-01 上添加防火墙规则时，/24 写成了 /16，SSH 随即中断。几秒后，web-01 改为经由另一台主机连接服务端。在浏览器中打开它的终端，删除规则，SSH 恢复。
+    note: 经由其他主机连接默认关闭，主机之间需放行 TCP 和 UDP 7420 端口。界面为实录，部分片段加速。
+- id: through-a-neighbour
+  release: v2.2.0
+  on: hosts-behind-hosts.md
+  zh:
+    file: through-a-neighbour-zh-v1.mp4
+    seconds: 96
+    title: 管理连不上服务端的主机
+    text: 12 台主机中只有 2 台能连接服务端，其余经由它们连接。演示开启、添加主机，以及一台主机断网和写错防火墙规则后的恢复。
+- id: better-ways
+  release: v2.2.0
+  on: hosts-behind-hosts.md#what-to-know-before
+  zh:
+    file: better-ways-zh-v1.mp4
+    seconds: 37
+    title: 换到更好的路径
+    text: 主机约每 2 分钟寻找一次更好的路径，连续两次更好才换。终端或传输进行中不换。
+- id: side-by-side
+  release: v2.2.0
+  on: hosts.md#search-logs
+  zh:
+    file: side-by-side-zh-v1.mp4
+    seconds: 32
+    title: 在多台主机上完成三项操作
+    text: 查找错误日志、发送配置文件、查看登录记录：左侧用 SSH 逐台操作，右侧用 Platypus，两侧计时。

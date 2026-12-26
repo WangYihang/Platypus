@@ -14,6 +14,10 @@ import Voices from "../components/Voices.astro";
 import People from "../components/People.astro";
 import Sponsors from "../components/Sponsors.astro";
 import Screens from "../components/Screens.astro";
+import Film from "../components/Film.astro";
+import { filmsOn } from "../lib/films.ts";
+import { titlesOf } from "../lib/paths.ts";
+import { main, urlOf } from "../lib/docs.ts";
 
 // Each with how near to go up to it, and what then shows of it: from x on, in %
 // of the way to the right (`narrow` on a phone, where less of it fits), and
@@ -28,6 +32,8 @@ const screens = [
 ];
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const newest = readRelease();
+const [film] = filmsOn("/", lang);
+const titles = await titlesOf(main.id, lang);
 const { contributors, sponsors } = readPeople();
 const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s) => s.level === null);
 const sponsor = words("sponsor", lang, { repository: REPOSITORY });
@@ -52,7 +58,19 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
     <Stage t={t.stage} />
   </div>
 
-  <Screens t={t.screens} pictures={screens.map((s) => ({ ...s, src: picture(s.name, lang) }))} all={inLang(lang, "/features/")} />
+  <Screens t={t.screens} pictures={screens.map((s) => ({ ...s, src: picture(s.name, lang) }))} all={inLang(lang, "/features/")} next={film ? "#film" : "#comments"} />
+
+  {film && (
+    <section class="wrap film" aria-labelledby="film">
+      <div>
+        <h2 id="film" tabindex="-1">{film.title}</h2>
+        <p>{film.text}</p>
+        {film.note && <p class="small soft">{film.note}</p>}
+        {film.more && <p class="small"><a href={inLang(lang, urlOf(main, film.more))}>{ui(lang).docs}{lang === "en" ? ": " : "："}{titles[film.more]}</a></p>}
+      </div>
+      <Film film={film} lang={lang} caption={false} />
+    </section>
+  )}
 
   <Voices t={t.comments} lang={lang} pause={t.stage.pause} play={t.stage.play} />
 
@@ -77,6 +95,10 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
   .ways .btn { min-height: 46px; padding: 10px 22px; font-size: 16px; }
   h1 { font-size: clamp(52px, 6.6vw, 88px); line-height: 1.05; }
   .sub { margin-top: 10px; font-size: clamp(22px, 2.4vw, 30px); line-height: 1.3; }
+  .film { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px 56px; align-items: center; margin-top: 112px; }
+  .film > div { display: grid; gap: 14px; }
+  .film p { margin-top: 0; text-wrap: pretty; }
+  .film p:not(.small) { color: var(--color-text-secondary); }
   .people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 112px; }
   h2 + p { margin-top: -16px; }
   .sponsors { margin-top: 72px; }
@@ -85,6 +107,7 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
   .people :global(p a) { color: var(--color-text-primary); }
   @media (max-width: 900px) {
     .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 40px; }
+    .film { grid-template-columns: minmax(0, 1fr); margin-top: 64px; }
     .people { margin-top: 64px; }
     .sponsors { margin-top: 48px; }
     .people:last-child { margin-bottom: 72px; }

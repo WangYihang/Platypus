@@ -47,7 +47,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 
 The navigation is eight tabs, Overview, Features, Demo, Quick start, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. On a phone the tabs take up to two rows, and Overview is left out: the name above them leads there.
 
-The first page has, in this order: the first screen with the buttons and the figures, the pictures, the comments, the contributors and sponsors.
+The first page has, in this order: the first screen with the buttons and the figures, the pictures, a film if there is one in the language, the comments, the contributors and sponsors.
 
 ## The first screen
 
@@ -60,6 +60,15 @@ It costs about 20 KB, compressed. The script is loaded when the picture is seen 
 Under the first screen, `Screens.astro` shows six screens of the web interface, one at a time. The titles are links to the pictures, which stand in a row with scroll-snap, so it works without a script. With it, the row moves on every 6 seconds while it is in view, waits for the mouse and the keyboard, and stops for good once a visitor picks a screen. It stands still with reduced motion. Only the first picture is fetched with the page, then always the next one. A link leads to the features page, which shows other screens, so that no picture is seen twice. All of them are from `docs/screenshots`, taken with `task e2e:screenshots` and made-up data.
 
 A Chinese page shows the picture of the same name in `docs/zh/screenshots`, and the English one if there is none. The same run takes both: it changes the language of the page as it stands. It needs a Chinese font on the machine; the ones in the repository were taken with Noto Sans CJK.
+
+## Films
+
+`data/films.yaml` lists the films, with the page of each; its head explains the fields. The files are in a public bucket behind `MEDIA` (`site.config.ts`), not in the repository, and their posters are in `public/films`. `Film.astro` shows the poster, and fetches the video from there only after a click.
+
+- A film is shown from the release on that it names, by the newest release that the build knows, and not in the docs of older ones. A page shows films in its own language only.
+- `Doc.astro` puts a film into a guide. The Markdown does not know of it, so GitHub and *Help* in the web UI, which may have no internet, show none.
+- Upload a film before the site that names it is published: the build does not ask whether the file is there.
+- For a preview with local files, build with `MEDIA_URL=http://127.0.0.1:4399/platypus`. The server there must answer range requests.
 
 ## The cells of the platform table
 

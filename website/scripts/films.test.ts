@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { type Film, WEB, read, readFilms } from "../src/lib/data.ts";
+import { clock, filmsOn, placeIn, posterOf } from "../src/lib/films.ts";
+import { ZH } from "../src/lib/i18n.ts";
+import { idsOf, published, translated } from "../src/lib/guides.ts";
+
+const film = (more: Partial<Film>): Film => ({ id: "x", release: "v2.2.0", on: "a.md", zh: { file: "x-zh-v1.mp4", seconds: 30, title: "x", text: "x" }, ...more });
+
+test("a film waits for its release and for its language", () => {
+    const shown = (newest: string, tag?: string, lang: "en" | typeof ZH = ZH) => filmsOn("a.md", lang, tag, [film({})], newest).length;
+    assert.equal(shown("v2.1.0"), 0);
+    assert.equal(shown("v2.2.0"), 1);
+    assert.equal(shown("v2.10.0"), 1);
+    assert.equal(shown("v2.2.0", "v2.1.0"), 0);
+    assert.equal(shown("v2.2.0", "v2.2.0"), 1);
+    assert.equal(shown("v2.1.0", "v2.2.0"), 0, "docs of a release that is not out");
+    assert.equal(shown("v2.2.0", undefined, "en"), 0);
+});
+
+test("a film goes before the first section or below its heading", () => {
+    const html = '<h1 id="t">T</h1><p>x</p><h2 id="a">A</h2><p>y</p>';
+    assert.equal(html.slice(placeIn(html)), '<h2 id="a">A</h2><p>y</p>');
+    assert.equal(html.slice(placeIn(html, "a")), "<p>y</p>");
+    assert.equal(placeIn(html, "b"), -1);
+    assert.equal(clock(96), "1:36");
+});
+
+test("every film has a page, a small poster, and every poster a film", () => {
+    const posters = new Set<string>();
+    for (const { id, on, more, en, zh } of readFilms()) {
+        const [page = "", heading] = on.split("#");
+        for (const file of [page, more]) assert.ok(!file || file === "/" || (published.has(file) && translated.includes(file)), `${id}: no page ${file}`);
+        if (page !== "/") assert.ok(idsOf(read(`docs/${page}`)).includes(heading ?? idsOf(read(`docs/${page}`))[1] ?? ""), `${id}: ${on} has no such heading`);
+        assert.ok(en ?? zh, `${id}: no language`);
+        for (const { file } of [en, zh].flatMap((x) => x ?? [])) {
+            const poster = path.join(WEB, "public", posterOf(file));
+            assert.ok(existsSync(poster) && statSync(poster).size < 60_000, `${poster} is missing, or 60 kB or more`);
+            posters.add(path.basename(poster));
+        }
+    }
+    assert.deepEqual(readdirSync(path.join(WEB, "public/films")).sort(), [...posters].sort());
+});

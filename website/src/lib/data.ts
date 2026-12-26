@@ -126,6 +126,11 @@ const Correction = z.object({ version: z.string(), pages: z.array(z.string()).mi
 export type Correction = z.infer<typeof Correction>;
 export const readDocs = () => readYaml(z.object({ versions: z.array(Version), corrections: z.array(Correction), sidebar: z.array(z.object({ title: z.string(), zh: z.string(), pages: z.array(z.string()) })), related: z.record(z.string(), z.array(z.string())) }), "website/data/docs.yaml");
 
+const FilmText = z.strictObject({ file: z.string().regex(/^[a-z0-9-]+-v\d+\.mp4$/, "a name such as film-zh-v1.mp4"), seconds: z.int().positive(), title: z.string(), text: z.string(), note: z.string().optional() });
+const Film = z.strictObject({ id: z.string(), release: z.string().regex(/^v\d+\.\d+\.\d+$/), on: z.string(), more: z.string().optional(), en: FilmText.optional(), zh: FilmText.optional() });
+export type Film = z.infer<typeof Film>;
+export const readFilms = () => readYaml(z.array(Film), "website/data/films.yaml");
+
 /** Remembers the English text each translation was made from (scripts/zh.ts). */
 export const RECORD = "website/src/i18n/zh.json";
 const Translated = z.object({ hash: z.string(), date: z.string() });

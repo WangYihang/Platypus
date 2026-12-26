@@ -13,7 +13,7 @@ import { must } from "./util.ts";
 import { has, main, published, rootOf, sidebar, translatedIn, versions } from "./guides.ts";
 import { type Lang, ZH, inLang } from "./i18n.ts";
 
-export { has, sidebar, versions };
+export { has, main, sidebar, versions };
 
 export const urlOf = (v: Version, file: string) => `/${v.path}/${slugOf(file)}/`;
 

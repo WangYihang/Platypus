@@ -9,8 +9,8 @@ import { must } from "../lib/util.ts";
 import type { Words } from "../lib/words.ts";
 
 interface Picture { src: ImageMetadata; x: number; narrow?: number; top: number; narrowTop?: number; zoom: number }
-interface Props { t: Words<"landing">["screens"]; pictures: Picture[]; all: string }
-const { t, pictures, all } = Astro.props;
+interface Props { t: Words<"landing">["screens"]; pictures: Picture[]; all: string; /** The heading after this section. */ next: string }
+const { t, pictures, all, next } = Astro.props;
 const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "${x.h}"`) }));
 ---
 <section class="screens" aria-label={t.label}>
@@ -18,7 +18,7 @@ const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "
     <nav aria-label={t.label}>
       <div class="foot">
         <ul>{items.map((x, i) => <li><a href={`#screen-${i + 1}`} aria-label={x.h} title={x.h} aria-current={i === 0 ? "true" : undefined} /></li>)}</ul>
-        <a class="past" href="#comments">{t.skip}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4" /></svg></a>
+        <a class="past" href={next}>{t.skip}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4" /></svg></a>
       </div>
     </nav>
     {items.map((x, i) => (
