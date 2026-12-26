@@ -20,11 +20,15 @@ func BlockWrites(tb testing.TB, db *storage.DB) (allow func()) {
 		block, free = `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`, `SET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE`
 	}
 	db.LimitConnections(connections)
-	run := func(q string) {
+	pools := []*sql.DB{db.PoolStats().Connections}
+	if w := db.PoolStats().Writer; w != nil {
+		pools = append(pools, w)
+	}
+	run := func(pool *sql.DB, q string) {
 		tb.Helper()
-		all := make([]*sql.Conn, connections)
+		all := make([]*sql.Conn, pool.Stats().MaxOpenConnections)
 		for i := range all {
-			conn, err := db.Conn(tb.Context())
+			conn, err := pool.Conn(tb.Context())
 			if err == nil {
 				_, err = conn.ExecContext(tb.Context(), q)
 			}
@@ -37,6 +41,11 @@ func BlockWrites(tb testing.TB, db *storage.DB) (allow func()) {
 			_ = conn.Close() // back to the pool
 		}
 	}
-	run(block)
-	return func() { run(free) }
+	each := func(q string) {
+		for _, pool := range pools {
+			run(pool, q)
+		}
+	}
+	each(block)
+	return func() { each(free) }
 }

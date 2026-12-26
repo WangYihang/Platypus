@@ -33,11 +33,11 @@ type HostTag struct {
 
 // HostAnnotationRepo reads and writes host notes and tags.
 type HostAnnotationRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // HostAnnotations returns the repo.
-func (db *DB) HostAnnotations() *HostAnnotationRepo { return &HostAnnotationRepo{db: db.DB} }
+func (db *DB) HostAnnotations() *HostAnnotationRepo { return &HostAnnotationRepo{db: db.Pool} }
 
 // Note returns the host's note, or the zero value when it has none.
 func (r *HostAnnotationRepo) Note(ctx context.Context, hostID string) (HostNote, error) {

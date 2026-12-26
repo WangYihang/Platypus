@@ -37,10 +37,10 @@ func (c *IssuedCert) IsActive(now time.Time) bool {
 	return c.NotAfter.After(now) && !c.NotBefore.After(now)
 }
 
-func (db *DB) IssuedCerts() *IssuedCertRepo { return &IssuedCertRepo{db: db.DB} }
+func (db *DB) IssuedCerts() *IssuedCertRepo { return &IssuedCertRepo{db: db.Pool} }
 
 type IssuedCertRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // InsertTx inserts a freshly-signed cert inside an existing transaction.

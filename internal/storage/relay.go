@@ -43,11 +43,11 @@ type RelayGateway struct {
 
 // RelayRepo stores who carries others.
 type RelayRepo struct {
-	db   *sql.DB
+	db   *Pool
 	news *relayNews
 }
 
-func (db *DB) Relay() *RelayRepo { return &RelayRepo{db: db.DB, news: db.relayNews} }
+func (db *DB) Relay() *RelayRepo { return &RelayRepo{db: db.Pool, news: db.relayNews} }
 
 // relayNews tells the links at once what a person changed. The bus takes it to
 // the other replicas; without it they find it at their next look.
@@ -284,11 +284,11 @@ func (r *RelayRepo) hosts(ctx context.Context, projectID string, since time.Time
 		   AND (r.never <> 0 OR h.archived_at IS NULL AND h.approval_status = 'approved' AND h.last_seen_at > ?) ORDER BY h.agent_id`, projectID, since.UTC())
 }
 
-func relayColumn[T any](ctx context.Context, db *sql.DB, q string, args ...any) ([]T, error) {
+func relayColumn[T any](ctx context.Context, db *Pool, q string, args ...any) ([]T, error) {
 	return relayRows(ctx, db, func(rows *sql.Rows) (v T, err error) { return v, rows.Scan(&v) }, q, args...)
 }
 
-func relayRows[T any](ctx context.Context, db *sql.DB, scan func(*sql.Rows) (T, error), q string, args ...any) ([]T, error) {
+func relayRows[T any](ctx context.Context, db *Pool, scan func(*sql.Rows) (T, error), q string, args ...any) ([]T, error) {
 	rows, err := db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err

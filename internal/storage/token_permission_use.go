@@ -40,7 +40,7 @@ type permissionUseKey struct{ token, permission string }
 // Every request notes some, so they are collected here and written by Run.
 // It belongs to the DB, which all that decide on permissions share.
 type PermissionUses struct {
-	db *sql.DB
+	db *Pool
 
 	mu      sync.Mutex
 	pending map[permissionUseKey]PermissionUse
@@ -51,7 +51,7 @@ type PermissionUses struct {
 // PermissionUses returns the notes of this process.
 func (db *DB) PermissionUses() *PermissionUses { return db.permissionUses }
 
-func newPermissionUses(db *sql.DB) *PermissionUses {
+func newPermissionUses(db *Pool) *PermissionUses {
 	return &PermissionUses{db: db, pending: map[permissionUseKey]PermissionUse{}}
 }
 

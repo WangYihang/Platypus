@@ -219,10 +219,10 @@ type HostIdentity struct {
 	InitialApproval HostApprovalStatus
 }
 
-func (db *DB) Hosts() *HostRepo { return &HostRepo{db: db.DB, of: db} }
+func (db *DB) Hosts() *HostRepo { return &HostRepo{db: db.Pool, of: db} }
 
 type HostRepo struct {
-	db *sql.DB
+	db *Pool
 	of *DB // knows which agents are connected
 }
 
@@ -1364,7 +1364,7 @@ func (r *HostRepo) NamesByAgent(ctx context.Context, agentIDs []string) (map[str
 func AgentKey(projectID, agentID string) string { return projectID + " " + agentID }
 
 // queryNames runs a query of (key, name) that ends in "id IN ".
-func queryNames(ctx context.Context, db *sql.DB, q string, ids []string) (map[string]string, error) {
+func queryNames(ctx context.Context, db *Pool, q string, ids []string) (map[string]string, error) {
 	out := map[string]string{}
 	if len(ids) == 0 {
 		return out, nil

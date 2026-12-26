@@ -57,10 +57,10 @@ type HostPluginUpsert struct {
 	LastError           string // honoured only when State == failed
 }
 
-func (db *DB) HostPlugins() *HostPluginRepo { return &HostPluginRepo{db: db.DB, of: db} }
+func (db *DB) HostPlugins() *HostPluginRepo { return &HostPluginRepo{db: db.Pool, of: db} }
 
 type HostPluginRepo struct {
-	db *sql.DB
+	db *Pool
 	of *DB // knows which agents are connected
 }
 

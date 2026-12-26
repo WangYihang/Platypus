@@ -42,11 +42,11 @@ type EnrollmentPreset struct {
 }
 
 func (db *DB) EnrollmentPresets() *EnrollmentPresetRepo {
-	return &EnrollmentPresetRepo{db: db.DB}
+	return &EnrollmentPresetRepo{db: db.Pool}
 }
 
 type EnrollmentPresetRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // SystemPresetSpec is the immutable, code-side definition of one of

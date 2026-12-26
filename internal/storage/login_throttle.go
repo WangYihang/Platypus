@@ -23,10 +23,10 @@ type LoginFailures struct {
 
 // LoginThrottleRepo reads and writes login_throttle, the wrong
 // passwords that the replicas of a server count together.
-type LoginThrottleRepo struct{ db *sql.DB }
+type LoginThrottleRepo struct{ db *Pool }
 
 // LoginThrottle returns the repository of wrong passwords.
-func (db *DB) LoginThrottle() *LoginThrottleRepo { return &LoginThrottleRepo{db: db.DB} }
+func (db *DB) LoginThrottle() *LoginThrottleRepo { return &LoginThrottleRepo{db: db.Pool} }
 
 // Get returns the rows of ids in their order, empty ones for those that
 // do not exist or have expired.

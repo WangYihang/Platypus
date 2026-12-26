@@ -47,9 +47,9 @@ type LinkProject struct {
 }
 
 // AccountLinkRepo stores links. Only the one who has the secret can use them.
-type AccountLinkRepo struct{ db *sql.DB }
+type AccountLinkRepo struct{ db *Pool }
 
-func (db *DB) AccountLinks() *AccountLinkRepo { return &AccountLinkRepo{db: db.DB} }
+func (db *DB) AccountLinks() *AccountLinkRepo { return &AccountLinkRepo{db: db.Pool} }
 
 // Create stores l, in place of an open one for the same user. check may refuse
 // the role that it gives, or that its user has.

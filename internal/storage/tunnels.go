@@ -44,11 +44,11 @@ type TunnelPolicy struct {
 
 // TunnelsRepo stores tunnels and the projects' policies for them.
 type TunnelsRepo struct {
-	db        *sql.DB
+	db        *Pool
 	replicaID string
 }
 
-func (db *DB) Tunnels() *TunnelsRepo { return &TunnelsRepo{db: db.DB, replicaID: db.ReplicaID} }
+func (db *DB) Tunnels() *TunnelsRepo { return &TunnelsRepo{db: db.Pool, replicaID: db.ReplicaID} }
 
 const tunnelCols = `t.id, t.project_id, t.host_id, t.user_id, t.token_id, t.is_token, t.secret_id, t.mode,
 	t.code_hash, t.code_expires_at, t.replica_id, t.created_at, t.connected_at`

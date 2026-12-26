@@ -5,6 +5,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Fixed (v2.9.0)
+
+- (server) **With PostgreSQL, pages stay fast while writes wait for each other.** Waiting writes took all connections to the database, for example when many hosts
+  connected while another server was writing, and pages had to wait too. One of the 30 connections is now for transactions that write; the
+  limit, `--database-max-connections`, is still the sum. New metric `platypus_db_writers_waiting`, and the metrics `go_sql_*` count that connection as `db_name="platypus_writer"`. The
+  log has `database.write_waited` when a server waited 2 seconds or longer for another. The guide to the [database](docs/database.md#postgresql) says what to set for PgBouncer and
+  for a database that allows few connections.
+
 ### Added (v2.8.0)
 
 - (ui) The status bar offers to load the page again when the server was updated since. It asks first if that would close a terminal, stop a transfer or

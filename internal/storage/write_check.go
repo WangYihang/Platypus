@@ -62,7 +62,7 @@ func mayWrite(ctx context.Context, tx *sql.Tx) error {
 }
 
 // checkedTx begins a write transaction that mayWrite allows.
-func checkedTx(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
+func checkedTx(ctx context.Context, db *Pool) (*sql.Tx, error) {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -75,7 +75,7 @@ func checkedTx(ctx context.Context, db *sql.DB) (*sql.Tx, error) {
 }
 
 // checkedExec is checkedTx for a single statement.
-func checkedExec(ctx context.Context, db *sql.DB, q string, args ...any) (sql.Result, error) {
+func checkedExec(ctx context.Context, db *Pool, q string, args ...any) (sql.Result, error) {
 	if writeCheck(ctx) == nil {
 		return db.ExecContext(ctx, q, args...)
 	}
@@ -169,7 +169,7 @@ func queryRole(ctx context.Context, db queryRower, q string, args ...any) (user.
 // memberships away, the displays of who had them end too; the last
 // administrator of a project may go.
 func (db *DB) Change(ctx context.Context, change func(*sql.Tx) error) error {
-	tx, err := checkedTx(ctx, db.DB)
+	tx, err := checkedTx(ctx, db.Pool)
 	if err != nil {
 		return err
 	}

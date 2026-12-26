@@ -84,9 +84,9 @@ type SeenMachine struct {
 }
 
 // NetworkMachinesRepo stores the machines a project knows from its hosts.
-type NetworkMachinesRepo struct{ db *sql.DB }
+type NetworkMachinesRepo struct{ db *Pool }
 
-func (db *DB) NetworkMachines() *NetworkMachinesRepo { return &NetworkMachinesRepo{db: db.DB} }
+func (db *DB) NetworkMachines() *NetworkMachinesRepo { return &NetworkMachinesRepo{db: db.Pool} }
 
 // Record adds what a host saw and returns how many machines were left out,
 // because the project has too many.

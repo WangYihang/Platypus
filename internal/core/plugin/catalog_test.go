@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -11,12 +10,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
 
-func newTestDB(t *testing.T) *sql.DB {
+func newTestDB(t *testing.T) *storage.Pool {
 	t.Helper()
-	return storagetest.OpenDB(t).DB
+	return storagetest.OpenDB(t).Pool
 }
 
 func TestCatalog_RefreshPopulatesAndSearchFinds(t *testing.T) {

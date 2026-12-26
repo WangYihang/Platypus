@@ -45,9 +45,9 @@ type ExpectedProblem struct {
 }
 
 // ProblemsRepo reads host_problems and marks some as expected.
-type ProblemsRepo struct{ db *sql.DB }
+type ProblemsRepo struct{ db *Pool }
 
-func (db *DB) Problems() *ProblemsRepo { return &ProblemsRepo{db: db.DB} }
+func (db *DB) Problems() *ProblemsRepo { return &ProblemsRepo{db: db.Pool} }
 
 // expectedJoin adds the mark e that covers problem p, that of the host before
 // that of the project.

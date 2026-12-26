@@ -1,0 +1,92 @@
+package storage
+
+import (
+	"context"
+	"database/sql"
+	"runtime/debug"
+	"sync/atomic"
+	"time"
+)
+
+// connections hides *sql.DB in Pool: there is no way around Pool.BeginTx.
+type connections = sql.DB
+
+// Pool is the connections to a database. With PostgreSQL one of them is for
+// write transactions only. They run one after the other in the whole database
+// anyway, so they queue for it here, before they hold a connection: a wait
+// for the write lock of another server would else take all of them, and reads
+// had none. See docs/design/postgres.md.
+type Pool struct {
+	*connections
+	// writer is the same as connections with SQLite.
+	writer  *sql.DB
+	waiting atomic.Int64
+}
+
+func newPool(raw, writer *sql.DB) *Pool { return &Pool{connections: raw, writer: writer} }
+
+// BeginTx is that of sql.DB. A write transaction waits for the one before it,
+// so none may begin within another.
+func (p *Pool) BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error) {
+	if opts != nil && opts.ReadOnly {
+		return p.connections.BeginTx(ctx, opts)
+	}
+	p.waiting.Add(1)
+	defer p.waiting.Add(-1)
+	if StuckForTest > 0 {
+		defer time.AfterFunc(StuckForTest, stuck).Stop()
+	}
+	return p.writer.BeginTx(ctx, opts)
+}
+
+// Begin is BeginTx without a context.
+func (p *Pool) Begin() (*sql.Tx, error) { return p.BeginTx(context.Background(), nil) }
+
+// StuckForTest is how long a write transaction may wait to begin before the
+// program ends with all stacks. Only tests set it: one that begins within
+// another waits for ever.
+var StuckForTest time.Duration
+
+func stuck() {
+	debug.SetTraceback("all")
+	panic("storage: a write transaction waits for another that does not end; does one begin within the other?")
+}
+
+// PoolStats is how the connections are used. It is for counting only: a
+// transaction begins with Pool.BeginTx.
+type PoolStats struct {
+	// Connections are all but Writer.
+	Connections *sql.DB
+	// Writer is the connection for write transactions, nil with SQLite.
+	Writer *sql.DB
+	// Waiting is how many write transactions wait to begin: for others of
+	// this server, or for the lock that another server holds.
+	Waiting func() int64
+}
+
+// PoolStats is for the metrics.
+func (p *Pool) PoolStats() PoolStats {
+	s := PoolStats{Connections: p.connections, Waiting: p.waiting.Load}
+	if p.writer != p.connections {
+		s.Writer = p.writer
+	}
+	return s
+}
+
+// Close closes all connections.
+func (p *Pool) Close() error {
+	if p.writer != p.connections {
+		_ = p.writer.Close()
+	}
+	return p.connections.Close()
+}
+
+// LimitConnections changes how many connections are open at most, at least
+// two with PostgreSQL. Calls beyond that wait for one.
+func (p *Pool) LimitConnections(most int) {
+	if p.writer != p.connections {
+		limitConns(p.writer, 1)
+		most = max(most-1, 1)
+	}
+	limitConns(p.connections, most)
+}

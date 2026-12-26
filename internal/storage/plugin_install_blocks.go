@@ -33,11 +33,11 @@ const (
 
 // PluginInstallBlocks returns the repo.
 func (db *DB) PluginInstallBlocks() *PluginInstallBlockRepo {
-	return &PluginInstallBlockRepo{db: db.DB}
+	return &PluginInstallBlockRepo{db: db.Pool}
 }
 
 // PluginInstallBlockRepo persists plugin_install_blocks.
-type PluginInstallBlockRepo struct{ db *sql.DB }
+type PluginInstallBlockRepo struct{ db *Pool }
 
 // Record upserts the block for (agent, plugin). It returns true when
 // the row is new or its version or reason changed, i.e. when the

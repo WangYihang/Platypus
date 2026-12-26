@@ -343,7 +343,7 @@ func noteInspection(ctx context.Context, tx *sql.Tx, runID string, at time.Time)
 // NoteDisks tells the channels of the server of disks that get full, and stores
 // told as StateDisksTold.
 func (db *DB) NoteDisks(ctx context.Context, told any, disks []EventDisk, at time.Time) error {
-	return inTx(ctx, db.DB, func(tx *sql.Tx) error {
+	return inTx(ctx, db.Pool, func(tx *sql.Tx) error {
 		for _, d := range disks {
 			if err := noteEvent(ctx, tx, "", EventServerDiskLow, at, func() (EventData, error) {
 				return EventData{Actor: EventActor{Type: "system"}, Disk: &d}, nil

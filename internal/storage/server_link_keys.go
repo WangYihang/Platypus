@@ -27,11 +27,11 @@ type ServerLinkKey struct {
 	RetiredAt    *time.Time
 }
 
-func (db *DB) ServerLinkKeys() *ServerLinkKeyRepo { return &ServerLinkKeyRepo{db: db.DB} }
+func (db *DB) ServerLinkKeys() *ServerLinkKeyRepo { return &ServerLinkKeyRepo{db: db.Pool} }
 
 // ServerLinkKeyRepo reads and writes server_link_keys.
 type ServerLinkKeyRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 const serverLinkKeyCols = `key_id, public_key, privkey_nonce, privkey_ct, state, created_at, retired_at`

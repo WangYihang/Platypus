@@ -35,10 +35,10 @@ type Replica struct {
 }
 
 // ReplicasRepo reads and writes server_replicas.
-type ReplicasRepo struct{ db *sql.DB }
+type ReplicasRepo struct{ db *Pool }
 
 // Replicas returns the replica heartbeat repository.
-func (db *DB) Replicas() *ReplicasRepo { return &ReplicasRepo{db: db.DB} }
+func (db *DB) Replicas() *ReplicasRepo { return &ReplicasRepo{db: db.Pool} }
 
 // Heartbeat inserts or refreshes r's row.
 func (r *ReplicasRepo) Heartbeat(ctx context.Context, rep Replica) error {
@@ -134,10 +134,10 @@ type AgentPresence struct {
 }
 
 // PresenceRepo reads and writes agent_link_presence.
-type PresenceRepo struct{ db *sql.DB }
+type PresenceRepo struct{ db *Pool }
 
 // AgentPresence returns the agent presence repository.
-func (db *DB) AgentPresence() *PresenceRepo { return &PresenceRepo{db: db.DB} }
+func (db *DB) AgentPresence() *PresenceRepo { return &PresenceRepo{db: db.Pool} }
 
 // Upsert records that replicaID now holds agentID's link. A reconnect
 // to another replica takes the row over.
@@ -239,10 +239,10 @@ type Lease struct {
 }
 
 // LeasesRepo reads and writes cluster_leases.
-type LeasesRepo struct{ db *sql.DB }
+type LeasesRepo struct{ db *Pool }
 
 // Leases returns the lease repository.
-func (db *DB) Leases() *LeasesRepo { return &LeasesRepo{db: db.DB} }
+func (db *DB) Leases() *LeasesRepo { return &LeasesRepo{db: db.Pool} }
 
 // Get returns the named lease, or ErrNotFound.
 func (r *LeasesRepo) Get(ctx context.Context, name string) (*Lease, error) {
@@ -329,10 +329,10 @@ func (r *LeasesRepo) Release(ctx context.Context, name, holder string, epoch int
 }
 
 // WSTicketsRepo reads and writes the shared one-shot WebSocket tickets.
-type WSTicketsRepo struct{ db *sql.DB }
+type WSTicketsRepo struct{ db *Pool }
 
 // WSTickets returns the WebSocket ticket repository.
-func (db *DB) WSTickets() *WSTicketsRepo { return &WSTicketsRepo{db: db.DB} }
+func (db *DB) WSTickets() *WSTicketsRepo { return &WSTicketsRepo{db: db.Pool} }
 
 // Insert stores a ticket (by hash) with the JSON principal it was
 // issued to ("" for none).

@@ -30,10 +30,10 @@ type PluginMayDo struct {
 	Scopes         []pluginbundle.CapabilityScope `json:"scopes"`
 }
 
-type HostPluginSettingsRepo struct{ db *sql.DB }
+type HostPluginSettingsRepo struct{ db *Pool }
 
 func (db *DB) HostPluginSettings() *HostPluginSettingsRepo {
-	return &HostPluginSettingsRepo{db: db.DB}
+	return &HostPluginSettingsRepo{db: db.Pool}
 }
 
 const hostPluginSettingsSelect = `

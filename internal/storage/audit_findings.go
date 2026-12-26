@@ -31,7 +31,7 @@ func auditFindingRows(snap *HostSnapshot, findings []*AuditFinding) [][]any {
 
 // queryAuditFindings returns the findings of from, a FROM and WHERE that
 // names them f, most severe first.
-func queryAuditFindings(ctx context.Context, db *sql.DB, from string, args ...any) ([]*AuditFinding, error) {
+func queryAuditFindings(ctx context.Context, db *Pool, from string, args ...any) ([]*AuditFinding, error) {
 	rows, err := db.QueryContext(ctx, auditFindingColumns+`, f.confidence `+from+` ORDER BY f.severity_rank, f.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("audit findings: %w", err)
@@ -87,7 +87,7 @@ func replaceRows(ctx context.Context, tx *sql.Tx, table, cols, hostID string, ro
 // snapshot, and is not called when the content hash is unchanged, so the
 // hash must cover that too.
 func saveAudit(
-	ctx context.Context, db *sql.DB, store snapshotStore, kind string, snap *HostSnapshot, findings []*AuditFinding, rewrite func(*sql.Tx) error,
+	ctx context.Context, db *Pool, store snapshotStore, kind string, snap *HostSnapshot, findings []*AuditFinding, rewrite func(*sql.Tx) error,
 ) error {
 	return inTx(ctx, db, func(tx *sql.Tx) error {
 		return saveAuditTx(ctx, tx, store, kind, snap, findings, rewrite)
@@ -122,7 +122,7 @@ func saveAuditTx(
 
 // kindFindings returns the host's findings of an inventory kind, most
 // severe first, whatever the policy says.
-func kindFindings(ctx context.Context, db *sql.DB, hostID, kind string) ([]*AuditFinding, error) {
+func kindFindings(ctx context.Context, db *Pool, hostID, kind string) ([]*AuditFinding, error) {
 	return queryAuditFindings(ctx, db, "FROM host_inventory_findings f WHERE f.host_id = ? AND f.kind = ?", hostID, kind)
 }
 
@@ -147,12 +147,12 @@ func HasFindings(kind string) bool { return findingStores[kind].table != "" }
 
 // KindFindingsRepo reads the last collection of any kind that HasFindings.
 type KindFindingsRepo struct {
-	db   *sql.DB
+	db   *Pool
 	kind string
 }
 
 func (db *DB) KindFindings(kind string) *KindFindingsRepo {
-	return &KindFindingsRepo{db: db.DB, kind: kind}
+	return &KindFindingsRepo{db: db.Pool, kind: kind}
 }
 
 func (r *KindFindingsRepo) snapshots() snapshotStore {

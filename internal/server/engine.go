@@ -52,7 +52,7 @@ func openPluginCatalog(ctx context.Context, cfg *config.Options, db *storage.DB,
 	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress) // checked by config.Options.Check
 	pluginHTTP := notify.NewFetchClient(cmp.Or(indexURL, pluginindex.Address()), allowed, 90*time.Second)
 	systemKey, _ := fs.ReadFile(systemBundle, "publisher.pub") // reported where it is used
-	pluginCatalog := corepluginpkg.New(db.DB, indexURL).WithHTTPClient(pluginHTTP).WithSystemKey(systemKey).
+	pluginCatalog := corepluginpkg.New(db.Pool, indexURL).WithHTTPClient(pluginHTTP).WithSystemKey(systemKey).
 		WithOfficial(pluginindex.Address(), settingsReg.PluginsOfficialIndex)
 	// Before the first request: keys that a previous index listed are not
 	// trusted any more.

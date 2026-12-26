@@ -74,7 +74,7 @@ func TestRegisterExposesFamilies(t *testing.T) {
 		"platypus_agent_rpc_calls_total", "platypus_agent_rpc_duration_seconds",
 		"platypus_plugin_calls_total", "platypus_plugin_call_duration_seconds",
 		"platypus_resumable_segments_total", "platypus_resumable_jobs_failed_total",
-		"platypus_db_query_duration_seconds", "go_sql_open_connections",
+		"platypus_db_query_duration_seconds", "platypus_db_writers_waiting", "go_sql_open_connections",
 		"go_goroutines", "process_cpu_seconds_total",
 		"platypus_inventory_gc_deleted_total", "platypus_inventory_gc_duration_seconds",
 	} {

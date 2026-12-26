@@ -2,7 +2,6 @@ package storage
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"slices"
@@ -20,7 +19,7 @@ type hostRows[T any] struct {
 // page returns one page of the host's rows and how many match in all.
 // where is empty or begins with AND, and is made of constants.
 func (l hostRows[T]) page(
-	ctx context.Context, db *sql.DB, hostID, where string, args []any, page PageOpts,
+	ctx context.Context, db *Pool, hostID, where string, args []any, page PageOpts,
 ) ([]*T, string, int, error) {
 	if hostID == "" {
 		return nil, "", 0, errors.New(l.table + ": a host is required")

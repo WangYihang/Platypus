@@ -63,7 +63,17 @@ Platypus 不自带 PostgreSQL。可以使用托管的数据库、由 Kubernetes 
   第一次启动时会创建好所有内容。
 - **连接数**：一个服务端最多打开 30 个连接（`--database-max-connections`），使用 `--cluster` 时再多一个。所有副本的连接，
   加上滚动更新时多出的一个副本，总数必须小于数据库的 `max_connections`（默认 100）。连接用完时，查询会等待。
-- **写入**在整个数据库里一个接一个地执行，和 SQLite 一样。读取可以同时进行。
+  30 个连接中，1 个专用于写入事务，其余 29 个用于其他操作。
+- **数据库允许的连接较少时**：`--database-max-connections` 最多设为
+  （`max_connections` − 为超级用户保留的 3 个 − 其他程序使用的连接）÷（副本数 + 1），使用 `--cluster` 时再减 1。
+  如果数据库允许 100 个连接，并且没有其他程序使用，两个副本时最多为 31，三个副本时最多为 23。最小值是 5。
+- **PgBouncer**：可以使用 `session` 模式，`default_pool_size` 不能小于上面所说的所有副本的连接总数。使用 `transaction` 模式时，
+  把 `max_prepared_statements` 设为 200 左右（需要 PgBouncer 1.21 或更新），或者在 URL 中加上 `default_query_exec_mode=exec`，
+  否则请求会失败，错误为 *prepared statement already exists*。这时连接池可以小一些：每个副本 1 个连接（它的写入可能在等待），
+  再加上需要同时执行的读取数。`--cluster` 不能使用 `transaction` 模式：PgBouncer 不转发 `LISTEN`，副本之间收不到消息。
+- **写入**在整个数据库里一个接一个地执行，和 SQLite 一样。读取可以同时进行，写入在等待时也不受影响。
+  如果一个服务端等待另一个服务端的写入达到 2 秒，日志中会有 `database.write_waited`。
+  正在等待的写入数见[指标](observability.md#服务端指标) `platypus_db_writers_waiting`。
 
 ## 把已有的 SQLite 部署迁移到 PostgreSQL
 

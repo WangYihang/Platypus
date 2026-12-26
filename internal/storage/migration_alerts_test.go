@@ -19,7 +19,7 @@ func TestMigrationAlerts(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = raw.Close() })
 	migrateTo(t, raw, 72)
-	db, ctx := &DB{DB: raw}, context.Background()
+	db, ctx := &DB{Pool: newPool(raw, raw)}, context.Background()
 	admin := &user.User{ID: "u1", Username: "a", PasswordHash: "h", Role: user.RoleAdmin}
 	if err := db.Users().Create(ctx, admin); err != nil {
 		t.Fatal(err)

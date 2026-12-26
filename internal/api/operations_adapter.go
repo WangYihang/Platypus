@@ -152,7 +152,7 @@ func marketplaceCache(db *storage.DB) operations.MarketplaceIndex {
 	if db == nil {
 		return nil
 	}
-	return corepkg.New(db.DB, "")
+	return corepkg.New(db.Pool, "")
 }
 
 // restAgentTarget names the host of a /projects/:pid/agents/:agent_id

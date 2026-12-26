@@ -48,7 +48,7 @@ const legacySummariesSQL = `
 
 // legacyListFindings runs the old WHERE / ORDER BY / OFFSET query and
 // returns every matching row plus the old COUNT(*) total.
-func legacyListFindings(t *testing.T, db *sql.DB, projectID string, filter ListFindingsFilter) ([]string, int) {
+func legacyListFindings(t *testing.T, db *Pool, projectID string, filter ListFindingsFilter) ([]string, int) {
 	t.Helper()
 	conds := []string{"f.project_id = ?", legacyFindingsLatestCond}
 	args := []any{projectID}
@@ -95,7 +95,7 @@ func legacyListFindings(t *testing.T, db *sql.DB, projectID string, filter ListF
 	return ids, total
 }
 
-func legacySummaries(t *testing.T, db *sql.DB, projectID string) map[string]ScanSummary {
+func legacySummaries(t *testing.T, db *Pool, projectID string) map[string]ScanSummary {
 	t.Helper()
 	rows, err := db.Query(legacySummariesSQL, projectID)
 	if err != nil {
@@ -230,7 +230,7 @@ type legacySnapshot struct {
 	summaries map[string]map[string]ScanSummary
 }
 
-func takeLegacySnapshot(t *testing.T, db *sql.DB, fx securityFixture) legacySnapshot {
+func takeLegacySnapshot(t *testing.T, db *Pool, fx securityFixture) legacySnapshot {
 	t.Helper()
 	snap := legacySnapshot{ids: map[int][]string{}, totals: map[int]int{}, summaries: map[string]map[string]ScanSummary{}}
 	for i, f := range fx.filters() {
@@ -283,7 +283,7 @@ func TestSecurityLatest_SaveMatchesLegacyQueries(t *testing.T) {
 			t.Fatalf("Save: %v", err)
 		}
 	})
-	assertMatchesLegacy(t, db, fx, takeLegacySnapshot(t, db.DB, fx))
+	assertMatchesLegacy(t, db, fx, takeLegacySnapshot(t, db.Pool, fx))
 }
 
 // Rows written under the pre-#430 schema get their pointer and
@@ -296,11 +296,11 @@ func TestSecurityLatest_MigrationBackfillMatchesLegacyQueries(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = raw.Close() })
 	migrateTo(t, raw, 42)
-	db := &DB{DB: raw}
+	db := &DB{Pool: newPool(raw, raw)}
 	fx := seedSecurityFixture(t, db, func(scan *SecurityScan, findings []*SecurityFinding) {
-		insertScanPre430(t, raw, scan, findings)
+		insertScanPre430(t, db.Pool, scan, findings)
 	})
-	snap := takeLegacySnapshot(t, raw, fx)
+	snap := takeLegacySnapshot(t, db.Pool, fx)
 
 	if err := runMigrations(raw, sqliteDialect{}); err != nil {
 		t.Fatalf("runMigrations: %v", err)
@@ -310,7 +310,7 @@ func TestSecurityLatest_MigrationBackfillMatchesLegacyQueries(t *testing.T) {
 
 // insertScanPre430 writes a scan the way Save did before migration 43
 // (no severity_rank, no pointer; retention is not needed here).
-func insertScanPre430(t *testing.T, db *sql.DB, scan *SecurityScan, findings []*SecurityFinding) {
+func insertScanPre430(t *testing.T, db *Pool, scan *SecurityScan, findings []*SecurityFinding) {
 	t.Helper()
 	c := countSeverities(findings)
 	if _, err := db.Exec(`INSERT INTO host_security_scans (id, project_id, host_id, started_at_unix, elapsed_ms,
@@ -330,7 +330,7 @@ func insertScanPre430(t *testing.T, db *sql.DB, scan *SecurityScan, findings []*
 	}
 }
 
-func explainPlan(t *testing.T, db *sql.DB, query string, args ...any) string {
+func explainPlan(t *testing.T, db *Pool, query string, args ...any) string {
 	t.Helper()
 	rows, err := db.Query("EXPLAIN QUERY PLAN "+query, args...)
 	if err != nil {
@@ -380,19 +380,19 @@ func TestSecurityLatest_QueryPlansUseIndexes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		assertPlan(t, "list/"+name, explainPlan(t, db.DB, q, args...),
+		assertPlan(t, "list/"+name, explainPlan(t, db.Pool, q, args...),
 			"idx_security_latest_project", "idx_security_findings_scan_rank")
 	}
 	q, args, _ := listFindingsQuery(AllHosts(), "p", ListFindingsFilter{HostID: "h"})
-	assertPlan(t, "list/host", explainPlan(t, db.DB, q, args...),
+	assertPlan(t, "list/host", explainPlan(t, db.Pool, q, args...),
 		"sqlite_autoindex_host_security_latest_scans_1", "idx_security_findings_scan_rank")
 
 	where, wargs := findingsWhere(AllHosts(), "p", ListFindingsFilter{})
 	wargs = append(slices.Repeat(wargs, currentFindingsArgs), 10001)
-	assertPlan(t, "count", explainPlan(t, db.DB,
+	assertPlan(t, "count", explainPlan(t, db.Pool,
 		countFindingsQuery(where), wargs...),
 		"idx_security_latest_project", "idx_security_findings_scan_rank")
-	assertPlan(t, "summaries", explainPlan(t, db.DB, latestSummariesSQL+`l.project_id = ?`, "p"),
+	assertPlan(t, "summaries", explainPlan(t, db.Pool, latestSummariesSQL+`l.project_id = ?`, "p"),
 		"idx_security_latest_project", "sqlite_autoindex_host_security_scans_1")
 }
 

@@ -156,9 +156,9 @@ type FileScan struct {
 }
 
 // FileIntegrityRepo stores the watched files of hosts.
-type FileIntegrityRepo struct{ db *sql.DB }
+type FileIntegrityRepo struct{ db *Pool }
 
-func (db *DB) FileIntegrity() *FileIntegrityRepo { return &FileIntegrityRepo{db: db.DB} }
+func (db *DB) FileIntegrity() *FileIntegrityRepo { return &FileIntegrityRepo{db: db.Pool} }
 
 // queryer is a database or a transaction.
 type queryer interface {

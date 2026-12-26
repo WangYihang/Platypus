@@ -48,11 +48,11 @@ type HostWork struct {
 
 // HostWorkRepo stores what no other table knows of, and lists all of it.
 type HostWorkRepo struct {
-	db        *sql.DB
+	db        *Pool
 	replicaID string
 }
 
-func (db *DB) HostWork() *HostWorkRepo { return &HostWorkRepo{db: db.DB, replicaID: db.ReplicaID} }
+func (db *DB) HostWork() *HostWorkRepo { return &HostWorkRepo{db: db.Pool, replicaID: db.ReplicaID} }
 
 // Begin stores w, which this replica holds until End.
 func (r *HostWorkRepo) Begin(ctx context.Context, w *HostWork) error {

@@ -27,14 +27,16 @@ type AuditItem struct {
 // HostAuditsRepo stores the audits of one kind: the head of the last
 // collection of each host, its items and its findings.
 type HostAuditsRepo struct {
-	db   *sql.DB
+	db   *Pool
 	kind string
 }
 
 // AuditItemKinds are the kinds HostAudits is for.
 var AuditItemKinds = []string{InventoryKindCredentialFiles, InventoryKindNetworkSecurity, InventoryKindPackageAudit, InventoryKindHardware, InventoryKindDeveloperTools, InventoryKindGitRepositories, InventoryKindNeighbours, InventoryKindServices, InventoryKindBackups}
 
-func (db *DB) HostAudits(kind string) *HostAuditsRepo { return &HostAuditsRepo{db: db.DB, kind: kind} }
+func (db *DB) HostAudits(kind string) *HostAuditsRepo {
+	return &HostAuditsRepo{db: db.Pool, kind: kind}
+}
 
 // auditStore is where the heads of kind are.
 func auditStore(kind string) snapshotStore { return snapshotStore{table: "host_audits", kind: kind} }

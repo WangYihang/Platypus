@@ -86,8 +86,21 @@ the server: in Compose `PLATYPUS_DATABASE_URL`, in the Helm chart
   one more with `--cluster`. All replicas together, and one more replica during
   a rolling update, must stay below `max_connections` of the database (100 by
   default). When all are in use, queries wait.
+  One of the 30 is for transactions that write, 29 are for the rest.
+- **Few connections allowed**: set `--database-max-connections` to at most
+  (`max_connections` − 3 reserved for superusers − those of other programs) ÷ (replicas + 1),
+  and one less with `--cluster`. With 100 connections and nothing else, that is 31 for two replicas and 23
+  for three. The smallest value is 5.
+- **PgBouncer** works in its `session` mode, with a `default_pool_size` of at
+  least the connections of all replicas as above. In `transaction` mode set
+  `max_prepared_statements` to 200 or so (PgBouncer 1.21 or later), or add `default_query_exec_mode=exec` to
+  the URL; otherwise requests fail with *prepared statement already exists*. A smaller pool is enough then: one connection for each
+  replica, whose writer may wait, and as many as reads should run at once. `--cluster` cannot use the
+  `transaction` mode: replicas would not hear from each other, as PgBouncer does not pass on `LISTEN`.
 - **Writes** happen one after the other in the whole database, as on SQLite.
-  Reads run at the same time.
+  Reads run at the same time, also while writes wait. If a server waits 2 seconds or longer for the writes of
+  another one, its log says so: `database.write_waited`. How many writes wait now is the
+  [metric](observability.md#server-metrics) `platypus_db_writers_waiting`.
 
 ## Migrating an existing SQLite deployment to PostgreSQL
 

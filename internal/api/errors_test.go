@@ -76,7 +76,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	hosts := NewHostsHandler(db).WithAgentLinks(links)
 	reg := settings.New(db, nil)
 	runner := resumable.New(db, twoSegmentInvoker{}, nil)
-	catalog := corepkg.New(db.DB, "")
+	catalog := corepkg.New(db.Pool, "")
 	auth := NewAuth()
 	auth.SetOpaqueVerifier(rbac.verifier)
 

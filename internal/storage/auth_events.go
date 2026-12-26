@@ -112,10 +112,10 @@ type AuthSession struct {
 
 // AuthEventRepo stores host_auth_events and host_auth_sources.
 type AuthEventRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
-func (db *DB) AuthEvents() *AuthEventRepo { return &AuthEventRepo{db: db.DB} }
+func (db *DB) AuthEvents() *AuthEventRepo { return &AuthEventRepo{db: db.Pool} }
 
 const (
 	authEventsTable = "host_auth_events"

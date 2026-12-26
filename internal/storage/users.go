@@ -13,12 +13,12 @@ import (
 // Users returns a UserRepo bound to this DB. The repo is a thin method
 // receiver — no state of its own — so callers can instantiate it inline.
 func (db *DB) Users() *UserRepo {
-	return &UserRepo{db: db.DB}
+	return &UserRepo{db: db.Pool}
 }
 
 // UserRepo encapsulates row-level access to the users table.
 type UserRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // Create inserts u together with their memberships, all or none.

@@ -206,16 +206,11 @@ func TestHostRepo_Remove_DuringARenewal(t *testing.T) {
 	}
 	removed := make(chan error, 1)
 	go func() { removed <- f.db.Hosts().Remove(f.ctx, h.ID, f.admin.ID, "", time.Now()) }()
-	for waiting := 0; waiting == 0; time.Sleep(5 * time.Millisecond) {
+	for f.db.PoolStats().Waiting() == 0 {
 		select {
 		case err := <-removed:
 			t.Fatalf("did not wait for the renewal: %v", err)
-		default:
-		}
-		if err := f.db.QueryRowContext(f.ctx, `
-			SELECT COUNT(*) FROM pg_stat_activity
-			 WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
-			t.Fatal(err)
+		case <-time.After(5 * time.Millisecond):
 		}
 	}
 	if err := errors.Join(tx.Commit(), <-removed); err != nil {

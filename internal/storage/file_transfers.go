@@ -90,11 +90,11 @@ type FileTransferFilter struct {
 }
 
 func (db *DB) FileTransfers() *FileTransfersRepo {
-	return &FileTransfersRepo{db: db.DB}
+	return &FileTransfersRepo{db: db.Pool}
 }
 
 type FileTransfersRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 const fileTransferColumns = "id, project_id, host_id, user_id, direction, kind, format, paths_json, status, bytes_transferred, wire_bytes, total_bytes, error_message, started_at, finished_at, source_mtime_ns, host_user, host_user_kind, origin, exact"

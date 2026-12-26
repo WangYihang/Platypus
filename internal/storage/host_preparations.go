@@ -2,7 +2,6 @@ package storage
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -126,10 +125,10 @@ func (p *HostPreparation) Running(now time.Time) bool {
 }
 
 // HostPreparationsRepo stores the rounds.
-type HostPreparationsRepo struct{ db *sql.DB }
+type HostPreparationsRepo struct{ db *Pool }
 
 // HostPreparations returns the repo handle.
-func (db *DB) HostPreparations() *HostPreparationsRepo { return &HostPreparationsRepo{db: db.DB} }
+func (db *DB) HostPreparations() *HostPreparationsRepo { return &HostPreparationsRepo{db: db.Pool} }
 
 const (
 	preparationHead    = "id, host_id, project_id, kind, writer, started_at, updated_at, ended_at, total, done, failed, seq"

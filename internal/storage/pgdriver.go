@@ -8,6 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
+
+	"github.com/WangYihang/Platypus/internal/log"
 )
 
 // The pgx driver, wrapped so that the repositories, written for SQLite, run on
@@ -26,6 +28,11 @@ import (
 // pgWriteLockKey is the advisory lock key every Postgres write
 // transaction takes ("plat" in ASCII).
 const pgWriteLockKey int64 = 0x706c6174
+
+// longLockWait is worth a line in the log. The writers of one server wait for
+// each other in Pool, so whoever waits here waits for another server, and it is
+// one line however many wait behind it.
+const longLockWait = 2 * time.Second
 
 // pgConnector produces wrapped pgx connections.
 type pgConnector struct {
@@ -91,7 +98,13 @@ func (c *pgConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx,
 		return tx, err
 	}
 	lock := []driver.NamedValue{{Ordinal: 1, Value: pgWriteLockKey}}
-	if _, err := c.Conn.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, lock); err != nil {
+	start := time.Now()
+	_, err = c.Conn.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, lock)
+	if waited := time.Since(start); waited >= longLockWait {
+		log.L.WarnContext(ctx, "database.write_waited", "waited", waited.Round(100*time.Millisecond).String(), "got_lock", err == nil,
+			"hint", "another server or program held the write lock; writes of this server wait behind this one, reads do not")
+	}
+	if err != nil {
 		_ = tx.Rollback()
 		return nil, err
 	}

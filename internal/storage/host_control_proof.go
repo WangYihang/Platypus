@@ -23,11 +23,11 @@ type HostControlProof struct {
 }
 
 func (db *DB) HostControlProofs() *HostControlProofRepo {
-	return &HostControlProofRepo{db: db.DB}
+	return &HostControlProofRepo{db: db.Pool}
 }
 
 type HostControlProofRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // Get returns the host's proof state or ErrNotFound before the first

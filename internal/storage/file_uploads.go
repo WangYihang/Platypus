@@ -40,9 +40,9 @@ type FileUpload struct {
 
 // FileUploadsRepo stores the uploads in parts. Every change names the
 // state it expects, so of two that race only one happens.
-type FileUploadsRepo struct{ db *sql.DB }
+type FileUploadsRepo struct{ db *Pool }
 
-func (db *DB) FileUploads() *FileUploadsRepo { return &FileUploadsRepo{db: db.DB} }
+func (db *DB) FileUploads() *FileUploadsRepo { return &FileUploadsRepo{db: db.Pool} }
 
 func (r *FileUploadsRepo) inTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	tx, err := r.db.BeginTx(ctx, nil)

@@ -79,7 +79,7 @@ func (s *site) sign(t *testing.T, madeAt int64) {
 
 func (s *site) official(t *testing.T, on *bool) *Catalog {
 	t.Helper()
-	c := New(storagetest.OpenDB(t).DB, "").WithOfficial(s.url(), func() bool { return *on })
+	c := New(storagetest.OpenDB(t).Pool, "").WithOfficial(s.url(), func() bool { return *on })
 	c.indexKey = s.key.PublicKey()
 	return c
 }
@@ -195,7 +195,7 @@ func TestCatalog_OfficialIndexOnceADay(t *testing.T) {
 // An index of one's own may be unsigned, until it had a signature.
 func TestCatalog_OwnIndexStaysSigned(t *testing.T) {
 	s := newSite(t)
-	c := New(storagetest.OpenDB(t).DB, s.url())
+	c := New(storagetest.OpenDB(t).Pool, s.url())
 	c.indexKey = s.key.PublicKey()
 	s.sign(t, 100)
 	signature := s.sig
@@ -230,7 +230,7 @@ func TestCatalog_OwnIndexStaysSigned(t *testing.T) {
 // of one's own cannot withdraw a built-in plugin.
 func TestCatalog_Withdrawn(t *testing.T) {
 	s := newSite(t)
-	c := New(storagetest.OpenDB(t).DB, s.url())
+	c := New(storagetest.OpenDB(t).Pool, s.url())
 	s.index = []byte(`{"generated_at_unix": 1, "plugins": [
 		{"plugin_id": "acme.disk", "version": "1.0.0", "latest_version": "1.1.0", "wasm_sha256_hex": "00"},
 		{"plugin_id": "acme.disk", "version": "1.1.0", "latest_version": "1.1.0", "wasm_sha256_hex": "00"}

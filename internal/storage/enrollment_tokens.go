@@ -106,10 +106,10 @@ func (p *EnrollmentToken) Status(now time.Time) EnrollmentStatus {
 // values.
 var ErrEnrollmentTokenAlreadyConsumed = errors.New("storage: enrollment token already consumed")
 
-func (db *DB) EnrollmentTokens() *EnrollmentTokenRepo { return &EnrollmentTokenRepo{db: db.DB} }
+func (db *DB) EnrollmentTokens() *EnrollmentTokenRepo { return &EnrollmentTokenRepo{db: db.Pool} }
 
 type EnrollmentTokenRepo struct {
-	db *sql.DB
+	db *Pool
 }
 
 // Create inserts a row representing a freshly-minted enrollment token.

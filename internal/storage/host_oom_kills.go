@@ -2,7 +2,6 @@ package storage
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"time"
 )
@@ -29,10 +28,10 @@ type OomKill struct {
 }
 
 // OomKillsRepo stores the kills.
-type OomKillsRepo struct{ db *sql.DB }
+type OomKillsRepo struct{ db *Pool }
 
 // OomKills returns the repo handle.
-func (db *DB) OomKills() *OomKillsRepo { return &OomKillsRepo{db: db.DB} }
+func (db *DB) OomKills() *OomKillsRepo { return &OomKillsRepo{db: db.Pool} }
 
 const oomKillColumns = "host_id, id, at, received_at, process, pid, memory_bytes, service, container, service_limit, kills"
 

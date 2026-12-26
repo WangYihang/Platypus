@@ -98,7 +98,7 @@ func newUpgradeRouteEnv(t *testing.T) *upgradeRouteEnv {
 	e.h = h
 	e.a.fixture.RBAC.WithServer(nil, fstest.MapFS{ownTestPlugin + "/1.0.1/plugin.yaml": {}})
 	RegisterV1AgentPluginRoutes(r, h, e.a.fixture.RBAC)
-	RegisterV1MarketplaceRoutes(r, NewMarketplaceHandler(corepkg.New(e.a.fixture.DB.DB, "")), e.a.fixture.RBAC)
+	RegisterV1MarketplaceRoutes(r, NewMarketplaceHandler(corepkg.New(e.a.fixture.DB.Pool, "")), e.a.fixture.RBAC)
 	e.srv = httptest.NewServer(r)
 	t.Cleanup(e.srv.Close)
 	return e
