@@ -13,7 +13,7 @@ import (
 // worked on, and none is left out.
 func TestTurnsLimitAndServeAll(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		q := newTurns(3, func() bool { return false })
+		q := newTurns(3, turnMost, func() bool { return false })
 		var running, most, done atomic.Int64
 		var wg sync.WaitGroup
 		for range 100 {
@@ -37,7 +37,7 @@ func TestTurnsLimitAndServeAll(t *testing.T) {
 
 // A link that ends while it waits gives up its place.
 func TestTurnsLeaveWithTheLink(t *testing.T) {
-	q := newTurns(1, func() bool { return false })
+	q := newTurns(1, turnMost, func() bool { return false })
 	q.most <- struct{}{}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -53,7 +53,7 @@ func TestTurnsLeaveWithTheLink(t *testing.T) {
 // A host that does not answer keeps its step going, not its turn.
 func TestTurnsPassHostsThatHang(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		q := newTurns(1, func() bool { return false })
+		q := newTurns(1, turnMost, func() bool { return false })
 		start := time.Now()
 		go q.take(t.Context(), func() { time.Sleep(5 * time.Minute) })
 		synctest.Wait()
@@ -78,7 +78,7 @@ func TestTurnsAreKeptWhileWritersWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var crowded atomic.Bool
 		crowded.Store(true)
-		q := newTurns(1, crowded.Load)
+		q := newTurns(1, turnMost, crowded.Load)
 		start := time.Now()
 		go q.take(t.Context(), func() { time.Sleep(5 * time.Minute) })
 		synctest.Wait()

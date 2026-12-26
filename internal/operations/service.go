@@ -777,9 +777,9 @@ func New(d Deps) *Service {
 	}
 	// Half of a line of hosts waits: one or two always do on a busy server.
 	crowded := func() bool { return s.db.PoolStats().Waiting() >= maxConnectWork/2 }
-	s.refreshing, s.collecting = newTurns(maxConnectWork, crowded), newTurns(maxConnectWork, crowded)
-	s.accepting, s.recording = newTurns(maxConnectWork, crowded), newTurns(maxConnectWork, crowded)
-	s.pluginTurns = newTurns(maxInstalling, crowded)
+	s.refreshing, s.collecting = newTurns(maxConnectWork, turnMost, crowded), newTurns(maxConnectWork, collectMost, crowded)
+	s.accepting, s.recording = newTurns(maxConnectWork, turnMost, crowded), newTurns(maxConnectWork, turnMost, crowded)
+	s.pluginTurns = newTurns(maxInstalling, turnMost, crowded)
 	if s.bulk == nil {
 		s.bulk = NewBulkTasks(d.DB, d.Links, d.Distributor)
 	}

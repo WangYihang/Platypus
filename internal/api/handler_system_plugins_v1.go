@@ -61,6 +61,8 @@ type systemPluginInfo struct {
 	ArchTargets []string `json:"arch_targets,omitempty"`
 	// bytes is what an install sends; only in the catalog.
 	bytes int64
+	// build are its files, only in the catalog of the agent links.
+	build *systemBuild
 }
 
 type systemPluginsResponse struct {

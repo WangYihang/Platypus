@@ -73,7 +73,11 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 			log.Error("system plugins: %s@%s is left out: %v", p.ID, p.Version, err)
 			continue
 		}
-		p.bytes = bundleSize(systemBundle, p)
+		// All hosts get the same. Some 16 MB in memory are less than what
+		// reading them anew for each of thousands of hosts leaves behind.
+		if manifest, wasm, sig, err := readSystemBundle(systemBundle, p.ID, p.Version); err == nil {
+			p.build, p.bytes = &systemBuild{manifest: manifest, wasm: wasm, sig: sig}, int64(len(manifest)+len(wasm)+len(sig))
+		}
 		latestByID[p.ID] = p
 	}
 	if oldWay > 0 {
@@ -82,13 +86,15 @@ func loadSystemPluginCatalog(systemBundle fs.FS) (*systemPluginCatalog, error) {
 	return &systemPluginCatalog{latestByID: latestByID, pubkey: pubkeyBytes}, nil
 }
 
-// bundleSize is how much the server sends to install p.
-func bundleSize(bundle fs.FS, p systemPluginInfo) int64 {
-	manifest, wasm, sig, err := readSystemBundle(bundle, p.ID, p.Version)
-	if err != nil {
-		return 0
+// systemBuild are the files of a system plugin. Nobody may change them.
+type systemBuild struct{ manifest, wasm, sig []byte }
+
+// files returns p's files, from the bundle when p does not have them.
+func (p systemPluginInfo) files(bundle fs.FS) (manifest, wasm, sig []byte, err error) {
+	if p.build != nil {
+		return p.build.manifest, p.build.wasm, p.build.sig, nil
 	}
-	return int64(len(manifest) + len(wasm) + len(sig))
+	return readSystemBundle(bundle, p.ID, p.Version)
 }
 
 // verifySystemPlugin checks p's files in the bundle with its key.
@@ -377,7 +383,7 @@ func (r *systemReconcile) one(ctx context.Context, id string, info systemPluginI
 		return nil
 	}
 	req, reqErr := gate.reqs.ForVersion(requirementsSourceSystem, info.ID, info.Version, func() ([]byte, []byte, error) {
-		manifest, wasm, _, err := readSystemBundle(r.bundle, info.ID, info.Version)
+		manifest, wasm, _, err := info.files(r.bundle)
 		return wasm, manifest, err
 	})
 	if reqErr != nil {
@@ -430,7 +436,7 @@ func (r *systemReconcile) updateOfChosen(have *v2pb.PluginInfo, info systemPlugi
 	if err != nil {
 		return nil, false
 	}
-	manifest, _, _, err := readSystemBundle(r.bundle, info.ID, info.Version)
+	manifest, _, _, err := info.files(r.bundle)
 	if err != nil {
 		return nil, false
 	}
@@ -462,7 +468,7 @@ func systemScopeWidening(installed *v2pb.PluginInfo, info systemPluginInfo, gran
 	if installed == nil {
 		return nil
 	}
-	manifest, _, _, err := readSystemBundle(systemBundle, info.ID, info.Version)
+	manifest, _, _, err := info.files(systemBundle)
 	if err != nil {
 		return nil
 	}
@@ -524,7 +530,7 @@ func installOneViaMgmt(
 	systemBundle fs.FS,
 	seen func(*v2pb.PluginInstallProgress),
 ) (last *v2pb.PluginInstallProgress, err error) {
-	manifestBytes, wasmBytes, sigBytes, err := readSystemBundle(systemBundle, info.ID, info.Version)
+	manifestBytes, wasmBytes, sigBytes, err := info.files(systemBundle)
 	if err != nil {
 		return nil, fmt.Errorf("read bundle: %w", err)
 	}
