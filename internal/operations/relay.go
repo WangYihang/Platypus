@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"hash/fnv"
 	mathrand "math/rand/v2"
 	"net/netip"
 	"reflect"
@@ -323,56 +322,82 @@ func relayHostsFor(p *storage.RelayProject, agentID string, addrs []string) *v2p
 func pickRelayHosts(all []storage.RelayHost, agentID string, own []netip.Prefix) []storage.RelayHost {
 	used := map[string]bool{}
 	for _, h := range all {
-		used[h.Next] = true
-	}
-	var near, inUse, rest []storage.RelayHost
-	for _, h := range all {
-		switch {
-		case h.AgentID == agentID || h.Never || len(h.Addrs) == 0:
-		case slices.ContainsFunc(relayNets(h.Addrs), func(n netip.Prefix) bool { return slices.Contains(own, n) }):
-			near = append(near, h)
-		case used[h.AgentID]:
-			inUse = append(inUse, h)
-		default:
-			rest = append(rest, h)
+		if h.Next != "" {
+			used[h.Next] = true
 		}
 	}
-	for _, l := range [][]storage.RelayHost{near, inUse, rest} {
-		shuffleFor(agentID, l)
+	var near, inUse []int // indexes, as the hosts themselves are large
+	rest := make([]int, 0, len(all))
+	for i := range all {
+		h := &all[i]
+		switch {
+		case h.AgentID == agentID || h.Never || len(h.Addrs) == 0:
+		case slices.ContainsFunc(h.Addrs, func(a string) bool { n, ok := relayNet(a); return ok && slices.Contains(own, n) }):
+			near = append(near, i)
+		case used[h.AgentID]:
+			inUse = append(inUse, i)
+		default:
+			rest = append(rest, i)
+		}
 	}
-	rest = append(inUse, rest...)
-	picked := slices.Clone(near[:min(len(near), max(relayNear, relayMost-len(rest)))])
-	picked = append(picked, rest[:min(len(rest), relayMost-len(picked))]...)
+	picked := first(agentID, all, near, max(relayNear, relayMost-len(inUse)-len(rest)))
+	picked = append(picked, first(agentID, all, inUse, relayMost-len(picked))...)
+	picked = append(picked, first(agentID, all, rest, relayMost-len(picked))...)
 	slices.SortFunc(picked, func(a, b storage.RelayHost) int { return strings.Compare(a.AgentID, b.AgentID) })
 	return picked
 }
 
-// shuffleFor puts l in an order that is always the same for one agent.
-func shuffleFor(agentID string, l []storage.RelayHost) {
-	sums := make(map[string]uint64, len(l))
-	for _, h := range l {
-		f := fnv.New64a()
-		_, _ = f.Write([]byte(agentID + " " + h.AgentID))
-		sums[h.AgentID] = f.Sum64()
+// first returns at most n hosts of all, of those at the indexes in, in an order
+// that is always the same for one agent. Each change among N hosts asks this
+// for N agents, so it sorts numbers, not hosts.
+func first(agentID string, all []storage.RelayHost, in []int, n int) []storage.RelayHost {
+	type place struct {
+		sum uint64
+		at  int
 	}
-	slices.SortFunc(l, func(a, b storage.RelayHost) int { return cmp.Compare(sums[a.AgentID], sums[b.AgentID]) })
+	own := fnvAdd(fnvAdd(fnvStart, agentID), " ")
+	places := make([]place, len(in))
+	for i, at := range in {
+		places[i] = place{fnvAdd(own, all[at].AgentID), at}
+	}
+	slices.SortFunc(places, func(a, b place) int { return cmp.Compare(a.sum, b.sum) })
+	out := make([]storage.RelayHost, min(n, len(in)))
+	for i := range out {
+		out[i] = all[places[i].at]
+	}
+	return out
 }
+
+// fnvAdd is FNV-1a with 64 bits, as hash/fnv has it, without its allocations.
+func fnvAdd(sum uint64, s string) uint64 {
+	for i := range len(s) {
+		sum = (sum ^ uint64(s[i])) * 1099511628211
+	}
+	return sum
+}
+
+const fnvStart uint64 = 14695981039346656037
 
 // relayNets returns the networks of addresses, as far as one can tell.
 func relayNets(addrs []string) []netip.Prefix {
 	var out []netip.Prefix
 	for _, a := range addrs {
-		ap, err := netip.ParseAddrPort(a)
-		if err != nil {
-			continue
-		}
-		bits := 64
-		if ap.Addr().Is4() {
-			bits = 24
-		}
-		if n, err := ap.Addr().Prefix(bits); err == nil {
+		if n, ok := relayNet(a); ok {
 			out = append(out, n)
 		}
 	}
 	return out
+}
+
+func relayNet(addr string) (netip.Prefix, bool) {
+	ap, err := netip.ParseAddrPort(addr)
+	if err != nil {
+		return netip.Prefix{}, false
+	}
+	bits := 64
+	if ap.Addr().Is4() {
+		bits = 24
+	}
+	n, err := ap.Addr().Prefix(bits)
+	return n, err == nil
 }
