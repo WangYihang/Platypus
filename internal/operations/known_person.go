@@ -57,3 +57,59 @@ func beforeUserChange(ctx context.Context, userID string, to user.Role) context.
 		return signInError(signin.UserChange(ctx, w, userID, to), apierror.CodeConflict)
 	})
 }
+
+// KnownPerson is a user whom an edition has identified itself.
+type KnownPerson struct {
+	UserID string
+	// Code is that of the second factor, "" until it is asked for.
+	Code string
+	// FactorDone: the second factor was asked for elsewhere, so not here. The
+	// edition remembers that of the session, for signin.Hooks.FactorDone.
+	FactorDone bool
+	// Before, if set, runs right before the session is made. An error of it
+	// ends the sign-in.
+	Before func(context.Context) error
+}
+
+// SignInKnown signs p in, in an operation with the action authz.Public. All but
+// the password is as in a sign-in with one: the second factor, whether one must
+// be set up, the access, and what is recorded. A *SecondFactorRefused asks for
+// a code.
+func (s *Service) SignInKnown(ctx context.Context, c *Call, p KnownPerson) (*NewSession, error) {
+	u, err := s.db.Users().GetByID(ctx, p.UserID)
+	if err != nil {
+		return nil, userLookup(err, "lookup user")
+	}
+	if u.ID == storage.SystemUserID {
+		return nil, Errorf(apierror.CodeNotFound, "user not found")
+	}
+	c.setTarget("user", u.ID, u.Username)
+	c.setMeta("username", u.Username)
+	before, err := s.secondFactorOf(ctx, u.ID)
+	if err != nil {
+		return nil, err
+	}
+	var factor *usedFactor
+	var mustSetUp bool
+	if !p.FactorDone {
+		if factor, mustSetUp, err = s.loginFactor(ctx, c, u, before, p.Code); err != nil {
+			return nil, err
+		}
+	}
+	if p.Before != nil {
+		if err := p.Before(ctx); err != nil {
+			return nil, err
+		}
+	}
+	out, err := s.sessionAfter(ctx, c, u, before)
+	if err != nil {
+		return nil, err
+	}
+	_ = s.db.Users().TouchLastLogin(ctx, u.ID) // non-fatal
+	c.setActorUser(u.ID)
+	if factor != nil {
+		c.setMeta("second_factor", factor.Method)
+	}
+	out.Factor, out.MustSetUp = factor, mustSetUp
+	return out, nil
+}

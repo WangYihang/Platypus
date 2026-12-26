@@ -8,6 +8,8 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/backup"
+	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/signin"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
@@ -26,6 +28,8 @@ type Edition struct {
 	// Start is called once the routes of the open edition are there, and
 	// before any work of the leader begins. An error ends the program.
 	Start func(Host) error
+	// SignIn: see package signin.
+	SignIn signin.Hooks
 	// Restored: see backup.RestoredEdition.
 	Restored func(context.Context, *storage.DB) error
 }
@@ -45,11 +49,15 @@ type Host struct {
 	Context context.Context
 	Config  *config.Options
 	DB      *storage.DB
-	// Routes takes more routes, below /api/v1/. RBAC has the middleware for
-	// who is signed in and, for operations.Define, the service that checks what
-	// they may do: a route that does not go through an operation is open to all.
-	Routes *gin.Engine
-	RBAC   *api.RBAC
+	// Routes takes more routes, below /api/v1/, and RBAC has the middleware for
+	// who is signed in. What they may do is checked by the Operations, which take
+	// more by operations.Define: a route without one is open to all.
+	Routes     *gin.Engine
+	RBAC       *api.RBAC
+	Operations *operations.Service
+	// UserChanged has the next request of a user read their access and role
+	// again, on every replica. Call it after the commit.
+	UserChanged func(userID string)
 	// Leader adds work that one replica does at a time, until its context ends.
 	Leader func(name string, run func(context.Context))
 	// Metrics adds to /metrics.
@@ -77,5 +85,6 @@ func startEdition(h Host) error {
 func UseEdition(e Edition) {
 	edition = e
 	storage.UseEdition(e.Schema)
+	signin.Use(e.SignIn)
 	backup.RestoredEdition = e.Restored
 }

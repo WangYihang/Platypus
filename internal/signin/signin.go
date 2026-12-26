@@ -23,15 +23,16 @@ func (r *Refused) Error() string { return r.Msg }
 // the server ask too, before or without a start.
 type Hooks struct {
 	// Access is nil if the user may use the server now, by whatever session,
-	// token, schedule or sign-in. It is asked with nearly every request, so
-	// it reads its own tables only. server.Host.UserChanged has a new answer
-	// count at once.
+	// token, schedule or sign-in. The answer for a session or token is kept
+	// for half a minute at most; server.Host.UserChanged has a new one count at
+	// once.
 	Access func(ctx context.Context, db *storage.DB, userID string) error
 	// FactorDone is true if the second factor of this session was asked for
 	// elsewhere. It is asked only where one is required and the user has none here.
 	FactorDone func(ctx context.Context, db *storage.DB, sessionID string) (bool, error)
 	// Confirm is nil if proof, which the caller got in this session, stands in
-	// for their password. A code is asked for as with the password.
+	// for their password. A code is asked for as with the password. Wrong
+	// proofs are not counted: make them long, random and short-lived.
 	Confirm func(ctx context.Context, db *storage.DB, userID, sessionID, proof string) error
 	// UserChange is nil if the user may get the role to, or be deleted if that
 	// is empty. It reads in the transaction of the change.

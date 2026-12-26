@@ -65,6 +65,7 @@ func (s *editionServer) start(t *testing.T, bin string, args ...string) running 
 	return running{"https://127.0.0.1:" + listen + "/api/v1", "http://127.0.0.1:" + ops, stop}
 }
 
+// do sends a request. After the token and a space there may be a proof.
 func (r running) do(t *testing.T, method, url, token, body string, out any) int {
 	t.Helper()
 	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
@@ -72,8 +73,12 @@ func (r running) do(t *testing.T, method, url, token, body string, out any) int 
 	}}
 	req, _ := http.NewRequestWithContext(t.Context(), method, url, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	token, proof, _ := strings.Cut(token, " ")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	if proof != "" {
+		req.Header.Set("X-Platypus-Sign-In-Proof", proof)
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -106,6 +111,45 @@ func (r running) signIn(t *testing.T) string {
 type noted struct {
 	Notes, Leaders, Restored int
 	By                       string
+}
+
+// samplePeople goes through the sign-in of the edition.
+func samplePeople(t *testing.T, r running, root string) {
+	t.Helper()
+	var text string
+	wants := func(what string, code int, want, method, path, token, body string) {
+		t.Helper()
+		if got := r.do(t, method, r.api+path, token, body, &text); got != code || !strings.Contains(text, want) {
+			t.Errorf("%s: %d %s, want %d %q", what, got, text, code, want)
+		}
+	}
+	var in struct {
+		SessionToken string `json:"session_token"`
+		User         struct{ ID, Role string }
+	}
+	wants("nobody", http.StatusForbidden, "no name", http.MethodPost, "/auth/sample", "", `{}`)
+	r.do(t, http.MethodPost, r.api+"/auth/sample", "", `{"name":"keep"}`, &in)
+	if in.User.Role != "viewer" {
+		t.Errorf("signed in as %+v", in)
+	}
+	keep, session := "/users/"+in.User.ID, in.SessionToken
+	wants("no password", http.StatusUnauthorized, "invalid credentials", http.MethodPost, "/auth/login", "", `{"username":"keep","password":"!"}`)
+	wants("the session", http.StatusOK, "", http.MethodGet, "/auth/sessions", session, "")
+	r.do(t, http.MethodPost, r.api+"/auth/sample", "", `{"name":"ann"}`, &in)
+	ann := "/users/" + in.User.ID
+	wants("a wrong proof", http.StatusForbidden, "confirmation_required", http.MethodPatch, ann, root+" other", `{"role":"admin"}`)
+	wants("the proof", http.StatusOK, "", http.MethodPatch, ann, root+" sample", `{"role":"admin"}`)
+	wants("a change it refuses", http.StatusConflict, "this user stays", http.MethodPatch, keep, root+" sample", `{"role":"admin"}`)
+	wants("a deletion it refuses", http.StatusConflict, "this user stays", http.MethodDelete, keep, root, `{}`)
+	wants("a viewer takes access away", http.StatusForbidden, "", http.MethodPost, "/admin/sample/out", session, `{"name":"root"}`)
+	wants("out", http.StatusOK, "", http.MethodPost, "/admin/sample/out", root, `{"name":"keep"}`)
+	wants("the session of who is out", http.StatusUnauthorized, "", http.MethodGet, "/auth/sessions", session, "")
+	wants("a sign-in of who is out", http.StatusForbidden, "this user is out", http.MethodPost, "/auth/sample", "", `{"name":"keep"}`)
+	wants("an administrator without a proof", http.StatusForbidden, "confirmation_required", http.MethodPost, "/admin/sample/out", root, `{"name":"root"}`)
+	for range 5 {
+		r.do(t, http.MethodPost, r.api+"/auth/sample", "", `{}`, &text)
+	}
+	wants("too many", http.StatusTooManyRequests, "rate_limited", http.MethodPost, "/auth/sample", "", `{}`)
 }
 
 // TestEdition runs an edition that uses every point (testedition), and the
@@ -183,6 +227,7 @@ func TestEdition(t *testing.T) {
 	if !strings.Contains(text, "platypus_sample_notes_total 1") {
 		t.Error("the metric is not there")
 	}
+	samplePeople(t, sample, token)
 	sample.stop()
 
 	// From now on the database is of the edition.
