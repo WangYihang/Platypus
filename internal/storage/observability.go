@@ -35,11 +35,12 @@ func ExpectedSchemaRequires() (int64, error) {
 
 // SchemaVersion returns the highest migration recorded in
 // schema_migrations, i.e. the version the database is at.
-func (db *DB) SchemaVersion(ctx context.Context) (int64, error) {
+func (db *DB) SchemaVersion(ctx context.Context) (int64, error) { return schemaVersion(ctx, db, "") }
+
+// schemaVersion is SchemaVersion in the bookkeeping with the suffix.
+func schemaVersion(ctx context.Context, q rowQuerier, suffix string) (int64, error) {
 	var v int64
-	if err := db.QueryRowContext(ctx,
-		`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`,
-	).Scan(&v); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`+suffix).Scan(&v); err != nil {
 		return 0, fmt.Errorf("read schema version: %w", err)
 	}
 	return v, nil
@@ -48,10 +49,13 @@ func (db *DB) SchemaVersion(ctx context.Context) (int64, error) {
 // SchemaRequires returns the oldest schema version a server must know
 // to run on this database: the highest `requires` of the contract
 // migrations applied so far, 0 when there are none.
-func (db *DB) SchemaRequires(ctx context.Context) (int64, error) {
+func (db *DB) SchemaRequires(ctx context.Context) (int64, error) { return schemaRequires(ctx, db, "") }
+
+// schemaRequires leaves out the mark of an edition, which editionOf checks.
+func schemaRequires(ctx context.Context, q rowQuerier, suffix string) (int64, error) {
 	var v int64
-	if err := db.QueryRowContext(ctx,
-		`SELECT COALESCE(MAX(requires), 0) FROM schema_contracts`,
+	if err := q.QueryRowContext(ctx,
+		fmt.Sprintf(`SELECT COALESCE(MAX(requires), 0) FROM schema_contracts%s WHERE version <> %d`, suffix, editionMark),
 	).Scan(&v); err != nil {
 		return 0, fmt.Errorf("read schema contracts: %w", err)
 	}

@@ -488,6 +488,7 @@ A server checks the schema at start and in `/readyz`:
 | Same | Starts. |
 | Newer, expand migrations only | Starts and stays ready: this is N-1 during a rollout. |
 | Newer, with a contract migration that needs a newer server | Refuses to start (`database schema is newer than this server supports`); `/readyz` of a running one fails. |
+| Of another edition | Refuses to start (`this database belongs to another edition of Platypus`): use the program of that edition. An edition takes a database of the open one, and there is no way back but the backup from before. |
 
 A contract migration names the oldest server that may run on it:
 `-- platypus:contract requires=000052 <why>` means only servers that know

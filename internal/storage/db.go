@@ -336,17 +336,17 @@ func runSQLiteMigrations(ctx context.Context, db *sql.DB, dialect Dialect, files
 // tx. It reports whether anything was applied (false leaves the caller
 // to roll back or commit as before).
 func applyPendingMigrations(ctx context.Context, tx *sql.Tx, dialect Dialect, files fs.FS) (bool, error) {
-	if err := createBookkeeping(ctx, tx); err != nil {
+	if err := createBookkeeping(ctx, tx, ""); err != nil {
 		return false, err
 	}
-
-	var current int64
-	if err := tx.QueryRowContext(ctx,
-		`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`,
-	).Scan(&current); err != nil {
-		return false, fmt.Errorf("read current schema version: %w", err)
+	if _, err := editionOf(ctx, tx); err != nil {
+		return false, err
 	}
-	if err := checkContracts(ctx, tx, files); err != nil {
+	current, err := schemaVersion(ctx, tx, "")
+	if err != nil {
+		return false, err
+	}
+	if err := checkContracts(ctx, tx, files, ""); err != nil {
 		return false, err
 	}
 
@@ -354,16 +354,13 @@ func applyPendingMigrations(ctx context.Context, tx *sql.Tx, dialect Dialect, fi
 	if err != nil {
 		return false, err
 	}
-	if len(pending) == 0 {
-		return false, nil
-	}
-
 	for _, mig := range pending {
-		if err := applyMigration(ctx, tx, dialect, mig); err != nil {
+		if err := applyMigration(ctx, tx, dialect, mig, ""); err != nil {
 			return false, err
 		}
 	}
-	return true, nil
+	more, err := applyEdition(ctx, tx, dialect)
+	return more || len(pending) > 0, err
 }
 
 // checkSQLiteForeignKeys runs PRAGMA foreign_key_check after a SQLite
@@ -391,18 +388,19 @@ func checkSQLiteForeignKeys(ctx context.Context, conn *sql.Conn) error {
 }
 
 // applyMigration runs one migration and records it (and, for a
-// contract step, what it requires).
-func applyMigration(ctx context.Context, tx *sql.Tx, dialect Dialect, mig migration) error {
+// contract step, what it requires) in the bookkeeping with the suffix, that
+// of an edition or "".
+func applyMigration(ctx context.Context, tx *sql.Tx, dialect Dialect, mig migration, suffix string) error {
 	if _, err := tx.ExecContext(ctx, mig.body); err != nil {
 		return fmt.Errorf("apply migration %06d_%s: %w", mig.version, mig.name, err)
 	}
 	record := dialect.Rebind(
-		`INSERT INTO schema_migrations(version, applied_at) VALUES (?, ` + dialect.Now() + `)`)
+		`INSERT INTO schema_migrations` + suffix + `(version, applied_at) VALUES (?, ` + dialect.Now() + `)`)
 	if _, err := tx.ExecContext(ctx, record, mig.version); err != nil {
 		return fmt.Errorf("record migration %06d_%s: %w", mig.version, mig.name, err)
 	}
 	if req, ok := contractRequires(mig); ok {
-		contract := dialect.Rebind(`INSERT INTO schema_contracts(version, requires) VALUES (?, ?)`)
+		contract := dialect.Rebind(`INSERT INTO schema_contracts` + suffix + `(version, requires) VALUES (?, ?)`)
 		if _, err := tx.ExecContext(ctx, contract, mig.version, req); err != nil {
 			return fmt.Errorf("record contract %06d_%s: %w", mig.version, mig.name, err)
 		}
@@ -410,9 +408,9 @@ func applyMigration(ctx context.Context, tx *sql.Tx, dialect Dialect, mig migrat
 	return nil
 }
 
-func createBookkeeping(ctx context.Context, tx *sql.Tx) error {
+func createBookkeeping(ctx context.Context, tx *sql.Tx, suffix string) error {
 	if _, err := tx.ExecContext(ctx, `
-        CREATE TABLE IF NOT EXISTS schema_migrations (
+        CREATE TABLE IF NOT EXISTS schema_migrations`+suffix+` (
             version    INTEGER PRIMARY KEY,
             applied_at INTEGER NOT NULL
         )`); err != nil {
@@ -421,7 +419,7 @@ func createBookkeeping(ctx context.Context, tx *sql.Tx) error {
 	// One row per applied contract migration: requires is the oldest
 	// schema version a server must know to run on the database after it.
 	if _, err := tx.ExecContext(ctx, `
-        CREATE TABLE IF NOT EXISTS schema_contracts (
+        CREATE TABLE IF NOT EXISTS schema_contracts`+suffix+` (
             version  INTEGER PRIMARY KEY,
             requires INTEGER NOT NULL
         )`); err != nil {
@@ -437,16 +435,14 @@ var ErrSchemaTooNew = errors.New("database schema is newer than this server supp
 
 // checkContracts refuses a database whose contract migrations need a
 // newer server than this one (the highest version in files).
-func checkContracts(ctx context.Context, q interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}, files fs.FS) error {
+func checkContracts(ctx context.Context, q rowQuerier, files fs.FS, suffix string) error {
 	known, err := highestVersion(files)
 	if err != nil {
 		return err
 	}
-	var requires int64
-	if err := q.QueryRowContext(ctx, `SELECT COALESCE(MAX(requires), 0) FROM schema_contracts`).Scan(&requires); err != nil {
-		return fmt.Errorf("read schema contracts: %w", err)
+	requires, err := schemaRequires(ctx, q, suffix)
+	if err != nil {
+		return err
 	}
 	if requires > known {
 		return fmt.Errorf("%w: a contract migration needs a server that knows schema %d, this one knows %d (see docs/upgrading.md)",

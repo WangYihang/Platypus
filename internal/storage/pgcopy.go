@@ -8,6 +8,7 @@ import (
 	"io"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -89,25 +90,41 @@ func CopySQLiteToPostgres(ctx context.Context, src, dst *DB, opts CopyOptions) (
 }
 
 func sameSchemaVersion(ctx context.Context, src, dst *DB) error {
-	var sv, dv int64
-	if err := src.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&sv); err != nil {
-		return fmt.Errorf("source schema version: %w", err)
+	sv, err := src.SchemaVersion(ctx)
+	if err != nil {
+		return fmt.Errorf("source: %w", err)
 	}
-	if err := dst.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&dv); err != nil {
-		return fmt.Errorf("target schema version: %w", err)
+	dv, err := dst.SchemaVersion(ctx)
+	if err != nil {
+		return fmt.Errorf("target: %w", err)
 	}
-	if sv != dv {
-		return fmt.Errorf("schema versions differ: source %d, target %d (run both with the same server version)", sv, dv)
+	se, sev, err := src.Edition(ctx)
+	if err != nil {
+		return fmt.Errorf("source: %w", err)
+	}
+	de, dev, err := dst.Edition(ctx)
+	if err != nil {
+		return fmt.Errorf("target: %w", err)
+	}
+	if sv != dv || se != de || sev != dev {
+		return fmt.Errorf("schema versions differ: source %s, target %s (run both with the same server version)", describeSchema(sv, se, sev), describeSchema(dv, de, dev))
 	}
 	return nil
 }
 
-// copyOrder returns the target's tables (minus schema_migrations) so that
+func describeSchema(version int64, edition string, own int64) string {
+	if edition == "" {
+		return strconv.FormatInt(version, 10)
+	}
+	return fmt.Sprintf("%d with %s %d", version, edition, own)
+}
+
+// copyOrder returns the target's tables (minus the bookkeeping of migrations) so that
 // every table comes after the tables its foreign keys reference.
 func copyOrder(ctx context.Context, tx *sql.Tx) ([]string, error) {
 	tables, err := txStrings(ctx, tx, `SELECT table_name FROM information_schema.tables
 		WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'
-		  AND table_name NOT IN ('schema_migrations', 'schema_contracts') ORDER BY table_name`)
+		  AND table_name NOT LIKE 'schema\_migrations%' AND table_name NOT LIKE 'schema\_contracts%' ORDER BY table_name`)
 	if err != nil {
 		return nil, err
 	}
