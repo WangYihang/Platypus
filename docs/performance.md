@@ -49,8 +49,21 @@ The first inventories of all take about an hour, and the server can be used mean
 
 ### SQLite or PostgreSQL
 
-SQLite needs less space and is ready sooner after a restart. PostgreSQL needs less CPU, is faster
-when people search in 1,000 hosts, and is needed for several replicas of the server.
+- **Up to 500 hosts, SQLite is enough.** It needs less space and is ready sooner after a restart.
+- **From 500 hosts on we advise PostgreSQL.** SQLite works with 1,000, but with a year of data searches
+  and pages are slower there: see the table [above](#the-server).
+- **Above 1,000 hosts, use PostgreSQL.** SQLite was not measured there.
+- Several replicas of the server need PostgreSQL.
+
+SQLite stores one change at a time, which shows most when many hosts enrol at once. On a new server,
+measured once each, all hosts enrolling within a minute:
+
+| SQLite | 200 | 500 | 1,000 |
+|---|---|---|---|
+| A new host has a terminal and files, the longest | 2.0 s | 5.6 s | 10.9 s |
+| Host list meanwhile, the longest | 0.3 s | 1.8 s | 3.1 s |
+| First inventories of all hosts | 1.5 min | 4 min | 8 min |
+| After that: host list, terminal or command, the longest in a minute | 0.03 s | 0.06 s | 0.12 s |
 
 ### Growth of the database
 

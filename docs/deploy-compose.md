@@ -205,7 +205,7 @@ refuses to start with a shorter one.
 
 ## PostgreSQL
 
-SQLite is enough for some hundred hosts. For more, run PostgreSQL beside the server:
+SQLite is enough for [up to 500 hosts](performance.md#sqlite-or-postgresql). For more, run PostgreSQL beside the server:
 
 1. Make the secret, a URL with a password that is used only here. The server, uid 65532, must be able to read it:
 

@@ -178,7 +178,7 @@ secrets:
 
 ## PostgreSQL
 
-几百台主机以内，SQLite 就够用。主机更多时，可以在服务端旁边运行 PostgreSQL：
+[500 台主机以内](performance.md#sqlite-还是-postgresql)，SQLite 就够用。主机更多时，可以在服务端旁边运行 PostgreSQL：
 
 1. 生成 secret 文件，内容是一个 URL，其中的密码只在这里使用。服务端以 uid 65532 运行，必须能读取这个文件：
 
