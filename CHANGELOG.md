@@ -22,6 +22,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `host_count`, `live_host_count`) only for global administrators. For others the fields are absent, as they were for a token for chosen projects.
   The CLI and the clients do not read them. *Admin → Server status* has no cards for them then.
 
+### Fixed (v2.8.0)
+
+- (server) **The server no longer stops answering when many hosts connect at once.** Storing a check of file integrity could need a second connection
+  to the database while all others (30 by default) waited for it to end; nothing went on until it was given up, after up to two minutes.
+  The same could happen when a user who is not an administrator changed their password, or used some other permission of the server. Both now need one connection.
+  PostgreSQL and SQLite were affected: file integrity since v2.0.0, the permissions since v2.2.0.
+
 ### Added (v2.7.0)
 
 - (hosts) **Several hosts open in tabs, and two of them side by side** (#681). There are no tabs until somebody asks for them: select hosts in

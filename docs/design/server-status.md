@@ -17,6 +17,8 @@ built. *Admin → Server status* has one sentence and a list of checks at its to
   disk is full says so, but does not count (`cause` in the answer).
 - **Order:** problems, warnings, not known, OK. Only the first three have a second line: what to do, with a link.
 - **Time:** "since" for a problem, if known. Else how old the fact is: the last backup, the last message, the last look for a release.
+  With several replicas the start of a problem of the database or the file storage is approximate: each replica notes it when it looks, once
+  a minute, and shows its own. They cannot agree on one, as it may be the database that takes no writes.
 - A check that does not apply has no row: replicas without `--cluster`, alerts without a channel, a check that is switched off.
 - The warnings inside the cards *Storage* and *Backup* go, as the rows say the same.
 

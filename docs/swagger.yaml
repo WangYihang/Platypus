@@ -1,6 +1,6 @@
 basePath: /
 definitions:
-  ServerCheck:
+  checks.ServerCheck:
     properties:
       about:
         description: 'About tells checks of the same name apart: a path, the name
@@ -17,7 +17,7 @@ definitions:
         type: string
       fix:
         allOf:
-        - $ref: '#/definitions/ServerCheckText'
+        - $ref: '#/definitions/checks.ServerCheckText'
         description: |-
           Fix is what to do about it. <link> in its words leads to Link, a path
           of the web UI or an https address.
@@ -29,7 +29,7 @@ definitions:
           under admin:checks.name.
         type: string
       reason:
-        $ref: '#/definitions/ServerCheckText'
+        $ref: '#/definitions/checks.ServerCheckText'
       replica:
         description: Replica is the server that it is about, empty for all of them.
         type: string
@@ -37,14 +37,14 @@ definitions:
         description: Since is when the state began, if that is known.
         type: string
       state:
-        $ref: '#/definitions/ServerCheckState'
+        $ref: '#/definitions/checks.ServerCheckState'
     required:
     - as_of
     - name
     - reason
     - state
     type: object
-  ServerCheckState:
+  checks.ServerCheckState:
     enum:
     - ok
     - warning
@@ -56,7 +56,7 @@ definitions:
     - Warning
     - Problem
     - Unknown
-  ServerCheckText:
+  checks.ServerCheckText:
     properties:
       code:
         type: string
@@ -11112,7 +11112,7 @@ definitions:
       checks:
         description: Checks are the rows, the worst first.
         items:
-          $ref: '#/definitions/ServerCheck'
+          $ref: '#/definitions/checks.ServerCheck'
         type: array
       problems:
         description: |-
