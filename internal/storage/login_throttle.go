@@ -147,10 +147,14 @@ func insertLoginFailures(ctx context.Context, tx *sql.Tx, f LoginFailures) error
 	return err
 }
 
-// Delete forgets the failures of two ids, after a successful sign-in.
-func (r *LoginThrottleRepo) Delete(ctx context.Context, a, b string) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM login_throttle WHERE id IN (?, ?)`, a, b)
-	return err
+// Forget deletes the row of each id that expires by its time.
+func (r *LoginThrottleRepo) Forget(ctx context.Context, by map[string]time.Time) error {
+	for id, at := range by {
+		if _, err := r.db.ExecContext(ctx, `DELETE FROM login_throttle WHERE id = ? AND expires_ms <= ?`, id, at.UnixMilli()); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // DeleteExpired drops the rows that no longer count.

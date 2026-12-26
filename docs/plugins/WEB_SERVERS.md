@@ -4,7 +4,7 @@ A plugin of Platypus for Linux hosts, to install where you need it. It shows:
 
 - the sites of Nginx and Caddy with their addresses
 - whether the configuration is valid
-- when the certificates end
+- when the certificates expire
 - the share of 5xx answers in the access logs of the last 24 hours
 
 It changes nothing and stores nothing. It looks when you ask.

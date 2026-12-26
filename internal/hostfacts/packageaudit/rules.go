@@ -69,7 +69,7 @@ var rules = hostaudit.NewFlagRules(Category+".", Category,
 	hostaudit.FlagRule{
 		ID:          restartNeeded,
 		Title:       "The host needs a restart to finish an update",
-		Description: "Fixes in the kernel, or in what the system asks a restart for, do not work before that. Windows installs no further updates until then.",
+		Description: "Fixes in the kernel, and others for which the system asks for a restart, take effect only after it. Windows installs no further updates until then.",
 		Remediation: "Restart the host when it suits.",
 		Severity:    medium, Confidence: sure,
 	},

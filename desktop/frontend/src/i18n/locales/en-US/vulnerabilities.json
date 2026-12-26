@@ -37,8 +37,8 @@
     "coverage": {
         "old_plugin_one": "On {{count}} host the packages plugin is too old to say which source packages are installed, so only a part could be compared. Update the plugin.",
         "old_plugin_other": "On {{count}} hosts the packages plugin is too old to say which source packages are installed, so only a part could be compared. Update the plugin.",
-        "no_data_one": "Of the system of {{count}} host no data is known, so nothing is known there.",
-        "no_data_other": "Of the system of {{count}} hosts no data is known, so nothing is known there.",
+        "no_data_one": "There is no vulnerability data for the system of {{count}} host, so its state is not known.",
+        "no_data_other": "There is no vulnerability data for the system of {{count}} hosts, so their state is not known.",
         "not_loaded_one": "The data for {{count}} host is not there yet.",
         "not_loaded_other": "The data for {{count}} hosts is not there yet.",
         "never_one": "The packages of {{count}} host were never read, so nothing is known there.",

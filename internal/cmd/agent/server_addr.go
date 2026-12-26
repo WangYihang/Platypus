@@ -74,7 +74,7 @@ func enrolls(opts *options.Options, dir string) bool {
 func readServers(dir string) (list []string) {
 	for _, name := range []string{serversFile, serverAddrFile} {
 		data, _ := os.ReadFile(filepath.Join(dir, name)) //nolint:gosec // G304: the agent's own directory
-		for _, addr := range strings.Fields(string(data)) {
+		for addr := range strings.FieldsSeq(string(data)) {
 			if link.CheckEndpoint(addr) == nil && !hasServer(list, addr) {
 				list = append(list, addr)
 			}

@@ -149,7 +149,7 @@ func TestUserRepo_TouchLastLogin(t *testing.T) {
 	u := seedUser(t, db, "alice", user.RoleAdmin)
 
 	before := time.Now().Add(-time.Second).UTC()
-	if err := db.Users().TouchLastLogin(ctx, u.ID); err != nil {
+	if err := db.Users().TouchLastLogin(ctx, u.ID, time.Now()); err != nil {
 		t.Fatalf("TouchLastLogin: %v", err)
 	}
 

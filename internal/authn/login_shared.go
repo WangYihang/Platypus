@@ -150,13 +150,13 @@ func (s *SharedLogins) Failed(k LoginKey, now time.Time) {
 	}
 }
 
-// Succeeded forgets the failures of the user name, and that it is known
-// at the address.
+// Succeeded forgets the failures of the user name until now, and notes that it
+// is known at the address. A later failure, which may be stored already, counts.
 func (s *SharedLogins) Succeeded(k LoginKey, now time.Time) {
 	ctx, cancel := context.WithTimeout(context.Background(), sharedLoginTimeout)
 	defer cancel()
 	ids := s.ids(k)
-	s.warn(s.rows.Delete(ctx, ids.user, ids.pair))
+	s.warn(s.rows.Forget(ctx, map[string]time.Time{ids.user: now.Add(s.rules.ForgetAfter), ids.pair: now.Add(s.rules.Window)}))
 	s.update(now, map[string]func(*storage.LoginFailures){
 		ids.known: func(f *storage.LoginFailures) { f.Expires = now.Add(s.rules.KnownFor) },
 	})

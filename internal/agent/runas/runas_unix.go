@@ -98,8 +98,7 @@ func account(ctx context.Context, name string) (*User, error) {
 	}
 	// No getent: macOS, where os/user asks the system, and small images.
 	found, err := user.Lookup(name)
-	var unknown user.UnknownUserError
-	if errors.As(err, &unknown) {
+	if _, ok := errors.AsType[user.UnknownUserError](err); ok {
 		return nil, noSuchUser(name)
 	}
 	if err != nil {

@@ -78,7 +78,7 @@ func TestWeeklyReport(t *testing.T) {
 	if !bytes.HasPrefix(pdf, []byte("%PDF-")) || !strings.HasPrefix(name, "每周报告-") || !strings.HasSuffix(name, ".pdf") {
 		t.Errorf("file %q of %d bytes", name, len(pdf))
 	}
-	if !strings.Contains(texts, "磁盘将满：1 台主机") || !strings.Contains(texts, "详情见附件") || !strings.Contains(texts, "1. 清理磁盘 /var") || strings.Contains(texts, "/security") {
+	if !strings.Contains(texts, "磁盘空间不足：1 台主机") || !strings.Contains(texts, "详情见附件") || !strings.Contains(texts, "1. 清理磁盘 /var") || strings.Contains(texts, "/security") {
 		t.Errorf("the mail of a PDF:\n%s", texts)
 	}
 	set("")

@@ -76,8 +76,7 @@ func (s *Service) useCode(ctx context.Context, userID, code string, kind apierro
 		return fn(t)
 	})
 	if err != nil {
-		var known *Error
-		if errors.As(err, &known) {
+		if _, ok := errors.AsType[*Error](err); ok {
 			return nil, err
 		}
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "check the code", Err: err}

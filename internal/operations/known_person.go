@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/signin"
@@ -105,7 +106,7 @@ func (s *Service) SignInKnown(ctx context.Context, c *Call, p KnownPerson) (*New
 	if err != nil {
 		return nil, err
 	}
-	_ = s.db.Users().TouchLastLogin(ctx, u.ID) // non-fatal
+	s.noteSignIn(ctx, u.ID, "", "", time.Now())
 	c.setActorUser(u.ID)
 	if factor != nil {
 		c.setMeta("second_factor", factor.Method)

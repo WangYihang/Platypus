@@ -1,6 +1,6 @@
 #!/bin/sh
 DELETE=no # yes to delete, no to show only / yes 才会删除，no 只显示
-DAYS=30   # older than this many days / 早于多少天
+DAYS=30   # older than this many days / 早于此天数
 set -eu
 
 if ! command -v find >/dev/null 2>&1; then

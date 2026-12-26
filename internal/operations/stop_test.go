@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"database/sql"
 	"io"
 	"net"
 	"testing"
@@ -191,8 +192,8 @@ func TestARowThatWasNotConfirmedIsClosed(t *testing.T) {
 	}
 	l.agent.ProjectID = fleet.Projects[0].ID
 	db.LimitConnections(2)
-	other, err := db.BeginTx(t.Context(), nil)
-	if err != nil {
+	var other *sql.Tx
+	if err := storagetest.Elsewhere(func() (err error) { other, err = db.BeginTx(t.Context(), nil); return err }); err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = other.Rollback() }()

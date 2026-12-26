@@ -429,7 +429,7 @@
         "oldest": "the oldest, {{repository}}",
         "andMore": "{{items}} and more",
         "pending": "{{n}} pending",
-        "noneMarked": "None that is marked",
+        "noneMarked": "None marked as security updates",
         "notMarked": "Not known for {{n}} more: the repository does not say.",
         "details": {
             "addresses": "Addresses",

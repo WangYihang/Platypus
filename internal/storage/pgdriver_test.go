@@ -41,10 +41,7 @@ func TestPostgresWriteTxTakesAdvisoryLock(t *testing.T) {
 	}
 	_ = ro.Rollback()
 
-	w, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	w := begin(t, ctx, db)
 	if n := held(); n != 1 {
 		t.Errorf("write transaction holds the lock %d times; want 1", n)
 	}

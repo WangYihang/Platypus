@@ -7,7 +7,7 @@
 
 Production：1 条新告警，1 条告警已结束
 [高] web-01：deploy 有新的 SSH 密钥。这个账号接受密钥 SHA256:9f2c（ssh-ed25519）。
-[已结束] web-01：deploy 有新的 SSH 密钥。规则已关闭。
+[已结束] web-01：deploy 有新的 SSH 密钥。规则已停用。
 (查看告警)
 
 ## alert login_after_failures
@@ -19,7 +19,7 @@ Production：1 条新告警，1 条告警已结束
 
 Production：1 条新告警，1 条告警已结束
 [严重] web-01：root 从 203.0.113.200 登录成功，此前失败了 37 次。登录时间是 05:12（UTC）（主机时钟）。
-[已结束] web-01：root 从 203.0.113.200 登录成功，此前失败了 37 次。规则已关闭。
+[已结束] web-01：root 从 203.0.113.200 登录成功，此前失败了 37 次。规则已停用。
 (查看告警)
 
 ## alert finding_new
@@ -43,7 +43,7 @@ Production：1 条新告警，1 条告警已结束
 
 Production：1 条新告警，1 条告警已结束
 [中] web-01：10 分钟内登录失败 64 次。失败最多的地址：203.0.113.9（60 次）、203.0.113.12（4 次）。
-[已结束] web-01：10 分钟内登录失败 64 次。规则已关闭。
+[已结束] web-01：10 分钟内登录失败 64 次。规则已停用。
 (查看告警)
 
 ## alert host_offline
@@ -55,7 +55,7 @@ Production：1 条新告警，1 条告警已结束
 
 Production：1 条新告警，1 条告警已结束
 [中] web-01：主机离线。最后在线：05:12（UTC）。
-[已结束] web-01：主机离线。主机重新上线了。
+[已结束] web-01：主机离线。主机已恢复在线。
 (查看告警)
 
 ## alert host_indirect
@@ -66,8 +66,8 @@ Production：1 条新告警，1 条告警已结束
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[低] web-01：主机不能直接连接服务端。它经由 gateway-01 连接。没有其他主机为它转接时，它就会离线。
-[已结束] web-01：主机不能直接连接服务端。主机重新直接连接到服务端了。
+[低] web-01：主机不能直接连接服务端。主机经由 gateway-01 连接。如果没有主机为其转接，则会离线。
+[已结束] web-01：主机不能直接连接服务端。主机已恢复与服务端的直接连接。
 (查看告警)
 
 ## alert usage_high
@@ -79,7 +79,7 @@ Production：1 条新告警，1 条告警已结束
 
 Production：1 条新告警，1 条告警已结束
 [中] web-01：磁盘 /var 已用 93%。连续 15 分钟不低于 90%，截至 05:12（UTC）。
-[已结束] web-01：磁盘 /var 已用 93%。降到了 71%。
+[已结束] web-01：磁盘 /var 已用 93%。已降至 71%。
 (查看告警)
 
 ## alert disk_filling
@@ -103,7 +103,7 @@ Production：1 条新告警，1 条告警已结束
 
 Production：1 条新告警，1 条告警已结束
 [高] web-01：磁盘有无法读取的扇区：sda。sda WD40EFRX：12 个扇区无法读取（之前是 4 个）。
-[已结束] web-01：磁盘有无法读取的扇区：sda。这个问题已经不存在了。
+[已结束] web-01：磁盘有无法读取的扇区：sda。这个问题已不存在。
 (查看告警)
 
 ## alert service_failed
@@ -126,8 +126,8 @@ Production：1 条新告警，1 条告警已结束
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[高] web-01：备份太旧：restic。最新的文件 /backup/db.gz 最后修改于 12月19日 05:12（UTC），已超过 26 小时。
-[已结束] web-01：备份太旧：restic。它被标记为预期内。
+[高] web-01：备份过旧：restic。最新的文件 /backup/db.gz 最后修改于 12月19日 05:12（UTC），已超过 26 小时。
+[已结束] web-01：备份过旧：restic。它被标记为预期内。
 (查看告警)
 
 ## alert vulnerability_new
@@ -150,8 +150,8 @@ Production：1 条新告警，1 条告警已结束
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[中] web-01：服务 app.service 里的 java 耗尽了内存。内核在 05:12（UTC）终止了它，当时它占用 3072 MB。
-[已结束] web-01：服务 app.service 里的 java 耗尽了内存。24 小时内没有再发生。
+[中] web-01：服务 app.service 中的 java 耗尽了内存。内核在 05:12（UTC）终止了它，当时它占用 3072 MB。
+[已结束] web-01：服务 app.service 中的 java 耗尽了内存。24 小时内没有再发生。
 (查看告警)
 
 ## alert item_new
@@ -163,7 +163,7 @@ Production：1 条新告警，1 条告警已结束
 
 Production：1 条新告警，1 条告警已结束
 [中] web-01：新增：0.0.0.0:8080/tcp。出现在 04:00（UTC）到 05:12 之间。
-[已结束] web-01：新增：0.0.0.0:8080/tcp。规则已关闭。
+[已结束] web-01：新增：0.0.0.0:8080/tcp。规则已停用。
 (查看告警)
 
 ## alert file_changed
@@ -186,8 +186,8 @@ Production：1 条新告警，1 条告警已结束
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[中] web-01：换到了另一台机器上。硬件在 04:00（UTC）到 05:12 之间变了。
-[已结束] web-01：换到了另一台机器上。规则已关闭。
+[中] web-01：已换到另一台机器上运行。硬件在 04:00（UTC）到 05:12 之间发生变化。
+[已结束] web-01：已换到另一台机器上运行。规则已停用。
 (查看告警)
 
 ## alert script_failed
@@ -219,7 +219,7 @@ Production：5 条新告警
 (Open alerts)
 
 Production：5 条告警已结束
-[已结束] 5 台主机重新上线：web-01、web-02、web-03 等
+[已结束] 5 台主机恢复在线：web-01、web-02、web-03 等
 (查看告警)
 
 ## many hosts, other numbers
@@ -239,7 +239,7 @@ Production：5 条新告警
 (Open alerts)
 
 Production：5 条新告警
-[高] 5 台主机（web-01、web-02、web-03 等）：openssl 有新的漏洞。现在已经结束。
+[高] 5 台主机（web-01、web-02、web-03 等）：openssl 有新的漏洞。现已结束。
 (查看告警)
 
 ## alert told late
@@ -249,7 +249,7 @@ Production：5 条新告警
 (Open alerts)
 
 Production：1 条新告警
-[中] web-01：服务 app.service 里的 java 耗尽了内存。内核在 05:12（UTC）终止了它，当时它占用 3072 MB。已于 05:12 结束。
+[中] web-01：服务 app.service 中的 java 耗尽了内存。内核在 05:12（UTC）终止了它，当时它占用 3072 MB。已于 05:12 结束。
 (查看告警)
 
 ## alert with somebody on it
@@ -280,7 +280,7 @@ Production：2 条告警开始处理
 [medium] web-01: Disk /var is 93% full. It was given back: nobody is working on it now.
 (Open alerts)
 
-Production：1 条告警无人处理
+Production：1 条告警已放弃处理
 [中] web-01：磁盘 /var 已用 93%。处理人已放弃处理，目前无人处理。
 (查看告警)
 
@@ -300,7 +300,7 @@ Production：5 条告警开始处理
 [medium] 5 hosts offline: web-01, web-02, web-03 and 2 more. It was given back: nobody is working on it now.
 (Open alerts)
 
-Production：5 条告警无人处理
+Production：5 条告警已放弃处理
 [中] 5 台主机离线：web-01、web-02、web-03 等。处理人已放弃处理，目前无人处理。
 (查看告警)
 
@@ -335,7 +335,7 @@ Production：2 台主机离线，1 台主机上线
 (Open hosts)
 
 Production：12 台主机离线
-[离线] 12 台主机：web-01、web-02、web-03 等。现在已经上线。
+[离线] 12 台主机：web-01、web-02、web-03 等。目前均已上线。
 (查看主机)
 
 ## more than were read
@@ -346,7 +346,7 @@ and 5988 more, 6000 in all
 (Open hosts)
 
 Production：6000 台主机离线
-[离线] 12 台主机：web-01、web-02、web-03 等。现在已经上线。
+[离线] 12 台主机：web-01、web-02、web-03 等。目前均已上线。
 还有 5988 条，共 6000 条
 (查看主机)
 
@@ -373,7 +373,7 @@ Production：1 条新告警，1 台主机离线，1 台主机上线
 
 Production：2 台主机等待批准
 [主机等待批准] web-01，05:12（UTC）
-[主机等待批准] web-01，看起来和已有的一台主机相同，05:12
+[主机等待批准] web-01，可能与已有的一台主机相同，05:12
 (查看活动)
 
 ## event host.approved
@@ -451,7 +451,7 @@ Production：创建了 2 个注册令牌
 
 Production：2 次巡检已结束
 [巡检已结束] Baseline：40 台主机中有 2 台未通过，1 项新增未通过，3 项已修复，05:12（UTC）
-[巡检已结束] Baseline：12 台主机中有 2 台未通过，没有检查完所有主机就放弃了，05:12
+[巡检已结束] Baseline：12 台主机中有 2 台未通过，巡检提前中止，未检查全部主机，05:12
 (查看活动)
 
 ## event server.disk_low
@@ -499,7 +499,7 @@ build-mac-01, ci-ams-03
 (Open overview)
 
 Production：12月15日至12月22日的每周摘要
-磁盘将满：2 台主机
+磁盘空间不足：2 台主机
 db-fra-01：/var 已用 96%，预计12月24日前后写满
 web-fra-01：/ 已用 91%
 https://platypus.example.com/projects/production/hosts
@@ -582,7 +582,7 @@ No data on disks or updates: 2 of 18 hosts
 (Open overview)
 
 Production：12月15日至12月22日的每周摘要
-磁盘将满：2 台主机
+磁盘空间不足：2 台主机
 磁盘预计 14 天内写满：1 台主机
 安全更新未安装：5 台主机
 本周告警：14 条，其中 3 条仍未结束
@@ -616,12 +616,12 @@ You get this because an admin of the project Production on Platypus entered your
 
 Production：1 条新告警，1 条告警已结束
 
-这封邮件晚到了：其中最早的内容本应在 2026-12-22 04:12 UTC 发送。
+此邮件延迟送达：其中最早的内容应于 2026-12-22 04:12 UTC 发送。
 
 [高] web-01：deploy 有新的 SSH 密钥。这个账号接受密钥 SHA256:9f2c（ssh-ed25519）。
-[已结束] web-01：deploy 有新的 SSH 密钥。规则已关闭。
+[已结束] web-01：deploy 有新的 SSH 密钥。规则已停用。
 
 查看告警：https://platypus.example.com/projects/production/alerts/list
 
 -- 
-你收到这封邮件，是因为 Platypus 上项目“Production”的管理员在渠道“Ops”里填写了你的地址。他们可以删除它。
+Platypus 上项目“Production”的管理员在渠道“Ops”中填写了你的地址，因此你会收到此邮件。如需停止接收，请联系项目管理员删除该地址。

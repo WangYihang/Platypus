@@ -109,9 +109,8 @@ type attempts struct {
 }
 
 func (a *attempts) add(where string, err error) {
-	var no *agent.EnrollRefused
 	text := err.Error()
-	if errors.As(err, &no) {
+	if no, ok := errors.AsType[*agent.EnrollRefused](err); ok {
 		a.refused = a.refused || no.Status < http.StatusInternalServerError && no.Status != http.StatusTooManyRequests
 		text = no.Text
 		if text == "" {

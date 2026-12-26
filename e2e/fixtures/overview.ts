@@ -175,7 +175,7 @@ const PARTS: [RegExp, Part][] = [
 
 // fakeOverview answers what the Overview asks. `broken` parts fail and
 // `slow` ones wait until release(); `asked` is what was requested.
-export async function fakeOverview(page: Page, state: OverviewState, options: { broken?: Part[]; slow?: Part[] } = {}) {
+export async function fakeOverview(page: Page, state: OverviewState, options: { broken?: Part[]; slow?: Part[]; version?: string } = {}) {
     const broken = new Set(options.broken);
     const slow = new Set(options.slow);
     const asked: (Part | "topology")[] = [];
@@ -198,12 +198,17 @@ export async function fakeOverview(page: Page, state: OverviewState, options: { 
     await page.route(/\/api\/v1\/projects\/[^/]+\/problems(\?|$)/, (route) => reply(route, fakeProblems({ empty: true }).list(new URLSearchParams())));
     // Alerts have a fixture and specs of their own.
     await page.route(/\/api\/v1\/projects\/[^/]+\/alerts\/summary$/, (route) => reply(route, { open: 0, by_severity: {}, failing_channels: 0 }));
+    await fakeInfo(page, { public_addr: "platypus.example.com:9443", ...(options.version && { version: options.version }) });
+    return { asked, broken, release };
+}
+
+/** fakeInfo changes what the server says of itself. */
+export async function fakeInfo(page: Page, over: { public_addr?: string; version?: string }) {
     await page.route(/\/api\/v1\/info$/, async (route) => {
         // Only the browser knows the name the server has in the images.
         const info = (await (await route.fetch({ url: `${backendURL}/api/v1/info` })).json()) as object;
-        return reply(route, { ...info, public_addr: "platypus.example.com:9443" });
+        return route.fulfill({ json: { ...info, ...over } });
     });
-    return { asked, broken, release };
 }
 
 /** busyDisplay is a project on the big screen. */

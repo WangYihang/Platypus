@@ -43,7 +43,7 @@ commands on every host, so treat it like a jump host.
 With it, signing in takes the password and a six-digit code of an
 authenticator app. Each user turns it on under **Account → Sign-in**.
 
-- **Require it** under **Admin → Settings**: *Require a second factor* of
+- **Require it** under **Admin → Server settings**: *Require a second factor* of
   nobody (the default), administrators or everybody. An administrator is
   somebody whose role on the server is `admin` or has an `admin:` permission.
   It applies at once: somebody without one sees only the page that sets it up,
@@ -163,7 +163,7 @@ network you trust.
   connect: the keys are for one copy. An agent started with `--no-direct` never does it.
 - [Join keys](join-key.md) are off. Once they are on for a project, whoever has a good key can add
   machines to it without approval. Limit a key to your networks and to few days and hosts, and revoke it afterwards.
-- *Admin → Settings → Recordings* sets whether terminals and
+- *Admin → Server settings → Recordings* sets whether terminals and
   [desktops](remote-desktop.md#the-recording) are recorded. Changes are in the activity log; it can be downloaded.
 
 ## Stay up to date

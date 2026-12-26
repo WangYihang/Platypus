@@ -34,7 +34,7 @@ Whatever the deployment:
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
 
-**Going back.** Always make the backup: a migration cannot be undone. From v2.3.0 [to v2.2.0](#from-v220-to-v230) you need it. From v2.8.0 [to v2.7.0](#from-v270-to-v280), from v2.7.0
+**Going back.** Always make the backup: a migration cannot be undone. From v2.9.0 [to v2.8.0](#from-v280-to-v290) and from v2.3.0 [to v2.2.0](#from-v220-to-v230) you need it. From v2.8.0 [to v2.7.0](#from-v270-to-v280), from v2.7.0
 [to v2.6.0](#from-v260-to-v270), from v2.6.0
 [to v2.5.0](#from-v250-to-v260), after its join keys are revoked, from v2.5.0
 [to v2.4.0](#from-v240-to-v250), from v2.4.0 [to v2.3.0](#from-v230-to-v240) and from v2.2.0 [to v2.1.0](#from-v210-to-v220) you do not need it unless the data
@@ -185,6 +185,17 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again. The upgrade ends open terminals; their tabs
 stay, with a button for a new one.
 
+## From v2.8.0 to v2.9.0
+
+The [usual steps](#upgrading-the-server) are enough with one server, and [one command](#with-one-command) does them. The agents go on working as they are.
+
+**Several replicas**: stop all of v2.8.0 before the first new one starts, or replace them soon after each other. Once a new one has started, those of v2.8.0
+[are not ready any more](#the-two-release-rule), and one that restarts refuses to start.
+
+**The database**: migration 000157 drops the agent upgrades from before v2.2.0, which no version shows any more; other data stays as it is.
+
+**Back to v2.8.0**: you need the backup from before the upgrade.
+
 ## From v2.7.0 to v2.8.0
 
 The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does them. The agents go on working as they are.
@@ -242,7 +253,7 @@ remove a member, change their role or limit their hosts name the keys of that pe
 **The database**: migration 000151 adds a column and two tables; other data stays as it is.
 
 **Back to v2.5.0**: revoke all join keys first, then start the old version on the same database. Hosts that have joined stay. The old version takes a key that
-is not revoked for an install token that needs no approval: its end and number of hosts still count, but not its allowed networks, its tags or the switch of the project.
+is not revoked for an enrollment token that needs no approval: its end and number of hosts still count, but not its allowed networks, its tags or the switch of the project.
 
 ## From v2.4.0 to v2.5.0
 

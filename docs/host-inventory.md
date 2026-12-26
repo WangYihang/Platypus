@@ -108,7 +108,7 @@ login's user is not logged. Calls of [AI clients](mcp.md) have `origin: mcp`.
 
 ## Scheduled collection
 
-| Setting (*Admin → Settings → inventory*) | Default | Collects |
+| Setting (*Admin → Server settings → inventory*) | Default | Collects |
 |---|---|---|
 | `inventory.schedule_interval_hours` | 24 | everything marked *day* above; `0` turns the schedule off for **every** kind |
 | `inventory.access_interval_hours` | 1 | everything marked *hour*; most [alerts](alerts.md) are based on it; `0` turns only these off |
@@ -146,7 +146,7 @@ the comment) and logins. Typed text, dates and *Exact* apply when you press
 Of most kinds the server keeps the last collection. Commands, logins, changes
 and versions of files add up. Once an hour it deletes:
 
-| Setting (Admin → Settings → inventory) | Default | Deletes |
+| Setting (Admin → Server settings → inventory) | Default | Deletes |
 |---|---|---|
 | `inventory.history_retention_days` | 180 | entries not seen in a collection for this many days |
 | `inventory.history_max_entries_per_host` | 100000 | the least recently seen entries of a host over this count |

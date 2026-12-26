@@ -9,13 +9,13 @@
         "range": "时间范围"
     },
     "export": {
-        "done": "已把事件导出为 {{format}}",
+        "done": "已将活动日志导出为 {{format}}",
         "failed": "导出失败：{{error}}",
         "do": "导出 {{format}}"
     },
-    "none": "还没有事件",
+    "none": "尚无活动",
     "noneWhy": "用户、agent 和服务端的操作会记录在这里。",
-    "subtitle": "项目 {{project}} 里发生的事",
+    "subtitle": "项目 {{project}} 的活动日志",
     "detail": {
         "actorId": "操作者 ID",
         "error": "错误",
@@ -55,7 +55,7 @@
         "agent": "agent",
         "system": "服务端"
     },
-    "withServer": "包括整个服务端的事件",
+    "withServer": "包括整个服务端的活动",
     "outcome": {
         "success": "成功",
         "denied": "被拒绝",
@@ -91,7 +91,7 @@
         "agent.upgrade": "升级 agent",
         "agent.upgrade.start": "开始升级 agent",
         "agent.upgrade.end": "agent 升级结束",
-        "command.exec": "运行命令",
+        "command.exec": "执行命令",
         "config.audit": "审计配置",
         "container.logs": "读取容器日志",
         "container.restart": "重启容器",
@@ -133,7 +133,7 @@
         "host.report.download": "下载主机报告",
         "host.restore": "恢复主机",
         "host.stop": "停止 agent",
-        "host.tag.delete": "删除标签",
+        "host.tag.delete": "移除标签",
         "host.tag.set": "设置标签",
         "inventory.auth.refresh": "刷新登录记录",
         "inventory.autostart.refresh": "刷新自启动项",
@@ -166,7 +166,7 @@
         "resumable_job.cancel": "取消后台任务",
         "resumable_job.start": "启动后台任务",
         "resumable_schedule.delete": "删除定时任务",
-        "security.scan": "运行安全检查",
+        "security.scan": "运行安全扫描",
         "service.control": "控制服务",
         "shell.open": "打开终端",
         "shell.close": "终端已关闭",
@@ -181,7 +181,7 @@
         "ssh.open": "用 SSH 工具连接",
         "ssh.close": "SSH 连接已关闭",
         "ssh.shell": "通过 SSH 打开终端",
-        "ssh.command": "通过 SSH 运行命令",
+        "ssh.command": "通过 SSH 执行命令",
         "ssh.files": "通过 SFTP 传输文件",
         "ssh.connect": "通过 SSH 连接端口",
         "tunnel.open": "打开隧道",

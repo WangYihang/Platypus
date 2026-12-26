@@ -27,13 +27,13 @@ func OpenExisting(url string) (*DB, error) {
 		if err != nil {
 			return nil, err
 		}
-		pool = newPool(raw, raw)
+		pool = newPool(raw, raw, nil)
 	} else {
 		connector, err := newPGConnector(url, nil)
 		if err != nil {
 			return nil, fmt.Errorf("open postgres: %w", err)
 		}
-		pool = openPGPool(connector)
+		pool = openPGPool(connector, nil)
 	}
 	if err := pool.Ping(); err != nil {
 		return nil, closeWith(pool, fmt.Errorf("open database: %w", err))

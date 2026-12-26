@@ -45,10 +45,10 @@
         "get": "获取代码",
         "again": "重新获取代码",
         "left": "只能使用一次，还剩 {{seconds}} 秒。",
-        "server": "你的终端必须显示 {{server}}。如果显示的是别的地址，不要粘贴代码。",
-        "over": "这个代码已经用过或已过期。"
+        "server": "终端必须显示 {{server}}。如果显示其他地址，请勿粘贴代码。",
+        "over": "此代码已使用或已过期。"
     },
-    "saveCertificate": "你的电脑默认不信任这个服务端的证书。把这个文件保存到运行命令的文件夹：",
+    "saveCertificate": "电脑默认不信任此服务端的证书。请将此文件保存到执行命令时所在的文件夹：",
     "language": "语言",
     "host": {
         "pending": "待批准",
@@ -230,7 +230,7 @@
         "noMatch": "没有符合条件的{{what}}",
         "nothingFits": "没有内容符合当前的搜索和筛选条件。",
         "clearFilters": "清除筛选条件",
-        "offlineSince": "离线，最近在线：<time/>。",
+        "offlineSince": "离线，最后在线：<time/>。",
         "offline": "离线。",
         "dataFrom": "数据时间：{{time}}。",
         "lastReported": "显示的是主机最近一次上报的数据。",
@@ -270,7 +270,7 @@
     },
     "nothingToChoose": "没有可选项",
     "secret": {
-        "once": "请现在保存，它只显示这一次。",
+        "once": "请立即保存，此内容仅显示一次。",
         "saved": "我已保存"
     },
     "search": "搜索…",
@@ -302,7 +302,7 @@
         "forOthers": "主机仍然保持连接，但暂时无法更改设置、登录和上传文件。请通知管理员。",
         "free": "数据库所在的磁盘剩余 {{free}}，共 {{total}}。",
         "effect": "主机仍然保持连接，终端、命令和下载可以继续使用。暂时无法更改设置、登录和上传文件，录像和用量记录也不会保存。活动日志的记录暂存在内存中，恢复后写入。",
-        "makeRoom": "请在服务端的磁盘上腾出空间，之后会自动恢复。不要删除 platypus.db 和 platypus.db-wal，它们就是数据库。",
+        "makeRoom": "请清理服务端的磁盘空间，之后会自动恢复。请勿删除 platypus.db 和 platypus.db-wal，这两个文件是数据库。",
         "checkDatabase": "请检查数据库和它所在的磁盘，原因见服务端日志。恢复写入后，服务端会自动继续。"
     },
     "newBuild": {
@@ -311,8 +311,8 @@
     },
     "missingPart": {
         "title": "页面的一部分无法加载",
-        "why": "连接不到服务端，或者服务端刚刚更新过。",
-        "whyAndCost": "连接不到服务端，或者服务端刚刚更新过。重新加载页面会{{cost}}。",
+        "why": "无法连接服务端，或者服务端刚刚更新过。",
+        "whyAndCost": "无法连接服务端，或者服务端刚刚更新过。重新加载页面会{{cost}}。",
         "reload": "重新加载页面",
         "again": "重试"
     },
@@ -320,7 +320,7 @@
         "closesTerminals_other": "关闭 {{count}} 个打开的终端",
         "stopsTransfers": "中断此页面的传输",
         "losesChanges": "丢失未保存的内容",
-        "done": "页面已重新加载：有一部分缺失，多半是服务端更新过。"
+        "done": "页面已重新加载：此前有一部分缺失，可能是因为服务端已更新。"
     },
     "loadMore": "加载更多",
     "zoom": {
@@ -334,7 +334,7 @@
         "tagExcept": "<tag>{{tag}}</tag>，<tag>{{except}}</tag> 除外",
         "allExcept": "全部，<tag>{{except}}</tag> 除外",
         "only": "只包括有此标签的主机",
-        "onlyHint": "写 key 或 key=value。留空：所有主机。",
+        "onlyHint": "填写 key 或 key=value。留空表示所有主机。",
         "exceptLabel": "排除有此标签的主机"
     },
     "permissions": {
@@ -345,7 +345,7 @@
         "projects:pki": "管理项目 CA、已签发的证书和 CRL",
         "projects:secrets": "查看、创建和吊销项目密钥",
         "hosts:read": "查看主机列表和主机信息",
-        "hosts:exec": "在主机上运行命令、打开终端",
+        "hosts:exec": "在主机上执行命令、打开终端",
         "hosts:enroll": "签发和吊销注册令牌、安装链接，管理注册预设",
         "hosts:manage": "批准、拒绝、归档和恢复主机",
         "hosts:annotate": "编辑主机的备注和标签",
@@ -355,7 +355,7 @@
         "files:read": "读取主机上的文件",
         "files:write": "上传、编辑主机上的文件，修改文件权限",
         "files:delete": "删除主机上的文件和目录",
-        "activity:read": "查看活动和审计记录",
+        "activity:read": "查看活动日志",
         "activity:export": "把活动导出为 CSV 或 NDJSON",
         "admin:users": "创建、编辑和删除用户",
         "admin:settings": "修改服务端设置",
@@ -368,10 +368,10 @@
         "inventory:refresh": "随时重新采集环境变量和命令历史",
         "inventory:accept": "接受受监控文件的变化",
         "plugins:read": "查看主机上的插件和兼容情况",
-        "plugins:manage": "在主机上安装、删除、启用和停用插件",
+        "plugins:manage": "在主机上安装、卸载、启用和停用插件",
         "rpc:invoke": "调用 agent 的任意 RPC（编程接口）",
         "recordings:read": "查看和下载终端录像",
-        "recordings:read-input": "查看录像里输入过的内容，包括密码",
+        "recordings:read-input": "查看录像中输入过的内容，包括密码",
         "recordings:manage": "重命名和删除终端录像",
         "desktops:open": "打开主机的远程桌面，并用鼠标和键盘操作",
         "tunnels:open": "通过主机把端口转发到项目允许的目标",
@@ -396,8 +396,8 @@
         "viewer": "Viewer（只读）"
     },
     "roleDescriptions": {
-        "Read-only across hosts, files, projects, and activity. Cannot run commands or alter state.": "只能查看主机、文件、项目和活动记录，不能运行命令，也不能修改任何内容。",
-        "Day-to-day operations: read, exec, file CRUD, RPC, and enrollment-token lifecycle.": "日常运维：查看内容、运行命令、管理文件、调用 RPC，以及签发和吊销注册令牌。",
+        "Read-only across hosts, files, projects, and activity. Cannot run commands or alter state.": "只能查看主机、文件、项目和活动日志，不能执行命令，也不能修改任何内容。",
+        "Day-to-day operations: read, exec, file CRUD, RPC, and enrollment-token lifecycle.": "日常运维：查看内容、执行命令、管理文件、调用 RPC，以及签发和吊销注册令牌。",
         "Everything in its scope: in a project its hosts, members and settings; as global role also users, roles and the server.": "所在范围内的全部权限：在项目中，包括它的主机、成员和设置；作为全局角色，还包括用户、角色和服务端。"
     },
     "tasks": {
@@ -414,35 +414,35 @@
         "atMost": "，最高 {{value}}"
     },
     "error": {
-        "network": "连接不到服务端，检查一下网络。",
+        "network": "无法连接服务端，请检查网络。",
         "pluginMissing": "此操作需要“{{plugin}}”插件，可以在“插件”页安装。",
         "sessionExpired": "登录已过期，请重新登录。",
-        "serverSwitched": "请求还没完成时切换了服务端，请重试。",
-        "unknown": "出错了，请重试。",
-        "hostOffline": "主机离线，等它上线后再试。",
-        "notConfigured": "这个服务端没有为此做好配置：{{why}}。",
-        "unavailable": "{{why}}。稍后再试。",
-        "timeout": "等待超时。操作可能已经生效，重试前先确认一下。",
-        "notFound": "它已经不存在了，刷新后再试。",
+        "serverSwitched": "请求完成前切换了服务端，请重试。",
+        "unknown": "发生未知错误，请重试。",
+        "hostOffline": "主机离线，请在恢复在线后重试。",
+        "notConfigured": "此服务端尚未配置该功能：{{why}}。",
+        "unavailable": "{{why}}。请稍后重试。",
+        "timeout": "等待超时。操作可能已生效，请确认后再重试。",
+        "notFound": "该资源已不存在，请刷新后重试。",
         "conflictWith": "冲突：{{why}}。",
-        "conflict": "冲突：别人已经改过它，刷新后再试。",
-        "tooMany": "请求太频繁，稍后再试。",
-        "tooManyWait": "请求太频繁，请在 {{wait}}后再试。",
-        "server": "服务端出错（{{status}}），稍后再试。",
+        "conflict": "冲突：该资源已被他人修改，请刷新后重试。",
+        "tooMany": "请求过于频繁，请稍后重试。",
+        "tooManyWait": "请求过于频繁，请在 {{wait}}后重试。",
+        "server": "服务端出错（{{status}}），请稍后重试。",
         "request": "请求失败（{{status}}），请重试。",
-        "forbiddenFor": "你的角色没有 {{permission}} 权限，可以找管理员开通。",
-        "forbidden": "你的角色不允许此操作，可以找管理员开通。",
+        "forbiddenFor": "你的角色没有 {{permission}} 权限，如需开通，请联系管理员。",
+        "forbidden": "你的角色不允许此操作，如需开通，请联系管理员。",
         "notLoggedIn": "未登录",
         "notConnected": "未连接，先登录",
         "noServerUrl": "没有设置服务端地址",
-        "noTerminal": "终端的 WebSocket 连接不上",
-        "serverTooOldForRole": "服务端版本太旧，不支持在角色里指定主机上的用户。角色没有创建。"
+        "noTerminal": "无法建立终端的 WebSocket 连接",
+        "serverTooOldForRole": "服务端版本过低，不支持在角色中指定主机上的用户。角色未创建。"
     },
     "errorByCode": {
         "already_running": "已经有一个这样的任务在运行。",
         "gone": "它已被永久删除。",
         "manifest_not_signed": "插件的签名没有覆盖 plugin.yaml。",
-        "needs_agent_upgrade": "agent 版本太旧，请先升级。",
+        "needs_agent_upgrade": "agent 版本过低，请先升级。",
         "no_space": "主机的磁盘空间不足。",
         "cannot_save": "服务端暂时不能保存新的数据：磁盘已满，或者数据库不能写入。",
         "request_timeout": "请求没有及时送达。请重试。",
@@ -462,12 +462,12 @@
     },
     "loadMoreFailed": "加载更多失败：{{error}}",
     "tooManyServers": "最多保存 {{n}} 个服务端",
-    "ownPageOnly": "服务端只接受来自它自己网页的终端。用浏览器打开 {{server}} 再使用终端",
+    "ownPageOnly": "服务端只接受来自自身网页界面的终端连接。请用浏览器打开 {{server}} 使用终端",
     "containerShell": {
-        "noShell": "容器里没有 shell，bash 和 sh 都没有。这类镜像通常只包含一个程序。日志仍然可以查看。",
-        "notThisShell": "容器里没有这个 shell。",
+        "noShell": "容器中没有 shell（bash 和 sh 均不存在）。这类镜像通常只包含一个程序。日志仍可查看。",
+        "notThisShell": "容器中没有这个 shell。",
         "notRunning": "容器已停止或暂停，请先启动它。",
-        "gone": "容器已经不存在了，请重新采集容器。",
+        "gone": "容器已不存在，请重新采集容器。",
         "noAnswer": "容器在 30 秒内没有启动 shell。"
     },
     "download": {
@@ -494,10 +494,10 @@
         "control": "不能有控制字符"
     },
     "probe": {
-        "unreachable": "连接不到这个服务端。检查地址，并确认服务端正在运行。",
-        "notPlatypus": "这个地址有响应，但不像是 Platypus 服务端。再核对一下地址。",
-        "status": "服务端返回了 {{status}}。检查地址，或稍后再试。",
-        "unexpected": "服务端的响应不对，它可能不是 Platypus 服务端。"
+        "unreachable": "无法连接此服务端。请检查地址，并确认服务端正在运行。",
+        "notPlatypus": "此地址有响应，但似乎不是 Platypus 服务端。请核对地址。",
+        "status": "服务端返回了 {{status}}。请检查地址，或稍后重试。",
+        "unexpected": "此地址返回了意外的响应，可能不是 Platypus 服务端。"
     },
     "crash": {
         "title": "程序意外出错",
@@ -562,10 +562,10 @@
     "closeNotification": "关闭通知",
     "confirmIdentity": {
         "title": "确认是你本人",
-        "description": "这个操作需要再次输入你的账号密码，以免别人趁你的浏览器开着时操作。",
+        "description": "此操作需要再次输入账号密码，以防他人使用你已登录的浏览器执行。",
         "password": "你的账号密码",
         "submit": "确认",
-        "canceled": "已取消：没有确认是你本人。",
+        "canceled": "已取消：未完成身份确认。",
         "wrong": "你的账号密码不正确。"
     },
     "weekday": {
@@ -600,37 +600,37 @@
         "off": "未设置",
         "code": "验证码",
         "intro": "密码正确。打开手机上的验证器应用，输入 Platypus 的 6 位数字。",
-        "noPhone": "手机不在身边？这里也可以输入一个恢复代码。都没有的话，找管理员移除你的第二步验证。",
+        "noPhone": "无法使用手机时，可在此输入恢复代码。如果也没有恢复代码，请联系管理员移除你的第二步验证。",
         "missing": "请输入验证器应用显示的验证码。",
-        "wrong": "验证码不对，等应用显示下一个再试。服务端时间是 {{time}}，和手机差 30 秒以上时，先校准手机的时间。",
-        "used": "这个验证码已经用过，等应用显示下一个再试。",
-        "locked": "输错次数太多。等待 {{wait}}后再试，或使用恢复代码。",
-        "lockedNow": "输错次数太多。稍后再试，或使用恢复代码。",
-        "newWrong": "验证码不对。确认看的是刚刚添加的那一项。",
-        "clocksDiffer": "手机和服务端的时间相差大约 {{by}}。先校准不准的那个，再试一次。",
+        "wrong": "验证码错误。请等待应用显示下一个验证码后重试。服务端时间为 {{time}}，如果手机时间与其相差 30 秒以上，请先校准手机时间。",
+        "used": "此验证码已使用，请等待应用显示下一个验证码后重试。",
+        "locked": "验证码错误次数过多。请在 {{wait}}后重试，或使用恢复代码。",
+        "lockedNow": "验证码错误次数过多。请稍后重试，或使用恢复代码。",
+        "newWrong": "验证码错误。请确认验证码来自刚添加的条目。",
+        "clocksDiffer": "手机与服务端的时间相差约 {{by}}。请校准不准确的一方，然后重试。",
         "notice": {
-            "wrongCodes_other": "上次登录之后，有人输错了 {{count}} 次验证码",
-            "changePassword": "这个人输对了你的密码。如果不是你，马上修改密码。",
-            "codesLeft_other": "你用掉了一个恢复代码，还剩 {{count}} 个",
-            "newPhone": "如果手机丢了，请设置新手机。",
+            "wrongCodes_other": "上次登录后，验证码输错了 {{count}} 次",
+            "changePassword": "输入者使用了正确的密码。如果不是你本人操作，请立即修改密码。",
+            "codesLeft_other": "已使用一个恢复代码，还剩 {{count}} 个",
+            "newPhone": "如果手机已丢失，请设置新手机。",
             "open": "打开登录设置"
         }
     },
     "removeNamed": "移除 {{name}}",
     "serverSettings": "服务端设置",
     "end": {
-        "label": "什么时候结束",
-        "column": "访问到",
+        "label": "访问结束时间",
+        "column": "访问结束时间",
         "never": "不结束",
         "days_other": "{{count}} 天后",
         "choose": "选择时间",
         "at": "结束时间",
         "until": "到 {{time}}",
         "change": "修改结束时间",
-        "title": "{{user}} 在 {{project}} 的访问什么时候结束",
-        "what": "到时间后，{{user}} 在这个项目里打开的终端、远程桌面、传输和端口转发会关闭，令牌和定时任务不能再使用这个项目。账号保留。",
-        "lastAdmin": "项目至少要有一个访问不会结束、能看到所有主机的管理员。",
-        "saved": "已保存 {{user}} 的结束时间",
+        "title": "{{user}} 在 {{project}} 的访问结束时间",
+        "what": "到期后，{{user}} 在此项目中打开的终端、远程桌面、传输和隧道会关闭，其令牌和定时任务无法再使用此项目。账号保留。",
+        "lastAdmin": "项目中至少要有一个管理员，其访问没有结束时间，且可以查看所有主机。",
+        "saved": "已保存 {{user}} 的访问结束时间",
         "role": "{{project}}：{{role}}",
         "roleUntil": "{{project}}：{{role}}，到 {{time}}"
     },
@@ -660,8 +660,8 @@
         "now_other": "现在有 {{count}} 台：{{names}}",
         "nowMore": "现在有 {{count}} 台：{{names}}，还有 {{more}} 台",
         "none": "现在没有主机带这些标签。",
-        "others": "对方完全看不到项目里的其他主机。以后带上这些标签的主机，对方也能访问。",
-        "wholeProject": "限制后，这个角色里针对整个项目的权限不生效，例如管理成员、告警规则和添加主机。",
+        "others": "该用户无法看到项目中的其他主机。以后添加了这些标签的主机，该用户也可以访问。",
+        "wholeProject": "限制后，这个角色中针对整个项目的权限不生效，例如管理成员、告警规则和添加主机。",
         "change": "修改主机",
         "title": "{{user}} 在 {{project}} 可以访问的主机",
         "saved": "已保存 {{user}} 可以访问的主机",
@@ -669,14 +669,14 @@
         "note": "你能看到带 {{tags}} 的主机。需要其他主机时，请联系项目管理员。"
     },
     "tagAccess": {
-        "title": "修改谁能访问这台主机？",
-        "decides": "标签 {{key}} 决定谁能访问主机",
+        "title": "更改此主机的访问权限？",
+        "decides": "标签 {{key}} 决定主机的访问权限",
         "gains": "{{user}}（{{role}}）将可以访问这台主机。",
         "loses": "{{user}}（{{role}}）将看不到这台主机，在上面打开的内容会在 15 秒内关闭。",
         "gainsMany_other": "{{user}}（{{role}}）将可以访问 {{count}} 台主机。",
         "losesMany_other": "{{user}}（{{role}}）将看不到 {{count}} 台主机，在上面打开的内容会在 15 秒内关闭。",
         "confirm": "修改标签",
-        "failed": "无法检查谁能访问这些主机"
+        "failed": "无法检查这些主机的访问权限"
     },
     "asHostUser": "以 <user>{{user}}</user> 的身份"
 }

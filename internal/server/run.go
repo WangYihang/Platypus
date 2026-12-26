@@ -260,6 +260,7 @@ func Run(cfg *config.Options) {
 		steps: []func(context.Context){
 			recMgr.Wait, // summaries and uploads that are under way
 			func(ctx context.Context) { flushPermissionUses(ctx, db) },
+			cl.waitSignIns,
 			cl.Close,
 		},
 		log: activity.GetRecorder().CloseWithin, // server.stop and what else is waiting

@@ -1,19 +1,19 @@
 # 安装
 
-服务端有四种运行方式。如果只想先看看 Platypus 是什么样，可以先运行[容器里的演示](#只想先看看)，
-看完用一条命令就能全部删除。
+服务端有四种运行方式。如需先了解 Platypus，可以运行[容器中的演示环境](#演示环境)，
+之后用一条命令即可全部删除。
 
 | 方式 | 适合的情况 |
 |---|---|
-| [单个文件](#单个文件) | 想先试一试，或者不用容器、直接作为系统服务运行 |
-| [Docker](#docker) | 已经有 Docker，想用一个容器运行 |
-| [Docker Compose](#docker-compose) | 想用 Docker 长期运行 |
+| [单个文件](#单个文件) | 试用，或不使用容器、直接作为系统服务运行 |
+| [Docker](#docker) | 已安装 Docker，使用单个容器运行 |
+| [Docker Compose](#docker-compose) | 使用 Docker 长期运行 |
 | [Helm](#helm) | 有 Kubernetes 集群 |
 
-四种方式装到的都是 2.2.0。把服务端放到不可信的网络之前，请先看[安全加固](hardening.md)。
+四种方式安装的均为 2.2.0。服务端接入不可信网络之前，请先阅读[安全加固](hardening.md)。
 
-请把命令里的 `platypus.example.com` 换成你服务器的域名或地址：浏览器和主机都要能通过它访问
-9443 端口，之后每条安装 agent 的命令里也会用到它。服务端使用自己生成的证书，
+请将命令中的 `platypus.example.com` 替换为服务端的域名或地址：浏览器和主机必须能通过该地址访问
+9443 端口，之后每条安装 agent 的命令中也会用到它。服务端使用自己生成的证书，
 所以浏览器会提示一次证书不受信任。
 
 ## 单个文件
@@ -28,11 +28,11 @@ platypus-server
 **创建管理员。** 服务端会打印访问地址和一个密钥。打开地址，粘贴密钥，也就是链接中
 `#bootstrap=` 后面的部分。密钥也保存在 `./data/bootstrap.secret`。
 
-**数据和密钥。** 都在启动时所在目录的 `./data` 里。其中 `./data/ca.kek` 能解开服务端 CA 的私钥。
-试用时这样放没有问题。
+**数据和密钥。** 都在启动时所在目录的 `./data` 中。其中 `./data/ca.kek` 可用于解密服务端 CA 的私钥。
+仅用于试用时，可以这样存放。
 
 **长期运行（使用 systemd 的 Linux）。** 下面的命令会创建一个系统服务，数据和密钥分开存放：
-`/var/lib/platypus` 和 `/etc/platypus/ca.kek`。它从空白状态开始，不会带上 `./data` 里的内容。
+`/var/lib/platypus` 和 `/etc/platypus/ca.kek`。该服务使用全新的数据，不包含 `./data` 中的内容。
 
 ```bash
 sudo platypus-server install --external-addr platypus.example.com:9443
@@ -73,8 +73,8 @@ docker run -d --name platypus --restart unless-stopped --stop-timeout 40 \
 docker cp platypus:/app/data/bootstrap.secret - | tar -xO
 ```
 
-**数据和密钥。** 都在 `platypus_data` 这个卷里。拿到这个卷的副本，也就拿到了能解开服务端 CA 私钥的
-`ca.kek`。如果你在意这一点，请用 [Docker Compose](#docker-compose)，它把两者分开存放。
+**数据和密钥。** 都在 `platypus_data` 这个卷中。获得该卷副本的人也会得到可解密服务端 CA 私钥的
+`ca.kek`。如需将两者分开存放，请使用 [Docker Compose](#docker-compose)。
 
 **升级。** 先[备份](backup.md)。然后删除容器（卷会保留），再用新版本号重新运行第一条命令：
 
@@ -91,7 +91,7 @@ docker volume rm platypus_data
 
 ## Docker Compose
 
-在一个空目录里运行：
+在一个空目录中运行：
 
 ```bash
 curl -fsSLO https://github.com/WangYihang/Platypus/releases/latest/download/compose.yaml
@@ -108,15 +108,15 @@ docker compose up -d --wait
 docker compose cp platypus-server:/app/data/bootstrap.secret - | tar -xO
 ```
 
-**数据和密钥。** 服务端会自己生成密钥，放在单独的卷 `platypus_platypus_key` 里，数据在
-`platypus_platypus_data` 里。这样只拿到数据的人解不开服务端 CA 的私钥。密钥丢了，这些私钥也就没了，
-所以请另外保存一份：
+**数据和密钥。** 服务端会自动生成密钥，保存在单独的卷 `platypus_platypus_key` 中，数据保存在
+`platypus_platypus_data` 中。因此，仅凭数据副本无法解密服务端 CA 的私钥。密钥丢失后，这些私钥无法恢复，
+请另外保存一份密钥：
 
 ```bash
 docker compose cp platypus-server:/home/nonroot/ca.kek - | tar -xO
 ```
 
-**升级。** 下面的命令先说明会做什么，再备份并升级；新版本启动不了时自动退回（[详细说明](upgrading.md#用一条命令升级)）：
+**升级。** 以下命令先显示将执行的步骤，再备份并升级；新版本无法启动时会自动退回旧版本（[详细说明](upgrading.md#用一条命令升级)）：
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/upgrade.sh
@@ -155,8 +155,8 @@ kubectl -n platypus debug -q -i platypus-0 --image=busybox:1.37 \
   --target=platypus --profile=restricted -- cat /proc/1/root/app/data/bootstrap.secret
 ```
 
-**数据和密钥。** 数据在卷里，密钥在名为 `platypus-kek` 的 Secret 里。密钥丢了，服务端 CA 的私钥也就没了，
-所以请另外保存一份。
+**数据和密钥。** 数据在卷中，密钥在名为 `platypus-kek` 的 Secret 中。密钥丢失后，服务端 CA 的私钥无法恢复，
+请另外保存一份密钥。
 
 **升级。** 先[备份](backup.md)。然后使用新版本的 chart：
 
@@ -174,13 +174,13 @@ kubectl delete namespace platypus
 
 Ingress、自己的证书、多副本和监控见 [Kubernetes 部署](deploy-kubernetes.md)。
 
-## 只想先看看
+## 演示环境
 
 [deploy/compose/demo/compose.yaml](../../deploy/compose/demo/compose.yaml) 会用容器启动服务端和三台演示主机，
-只能从你自己的电脑访问。需要 Docker 28 或更新版本。演示主机里放了一些编造的配置错误，供 Platypus 检查。可以看什么、
-这些容器能做什么、哪些数据会离开你的电脑，见[单独的说明](https://platypus.overflow.host/zh/try/)。
+只能从你自己的电脑访问。需要 Docker 28 或更新版本。演示主机预置了一些配置错误，供 Platypus 检查。可查看的内容、
+容器的权限以及会离开本地电脑的数据，见[单独的说明](https://platypus.overflow.host/zh/try/)。
 
-在一个空目录里运行（在 Windows PowerShell 里，请把 `curl` 写成 `curl.exe`）：
+在一个空目录中运行（在 Windows PowerShell 中，请把 `curl` 写成 `curl.exe`）：
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/demo/compose.yaml
@@ -208,14 +208,14 @@ docker compose down --volumes --rmi all
 ## 添加第一台主机
 
 在网页界面打开项目，点击**添加主机**，会得到一条要在主机上运行的命令。
-agent 已经包含在 Docker 镜像里；使用单个文件或 Helm 时，服务端会在第一次需要时从 GitHub 下载。执行后，主机会出现在
-*主机*里，等你点击**批准**。
+agent 已经包含在 Docker 镜像中；使用单个文件或 Helm 时，服务端会在第一次需要时从 GitHub 下载。执行后，主机会出现在
+*主机*列表中，等待**批准**。
 
-如果手头没有合适的机器，可以在任何一台装了 Docker 的机器上用容器代替。下面的命令会打开容器里的 shell，
-把服务端给出的命令粘贴进去运行即可：
+如果没有可用的机器，可以在任何一台安装了 Docker 的机器上用容器代替。以下命令会打开容器中的 shell，
+将服务端提供的命令粘贴到其中运行即可：
 
 ```sh
 docker run --rm -it --hostname guest-1 --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 200 buildpack-deps:26.04-curl
 ```
 
-输入 `exit` 退出后，容器会自动删除。这台主机仍在列表里，显示为离线；打开它，点击**归档主机…** 就能移出列表。
+输入 `exit` 退出后，容器会自动删除。该主机仍保留在列表中，显示为离线；如需移出列表，请打开该主机并点击**归档主机…**。

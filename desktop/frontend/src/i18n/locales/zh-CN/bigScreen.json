@@ -29,12 +29,12 @@
     "more_other": "另有 {{count}} 条",
     "average": "全部主机平均",
     "hour": "最近 1 小时，0–100%",
-    "fullest": "每台主机最满的文件系统",
+    "fullest": "每台主机使用率最高的文件系统",
     "over": "达到 {{percent}}%",
     "hosts_other": "{{count}} 台",
     "used": {
         "disk": "磁盘已用 {{percent}}%",
-        "cpu": "CPU 占用 {{percent}}%",
+        "cpu": "CPU 使用率 {{percent}}%",
         "memory": "内存已用 {{percent}}%"
     }
 }

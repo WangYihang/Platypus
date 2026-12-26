@@ -1,11 +1,11 @@
 {
     "welcome": {
         "title": "欢迎使用 Platypus",
-        "subtitle": "先连接你的服务端。",
+        "subtitle": "请先连接服务端。",
         "getStarted": "开始"
     },
     "probe": {
-        "title": "你的服务端",
+        "title": "连接服务端",
         "subtitle": "粘贴服务端地址，会自动检测并进入相应的下一步。"
     },
     "login": {
@@ -17,7 +17,7 @@
         "title": "创建第一个管理员",
         "subtitle": "粘贴服务端上的密钥，再设置管理员的用户名和密码。",
         "secretLabel": "服务端密钥",
-        "secretHint": "密钥在服务端数据目录的 <code>bootstrap.secret</code> 里（权限 0600，首次启动时写入）。用 Docker Compose 部署时，下面的命令把它从容器里复制出来，右侧按钮复制这条命令。创建第一个管理员后，服务端会删除这个文件。",
+        "secretHint": "密钥保存在服务端数据目录的 <code>bootstrap.secret</code> 中（权限 0600，首次启动时写入）。使用 Docker Compose 部署时，可用以下命令从容器中复制该文件，右侧按钮用于复制命令。创建首个管理员后，服务端会删除该文件。",
         "adminUsername": "管理员用户名",
         "adminPassword": "管理员密码",
         "submit": "创建管理员",
@@ -27,17 +27,17 @@
     "welcomeToast": "欢迎使用 {{name}}",
     "adminCreated": {
         "title": "管理员已创建，欢迎使用 Platypus",
-        "description": "服务端已删除 <mono><数据目录>/bootstrap.secret</mono>，这个密钥不再有用。如果你在别处存过副本，也一并删除。"
+        "description": "服务端已删除 <mono><数据目录>/bootstrap.secret</mono>，该密钥已失效。如果在其他位置保存过副本，请一并删除。"
     },
     "step": "第 {{step}} 步，共 {{total}} 步",
     "restore": {
         "link": "改为从备份恢复",
         "title": "从备份恢复",
-        "subtitle": "这个服务端会接手备份里的主机、账号和设置。",
+        "subtitle": "此服务端将接管备份中的主机、账号和设置。",
         "file": "备份文件",
         "choose": "选择文件",
-        "other": "换一个文件",
-        "fileHint": "在旧服务端的网页上或用 <code>platypus-server backup</code> 生成的文件，例如 platypus.tar.gz.age。也可以拖到这里。",
+        "other": "选择其他文件",
+        "fileHint": "在旧服务端的网页界面中或用 <code>platypus-server backup</code> 生成的文件，例如 platypus.tar.gz.age。也可以拖到此处。",
         "password": "备份的密码",
         "passwordHint": "备份没有密码时留空。",
         "wrongPassword": "这不是备份的密码。请重新输入，之后会继续上传。",
@@ -52,32 +52,32 @@
         "made": "备份时间",
         "hosts": "主机",
         "accounts": "账号",
-        "oldServer": "从现在起不要再启动旧服务端。两个服务端用同一份数据，会互相抢走 agent。",
-        "replace": "这个服务端会短暂停止，再用备份里的数据启动。它现有的数据会移到数据目录下的 <code>before-restore-…</code> 文件夹。",
+        "oldServer": "从现在起不要再启动旧服务端。两个服务端使用同一份数据时，agent 会在两者之间反复切换连接。",
+        "replace": "此服务端将短暂停止，然后使用备份中的数据启动。现有数据会移到数据目录下的 <code>before-restore-…</code> 文件夹。",
         "confirm": "恢复并重新启动",
         "restoring": "服务端正在恢复备份并重新启动，请不要关闭这个页面。",
-        "slow": "服务端还没有响应。浏览器可能要先接受恢复后服务端的证书，请重新加载页面。如果仍然没有响应，日志里有原因：",
+        "slow": "服务端尚无响应。浏览器可能需要先接受恢复后服务端的证书，请重新加载页面。如果仍无响应，可在日志中查看原因：",
         "reload": "重新加载",
         "doneTitle": "备份已恢复",
-        "done": "用旧服务端的账号登录。如果这个服务端的地址和旧的相同，agent 会自动连接。",
-        "signIn": "去登录",
+        "done": "使用旧服务端的账号登录。如果此服务端的地址与旧服务端相同，agent 会自动连接。",
+        "signIn": "登录",
         "failedTitle": "备份没有恢复",
         "again": "重新开始",
         "unchanged": "这个服务端没有变化，仍然可以使用。",
-        "newSecret": "这个服务端没有变化。它重新启动过，<code>bootstrap.secret</code> 里的服务端密钥已经更换。",
+        "newSecret": "这个服务端没有变化。它重新启动过，<code>bootstrap.secret</code> 中的服务端密钥已经更换。",
         "hasAccounts": "这个服务端已经有账号，不能在这里恢复备份。用命令恢复的方法见<guide>备份和恢复</guide>。",
         "postgres": "这个服务端使用 PostgreSQL，恢复数据库的方法见<guide>备份和恢复</guide>。",
-        "ended": "这次上传已经结束：有人开始了另一次上传，或者服务端重新启动过。请重新开始。",
+        "ended": "本次上传已结束：已开始另一次上传，或服务端已重新启动。请重新开始。",
         "problem": {
             "not_a_backup": "这个文件不是 Platypus 的备份。",
             "damaged": "文件不完整或被改动过，请从旧服务端重新复制。",
-            "newer_version": "备份来自 {{version}} 版本，比这个服务端新。请安装该版本后再试。",
-            "other_edition": "备份来自另一种版本的 Platypus（不是版本号不同）。请安装同一种版本后再试。",
-            "other_key": "这个服务端的密钥来自它的配置，而备份需要另一个密钥。用下面的命令从备份里读出密钥，放到这个服务端存放密钥的位置，重新启动服务端，再重新开始。见<guide>备份和恢复</guide>。",
-            "no_keys": "这份备份没有设置密码，所以不包含数据需要的密钥，只能恢复到有相同密钥的服务端。",
+            "newer_version": "备份来自版本 {{version}}，比此服务端的版本新。请安装该版本后重试。",
+            "other_edition": "备份来自其他版本类型的 Platypus（与版本号无关）。请安装相同类型的版本后重试。",
+            "other_key": "此服务端的密钥来自其配置，而备份需要另一个密钥。请用以下命令从备份中读取密钥，放到此服务端存放密钥的位置，重新启动服务端，然后重新开始。见<guide>备份和恢复</guide>。",
+            "no_keys": "此备份没有设置密码，因此不包含解密数据所需的密钥，只能恢复到具有相同密钥的服务端。",
             "postgres": "这份备份来自使用 PostgreSQL 的服务端，见<guide>备份和恢复</guide>。",
             "no_accounts": "备份来自没有账号的服务端，恢复后没有人能登录。",
-            "no_space": "服务端的磁盘空间不够，请腾出空间后重新开始。"
+            "no_space": "服务端的磁盘空间不足，请释放空间后重新开始。"
         }
     }
 }

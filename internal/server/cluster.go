@@ -36,6 +36,8 @@ type Cluster struct {
 	metrics *hostmetrics.Hub      // set by wireMetrics
 	// endSessions closes the links' rows; set by wire.
 	endSessions func(context.Context) error
+	// waitSignIns waits for what sign-ins have still to store; set by sharedLogins.
+	waitSignIns func(context.Context)
 }
 
 // replicaID is "" on a single server.
@@ -189,6 +191,7 @@ func (cl *Cluster) sharedTickets(auth *api.Auth, db *storage.DB) {
 // sharedLogins counts wrong passwords together with the other replicas
 // with --cluster.
 func (cl *Cluster) sharedLogins(authH *api.AuthHandler, db *storage.DB) {
+	cl.waitSignIns = authH.Wait
 	if cl.node != nil {
 		authH.ShareLoginThrottle(db, cl.secret)
 	}

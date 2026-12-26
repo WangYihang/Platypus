@@ -28,7 +28,7 @@ describe("the texts of a finding", () => {
         await setLanguage("zh-CN");
         expect(findingsTitled(" ssh 登录 ")).toContain("ssh_audit.root_login");
         expect(findingsTitled("json web")).toEqual(["*.jwt"]);
-        expect(findingsTitled("缓解措施")).toContain("kernel.mitigations.*");
+        expect(findingsTitled("未得到缓解")).toContain("kernel.mitigations.*");
         expect(findingsTitled("name}}")).toEqual([]);
         expect(findingsTitled(" ")).toEqual([]);
     });
@@ -51,7 +51,7 @@ describe("the texts of a finding", () => {
         const leak = findingText("cloud.aws.gitleaks.jwt", sent);
         expect(leak.title).toBe("JSON Web Token");
         expect(leak.description).toContain("aws-cli");
-        expect(findingText("kernel.mitigations.spectre_v2", sent).title).toBe("CPU 漏洞 spectre_v2 没有缓解措施");
+        expect(findingText("kernel.mitigations.spectre_v2", sent).title).toBe("CPU 漏洞 spectre_v2 未得到缓解");
         expect(findingText("autostart.other", sent).remediation).toBe("升级服务端。");
         // A rule the UI does not know yet, of an auditor that it does.
         expect(findingText("cloud.aws.gitleaks.new", sent)).toMatchObject({ title: "A title", description: leak.description });

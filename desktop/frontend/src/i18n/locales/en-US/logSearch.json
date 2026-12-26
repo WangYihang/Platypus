@@ -103,7 +103,7 @@
         "from": "Searched back to {{time}}.",
         "until": "Not searched after {{time}}.",
         "ownOnly": "The agent may read only its own journal.",
-        "skipped": "Some old files are not compressed with gzip and were not searched.",
+        "skipped": "Some old files are compressed in a format other than gzip and were not searched.",
         "byUser": "Not done when the search was stopped.",
         "between": " ",
         "format": "D MMM HH:mm"

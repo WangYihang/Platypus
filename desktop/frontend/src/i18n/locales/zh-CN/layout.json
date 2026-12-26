@@ -8,7 +8,7 @@
     },
     "addServer": {
         "title": "添加服务端",
-        "description": "保存一个 Platypus 服务端，之后一次点击就能切换过去。",
+        "description": "保存 Platypus 服务端的地址，之后可一键切换。",
         "submitProbe": "继续",
         "submitLogin": "登录",
         "submitBootstrap": "创建管理员",
@@ -127,10 +127,10 @@
             "description": "会从本机删除保存的地址、显示名称和刷新令牌。服务端本身不受影响，之后可以再添加。"
         },
         "subtitle": "管理保存在本机的 Platypus 服务端",
-        "oneInBrowser": "在浏览器中使用其他服务端，请直接打开它的地址。桌面应用可以连接多个服务端。",
+        "oneInBrowser": "在浏览器中使用其他服务端时，请直接打开其地址。桌面应用可以连接多个服务端。",
         "addShort": "添加服务端",
         "empty": "还没有保存服务端",
-        "emptyHint": "先添加一个 Platypus 服务端的地址。它们保存在本机，可以在顶栏切换。"
+        "emptyHint": "请先添加一个 Platypus 服务端的地址。服务端列表保存在本机，可在顶栏切换。"
     },
     "user": {
         "account": "账号",
@@ -168,7 +168,7 @@
         "nameHint": "显示在顶栏的名称。",
         "nameExample": "生产环境",
         "slug": "标识",
-        "slugHint": "用在网址里，不能和其他项目重复。"
+        "slugHint": "用于网址，不能与其他项目重复。"
     },
     "viewGroups": {
         "overview": "概览",
@@ -221,11 +221,11 @@
     },
     "viewLimits": {
         "environment": {
-            "darwin": "macOS 不公开受保护程序的环境变量，而且值里有空格时，无法确定它在哪里结束。",
-            "windows": "在 Windows 上只能看到系统、已登录用户和 agent 的环境变量，看不到其他进程的。"
+            "darwin": "macOS 不公开受保护程序的环境变量；值中包含空格时，无法确定值的结尾。",
+            "windows": "在 Windows 上只能查看系统、已登录用户和 agent 的环境变量，无法查看其他进程的环境变量。"
         },
         "history": {
-            "windows": "只有 PowerShell 会保存历史，而且没有时间。含有 password、token 等词的命令不会保存。"
+            "windows": "只有 PowerShell 保存命令历史，且不记录时间。含有 password、token 等词的命令不会保存。"
         }
     },
     "dock": {
@@ -247,7 +247,7 @@
         "title": "传输",
         "stalled": "停滞",
         "timeLeft": "剩余 {{time}}",
-        "phoneHint": "手机锁屏或切到其他应用时，上传会停下，回来后继续。"
+        "phoneHint": "手机锁屏或切换到其他应用时，上传会暂停，返回后继续。"
     },
     "hostTabs": {
         "label": "打开的主机",
@@ -263,7 +263,7 @@
         "alone": "取消并排显示",
         "width": "两台主机的宽度比例",
         "keep": "将 {{host}} 保留为标签页",
-        "openIn": "{{host}}: 在标签页中打开",
+        "openIn": "{{host}}：在标签页中打开",
         "openAll": "打开",
         "openAllHint": "每台主机一个标签页"
     }
