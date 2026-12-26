@@ -56,6 +56,32 @@ The answer names the check and a short reason. The whole error is in the log, as
 503 {"status":"fail","checks":{"data_dir":{"status":"fail","error":"data dir not writable"},"database":{"status":"ok"},"migrations":{"status":"ok"}}}
 ```
 
+## Server status in the web UI
+
+*Admin → Server status* says in one sentence whether the server is well, and has a row for each thing it checks. The status bar of every page
+tells administrators how many problems there are.
+
+| Row | Warning | Problem | Not known |
+|---|---|---|---|
+| Database, file storage | | The checks of `/readyz` above fail. | |
+| Disk, one row each | Less than a tenth is free: at least 1 GB, at most 10 GB. | Less than 200 MB is free. | Its free space cannot be read. |
+| Backup | Older than the setting `backup.warn_days`, or there is none. | | The database is [PostgreSQL](backup.md#postgresql-and-s3), which the server does not back up. |
+| Alert channel | | The last message did not arrive. | Nothing was sent to it yet. |
+| Replicas, with `--cluster` | One vanished without a proper stop; for 1 hour. | None runs the background work. | One is online, but says nothing of itself. |
+| TLS certificate | It ends in 14 days; one that the server makes itself, in 5. | It has ended. | |
+| Security updates | A newer version fixes a known security problem. | | GitHub has not answered for 3 days. |
+
+- **Not known is never shown as good.** The row says how you find out.
+- Warnings and problems are counted, but one cause counts once: if the disk is full and the database cannot write for that reason, that is one problem.
+- "OK" for a channel means that its last message arrived. The row shows when that was.
+- `backup.warn_days` = 0 takes the row of the backup away, and the setting `updates.notice` = off that of the security updates.
+- "Since" is missing for what was already wrong when the server started, if it cannot know since when.
+- With several replicas each checks its own disks, data directory and certificate once a minute, and the page shows those of all.
+- Without `alerts:manage` in a project you see that one of its channels fails, but not which and why.
+
+If the database does not answer at all, nobody can sign in and open this page: watch `/readyz` from outside as well.
+For programs: `GET /api/v1/admin/checks`, with `admin:settings`.
+
 ## Server metrics
 
 No metric has a host, an agent or a path as a label. Values that are rare or unknown are counted

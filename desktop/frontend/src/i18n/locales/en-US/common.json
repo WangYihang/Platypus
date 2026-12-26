@@ -430,13 +430,14 @@
         "connecting": "Connecting to {{server}}",
         "connected": "Connected<to> to {{server}}</to>",
         "answerTime": "The server's answer time",
-        "diskLow": "Disk of the server: {{free}} free",
-        "backupDue": "Time for a server backup",
         "newVersion": "{{version}} is out",
         "securityFix": "{{version}}: security update",
         "newBuild": "Server updated to {{version}}",
         "reload": "Reload",
-        "version": "Version of the server"
+        "version": "Version of the server",
+        "problems_one": "{{count}} <server>server</server> problem",
+        "problems_other": "{{count}} <server>server</server> problems",
+        "notKnown": "Server status not known"
     },
     "cannotSave": {
         "diskFull": "The server's disk is full. New data cannot be saved for now",

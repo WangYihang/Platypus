@@ -2249,6 +2249,47 @@
                 "x-web-ui": true
             }
         },
+        "/api/v1/admin/checks": {
+            "get": {
+                "description": "Database, file storage, disks, backup, alert channels, certificate, security updates and, with\n--cluster, replicas: each is ok, a warning, a problem or unknown, with a reason and since when.\nThe results are at most 10 seconds old, those of other replicas 3 minutes. Of alert channels in projects\nwithout alerts:manage only the state is told. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Check whether the server is well",
+                "operationId": "get_server_checks",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerChecks"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
         "/api/v1/admin/new-version": {
             "get": {
                 "description": "The server asks GitHub once a day, unless the setting updates.notice is off.\nThe version is empty when there is none or it was hidden. security says that this\nserver has a known security problem that is fixed. Needs admin:settings.",
@@ -31766,6 +31807,88 @@
         }
     },
     "definitions": {
+        "ServerCheck": {
+            "type": "object",
+            "required": [
+                "as_of",
+                "name",
+                "reason",
+                "state"
+            ],
+            "properties": {
+                "about": {
+                    "description": "About tells checks of the same name apart: a path, the name of a channel.",
+                    "type": "string"
+                },
+                "as_of": {
+                    "description": "AsOf is how old the fact is. A list sets it to now where it is zero.",
+                    "type": "string"
+                },
+                "cause": {
+                    "description": "Cause is the Name of the check that has the reason for this one: while\nthat one is a problem too, this one does not count.",
+                    "type": "string"
+                },
+                "fix": {
+                    "description": "Fix is what to do about it. \u003clink\u003e in its words leads to Link, a path\nof the web UI or an https address.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/ServerCheckText"
+                        }
+                    ]
+                },
+                "link": {
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name is what is checked, such as \"database\". The web UI has its words\nunder admin:checks.name.",
+                    "type": "string"
+                },
+                "reason": {
+                    "$ref": "#/definitions/ServerCheckText"
+                },
+                "replica": {
+                    "description": "Replica is the server that it is about, empty for all of them.",
+                    "type": "string"
+                },
+                "since": {
+                    "description": "Since is when the state began, if that is known.",
+                    "type": "string"
+                },
+                "state": {
+                    "$ref": "#/definitions/ServerCheckState"
+                }
+            }
+        },
+        "ServerCheckState": {
+            "type": "string",
+            "enum": [
+                "ok",
+                "warning",
+                "problem",
+                "unknown"
+            ],
+            "x-enum-varnames": [
+                "OK",
+                "Warning",
+                "Problem",
+                "Unknown"
+            ]
+        },
+        "ServerCheckText": {
+            "type": "object",
+            "required": [
+                "code"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "values": {
+                    "type": "object",
+                    "additionalProperties": {}
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_accessdoc.DocProblem": {
             "type": "object",
             "required": [
@@ -46356,6 +46479,31 @@
                 },
                 "name": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ServerChecks": {
+            "type": "object",
+            "required": [
+                "checks",
+                "problems",
+                "unknown"
+            ],
+            "properties": {
+                "checks": {
+                    "description": "Checks are the rows, the worst first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/ServerCheck"
+                    }
+                },
+                "problems": {
+                    "description": "Problems are the warnings and problems. One with the same cause as\nanother does not count again.",
+                    "type": "integer"
+                },
+                "unknown": {
+                    "description": "Unknown are those that could not be found out.",
+                    "type": "integer"
                 }
             }
         },

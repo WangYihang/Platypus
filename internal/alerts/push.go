@@ -137,7 +137,7 @@ func (w *Channels) push(ctx context.Context, kind, server, path string, header h
 	case failed.Status == http.StatusUnauthorized, failed.Status == http.StatusForbidden:
 		failed.Reason += ": it refused the token, or wants one"
 	case kind == ChannelBark && (failed.Status == http.StatusBadRequest || failed.Status == http.StatusGone):
-		failed.Reason += ": check the device key"
+		failed.Reason += string(AdviceDeviceKey)
 	}
 	return failed
 }

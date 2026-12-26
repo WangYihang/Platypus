@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/backup"
+	"github.com/WangYihang/Platypus/internal/checks"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/datadisk"
 	"github.com/WangYihang/Platypus/internal/enrollment"
@@ -150,6 +151,8 @@ type Deps struct {
 	// Disks are those the server writes to. Nil makes asking for them
 	// unavailable.
 	Disks *datadisk.Disks
+	// Checks say whether the server is well. Nil makes asking unavailable.
+	Checks *checks.List
 	// Restores takes a backup that a new server restores. Nil refuses those
 	// operations.
 	Restores *backup.Incoming
@@ -250,6 +253,7 @@ type Service struct {
 	agentLinks AgentLinkDeps
 	backups    *ServerBackups
 	disks      *datadisk.Disks
+	checks     *checks.List
 	restores   *backup.Incoming
 	chain      []Interceptor
 	specs      []Spec
@@ -740,6 +744,7 @@ type Service struct {
 	CancelRestore     *Op[RestoreRequest, Done]
 	// ops_server_storage.go.
 	GetServerStorage *Op[SettingsRequest, ServerStorage]
+	GetServerChecks  *Op[SettingsRequest, ServerChecks]
 	// ops_new_version.go.
 	GetNewVersion  *Op[SettingsRequest, NewVersion]
 	HideNewVersion *Op[HideNewVersionRequest, Done]
@@ -764,7 +769,7 @@ func New(d Deps) *Service {
 		secondFactorRequired: d.SecondFactorRequired,
 		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter,
 		enrollment: d.Enrollment, pki: d.PKI, ownHost: d.OwnHost,
-		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, restores: d.Restores, now: time.Now, started: time.Now(),
+		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, checks: d.Checks, restores: d.Restores, now: time.Now, started: time.Now(),
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}

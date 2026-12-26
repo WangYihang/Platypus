@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/backup"
+	"github.com/WangYihang/Platypus/internal/checks"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/ingress"
@@ -169,8 +170,10 @@ func Run(cfg *config.Options) {
 
 	objects := openObjects(ctx, cfg)
 	restores := backup.NewIncoming(cfg)
-	rest, agentLinkSvc, recMgr := NewEngine(ctx, cfg, db, pkiSvc, settingsReg, linkKeys, objects, cl, restores)
-	if _, err := SetupObservability(ctx, cfg, db, rest, agentLinkSvc, objects, cl.dr.Check()); err != nil {
+	status := &checks.List{}
+	rest, agentLinkSvc, recMgr := NewEngine(ctx, cfg, db, pkiSvc, settingsReg, linkKeys, objects, cl, restores, status)
+	probes, _, err := SetupObservability(ctx, cfg, db, rest, agentLinkSvc, objects, cl.dr.Check())
+	if err != nil {
 		log.Error("observability: %v (set --metrics-listen to another address, or off to disable)", err)
 		os.Exit(1)
 	}
@@ -190,9 +193,15 @@ func Run(cfg *config.Options) {
 	cl.elector.Add("inventory-scheduler", inventory.NewScheduler(db, agentLinkSvc, settingsReg, log.L).Run)
 	newVersions := &releaseCheck{db: db, settings: settingsReg, releaseURL: cfg.ReleaseURL, running: version.Version, now: time.Now}
 	cl.elector.Add("release-check", newVersions.Run)
-	disks := &diskWatch{db: db, disks: ownDisks(cfg).Now, now: time.Now}
-	cl.elector.Add("disk-watch", disks.Run)
+	disks := ownDisks(cfg)
+	cl.elector.Add("disk-watch", (&diskWatch{db: db, disks: disks.Now, now: time.Now}).Run)
+	looks := &statusChecks{
+		cfg: cfg, db: db, settings: settingsReg, probes: probes, disks: disks,
+		cert: ingressLn.cert, replica: cl.replicaID(), running: version.Version, now: time.Now,
+	}
+	looks.addTo(status)
 	cl.Start(ctx, rest)
+	go looks.watch(ctx, status)
 
 	httpSrv := &http.Server{
 		Handler:           cl.dr.Handler(rest),

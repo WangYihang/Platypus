@@ -746,12 +746,40 @@ func (r *AlertsRepo) NoteChannelResult(ctx context.Context, id, reason string, n
 }
 
 func noteChannelResult(ctx context.Context, tx *sql.Tx, id, reason string, ms int64) error {
-	at := `last_error_at`
-	if reason == "" {
-		at = `last_ok_at`
+	q, args := `last_ok_at = ?, failing_since = 0`, []any{reason, ms, id}
+	if reason != "" {
+		q, args = `last_error_at = ?, failing_since = CASE WHEN last_error = '' THEN ? ELSE failing_since END`, []any{reason, ms, ms, id}
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE alert_channels SET last_error = ?, `+at+` = ? WHERE id = ?`, reason, ms, id)
+	_, err := tx.ExecContext(ctx, `UPDATE alert_channels SET last_error = ?, `+q+` WHERE id = ?`, args...) //nolint:gosec // G202: literal clauses
 	return err
+}
+
+// ChannelHealth is how sending to a channel goes.
+type ChannelHealth struct {
+	ID string
+	// ProjectID is "" for a channel of the server, as are the slug and the
+	// name of the project.
+	ProjectID, ProjectSlug, ProjectName string
+	Name                                string
+	// LastOKAt is 0 when nothing arrived yet.
+	LastOKAt  int64
+	LastError string
+	// FailingSince is 0 when it is not known.
+	FailingSince int64
+	// Unsent are the messages since LastOKAt that did not arrive.
+	Unsent int
+}
+
+// ChannelsHealth returns how sending goes to all channels that are switched on.
+func (r *AlertsRepo) ChannelsHealth(ctx context.Context) ([]ChannelHealth, error) {
+	return queryRows(ctx, r.db, `SELECT c.id, COALESCE(c.project_id, ''), COALESCE(p.slug, ''), COALESCE(p.name, ''), c.name, c.last_ok_at, c.last_error, c.failing_since,
+			CASE WHEN c.last_error = '' THEN 0 ELSE (SELECT COUNT(*) FROM alert_deliveries d WHERE d.channel_id = c.id
+				AND d.created_at > c.last_ok_at AND (d.state = '`+DeliveryFailed+`' OR d.state = '`+DeliveryPending+`' AND d.attempts > 0)) END
+		FROM alert_channels c LEFT JOIN projects p ON p.id = c.project_id WHERE c.enabled = 1 ORDER BY c.created_at, c.id`, nil, 0, func(s rowScanner) (ChannelHealth, error) {
+		var h ChannelHealth
+		err := s.Scan(&h.ID, &h.ProjectID, &h.ProjectSlug, &h.ProjectName, &h.Name, &h.LastOKAt, &h.LastError, &h.FailingSince, &h.Unsent)
+		return h, err
+	})
 }
 
 // Delivery returns the project, "" for the server, and the channel of a delivery and its

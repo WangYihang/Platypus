@@ -7861,6 +7861,54 @@ export interface ServerChannelView {
     name: string;
 }
 
+export interface ServerCheck {
+    /** About tells checks of the same name apart: a path, the name of a channel. */
+    about?: string;
+    /** AsOf is how old the fact is. A list sets it to now where it is zero. */
+    as_of: string;
+    /**
+     * Cause is the Name of the check that has the reason for this one: while
+     * that one is a problem too, this one does not count.
+     */
+    cause?: string;
+    /**
+     * Fix is what to do about it. <link> in its words leads to Link, a path
+     * of the web UI or an https address.
+     */
+    fix?: ServerCheckText;
+    link?: string;
+    /**
+     * Name is what is checked, such as "database". The web UI has its words
+     * under admin:checks.name.
+     */
+    name: string;
+    reason: ServerCheckText;
+    /** Replica is the server that it is about, empty for all of them. */
+    replica?: string;
+    /** Since is when the state began, if that is known. */
+    since?: string;
+    state: ServerCheckState;
+}
+
+export type ServerCheckState = "ok" | "warning" | "problem" | "unknown";
+
+export interface ServerCheckText {
+    code: string;
+    values?: Record<string, unknown>;
+}
+
+export interface ServerChecks {
+    /** Checks are the rows, the worst first. */
+    checks: ServerCheck[];
+    /**
+     * Problems are the warnings and problems. One with the same cause as
+     * another does not count again.
+     */
+    problems: number;
+    /** Unknown are those that could not be found out. */
+    unknown: number;
+}
+
 export interface ServerDisk {
     free_bytes: number;
     holds: ("data" | "database" | "recordings")[];

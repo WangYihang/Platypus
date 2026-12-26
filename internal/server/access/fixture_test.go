@@ -22,6 +22,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/backup"
+	"github.com/WangYihang/Platypus/internal/checks"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -113,13 +114,13 @@ func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
 	certs := pki.New(db)
 	cl := server.NewCluster(cfg, db)
 	cl.StartBus(ctx)
-	engine, links, _ := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl, backup.NewIncoming(cfg))
+	engine, links, _ := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl, backup.NewIncoming(cfg), &checks.List{})
 	t.Cleanup(func() {
 		rec := activity.GetRecorder()
 		activity.SetRecorder(nil)
 		rec.Close() // it writes to the database, which closes after this
 	})
-	_, err = server.SetupObservability(ctx, cfg, db, engine, links, objects)
+	_, _, err = server.SetupObservability(ctx, cfg, db, engine, links, objects)
 	must(t, err)
 	s.engine, s.links, s.dir = engine, links, dir
 	if cfg.Cluster {

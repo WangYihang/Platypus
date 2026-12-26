@@ -2,11 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 
 import Card from "@/components/Card";
 import DataList from "@/components/DataList";
-import GuideLink from "@/components/GuideLink";
 import InlineError from "@/components/InlineError";
-import { Alert } from "@/components/ui/alert";
 import { useT } from "@/i18n";
-import Trans from "@/i18n/Trans";
 import { type ServerStorage, getServerStorage } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { qk } from "@/lib/queryKeys";
@@ -29,15 +26,6 @@ function Storage({ storage: { disks, parts } }: { storage: ServerStorage }) {
     const t = useT();
     return (
         <div className="flex flex-col gap-3">
-            {disks.map((disk) => disk.level && (
-                <Alert key={disk.path} tone={disk.level === "critical" ? "danger" : "warning"}>
-                    <Trans
-                        k="admin:storage.low"
-                        values={{ path: disk.path, free: formatBytes(disk.free_bytes) }}
-                        parts={{ guide: <GuideLink guide="diskFull" /> }}
-                    />
-                </Alert>
-            ))}
             <DataList
                 items={disks.map((disk) => ({
                     label: t("admin:storage.disk", { path: disk.path }),

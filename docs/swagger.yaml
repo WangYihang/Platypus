@@ -1,5 +1,71 @@
 basePath: /
 definitions:
+  ServerCheck:
+    properties:
+      about:
+        description: 'About tells checks of the same name apart: a path, the name
+          of a channel.'
+        type: string
+      as_of:
+        description: AsOf is how old the fact is. A list sets it to now where it is
+          zero.
+        type: string
+      cause:
+        description: |-
+          Cause is the Name of the check that has the reason for this one: while
+          that one is a problem too, this one does not count.
+        type: string
+      fix:
+        allOf:
+        - $ref: '#/definitions/ServerCheckText'
+        description: |-
+          Fix is what to do about it. <link> in its words leads to Link, a path
+          of the web UI or an https address.
+      link:
+        type: string
+      name:
+        description: |-
+          Name is what is checked, such as "database". The web UI has its words
+          under admin:checks.name.
+        type: string
+      reason:
+        $ref: '#/definitions/ServerCheckText'
+      replica:
+        description: Replica is the server that it is about, empty for all of them.
+        type: string
+      since:
+        description: Since is when the state began, if that is known.
+        type: string
+      state:
+        $ref: '#/definitions/ServerCheckState'
+    required:
+    - as_of
+    - name
+    - reason
+    - state
+    type: object
+  ServerCheckState:
+    enum:
+    - ok
+    - warning
+    - problem
+    - unknown
+    type: string
+    x-enum-varnames:
+    - OK
+    - Warning
+    - Problem
+    - Unknown
+  ServerCheckText:
+    properties:
+      code:
+        type: string
+      values:
+        additionalProperties: {}
+        type: object
+    required:
+    - code
+    type: object
   github_com_WangYihang_Platypus_internal_accessdoc.DocProblem:
     properties:
       code:
@@ -11041,6 +11107,26 @@ definitions:
     - kind
     - name
     type: object
+  github_com_WangYihang_Platypus_internal_operations.ServerChecks:
+    properties:
+      checks:
+        description: Checks are the rows, the worst first.
+        items:
+          $ref: '#/definitions/ServerCheck'
+        type: array
+      problems:
+        description: |-
+          Problems are the warnings and problems. One with the same cause as
+          another does not count again.
+        type: integer
+      unknown:
+        description: Unknown are those that could not be found out.
+        type: integer
+    required:
+    - checks
+    - problems
+    - unknown
+    type: object
   github_com_WangYihang_Platypus_internal_operations.ServerDisk:
     properties:
       free_bytes:
@@ -20633,6 +20719,36 @@ paths:
       x-administrator: true
       x-session-only: true
       x-web-ui: true
+  /api/v1/admin/checks:
+    get:
+      description: |-
+        Database, file storage, disks, backup, alert channels, certificate, security updates and, with
+        --cluster, replicas: each is ok, a warning, a problem or unknown, with a reason and since when.
+        The results are at most 10 seconds old, those of other replicas 3 minutes. Of alert channels in projects
+        without alerts:manage only the state is told. Needs admin:settings.
+      operationId: get_server_checks
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ServerChecks'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "503":
+          description: not configured
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Check whether the server is well
+      tags:
+      - settings
+      x-permissions:
+      - admin:settings
   /api/v1/admin/new-version:
     get:
       description: |-

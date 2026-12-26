@@ -17,6 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/changes"
+	"github.com/WangYihang/Platypus/internal/checks"
 	"github.com/WangYihang/Platypus/internal/core"
 	corepluginpkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/enrollment"
@@ -143,7 +144,7 @@ func changesKey() changes.Key {
 	return key
 }
 
-func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, linkKeys *linkkey.Store, objects objstore.Store, cl *Cluster, restores *backup.Incoming) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
+func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, linkKeys *linkkey.Store, objects objstore.Store, cl *Cluster, restores *backup.Incoming, status *checks.List) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 	if err := api.SetTrustedProxies(rest, cfg.TrustedProxies); err != nil {
 		log.Error("--trusted-proxy: %v", err)
@@ -459,7 +460,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1CARoutes(rest, caH, rbac)
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)
 	api.RegisterV1IPInfoRoutes(rest, api.NewIPInfoHandler(), rbac)
-	api.RegisterV1AdminSettingsRoutes(rest, api.NewAdminSettingsHandler(settingsReg).WithDisks(ownDisks(cfg)), rbac)
+	api.RegisterV1AdminSettingsRoutes(rest, api.NewAdminSettingsHandler(settingsReg).WithDisks(ownDisks(cfg)).WithChecks(status), rbac)
 	if err := startEdition(Host{
 		Context: ctx, Config: cfg, DB: db, Leader: cl.elector.Add,
 		Routes: rest, RBAC: rbac, Operations: authH.Operations(rbac), UserChanged: tokenVerifier.InvalidateUser,

@@ -10,6 +10,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (ui) The status bar offers to load the page again when the server was updated since. It asks first if that would close a terminal, stop a transfer or
   lose changes. Until now a page stayed as it was until it needed code that is gone.
 - (ui) The status bar shows the version of the server at its right end. For administrators it leads to Admin → Server status. Phones do not show it.
+- (server) **Admin → Server status says at a glance whether the server is well** (#682): one sentence, and a row each for the database, the file storage, the
+  disks, the backup, the alert channels, the TLS certificate, security updates and, with `--cluster`, the replicas, whose own disks are included. A row that is not well says since when,
+  why, and what to do. What the server cannot know, such as whether PostgreSQL is backed up, is *not known*, never good. The status bar of every page has
+  one notice, *2 server problems*, in place of those for the disk and the backup; one cause counts once. The reasons why a message to a channel failed are now
+  in Chinese too. API: `GET /api/v1/admin/checks`, with `admin:settings`. Migration 000155. See [the guide](docs/observability.md#server-status-in-the-web-ui).
 
 ### Changed (v2.8.0)
 

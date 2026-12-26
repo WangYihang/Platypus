@@ -111,7 +111,7 @@ find /var/backups -name 'platypus-*.tar.gz.age' -mtime +30 -delete
 `mv` 这几行就不需要了。
 
 **服务端会提醒你**：上次加密备份超过 7 天时，管理员会在状态栏和*管理 → 服务端状态*里看到提醒。天数可以在设置
-`backup.warn_days` 里修改；0 表示不提醒，例如你用的是数据卷快照。监控可以用指标
+`backup.warn_days` 里修改；0 表示不提醒，例如你用的是数据卷快照。使用 PostgreSQL 时，服务端无法得知数据库是否有备份，页面显示“未知”。监控可以用指标
 [`platypus_last_backup_timestamp_seconds`](observability.md#服务端指标)。
 
 请时不时在另一台机器上试着恢复一次：只有这样，才能知道备份和密码确实可用。

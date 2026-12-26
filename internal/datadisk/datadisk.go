@@ -115,11 +115,17 @@ func New(places []Place, dataDir string, parts map[string]string) *Disks {
 
 // Now returns the disks, each once; one that cannot be asked is left out.
 func (d *Disks) Now() []Disk {
-	var out []Disk
+	out, _ := d.All()
+	return out
+}
+
+// All is Now with the directories whose disk cannot be asked.
+func (d *Disks) All() (out []Disk, failed []string) {
 	at := map[string]int{}
 	for _, p := range d.places {
 		room, err := diskfree.Of(p.Dir)
 		if err != nil || room.Total == 0 {
+			failed = append(failed, p.Dir)
 			continue
 		}
 		i, known := at[room.Device]
@@ -132,7 +138,7 @@ func (d *Disks) Now() []Disk {
 			out[i].Holds = append(out[i].Holds, p.Holds)
 		}
 	}
-	return out
+	return out, failed
 }
 
 // Parts returns what is in the data directory, the largest first.

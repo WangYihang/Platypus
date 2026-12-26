@@ -208,7 +208,7 @@ func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message
 	settings, err := w.db.Alerts().ChannelSettings(ctx, ch.ID)
 	if err != nil {
 		w.logger.Warn("channel unreadable", slog.String("channel_id", ch.ID), slog.String("error", err.Error()))
-		return &notify.SendError{Reason: "the stored settings cannot be read with this server's key; enter them again"}
+		return &notify.SendError{Reason: "the stored settings cannot be read with this server's key" + string(AdviceSettings)}
 	}
 	if err := w.place(ctx, ch, &m); err != nil {
 		return &notify.SendError{Reason: "the project could not be read", Retry: true}

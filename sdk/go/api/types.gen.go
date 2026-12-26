@@ -7435,6 +7435,54 @@ type ServerChannelView struct {
 	Name          string `json:"name"`
 }
 
+type ServerCheck struct {
+	// About tells checks of the same name apart: a path, the name of a channel.
+	About string `json:"about,omitzero"`
+	// AsOf is how old the fact is. A list sets it to now where it is zero.
+	AsOf string `json:"as_of"`
+	// Cause is the Name of the check that has the reason for this one: while
+	// that one is a problem too, this one does not count.
+	Cause string `json:"cause,omitzero"`
+	// Fix is what to do about it. <link> in its words leads to Link, a path
+	// of the web UI or an https address.
+	Fix  *ServerCheckText `json:"fix,omitzero"`
+	Link string           `json:"link,omitzero"`
+	// Name is what is checked, such as "database". The web UI has its words
+	// under admin:checks.name.
+	Name   string          `json:"name"`
+	Reason ServerCheckText `json:"reason"`
+	// Replica is the server that it is about, empty for all of them.
+	Replica string `json:"replica,omitzero"`
+	// Since is when the state began, if that is known.
+	Since string           `json:"since,omitzero"`
+	State ServerCheckState `json:"state"`
+}
+
+type ServerCheckState string
+
+// The values of ServerCheckState. A newer server may send others.
+const (
+	ServerCheckStateOk      ServerCheckState = "ok"
+	ServerCheckStateWarning ServerCheckState = "warning"
+	ServerCheckStateProblem ServerCheckState = "problem"
+	ServerCheckStateUnknown ServerCheckState = "unknown"
+)
+
+type ServerCheckText struct {
+	Code   string                     `json:"code"`
+	Values map[string]json.RawMessage `json:"values,omitzero"`
+}
+
+type ServerChecks struct {
+	// Checks are the rows, the worst first.
+	Checks []ServerCheck `json:"checks"`
+	// Problems are the warnings and problems. One with the same cause as
+	// another does not count again.
+	Problems int64 `json:"problems"`
+	// Unknown are those that could not be found out.
+	Unknown int64 `json:"unknown"`
+}
+
 type ServerDisk struct {
 	FreeBytes int64    `json:"free_bytes"`
 	Holds     []string `json:"holds"`

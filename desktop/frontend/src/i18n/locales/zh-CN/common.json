@@ -288,13 +288,13 @@
         "connecting": "正在连接 {{server}}",
         "connected": "已连接<to> {{server}}</to>",
         "answerTime": "服务端的响应时间",
-        "diskLow": "服务端磁盘仅剩 {{free}}",
-        "backupDue": "该备份服务端了",
         "newVersion": "{{version}} 已发布",
         "securityFix": "{{version}}：安全更新",
         "newBuild": "服务端已更新到 {{version}}",
         "reload": "重新加载",
-        "version": "服务端版本"
+        "version": "服务端版本",
+        "problems_other": "<server>服务端有 </server>{{count}} 个问题",
+        "notKnown": "服务端状态未知"
     },
     "cannotSave": {
         "diskFull": "服务端磁盘已满，暂时不能保存新的数据",
