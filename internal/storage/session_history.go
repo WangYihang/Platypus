@@ -116,9 +116,11 @@ func (r *SessionRepo) WaitingSince(ctx context.Context, reach HostReach, project
 	return out, nil
 }
 
-// waitingSinceQuery says s.host_id = h.id, though that follows from the rest:
-// right after the stop PostgreSQL still expects no ended links, and compared
-// each host with each link, for 46 s with 5,000 hosts.
+// waitingSinceQuery is written so that PostgreSQL has no way to compare each host
+// with each link. It did, for 46 s with 5,000 hosts: right after the stop its
+// statistics still say that no link has ended, and any way seems cheap. So
+// s.host_id = h.id is there, though it follows from the rest, and NOT IN, for
+// which the open links are read once.
 func waitingSinceQuery(first, heard, reached string) string {
 	return `
 		SELECT s.host_id, (SELECT b.connected_at FROM sessions b
@@ -126,6 +128,6 @@ func waitingSinceQuery(first, heard, reached string) string {
 		  FROM hosts h JOIN sessions s ON s.host_id = h.id AND s.id = (
 		       SELECT l.id FROM sessions l WHERE l.host_id = h.id AND l.project_id = h.project_id ORDER BY l.connected_at DESC, l.id DESC LIMIT 1)
 		 WHERE h.project_id = ? AND h.archived_at IS NULL AND s.disconnected_at IS NOT NULL AND s.ended_by = '` + EndedByServer + `'
-		   AND NOT EXISTS (SELECT 1 FROM sessions o WHERE o.host_id = h.id AND o.disconnected_at IS NULL)
+		   AND h.id NOT IN (SELECT o.host_id FROM sessions o WHERE o.disconnected_at IS NULL)
 		   AND NOT ` + heard + reached
 }

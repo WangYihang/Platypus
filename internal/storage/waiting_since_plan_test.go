@@ -33,6 +33,9 @@ func TestWhoWaitsIsJoinedByHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	plan := strings.Join(lines, "\n")
+	if !strings.Contains(plan, "hashed SubPlan") {
+		t.Errorf("the open links are read anew for each host:\n%s", plan)
+	}
 	if _, link, _ := strings.Cut(plan, "on sessions s "); !strings.Contains(firstCond(link), "host_id = h.id") {
 		t.Errorf("hosts are not joined to their links by an index:\n%s", plan)
 	}
