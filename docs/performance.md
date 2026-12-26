@@ -65,8 +65,8 @@ An average host adds about 8 MB a year on SQLite and 10 MB on PostgreSQL:
 In addition, each host has up to 1.5 MB that does not grow, and up to 2.8 MB of usage by the minute.
 The files of the recordings are not counted.
 
-So plan this much for PostgreSQL after a year. Only the number for 1,000 is measured, the others are
-calculated from it:
+So plan this much for PostgreSQL after a year. The numbers for 100 and 1,000 are measured, the others
+are calculated from them:
 
 | Hosts | Database | Disk for it |
 |---|---|---|

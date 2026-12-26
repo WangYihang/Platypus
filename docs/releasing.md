@@ -47,7 +47,7 @@ others set `RELEASE_PUBKEY_B64` to the contents of
 take a command and return after a restart of the server, on PostgreSQL. It fails
 when a sign-in, the host list, a terminal, a command or a tag takes longer than
 2 seconds. The server has only 5 connections to the database there, so that one that is
-held too long shows. It takes three minutes, needs Linux and Docker, and is one of the nightly tests
+held too long shows. It takes four minutes, needs Linux and Docker, and is one of the nightly tests
 too. The tables, the server's log and what each stall waited for are in
 `build/perf/results`. More about it: [performance](design/performance.md).
 

@@ -116,7 +116,7 @@ The bad moments, one after the other, on a new server and without data made befo
 
 ```sh
 scripts/task perf -- -storms all -spread 5m -patience 60m -quiet 60m postgres 5000
-scripts/task test:many-hosts         # 160 hosts, three minutes, fails above 2 s
+scripts/task test:many-hosts         # 160 hosts, four minutes, fails above 2 s
 ```
 
 Linux only; PostgreSQL and the agent need Docker. The first run for a size
