@@ -296,7 +296,7 @@ func TestSecurityLatest_MigrationBackfillMatchesLegacyQueries(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = raw.Close() })
 	migrateTo(t, raw, 42)
-	db := &DB{Pool: newPool(raw, raw)}
+	db := &DB{Pool: newPool(raw, raw, nil)}
 	fx := seedSecurityFixture(t, db, func(scan *SecurityScan, findings []*SecurityFinding) {
 		insertScanPre430(t, db.Pool, scan, findings)
 	})

@@ -10,6 +10,6 @@ import (
 // The suite runs on SQLite, then again on PostgreSQL when a server is
 // available (see pgtest).
 func TestMain(m *testing.M) {
-	StuckForTest = 10 * time.Second
+	StuckForTest, RefuseNestedForTest = 10*time.Second, true
 	pgtest.Main(m)
 }

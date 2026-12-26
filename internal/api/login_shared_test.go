@@ -18,6 +18,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
 
 var sharedThrottleSecret = []byte("0123456789abcdef0123456789abcdef")
@@ -464,8 +465,8 @@ func TestLogin_AnswersWhileAnotherServerWrites(t *testing.T) {
 			}
 		}
 	}
-	first, err := other.BeginTx(t.Context(), nil)
-	if err != nil {
+	var first *sql.Tx
+	if err := storagetest.Elsewhere(func() (err error) { first, err = other.BeginTx(t.Context(), nil); return err }); err != nil {
 		t.Fatal(err)
 	}
 	answered := make(chan int, 1)

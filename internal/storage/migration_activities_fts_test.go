@@ -60,7 +60,7 @@ func TestMigration_ActivitiesFTS_Backfill(t *testing.T) {
 	if err := runMigrations(raw, sqliteDialect{}); err != nil {
 		t.Fatalf("runMigrations: %v", err)
 	}
-	repo := &ActivityRepo{db: newPool(raw, raw)}
+	repo := &ActivityRepo{db: newPool(raw, raw, nil)}
 	ctx := context.Background()
 
 	for q, want := range map[string]string{
