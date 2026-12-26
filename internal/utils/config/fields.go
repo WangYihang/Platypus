@@ -26,7 +26,8 @@ type Field struct {
 }
 
 // Fields lists the kong-tagged fields of the struct ptr points to, in
-// declaration order. Untagged, hidden and kong:"-" fields are skipped.
+// declaration order. Commands and untagged, hidden and kong:"-" fields are
+// skipped.
 func Fields(ptr any) []Field {
 	v := reflect.ValueOf(ptr).Elem()
 	t := v.Type()
@@ -44,7 +45,8 @@ func fieldFromTag(sf reflect.StructField) (Field, bool) {
 	tag := sf.Tag
 	name, ok := tag.Lookup("name")
 	_, hidden := tag.Lookup("hidden")
-	if !ok || hidden || !sf.IsExported() {
+	_, command := tag.Lookup("cmd")
+	if !ok || hidden || command || !sf.IsExported() {
 		return Field{}, false
 	}
 	_, required := tag.Lookup("required")
@@ -78,12 +80,17 @@ func (f Field) displayValue() any {
 	return f.value.Interface()
 }
 
-// Print writes the effective settings in o as a YAML document keyed by
+// Print writes the effective settings in o, and in more (pointers to structs of
+// an edition), as a YAML document keyed by
 // setting name, with secret values replaced by Redacted. The output
 // uses the config-file key names, so it doubles as a template.
-func Print(w io.Writer, o *Options) error {
+func Print(w io.Writer, o *Options, more ...any) error {
 	doc := &yaml.Node{Kind: yaml.MappingNode}
-	for _, f := range Fields(o) {
+	fields := Fields(o)
+	for _, m := range more {
+		fields = append(fields, Fields(m)...)
+	}
+	for _, f := range fields {
 		var val yaml.Node
 		if err := val.Encode(f.displayValue()); err != nil {
 			return fmt.Errorf("encode %s: %w", f.Name, err)

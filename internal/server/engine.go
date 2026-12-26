@@ -460,6 +460,10 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)
 	api.RegisterV1IPInfoRoutes(rest, api.NewIPInfoHandler(), rbac)
 	api.RegisterV1AdminSettingsRoutes(rest, api.NewAdminSettingsHandler(settingsReg).WithDisks(ownDisks(cfg)), rbac)
+	if err := startEdition(Host{Context: ctx, Config: cfg, DB: db, Routes: rest, RBAC: rbac, Leader: cl.elector.Add}); err != nil {
+		log.Error("%v", err)
+		os.Exit(1)
+	}
 	api.RegisterSwaggerRoutes(rest)
 
 	// Frontend bundle. Must be the last registration so explicit API

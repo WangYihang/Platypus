@@ -162,3 +162,21 @@ func TestCopyEditionToPostgres(t *testing.T) {
 		t.Errorf("%s %d %v", name, schema, err)
 	}
 }
+
+// Replicas of an edition may start at once on the database of the open one.
+func TestEditionStartsTogether(t *testing.T) {
+	url := rollingURL(t)
+	if err := openRelease(url, migrationsFS); err != nil {
+		t.Fatal(err)
+	}
+	withEdition(t, sampleEdition("sample"))
+	errs := make(chan error)
+	for range 4 {
+		go func() { errs <- openRelease(url, migrationsFS) }()
+	}
+	for range 4 {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+}

@@ -91,6 +91,7 @@ func SetupObservability(ctx context.Context, cfg *config.Options, db *storage.DB
 		DB:              db,
 		DBPath:          cfg.DBPath(),
 		ConnectedAgents: agents.Count,
+		More:            editionMetrics,
 	})
 	go func() {
 		if err := ops.Serve(ctx, ln, ops.NewMux(reg, probes)); err != nil {

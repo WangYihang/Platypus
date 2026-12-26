@@ -25,6 +25,8 @@ type Deps struct {
 	DBPath string
 	// ConnectedAgents returns the number of live agent links.
 	ConnectedAgents func() int
+	// More are the collectors of an edition.
+	More []prometheus.Collector
 }
 
 // Register builds a private registry carrying the Go runtime and
@@ -34,6 +36,7 @@ func Register(deps Deps) *prometheus.Registry {
 	reg := ops.NewRegistry()
 	reg.MustRegister(staticCollectors()...)
 	reg.MustRegister(buildInfo(deps.Version))
+	reg.MustRegister(deps.More...)
 	if deps.ConnectedAgents != nil {
 		reg.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
 			Namespace: namespace, Name: "agents_connected",

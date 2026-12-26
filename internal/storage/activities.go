@@ -495,6 +495,7 @@ func (r *ActivityRepo) List(ctx context.Context, reach HostReach, f ActivityFilt
 // to keep the audit log bounded when admins configure a non-zero
 // retention window. An edition can keep some (EditionSchema.KeepActivity).
 func (r *ActivityRepo) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
+	//nolint:gosec // G202: from the program
 	res, err := r.db.ExecContext(ctx,
 		`DELETE FROM activities WHERE at < ?`+notKept(), cutoff.UTC())
 	if err != nil {

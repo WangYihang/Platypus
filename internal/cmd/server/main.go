@@ -128,11 +128,18 @@ import (
 )
 
 // Main runs the program and returns its exit code.
-func Main() int {
-	cli, command := parseFlags()
+func Main() int { return MainOf(server.Edition{}) }
+
+// MainOf is Main for the program of an edition.
+func MainOf(edition server.Edition) int {
+	server.UseEdition(edition)
+	cli, command := parseFlags(edition.Options)
 	cfg := &cli.Options
 	if code, ok := runSubcommand(cli, command); ok {
 		return code
+	}
+	if command != "serve" { // of the edition
+		return edition.Command(cfg, command)
 	}
 	server.Run(cfg)
 	return 0
@@ -143,6 +150,7 @@ func Main() int {
 // command the server runs, so existing invocations keep working.
 type serverCLI struct {
 	config.Options
+	kong.Plugins // server.Edition.Options, if there are any
 
 	Version kong.VersionFlag `help:"Print the version and exit."`
 
@@ -169,8 +177,11 @@ type configCmd struct {
 // print". It exits on --help and --version. Only serve validates here; config
 // print does so after printing, so that an operator sees what the server would
 // have used.
-func parseFlags() (*serverCLI, string) {
+func parseFlags(more server.EditionOptions) (*serverCLI, string) {
 	var cli serverCLI
+	if more != nil {
+		cli.Plugins = kong.Plugins{more}
+	}
 	parser, err := config.NewParser(&cli,
 		kong.Name("platypus-server"),
 		kong.Description("Platypus host management hub. Configure via flags, PLATYPUS_* env vars or a YAML file (--config); see docs/configuration.md."),
@@ -186,7 +197,7 @@ func parseFlags() (*serverCLI, string) {
 		exitConfigError(fileErr)
 	}
 	parser.FatalIfErrorf(err)
-	if err := cli.Resolve(); err != nil {
+	if err := cli.resolve(); err != nil {
 		exitConfigError(err)
 	}
 	command := kctx.Command()
@@ -196,11 +207,27 @@ func parseFlags() (*serverCLI, string) {
 	// So do backup, restore and upgrade-check, which check what they need themselves.
 	if command != "config print" && command != "healthcheck" && command != "pre-stop" && command != "objects migrate" &&
 		command != "backup" && !strings.HasPrefix(command, "upgrade-check") && !strings.HasPrefix(command, "restore") && !strings.HasPrefix(command, "db ") {
-		if err := cli.Check(); err != nil {
+		if err := cli.check(); err != nil {
 			exitConfigError(err)
 		}
 	}
 	return &cli, command
+}
+
+func (c *serverCLI) resolve() error {
+	err := c.Resolve()
+	for _, more := range c.Plugins {
+		err = errors.Join(err, more.(server.EditionOptions).Resolve())
+	}
+	return err
+}
+
+func (c *serverCLI) check() error {
+	err := c.Check()
+	for _, more := range c.Plugins {
+		err = errors.Join(err, more.(server.EditionOptions).Check())
+	}
+	return err
 }
 
 // exitConfigError reports a configuration error without the --help
@@ -212,12 +239,12 @@ func exitConfigError(err error) {
 
 // runConfigPrint implements `platypus-server config print` and returns
 // the process exit code.
-func runConfigPrint(cfg *config.Options) int {
-	if err := config.Print(os.Stdout, cfg); err != nil {
+func runConfigPrint(cli *serverCLI) int {
+	if err := config.Print(os.Stdout, &cli.Options, cli.Plugins...); err != nil {
 		fmt.Fprintln(os.Stderr, "platypus-server: error:", err)
 		return 1
 	}
-	if err := cfg.Check(); err != nil {
+	if err := cli.check(); err != nil {
 		fmt.Fprintln(os.Stderr, "platypus-server: error:", err)
 		return 1
 	}
@@ -231,7 +258,7 @@ func runSubcommand(cli *serverCLI, command string) (code int, ok bool) {
 	case command == "install":
 		return runInstall(cfg, cli.Install, os.Stdout), true
 	case command == "config print":
-		return runConfigPrint(cfg), true
+		return runConfigPrint(cli), true
 	case command == "healthcheck":
 		return runHealthcheck(cfg, cli.Health, os.Stderr), true
 	case command == "pre-stop":
