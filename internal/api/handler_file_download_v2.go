@@ -27,7 +27,7 @@ import (
 // @Description bytes=N- goes on with it from byte N: 206. If the file changed meanwhile or
 // @Description somebody canceled the transfer, it is a 409. A request for one range without an
 // @Description ID is answered 206 and not listed, nor is one with offset or length. All are in the activity log; further ranges of
-// @Description the same file may share an entry for 5 minutes, with a second one when they add up to more than
+// @Description the same file may share an entry for 5 minutes, with a second one when further ones add up to more than
 // @Description 1 MiB or half of the file. In place of the bearer token it takes
 // @Description exp and preview_token of fs_preview_token. Needs files:read.
 // @ID          fs_download

@@ -13,7 +13,7 @@ const (
 	// partReadWindow is how long further reads of parts of a file share the
 	// activity row of the first: a player asks for a part at every seek.
 	partReadWindow = 5 * time.Minute
-	// fewBytes is what parts may add up to before there is a second row, or half
+	// fewBytes is what further parts may add up to before there is a second row, or half
 	// of a smaller file.
 	fewBytes = 1 << 20
 	// maxPartReads bounds what partReads keeps.
@@ -22,7 +22,7 @@ const (
 
 // PartRead records that the caller gets n bytes from byte start on of the file
 // at path, which has size bytes: once in partReadWindow for the same reader and
-// file, and once more when it becomes much, which small parts must not hide.
+// file, and once more when further parts become much, which the first must not hide.
 func (a *TransferAudit) PartRead(host *storage.Host, path string, start, n, size int64) {
 	if a == nil || a.caller == nil || !a.parts.count(a.partKey(host.ID, path), n, min(fewBytes, size/2), time.Now()) {
 		return
@@ -56,7 +56,7 @@ type partReads struct {
 
 type partRow struct {
 	at    time.Time
-	bytes int64 // sent since
+	bytes int64 // sent since, without the first part
 	much  bool  // there is a row for that too
 }
 
@@ -66,8 +66,8 @@ func (p *partReads) first(key [sha256.Size]byte, now time.Time) bool {
 	return p.count(key, 0, 0, now)
 }
 
-// count is first for a read of n bytes. It also reports true once when they add
-// up to more than few. When full it forgets everything,
+// count is first for a read of n bytes. It also reports true once when the
+// further ones add up to more than few. When full it forgets everything,
 // which costs further rows but never loses one.
 func (p *partReads) count(key [sha256.Size]byte, n, few int64, now time.Time) bool {
 	p.mu.Lock()
@@ -79,8 +79,10 @@ func (p *partReads) count(key [sha256.Size]byte, n, few int64, now time.Time) bo
 	if row.much {
 		return false
 	}
-	row.bytes += n
-	row.much = row.bytes > few
+	if known {
+		row.bytes += n
+		row.much = row.bytes > few
+	}
 	if p.rows == nil || !known && len(p.rows) >= maxPartReads {
 		p.rows = map[[sha256.Size]byte]partRow{}
 	}

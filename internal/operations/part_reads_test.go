@@ -36,10 +36,11 @@ func TestPartReads_ASecondRowWhenItBecomesMuch(t *testing.T) {
 		sent []int64
 		want []bool
 	}{
-		"small parts add up":     {[]int64{4, 6, 1, 1, 100}, []bool{true, false, true, false, false}},
-		"much after little":      {[]int64{1, 99, 99}, []bool{true, true, false}},
-		"much at once":           {[]int64{99, 1, 99}, []bool{true, false, false}},
-		"nothing, then too much": {[]int64{0, 0, 11}, []bool{true, false, true}},
+		"small parts add up":     {[]int64{4, 6, 4, 1, 100}, []bool{true, false, false, true, false}},
+		"one byte, then all":     {[]int64{1, 99, 99}, []bool{true, true, false}},
+		"past the end, then all": {[]int64{0, 100}, []bool{true, true}},
+		"one byte twice, all":    {[]int64{1, 1, 100}, []bool{true, false, true}},
+		"much, a byte, the rest": {[]int64{50, 1, 49, 49}, []bool{true, false, true, false}},
 	} {
 		var p partReads
 		got := make([]bool, len(tc.sent))
