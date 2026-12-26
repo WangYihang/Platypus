@@ -13,6 +13,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/backup"
+	"github.com/WangYihang/Platypus/internal/checks"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/pki"
@@ -62,7 +63,7 @@ func routeServer(t *testing.T) (*storage.DB, http.Handler, map[string]bool) {
 	}
 	t.Cleanup(func() { activity.SetRecorder(nil) })
 	engine, _, _ := server.NewEngine(ctx, cfg, db, pki.New(db), settings.New(db, cfg),
-		linkkey.New(db), objects, server.NewCluster(cfg, db), backup.NewIncoming(cfg))
+		linkkey.New(db), objects, server.NewCluster(cfg, db), backup.NewIncoming(cfg), &checks.List{})
 	routes := map[string]bool{}
 	for _, r := range engine.Routes() {
 		routes[r.Method+" "+r.Path] = true

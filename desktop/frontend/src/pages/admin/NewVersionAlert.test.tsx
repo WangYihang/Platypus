@@ -4,10 +4,10 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import AdminNotices from "@/components/AdminNotices";
-import { getNewVersion, getServerBackup, hideNewVersion } from "@/lib/api";
+import { getNewVersion, hideNewVersion } from "@/lib/api";
 import { renderWithQueryClient as render } from "@/testing/renderWithQueryClient";
 
-vi.mock("@/lib/api", () => ({ getNewVersion: vi.fn(), getServerBackup: vi.fn(), getServerStorage: vi.fn().mockResolvedValue({ disks: [], parts: [] }), hideNewVersion: vi.fn() }));
+vi.mock("@/lib/api", () => ({ getNewVersion: vi.fn(), getServerChecks: vi.fn().mockResolvedValue({ checks: [], problems: 0, unknown: 0 }), hideNewVersion: vi.fn() }));
 vi.mock("@/lib/useAccess", () => ({ useAccess: () => ({ can: () => true }) }));
 
 import NewVersionAlert from "./NewVersionAlert";
@@ -22,7 +22,6 @@ const show = () =>
 
 describe("NewVersionAlert", () => {
     beforeEach(() => {
-        vi.mocked(getServerBackup).mockResolvedValue({ last_at: null, bytes: 0, overdue: false, warn_days: 7 });
         vi.mocked(hideNewVersion).mockResolvedValue();
     });
 

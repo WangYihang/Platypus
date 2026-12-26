@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/checks"
 	"github.com/WangYihang/Platypus/internal/datadisk"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/settings"
@@ -16,9 +17,10 @@ import (
 // a thin adapter over the settings operations, which require
 // the server permission admin:settings.
 type AdminSettingsHandler struct {
-	disks *datadisk.Disks
-	reg   *settings.Registry
-	ops   *operations.Service
+	disks  *datadisk.Disks
+	checks *checks.List
+	reg    *settings.Registry
+	ops    *operations.Service
 }
 
 // NewAdminSettingsHandler wraps reg so it can be mounted on a gin engine.
@@ -32,12 +34,19 @@ func (h *AdminSettingsHandler) WithDisks(disks *datadisk.Disks) *AdminSettingsHa
 	return h
 }
 
+// WithChecks has the handler tell whether the server is well.
+func (h *AdminSettingsHandler) WithChecks(list *checks.List) *AdminSettingsHandler {
+	h.checks = list
+	return h
+}
+
 // RegisterV1AdminSettingsRoutes mounts the admin-settings CRUD surface.
 // Settings writes always go to the DB; reads are cached and
 // invalidated on write, so successive calls return the newest value.
 func RegisterV1AdminSettingsRoutes(engine *gin.Engine, h *AdminSettingsHandler, rbac *RBAC) {
-	h.ops = operations.New(operations.Deps{DB: rbac.storage, Settings: h.reg, Disks: h.disks})
+	h.ops = operations.New(operations.Deps{DB: rbac.storage, Settings: h.reg, Disks: h.disks, Checks: h.checks})
 	engine.GET("/api/v1/admin/backup", rbac.RequireAuth(), h.ServerBackup)
+	engine.GET("/api/v1/admin/checks", rbac.RequireAuth(), h.ServerChecks)
 	engine.GET("/api/v1/admin/storage", rbac.RequireAuth(), h.ServerStorage)
 	engine.GET("/api/v1/admin/new-version", rbac.RequireAuth(), h.NewVersion)
 	engine.POST("/api/v1/admin/new-version/:version/hide", rbac.RequireAuth(), h.HideNewVersion)

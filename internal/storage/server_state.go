@@ -25,6 +25,9 @@ const (
 // NewVersion is the value of StateNewVersion: what the last check found.
 type NewVersion struct {
 	CheckedAt time.Time `json:"checked_at"`
+	// AnsweredAt is when the last check had an answer, zero if none had since
+	// v2.8.0.
+	AnsweredAt time.Time `json:"answered_at"`
 	// Version is "" when none is newer.
 	Version    string `json:"version"`
 	SecureFrom string `json:"secure_from"`

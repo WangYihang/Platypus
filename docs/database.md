@@ -41,7 +41,7 @@ seconds.
 
 The server warns before: when a disk that it writes to has less than a tenth free (at least 1 GB, at most 10 GB;
 less on a very small disk), and again below 200 MB. Administrators see it in the status bar, and under
-*Administration → Server status* what takes the space. New [server-wide channels](alerts.md#other-events) are told of
+[*Admin → Server status*](observability.md#server-status-in-the-web-ui) what takes the space. New [server-wide channels](alerts.md#other-events) are told of
 it, unless you switch `server.disk_low` off.
 
 When it is full, the web UI shows a notice on every page, and administrators see how much is free. The log has one

@@ -25,6 +25,8 @@ type ingressListener struct {
 	// suffice (a public certificate, or plain HTTP behind a proxy).
 	installTLSCA string
 	customCert   bool
+	// cert is the certificate in use, nil for plain HTTP.
+	cert func() *tls.Certificate
 }
 
 // openIngress opens the public listener: TLS with the server's own
@@ -71,6 +73,7 @@ func openIngress(ctx context.Context, cfg *config.Options, pkiSvc *pki.Service, 
 		Listener:     tls.NewListener(raw, cert.tlsConfig()),
 		installTLSCA: anchor,
 		customCert:   !autoIssued(served.Leaf),
+		cert:         cert.cur.Load,
 	}
 }
 

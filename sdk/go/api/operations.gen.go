@@ -1744,6 +1744,15 @@ func (c *Client) GetServerBackup(ctx context.Context) (*ServerBackupJSON, error)
 	return call[ServerBackupJSON](ctx, c, request{method: "GET", path: "/api/v1/admin/backup"})
 }
 
+// GetServerChecks: Check whether the server is well
+// Database, file storage, disks, backup, alert channels, certificate, security updates and, with
+// --cluster, replicas: each is ok, a warning, a problem or unknown, with a reason and since when.
+// The results are at most 10 seconds old, those of other replicas 3 minutes. Of alert channels in projects
+// without alerts:manage only the state is told. Needs admin:settings.
+func (c *Client) GetServerChecks(ctx context.Context) (*ServerChecks, error) {
+	return call[ServerChecks](ctx, c, request{method: "GET", path: "/api/v1/admin/checks"})
+}
+
 // GetServerInfo: Get server info
 // Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects or a member with a limit to chosen hosts does not get. While the server cannot store anything, cannot_save says why. Intended for 1 Hz status-bar polling.
 func (c *Client) GetServerInfo(ctx context.Context) (*ServerInfoResponse, error) {

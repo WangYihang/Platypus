@@ -133,7 +133,7 @@ With systemd instead of Compose, use the command from above in place of the
 **The server warns you** when the last encrypted backup is more than 7 days old. Administrators
 see it in the status bar and in *Admin → Server status*. The number of days is a setting,
 `backup.warn_days`; 0 switches the warning off, for example if you make snapshots of the
-volume. For monitoring there is the metric
+volume. With PostgreSQL the page says *not known*, as the server cannot see its backups. For monitoring there is the metric
 [`platypus_last_backup_timestamp_seconds`](observability.md#server-metrics).
 
 Try a restore now and then, on another machine: only then do you know that the

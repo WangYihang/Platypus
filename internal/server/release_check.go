@@ -27,6 +27,8 @@ type releaseCheck struct {
 	releaseURL string
 	running    string
 	now        func() time.Time
+	// tried since this start.
+	tried bool
 }
 
 // Run is a task of the leader.
@@ -55,13 +57,17 @@ func (r *releaseCheck) checkIfDue(ctx context.Context) {
 		log.L.Debug("release_check_failed", "error", err.Error())
 		return
 	}
-	if r.now().Sub(known.CheckedAt) < releaseCheckEvery {
+	// Without a time of the answer, from before v2.8.0, ask at once.
+	if r.now().Sub(known.CheckedAt) < releaseCheckEvery && (r.tried || !known.AnsweredAt.IsZero()) {
 		return
 	}
+	r.tried = true
 	// After a failure too: the next try is a day later, with the old answer.
 	known.CheckedAt = r.now()
 	if err := r.ask(ctx, &known); err != nil {
 		log.L.Debug("release_check_failed", "error", err.Error())
+	} else {
+		known.AnsweredAt = known.CheckedAt
 	}
 	if err := r.db.SetState(ctx, storage.StateNewVersion, known); err != nil {
 		log.L.Debug("release_check_failed", "error", err.Error())

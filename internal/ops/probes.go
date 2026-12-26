@@ -72,24 +72,38 @@ func NewProbes(checks ...Check) *Probes {
 func (p *Probes) Ready(ctx context.Context) Report {
 	rep := Report{Status: StatusOK, Checks: make(map[string]CheckResult, len(p.checks))}
 	for _, c := range p.checks {
-		cctx, cancel := context.WithTimeout(ctx, p.timeout)
-		err := c.Fn(cctx)
-		cancel()
-		passedBefore := p.noteTransition(c.Name, err)
-		if err == nil {
-			rep.Checks[c.Name] = CheckResult{Status: StatusOK}
-			continue
-		}
-		status := StatusFail
-		if _, ok := errors.AsType[degraded](err); ok && passedBefore {
-			status = StatusDegraded
-		}
-		rep.Checks[c.Name] = CheckResult{Status: status, Error: err.Error()}
-		if rep.Status != StatusFail {
-			rep.Status = status
+		res := p.run(ctx, c)
+		rep.Checks[c.Name] = res
+		if res.Status != StatusOK && rep.Status != StatusFail {
+			rep.Status = res.Status
 		}
 	}
 	return rep
+}
+
+// Run runs the check called name; one that there is not fails.
+func (p *Probes) Run(ctx context.Context, name string) CheckResult {
+	for _, c := range p.checks {
+		if c.Name == name {
+			return p.run(ctx, c)
+		}
+	}
+	return CheckResult{Status: StatusFail, Error: "no such check"}
+}
+
+func (p *Probes) run(ctx context.Context, c Check) CheckResult {
+	ctx, cancel := context.WithTimeout(ctx, p.timeout)
+	defer cancel()
+	err := c.Fn(ctx)
+	passedBefore := p.noteTransition(c.Name, err)
+	if err == nil {
+		return CheckResult{Status: StatusOK}
+	}
+	status := StatusFail
+	if _, ok := errors.AsType[degraded](err); ok && passedBefore {
+		status = StatusDegraded
+	}
+	return CheckResult{Status: status, Error: err.Error()}
 }
 
 // noteTransition reports whether the check passed at least once.
@@ -217,9 +231,12 @@ func probeWritable(dir string) error {
 	return nil
 }
 
+// DataDirFull is the error of DataDirCheck when there is no room.
+const DataDirFull = "the disk of the data dir is full"
+
 func notWritable(err error) error {
 	if errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) {
-		return Degraded(errors.New("the disk of the data dir is full"))
+		return Degraded(errors.New(DataDirFull))
 	}
 	return errors.New("data dir not writable")
 }

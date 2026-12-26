@@ -65,7 +65,7 @@ func TestWhatIsNotUsedIsNotNeeded(t *testing.T) {
 		// token itself, the activities soon have these calls too, the disk of the server
 		// has another free space each time, and some answers
 		// differ each time. The second may change between two calls, too.
-		if name == "GET /api/v1/account/access" || name == "GET /api/v1/account/pat" || name == "GET /api/v1/admin/storage" || strings.Contains(name, "/activities") {
+		if name == "GET /api/v1/account/access" || name == "GET /api/v1/account/pat" || name == "GET /api/v1/admin/checks" || name == "GET /api/v1/admin/storage" || strings.Contains(name, "/activities") {
 			continue
 		}
 		body, again, few = canFlag.ReplaceAllString(body, ""), canFlag.ReplaceAllString(again, ""), canFlag.ReplaceAllString(few, "")

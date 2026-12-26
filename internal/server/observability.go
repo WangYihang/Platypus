@@ -73,18 +73,18 @@ func savingCheck(db *storage.DB) ops.Check {
 
 // SetupObservability mounts the probes on the public engine and starts the
 // listener for /metrics and the probes, unless --metrics-listen is off. It
-// returns that listener's address. A port that is taken fails the start. extra
+// returns the probes and that listener's address. A port that is taken fails the start. extra
 // adds readiness checks.
-func SetupObservability(ctx context.Context, cfg *config.Options, db *storage.DB, rest *gin.Engine, agents *core.AgentLinkService, objects objstore.Store, extra ...ops.Check) (net.Addr, error) {
+func SetupObservability(ctx context.Context, cfg *config.Options, db *storage.DB, rest *gin.Engine, agents *core.AgentLinkService, objects objstore.Store, extra ...ops.Check) (*ops.Probes, net.Addr, error) {
 	probes, err := readinessProbes(cfg, db, objects, extra...)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	api.RegisterProbeRoutes(rest, probes)
 
 	ln, err := ops.Listen(cfg.MetricsAddr())
 	if err != nil || ln == nil {
-		return nil, err
+		return probes, nil, err
 	}
 	reg := metrics.Register(metrics.Deps{
 		Version:         version.Version,
@@ -99,7 +99,7 @@ func SetupObservability(ctx context.Context, cfg *config.Options, db *storage.DB
 	}()
 	log.L.Info("ops_listener_ready", "listen", ln.Addr().String(),
 		"paths", []string{ops.PathMetrics, ops.PathLivez, ops.PathReadyz, ops.PathPprof})
-	return ln.Addr(), nil
+	return probes, ln.Addr(), nil
 }
 
 // telemetryShutdownTimeout bounds the final span flush at exit.

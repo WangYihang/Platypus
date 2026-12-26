@@ -5,6 +5,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.8.0)
+
+- (server) **Admin → Server status says at a glance whether the server is well** (#682): one sentence, and a row each for the database, the file storage, the
+  disks, the backup, the alert channels, the TLS certificate, security updates and, with `--cluster`, the replicas, whose own disks are included. A row that is not well says since when,
+  why, and what to do. What the server cannot know, such as whether PostgreSQL is backed up, is *not known*, never good. The status bar of every page has
+  one notice, *2 server problems*, in place of those for the disk and the backup; one cause counts once. The reasons why a message to a channel failed are now
+  in Chinese too. API: `GET /api/v1/admin/checks`, with `admin:settings`. Migration 000155. See [the guide](docs/observability.md#server-status-in-the-web-ui).
+
 ### Added (v2.7.0)
 
 - (hosts) **Several hosts open in tabs, and two of them side by side** (#681). There are no tabs until somebody asks for them: select hosts in

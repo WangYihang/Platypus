@@ -23,6 +23,7 @@ vi.mock("@/lib/api", () => ({
     }),
 }));
 vi.mock("./NewVersionAlert", () => ({ default: () => null }));
+vi.mock("./ServerChecks", () => ({ default: () => null }));
 vi.mock("./ServerBackupCard", () => ({ default: () => null }));
 vi.stubGlobal("__APP_COMMIT__", "abc1234");
 

@@ -28,6 +28,10 @@ type Replica struct {
 	// back only when the replica's current boot wrote it: a row last
 	// refreshed by an older server reads as none.
 	Formats []string
+	// Checks is what the replica last said of itself, JSON of the checks
+	// package, and ChecksAt when, in Unix milliseconds.
+	Checks   string
+	ChecksAt int64
 }
 
 // ReplicasRepo reads and writes server_replicas.
@@ -51,6 +55,12 @@ func (r *ReplicasRepo) Heartbeat(ctx context.Context, rep Replica) error {
 		  formats = excluded.formats, formats_boot_id = excluded.formats_boot_id`,
 		rep.ID, rep.BootID, rep.Addr, rep.Version, rep.ProtoVersion, rep.Draining,
 		rep.StartedAt.UTC(), rep.HeartbeatAt.UTC(), strings.Join(rep.Formats, ","), rep.BootID)
+	return err
+}
+
+// SetChecks stores what a replica says of itself.
+func (r *ReplicasRepo) SetChecks(ctx context.Context, id, checks string, at time.Time) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE server_replicas SET checks = ?, checks_at = ? WHERE id = ?`, checks, at.UnixMilli(), id)
 	return err
 }
 
@@ -90,7 +100,7 @@ func (r *ReplicasRepo) DeleteDead(ctx context.Context, before time.Time) ([]stri
 
 func (r *ReplicasRepo) list(ctx context.Context, where string, args ...any) ([]Replica, error) {
 	// where is a literal clause from this file; values are bound via args.
-	q := `SELECT id, boot_id, addr, version, proto_version, draining, started_at, heartbeat_at, formats, formats_boot_id FROM server_replicas ` + where //nolint:gosec // G202: literal clause
+	q := `SELECT id, boot_id, addr, version, proto_version, draining, started_at, heartbeat_at, formats, formats_boot_id, checks, checks_at FROM server_replicas ` + where //nolint:gosec // G202: literal clause
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -103,7 +113,7 @@ func (r *ReplicasRepo) list(ctx context.Context, where string, args ...any) ([]R
 			formats, formatsBootID string
 		)
 		if err := rows.Scan(&rep.ID, &rep.BootID, &rep.Addr, &rep.Version, &rep.ProtoVersion,
-			&rep.Draining, &rep.StartedAt, &rep.HeartbeatAt, &formats, &formatsBootID); err != nil {
+			&rep.Draining, &rep.StartedAt, &rep.HeartbeatAt, &formats, &formatsBootID, &rep.Checks, &rep.ChecksAt); err != nil {
 			return nil, err
 		}
 		if formats != "" && formatsBootID == rep.BootID {

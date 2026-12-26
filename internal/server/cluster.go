@@ -38,6 +38,14 @@ type Cluster struct {
 	endSessions func(context.Context) error
 }
 
+// replicaID is "" on a single server.
+func (cl *Cluster) replicaID() string {
+	if cl.node == nil {
+		return ""
+	}
+	return cl.node.ReplicaID()
+}
+
 // drainSpread is how long a stopping replica takes to hand its agents
 // over to the other replicas, so they do not all reconnect at once.
 const drainSpread = 5 * time.Second

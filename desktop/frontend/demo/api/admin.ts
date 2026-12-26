@@ -34,6 +34,25 @@ const storage = (): api.ServerStorage => ({
     parts: [{ name: "recordings", bytes: 2_310 * MB }, { name: "database", bytes: 486 * MB }, { name: "agents", bytes: 212 * MB }, { name: "plugins", bytes: 38 * MB }, { name: "other", bytes: 0.4 * MB }],
 });
 
+/** All is well: what fails in the story are hosts. */
+const checks = (): api.ServerChecks => {
+    const now = new Date().toISOString();
+    const ok = (name: string, code: string, values: Record<string, unknown> = {}, as_of = now): api.ServerCheck => ({ name, state: "ok", reason: { code, values }, as_of });
+    return {
+        problems: 0,
+        unknown: 0,
+        checks: [
+            ok("database", "database_ok", { backend: "SQLite" }),
+            ok("files", "files_local_ok", { path: "/data" }),
+            ok("backup", "backup_ok", { size_bytes: 61.4 * MB }, iso(world.clock.at(3, "17:42:10"))),
+            ok("alerts", "channels_ok", { count: 3 }, iso(Date.now() - 12 * 60_000)),
+            ok("security", "security_ok", {}, iso(Date.now() - 4 * 3_600_000)),
+            { ...ok("disk", "disk_ok", { free_bytes: 60 * GB, total_bytes: 80 * GB }), about: "/data" },
+            ok("certificate", "certificate_ok", { name: "platypus.example.com", ends_at: iso(Date.now() + 78 * 86_400_000) }),
+        ],
+    };
+};
+
 const without = (all: { role: string }[]): api.SecondFactorCount => ({ users: all.length, without: all.length });
 
 export const adminRoutes: Routes = {
@@ -41,6 +60,7 @@ export const adminRoutes: Routes = {
     "GET /api/v1/admin/new-version": (): api.NewVersionJSON => ({ version: "", security: false }),
     "GET /api/v1/admin/backup": (): api.ServerBackupJSON => ({ last_at: iso(world.clock.at(3, "17:42:10")), bytes: 61.4 * MB, overdue: false, warn_days: 7 }),
     "GET /api/v1/admin/backup/file": (): api.BackupFileJSON => ({ supported: true, min_password: 12, keep_hours: 24, job: null }),
+    "GET /api/v1/admin/checks": checks,
     "GET /api/v1/admin/storage": storage,
     "GET /api/v1/admin/second-factor": (): api.SecondFactorCoverage => ({ everybody: without(users()), administrators: without(users().filter((u) => u.role === "admin")) }),
     "GET /api/v1/account/second-factor": (): api.SecondFactorStatus => ({ enabled: false, recovery_codes_left: 0, required: false }),

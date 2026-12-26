@@ -17,6 +17,7 @@ import { locale, useT } from "@/i18n";
 
 import NewVersionAlert from "./NewVersionAlert";
 import ServerBackupCard from "./ServerBackupCard";
+import ServerChecks from "./ServerChecks";
 import StorageCard from "./StorageCard";
 
 const POLL_MS = 1_000;
@@ -50,13 +51,17 @@ export default function AdminServer() {
     const info = query.data;
     return (
         <PageShell title={t("layout:nav.serverStatus")} subtitle={t("admin:server.subtitle")}>
+            <NewVersionAlert />
+            <ServerChecks />
             {!info ? (
                 <StateView state="loading" what={t("admin:server.what")} error={query.error} onRetry={query.refetch} />
             ) : (
                 <>
                     <InlineError error={query.error} what={t("admin:server.refreshFailed")} onRetry={query.refetch} />
-                    <NewVersionAlert />
-                    <Metrics info={info} at={query.dataUpdatedAt} series={series} />
+                    <div className="flex flex-col gap-3">
+                        <p className="text-sm text-text-secondary">{t("admin:server.live")}</p>
+                        <Metrics info={info} at={query.dataUpdatedAt} series={series} />
+                    </div>
                     <StorageCard />
                     <ServerBackupCard />
                     <Card header={t("admin:server.build")}>
