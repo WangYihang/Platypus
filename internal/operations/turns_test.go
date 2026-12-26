@@ -13,7 +13,7 @@ import (
 // worked on, and none is left out.
 func TestTurnsLimitAndServeAll(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		q := make(turns, 3)
+		q := newTurns(3, func() bool { return false })
 		var running, most, done atomic.Int64
 		var wg sync.WaitGroup
 		for range 100 {
@@ -37,14 +37,14 @@ func TestTurnsLimitAndServeAll(t *testing.T) {
 
 // A link that ends while it waits gives up its place.
 func TestTurnsLeaveWithTheLink(t *testing.T) {
-	q := make(turns, 1)
-	q <- struct{}{}
+	q := newTurns(1, func() bool { return false })
+	q.most <- struct{}{}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if q.take(ctx, func() { t.Error("ran without a link") }) {
 		t.Error("take reported a turn")
 	}
-	<-q
+	<-q.most
 	if q.take(ctx, func() { t.Error("ran without a link") }) {
 		t.Error("take reported a turn after the link had ended")
 	}
@@ -53,7 +53,7 @@ func TestTurnsLeaveWithTheLink(t *testing.T) {
 // A host that does not answer keeps its step going, not its turn.
 func TestTurnsPassHostsThatHang(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		q := make(turns, 1)
+		q := newTurns(1, func() bool { return false })
 		start := time.Now()
 		go q.take(t.Context(), func() { time.Sleep(5 * time.Minute) })
 		synctest.Wait()
@@ -66,8 +66,29 @@ func TestTurnsPassHostsThatHang(t *testing.T) {
 			t.Errorf("the next hosts waited %v, want %v", waited, turnMost)
 		}
 		time.Sleep(5 * time.Minute) // the slow step ends and gives back nothing
-		if len(q) != 0 {
-			t.Errorf("%d turns taken at the end", len(q))
+		if len(q.most) != 0 {
+			t.Errorf("%d turns taken at the end", len(q.most))
 		}
+	})
+}
+
+// While writers wait for the database, the step is not slow because of its
+// host: another at its side would only make their line longer.
+func TestTurnsAreKeptWhileWritersWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var crowded atomic.Bool
+		crowded.Store(true)
+		q := newTurns(1, crowded.Load)
+		start := time.Now()
+		go q.take(t.Context(), func() { time.Sleep(5 * time.Minute) })
+		synctest.Wait()
+		time.AfterFunc(3*turnMost+time.Second, func() { crowded.Store(false) })
+		if !q.take(t.Context(), func() {}) {
+			t.Fatal("no turn")
+		}
+		if waited := time.Since(start); waited != 4*turnMost {
+			t.Errorf("the next host waited %v, want %v", waited, 4*turnMost)
+		}
+		time.Sleep(5 * time.Minute)
 	})
 }

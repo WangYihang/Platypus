@@ -144,33 +144,72 @@ func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer
 // restart, everybody else would wait behind them for a connection to it.
 const maxConnectWork = 8
 
+// maxInstalling is how many hosts get their plugins at once. These are more, as
+// the server mostly waits for the host, which checks and stores one after the
+// other, and seldom needs the database.
+const maxInstalling = 16
+
 // turnMost is how long a turn lasts. A step usually takes well under a
 // second. One that takes longer than this mostly waits for a host that
 // does not answer, for minutes: it goes on, but no longer holds up others.
+// While writers wait for the database, it keeps its turn: then the host is not
+// what is slow, and one more would only make their line longer, until what the
+// hosts sent is thrown away because it could not be stored in time.
 const turnMost = 5 * time.Second
 
 // turns lets a limited number of callers work at once, first come, first
 // served.
-type turns chan struct{}
+type turns struct {
+	most chan struct{}
+	// crowded says that writers wait for the database.
+	crowded func() bool
+}
+
+func newTurns(most int, crowded func() bool) turns {
+	return turns{most: make(chan struct{}, most), crowded: crowded}
+}
 
 // take waits for a turn and runs do. It returns false, without running it,
 // when ctx ends or the server stops first.
 func (t turns) take(ctx context.Context, do func()) bool {
 	select {
-	case t <- struct{}{}:
+	case t.most <- struct{}{}:
 	case <-ctx.Done():
 		return false
 	}
-	giveBack := sync.OnceFunc(func() { <-t })
+	giveBack := sync.OnceFunc(func() { <-t.most })
 	defer giveBack()
 	// When the server stops, the contexts of the links end one after another:
 	// each that ends gives its turn to a link whose own has not ended yet.
 	if ctx.Err() != nil || drain.FromContext(ctx).Draining() {
 		return false
 	}
-	defer time.AfterFunc(turnMost, giveBack).Stop()
+	stop := t.giveBackAfter(turnMost, giveBack)
+	defer stop()
 	do()
 	return true
+}
+
+// giveBackAfter calls giveBack once a turn has lasted most and no writers wait,
+// unless stop is called first.
+func (t turns) giveBackAfter(most time.Duration, giveBack func()) (stop func()) {
+	done := make(chan struct{})
+	go func() {
+		tick := time.NewTicker(most)
+		defer tick.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+				if !t.crowded() {
+					giveBack()
+					return
+				}
+			}
+		}
+	}()
+	return sync.OnceFunc(func() { close(done) })
 }
 
 // AcceptTurn runs do, which decides about an agent that connects, at its turn.
@@ -259,10 +298,11 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	ctx = storage.InBackground(ctx)
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
 	collect := func(do func()) bool { return l.s.collecting.take(ctx, do) }
+	prepare := func(do func()) bool { return l.s.pluginTurns.take(ctx, do) }
 	// First, as plugins may be called already, and again after those of the
 	// server: a new version starts without settings.
-	if !collect(func() { l.s.giveAgentSettings(ctx, agentID) }) || !collect(func() { l.reconcile(ctx, sess, host, fn) }) ||
-		!collect(func() { l.s.giveAgentSettings(ctx, agentID) }) {
+	if !prepare(func() { l.s.giveAgentSettings(ctx, agentID) }) || !prepare(func() { l.reconcile(ctx, sess, host, fn) }) ||
+		!prepare(func() { l.s.giveAgentSettings(ctx, agentID) }) {
 		return
 	}
 	if ctx.Err() != nil {
