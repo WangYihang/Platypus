@@ -55,6 +55,12 @@ describe("ServerChecks", () => {
         expect(row.getByRole("link", { name: "how to make room safely" })).toBeInTheDocument();
     });
 
+    it.each([[30, "just now"], [12 * 60 + 47, "12m ago"], [4 * 3600 + 300, "4h ago"], [9 * 86_400 + 3600, "9d ago"]])("has one unit in the age of %i s", async (secs, age) => {
+        vi.mocked(getServerChecks).mockResolvedValue({ checks: [{ ...database, as_of: new Date(Date.now() - secs * 1000).toISOString() }], problems: 0, unknown: 0 });
+        show();
+        expect(await screen.findByText(age)).toBeInTheDocument();
+    });
+
     it("is not known when the server does not tell", async () => {
         vi.mocked(getServerChecks).mockRejectedValue(new Error("no"));
         show();

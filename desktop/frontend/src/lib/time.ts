@@ -45,6 +45,14 @@ export function fromNowPrecise(
     return t(deltaMs >= 0 ? "common:time.ago" : "common:time.in", { time });
 }
 
+/** How long ago that was in its largest unit, at most days: "12m ago". */
+export function fromNowShort(value: string, now: Date): string {
+    const secs = Math.floor((now.getTime() - new Date(value).getTime()) / 1000);
+    if (secs < 60) return t("common:time.justNow");
+    const time = secs >= 86_400 ? duration("d", Math.floor(secs / 86_400)) : secs >= 3_600 ? duration("h", Math.floor(secs / 3_600)) : duration("m", Math.floor(secs / 60));
+    return t("common:time.ago", { time });
+}
+
 // absoluteTimestamp renders the full local and UTC time for a hover
 // tooltip beside a relative time, e.g.
 // "12/20/2026, 3:29:59 PM (local) · 2026-12-20T15:29:59.572Z (UTC)".

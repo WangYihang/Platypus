@@ -193,5 +193,10 @@
     "the mail server refused the account of --smtp-username with code 5": "邮件服务器拒绝了 --smtp-username 的账号，错误码 5",
     "the mail server refused the mail with code 5": "邮件服务器拒绝了邮件，错误码 5",
     "the server's proxy cannot be reached": "无法连接服务端的代理",
-    "the stored settings cannot be read with this server's key; enter them again": "无法用这个服务端的密钥读取已保存的设置，请重新填写"
+    "the stored settings cannot be read with this server's key; enter them again": "无法用这个服务端的密钥读取已保存的设置，请重新填写",
+    "Feishu refused the signature": "飞书拒绝了签名",
+    "Telegram does not find the chat": "Telegram 找不到这个会话",
+    "the signature is wrong": "签名不正确",
+    "the bot asks for a keyword that is not in the message": "消息里没有机器人要求的关键词",
+    "the stored settings cannot be read with this server's key": "无法用这个服务端的密钥读取已保存的设置"
 }

@@ -204,6 +204,10 @@ func TestChannelChecks(t *testing.T) {
 	if c := f.want(f.channels, "channel On-call problem channel_test_failed, alerts ok channels_rest_ok"); c.Since == nil || !c.Since.Equal(now) {
 		t.Errorf("since %v, want %v", c.Since, now)
 	}
+	must(t, db.NoteChannelResult(t.Context(), duty, "Feishu refused the signature: check the signing key", now.Add(3*time.Hour)))
+	if c := f.want(f.channels, "channel On-call problem channel_test_failed, alerts ok channels_rest_ok"); c.Reason.Values["error"] != "Feishu refused the signature" || c.Fix.Code != "channel_signing_key" {
+		t.Errorf("the reason has more than the cause: %+v, %+v", c.Reason, c.Fix)
+	}
 	must(t, db.NoteChannelResult(t.Context(), duty, "", now.Add(4*time.Hour)))
 	f.want(f.channels, "alerts ok channels_ok")
 	must(t, db.NoteChannelResult(t.Context(), duty, "the receiver answered HTTP 502", now.Add(5*time.Hour)))

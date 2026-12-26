@@ -6,7 +6,6 @@ import { Link } from "react-router-dom";
 import Card from "@/components/Card";
 import GuideLink from "@/components/GuideLink";
 import InlineError from "@/components/InlineError";
-import RelativeTime from "@/components/RelativeTime";
 import { Spinner } from "@/components/ui/spinner";
 import { type TextKey, locale, useT, word } from "@/i18n";
 import Trans from "@/i18n/Trans";
@@ -16,10 +15,9 @@ import { reasonText } from "@/lib/detailText";
 import type { Guide } from "@/lib/docsLinks";
 import { formatBytes } from "@/lib/format";
 import { qk } from "@/lib/queryKeys";
-import { absoluteTimestamp, clockTime } from "@/lib/time";
+import { absoluteTimestamp, clockTime, fromNowShort } from "@/lib/time";
 
 const POLL_MS = 10_000;
-const MINUTE_MS = 60_000;
 
 const SIGNS: Record<ServerCheckState, [LucideIcon, string]> = {
     ok: [CircleCheck, "text-success"],
@@ -138,9 +136,13 @@ function When({ check: { state, since, as_of }, at }: { check: ServerCheck; at: 
             </time>
         );
     }
-    const ago = at - new Date(as_of).getTime() < MINUTE_MS ? t("common:time.justNow") : <RelativeTime value={as_of} />;
+    const ago = (
+        <time dateTime={as_of} title={absoluteTimestamp(as_of)}>
+            {fromNowShort(as_of, new Date(at))}
+        </time>
+    );
     // "Just now" alone would read as if it had begun then.
-    return state === "ok" || state === "unknown" ? ago : <Trans k="admin:checks.checked" parts={{ time: <>{ago}</> }} />;
+    return state === "ok" || state === "unknown" ? ago : <Trans k="admin:checks.checked" parts={{ time: ago }} />;
 }
 
 function links({ fix, link }: ServerCheck): Record<string, ReactElement> {

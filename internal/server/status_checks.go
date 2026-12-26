@@ -263,6 +263,19 @@ func (s *statusChecks) backup(ctx context.Context) ([]checks.Check, error) {
 	return []checks.Check{c}, nil
 }
 
+// channelAdvice is what errors of package alerts say to do after their cause.
+// Here that is in the fix.
+var channelAdvice = []struct {
+	says string
+	fix  *checks.Text
+}{
+	{": check the signing key", fix("channel_signing_key", nil)},
+	{": check the chat id", fix("channel_chat", nil)},
+	{": check the device key", fix("channel_device_key", nil)},
+	{": make \"", fix("channel_keyword", nil)},
+	{"; enter them again", fix("channel_settings", nil)},
+}
+
 func (s *statusChecks) channels(ctx context.Context) ([]checks.Check, error) {
 	all, err := s.db.Alerts().ChannelsHealth(ctx)
 	if err != nil {
@@ -279,7 +292,14 @@ func (s *statusChecks) channels(ctx context.Context) ([]checks.Check, error) {
 		switch {
 		case ch.LastError != "":
 			c.State, c.Fix = checks.Problem, fix("channel_failing", nil)
-			c.Reason = text("channel_failing", values{"error": ch.LastError, "count": ch.Unsent})
+			cause := ch.LastError
+			for _, a := range channelAdvice {
+				if before, _, found := strings.Cut(cause, a.says); found {
+					cause, c.Fix = before, a.fix
+					break
+				}
+			}
+			c.Reason = text("channel_failing", values{"error": cause, "count": ch.Unsent})
 			if ch.Unsent == 0 { // it was a test
 				c.Reason.Code = "channel_test_failed"
 			}
