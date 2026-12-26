@@ -137,8 +137,8 @@ func wecomError(code int64, _ string) *notify.SendError {
 // dingtalkRefusals are the reasons of code 310000, which a security
 // setting of the bot causes, for what the answer contains.
 var dingtalkRefusals = [][2]string{
-	{"keyword", `the bot asks for a keyword that is not in the message: make "` + dingtalkKeyword + `" one of its keywords`},
-	{"sign", "the signature is wrong: check the signing key"},
+	{"keyword", "the bot asks for a keyword that is not in the message" + string(AdviceKeyword)},
+	{"sign", "the signature is wrong" + string(AdviceSigningKey)},
 	{"timestamp", "the clock of the Platypus server is wrong"},
 	{"whitelist", "the bot does not accept the IP address of the Platypus server"},
 }

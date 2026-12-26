@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/checks"
 	"github.com/WangYihang/Platypus/internal/cluster"
 	"github.com/WangYihang/Platypus/internal/datadisk"
@@ -263,17 +264,14 @@ func (s *statusChecks) backup(ctx context.Context) ([]checks.Check, error) {
 	return []checks.Check{c}, nil
 }
 
-// channelAdvice is what errors of package alerts say to do after their cause.
-// Here that is in the fix.
-var channelAdvice = []struct {
-	says string
-	fix  *checks.Text
-}{
-	{": check the signing key", fix("channel_signing_key", nil)},
-	{": check the chat id", fix("channel_chat", nil)},
-	{": check the device key", fix("channel_device_key", nil)},
-	{": make \"", fix("channel_keyword", nil)},
-	{"; enter them again", fix("channel_settings", nil)},
+// channelFixes say what to do in the words of the web UI.
+var channelFixes = map[alerts.Advice]*checks.Text{
+	"":                      fix("channel_failing", nil),
+	alerts.AdviceSigningKey: fix("channel_signing_key", nil),
+	alerts.AdviceChat:       fix("channel_chat", nil),
+	alerts.AdviceDeviceKey:  fix("channel_device_key", nil),
+	alerts.AdviceKeyword:    fix("channel_keyword", nil),
+	alerts.AdviceSettings:   fix("channel_settings", nil),
 }
 
 func (s *statusChecks) channels(ctx context.Context) ([]checks.Check, error) {
@@ -291,14 +289,8 @@ func (s *statusChecks) channels(ctx context.Context) ([]checks.Check, error) {
 		}
 		switch {
 		case ch.LastError != "":
-			c.State, c.Fix = checks.Problem, fix("channel_failing", nil)
-			cause := ch.LastError
-			for _, a := range channelAdvice {
-				if before, _, found := strings.Cut(cause, a.says); found {
-					cause, c.Fix = before, a.fix
-					break
-				}
-			}
+			cause, advice := alerts.SplitAdvice(ch.LastError)
+			c.State, c.Fix = checks.Problem, channelFixes[advice]
 			c.Reason = text("channel_failing", values{"error": cause, "count": ch.Unsent})
 			if ch.Unsent == 0 { // it was a test
 				c.Reason.Code = "channel_test_failed"

@@ -145,7 +145,7 @@ const (
 
 // telegramReasons are the reasons for what descriptions contain.
 var telegramReasons = [][2]string{
-	{"chat not found", "Telegram does not find the chat: check the chat id, and that the bot was added to it or was sent /start"},
+	{"chat not found", "Telegram does not find the chat" + string(AdviceChat)},
 	{"thread not found", "the chat has no such topic"},
 	{"not enough rights", telegramNoRight},
 	{"administrator rights", telegramNoRight},

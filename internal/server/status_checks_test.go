@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/checks"
 	"github.com/WangYihang/Platypus/internal/cluster"
 	"github.com/WangYihang/Platypus/internal/datadisk"
@@ -204,7 +205,7 @@ func TestChannelChecks(t *testing.T) {
 	if c := f.want(f.channels, "channel On-call problem channel_test_failed, alerts ok channels_rest_ok"); c.Since == nil || !c.Since.Equal(now) {
 		t.Errorf("since %v, want %v", c.Since, now)
 	}
-	must(t, db.NoteChannelResult(t.Context(), duty, "Feishu refused the signature: check the signing key", now.Add(3*time.Hour)))
+	must(t, db.NoteChannelResult(t.Context(), duty, "Feishu refused the signature"+string(alerts.AdviceSigningKey), now.Add(3*time.Hour)))
 	if c := f.want(f.channels, "channel On-call problem channel_test_failed, alerts ok channels_rest_ok"); c.Reason.Values["error"] != "Feishu refused the signature" || c.Fix.Code != "channel_signing_key" {
 		t.Errorf("the reason has more than the cause: %+v, %+v", c.Reason, c.Fix)
 	}
@@ -271,5 +272,16 @@ func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestEveryAdviceForAChannelHasItsFix(t *testing.T) {
+	for _, a := range alerts.Advices {
+		if cause, advice := alerts.SplitAdvice("the cause" + string(a)); cause != "the cause" || advice != a {
+			t.Errorf("%q is split in %q and %q", a, cause, advice)
+		}
+		if f := channelFixes[a]; f == nil || f.Code == "channel_failing" {
+			t.Errorf("%q has no fix of its own", a)
+		}
 	}
 }

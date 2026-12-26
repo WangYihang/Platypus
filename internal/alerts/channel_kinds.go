@@ -288,7 +288,7 @@ func feishuError(answer []byte) error {
 	case 11232: // too many messages
 		return &notify.SendError{Reason: "Feishu's limit of messages is reached", Retry: true}
 	case 19021:
-		return &notify.SendError{Reason: "Feishu refused the signature: check the signing key"}
+		return &notify.SendError{Reason: "Feishu refused the signature" + string(AdviceSigningKey)}
 	}
 	return &notify.SendError{Reason: fmt.Sprintf("Feishu refused the message with code %d", code)}
 }
