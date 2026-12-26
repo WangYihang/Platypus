@@ -9,6 +9,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (server) A sign-in answers when its session is stored. The time of the last sign-in and, with `--cluster`, the end of the count of wrong passwords are stored
   right after the answer, so it waits less while another server writes. A server that stops stores them first. A wrong password is still counted before the answer.
+- (server) Migration 000157 drops the table of the agent upgrades from before v2.2.0. v2.8.0 no longer starts on the database: with several replicas see the
+  [upgrade guide](docs/upgrading.md#from-v280-to-v290), and to go back you need the backup.
 
 ### Fixed (v2.9.0)
 
