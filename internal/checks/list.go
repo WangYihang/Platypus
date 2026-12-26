@@ -98,26 +98,7 @@ func (l *List) results(ctx context.Context) (all, own []Check) {
 	}
 	// The answer is for others too, also when who asked has gone.
 	ctx = context.WithoutCancel(ctx)
-	rows := make([][]Check, len(l.sources))
-	var wg sync.WaitGroup
-	for i, s := range l.sources {
-		wg.Go(func() { rows[i] = ask(ctx, s) })
-	}
-	wg.Wait()
-	var shared []Check
-	own = nil
-	for i, s := range l.sources {
-		for j := range rows[i] {
-			if rows[i][j].AsOf.IsZero() {
-				rows[i][j].AsOf = at
-			}
-		}
-		if s.own {
-			own = append(own, rows[i]...)
-		} else {
-			shared = append(shared, rows[i]...)
-		}
-	}
+	shared, own := l.askAll(ctx, at)
 	l.setSince(at, shared, own)
 	together := own
 	if l.Together != nil {
@@ -132,6 +113,29 @@ func (l *List) results(ctx context.Context) (all, own []Check) {
 	slices.SortStableFunc(all, func(a, b Check) int { return cmp.Compare(rank(a.State), rank(b.State)) })
 	l.at, l.all, l.own = at, all, own
 	return slices.Clone(all), slices.Clone(own)
+}
+
+// askAll asks all sources at once.
+func (l *List) askAll(ctx context.Context, at time.Time) (shared, own []Check) {
+	rows := make([][]Check, len(l.sources))
+	var wg sync.WaitGroup
+	for i, s := range l.sources {
+		wg.Go(func() { rows[i] = ask(ctx, s) })
+	}
+	wg.Wait()
+	for i, s := range l.sources {
+		for j := range rows[i] {
+			if rows[i][j].AsOf.IsZero() {
+				rows[i][j].AsOf = at
+			}
+		}
+		if s.own {
+			own = append(own, rows[i]...)
+		} else {
+			shared = append(shared, rows[i]...)
+		}
+	}
+	return shared, own
 }
 
 // ask runs s, which may hang whatever its context says.
