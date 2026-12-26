@@ -223,6 +223,27 @@ type versionNotServedJSON struct {
 	Channel        string `json:"channel"`
 }
 
+// sendPacked answers with art as it was compressed for an earlier download, and
+// returns false if it was not.
+func (d *Distributor) sendPacked(ctx context.Context, c *gin.Context, art *agentBinary) bool {
+	body := d.packed.get(ctx, art.SHA256, func(ctx context.Context) (io.ReadCloser, error) {
+		r, _, _, err := art.store.GetObjectReader(ctx, art.Key)
+		return r, err
+	})
+	if body == nil {
+		return false
+	}
+	c.Header("Content-Type", "application/octet-stream")
+	c.Header("Vary", "Accept-Encoding")
+	c.Header("Content-Encoding", "gzip")
+	c.Header("Content-Length", strconv.Itoa(len(body)))
+	c.Status(http.StatusOK)
+	if err := sendArtifact(c.Writer, bytes.NewReader(body), art.Size, false, defaultDownloadPace); err != nil {
+		log.Debug("distributor: artifact %s was not sent whole: %s", art.Key, err)
+	}
+	return true
+}
+
 // handleArtifact serves the agent that the default channel's manifest
 // names for (os, arch). ref says which one the caller expects: that
 // manifest's version, "latest", or the key of its entry. It is only
@@ -254,21 +275,8 @@ func (d *Distributor) handleArtifact(c *gin.Context) {
 		return
 	}
 	accepts := httpgzip.Accepted(c.GetHeader("Accept-Encoding"))
-	if accepts {
-		if body := d.packed.get(ctx, art.SHA256, func(ctx context.Context) (io.ReadCloser, error) {
-			r, _, _, err := art.store.GetObjectReader(ctx, art.Key)
-			return r, err
-		}); body != nil {
-			c.Header("Content-Type", "application/octet-stream")
-			c.Header("Vary", "Accept-Encoding")
-			c.Header("Content-Encoding", "gzip")
-			c.Header("Content-Length", strconv.Itoa(len(body)))
-			c.Status(http.StatusOK)
-			if err := sendArtifact(c.Writer, bytes.NewReader(body), art.Size, false, defaultDownloadPace); err != nil {
-				log.Debug("distributor: artifact %s was not sent whole: %s", art.Key, err)
-			}
-			return
-		}
+	if accepts && d.sendPacked(ctx, c, art) {
+		return
 	}
 	// Not under the timeout above: a slow host takes minutes for the
 	// binary, and a store in S3 stops reading when its context ends.

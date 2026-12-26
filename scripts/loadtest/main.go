@@ -12,6 +12,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -21,6 +22,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -121,7 +123,7 @@ func main() {
 
 // parse reads what to measure.
 func (c *config) parse(args []string) error {
-	if len(args) == 1 && (args[0] == modeAgent || args[0] == modeBusy || args[0] == modeTruth || args[0] == modeRecord) {
+	if len(args) == 1 && slices.Contains([]string{modeAgent, modeBusy, modeTruth, modeRecord}, args[0]) {
 		c.database = args[0]
 		return nil
 	}
@@ -132,11 +134,10 @@ func (c *config) parse(args []string) error {
 	if err != nil || hosts < 1 {
 		return fmt.Errorf("%q is not a number of hosts", args[1])
 	}
-	if c.hang < 0 || c.hang > hosts/2 {
-		return fmt.Errorf("-hang %d: at most half of the hosts", c.hang)
-	}
-	if c.sooner < 0 || c.sooner > hosts/2 {
-		return fmt.Errorf("-sooner %d: at most half of the hosts", c.sooner)
+	for name, n := range map[string]int{"-hang": c.hang, "-sooner": c.sooner} {
+		if n < 0 || n > hosts/2 {
+			return fmt.Errorf("%s %d: at most half of the hosts", name, n)
+		}
 	}
 	if args[0] == dbPostgres && c.postgres == "" {
 		return errors.New("postgres needs -postgres or PLATYPUS_PERF_POSTGRES_URL")
@@ -165,16 +166,7 @@ func run(ctx context.Context, c config) error {
 		_, err := prepare(ctx, c)
 		return err
 	}
-	name, measure := fmt.Sprintf("%s-%d", c.database, c.hosts), measureServer
-	if c.database == modeAgent || c.database == modeBusy {
-		name, measure = c.database, measureAgent
-	}
-	if c.database == modeTruth {
-		name, measure = modeTruth, measureTruth
-	}
-	if c.storms != "" {
-		name, measure = "storms-"+name, measureStorms
-	}
+	name, measure := c.measurement()
 	out := filepath.Join(c.dir, "results", name+"-"+time.Now().Format("20060102-150405"))
 	if err := os.MkdirAll(out, 0o750); err != nil {
 		return err
@@ -185,26 +177,40 @@ func run(ctx context.Context, c config) error {
 	if err := failed; err != nil && !errors.Is(err, errTooLong) {
 		return fmt.Errorf("%w (logs are in %s)", err, out)
 	}
+	if err := show(res, old, out); err != nil {
+		return err
+	}
+	return failed
+}
+
+// measurement is what c asks for, and the name of its results.
+func (c config) measurement() (string, func(context.Context, config, string, *result) error) {
+	name := fmt.Sprintf("%s-%d", c.database, c.hosts)
+	switch {
+	case c.storms != "":
+		return "storms-" + name, measureStorms
+	case c.database == modeAgent || c.database == modeBusy:
+		return c.database, measureAgent
+	case c.database == modeTruth:
+		return modeTruth, measureTruth
+	}
+	return name, measureServer
+}
+
+// show stores res in out, beside old, and prints it.
+func show(res, old *result, out string) error {
 	if err := res.save(filepath.Join(out, "result.json")); err != nil {
 		return err
 	}
-	table, err := os.Create(filepath.Join(out, "result.md"))
-	if err != nil {
+	var table bytes.Buffer
+	if err := res.write(&table, old); err != nil {
 		return err
 	}
-	if err := res.write(table, old); err != nil {
-		_ = table.Close()
+	if err := os.WriteFile(filepath.Join(out, "result.md"), table.Bytes(), 0o600); err != nil {
 		return err
 	}
-	if err := table.Close(); err != nil {
-		return err
-	}
-	fmt.Println()
-	if err := res.write(os.Stdout, old); err != nil {
-		return err
-	}
-	fmt.Printf("\nTable, JSON and profiles: %s\n", out)
-	return failed
+	fmt.Printf("\n%s\nTable, JSON and profiles: %s\n", table.String(), out)
+	return nil
 }
 
 // commit is what the working tree is at.

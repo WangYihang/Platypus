@@ -124,6 +124,20 @@ func (s *storms) begin(ctx context.Context) (err error) {
 	if s.admin, err = signIn(ctx, webClient(), adminName); err != nil {
 		return err
 	}
+	if err := s.settle(ctx); err != nil {
+		return err
+	}
+	var t trust
+	if err := s.admin.do(ctx, http.MethodGet, "/api/v1/install/trust", nil, &t); err != nil {
+		return err
+	}
+	s.fleet, err = newFleet(serverAddr, t, nil)
+	return err
+}
+
+// settle makes what the server needs before the first host: people, and
+// everything turned on if asked for.
+func (s *storms) settle(ctx context.Context) error {
 	if err := s.db.QueryRowContext(ctx, `SELECT id FROM projects WHERE slug = 'default'`).Scan(&s.project); err != nil {
 		return err
 	}
@@ -133,17 +147,10 @@ func (s *storms) begin(ctx context.Context) (err error) {
 			return err
 		}
 	}
-	var t trust
-	if err := s.admin.do(ctx, http.MethodGet, "/api/v1/install/trust", nil, &t); err != nil {
-		return err
-	}
 	if s.everything {
-		if err := everythingOn(ctx, s.admin, s.db); err != nil {
-			return err
-		}
+		return everythingOn(ctx, s.admin, s.db)
 	}
-	s.fleet, err = newFleet(serverAddr, t, nil)
-	return err
+	return nil
 }
 
 func (s *storms) serve(ctx context.Context) (err error) {

@@ -225,31 +225,7 @@ func (s *storms) watch(ctx context.Context, name string) (*watcher, error) {
 		}
 	}
 	ctx, w.stopIt = context.WithCancel(ctx)
-	w.wg.Go(func() {
-		var last usage
-		var pid int
-		for pause(ctx, time.Second) {
-			srv := s.srv
-			now, err := srv.usage(nil)
-			if err != nil {
-				continue // between its end and its start
-			}
-			one := sample{}
-			if pid == srv.cmd.Process.Pid {
-				one.cores = (now.server - last.server).Seconds() / now.at.Sub(last.at).Seconds()
-			}
-			last, pid = now, srv.cmd.Process.Pid
-			if w.admin != nil {
-				_ = w.admin.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(*) FILTER (WHERE state <> 'idle'), COUNT(*) FILTER (WHERE wait_event_type = 'Lock'),
-					COALESCE(MAX(EXTRACT(EPOCH FROM now() - query_start)) FILTER (WHERE wait_event_type = 'Lock'), 0)::float8
-					FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()`).Scan(&one.conns, &one.active, &one.locked, &one.oldest)
-			}
-			w.mu.Lock()
-			w.samples = append(w.samples, one)
-			w.memory = max(w.memory, memoryMB(pid, memoryNow))
-			w.mu.Unlock()
-		}
-	})
+	w.wg.Go(func() { w.sampling(ctx) })
 	if w.admin != nil {
 		if err := s.resetStatements(ctx); err != nil {
 			return nil, err
@@ -262,6 +238,33 @@ func (s *storms) watch(ctx context.Context, name string) (*watcher, error) {
 		})
 	}
 	return w, nil
+}
+
+// sampling notes each second what the server and its database do.
+func (w *watcher) sampling(ctx context.Context) {
+	var last usage
+	var pid int
+	for pause(ctx, time.Second) {
+		srv := w.s.srv
+		now, err := srv.usage(nil)
+		if err != nil {
+			continue // between its end and its start
+		}
+		one := sample{}
+		if pid == srv.cmd.Process.Pid {
+			one.cores = (now.server - last.server).Seconds() / now.at.Sub(last.at).Seconds()
+		}
+		last, pid = now, srv.cmd.Process.Pid
+		if w.admin != nil {
+			_ = w.admin.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(*) FILTER (WHERE state <> 'idle'), COUNT(*) FILTER (WHERE wait_event_type = 'Lock'),
+				COALESCE(MAX(EXTRACT(EPOCH FROM now() - query_start)) FILTER (WHERE wait_event_type = 'Lock'), 0)::float8
+				FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()`).Scan(&one.conns, &one.active, &one.locked, &one.oldest)
+		}
+		w.mu.Lock()
+		w.samples = append(w.samples, one)
+		w.memory = max(w.memory, memoryMB(pid, memoryNow))
+		w.mu.Unlock()
+	}
 }
 
 // holder notes who has the lock that every write waits for (pgdriver.go).

@@ -336,6 +336,22 @@ func (t *truth) stretches(ctx context.Context) error {
 	return nil
 }
 
+// untilStill waits until the server has called nothing for as long as still.
+func (t *truth) untilStill(ctx context.Context, from time.Time, still time.Duration) error {
+	for last, size := time.Now(), int64(0); time.Since(last) < still; {
+		if !pause(ctx, time.Second) {
+			return ctx.Err()
+		}
+		info, err := os.Stat(filepath.Join(t.out, "calls.jsonl"))
+		if err == nil && info.Size() != size {
+			last, size = time.Now(), info.Size()
+		} else if err != nil && time.Since(from) < time.Minute {
+			last = time.Now()
+		}
+	}
+	return nil
+}
+
 func (t *truth) stretch(ctx context.Context, name string, begin func() error, still time.Duration) error {
 	before, err := tableWrites(ctx, t.place.dsn)
 	if err != nil {
@@ -347,16 +363,8 @@ func (t *truth) stretch(ctx context.Context, name string, begin func() error, st
 			return err
 		}
 	}
-	for last, size := time.Now(), int64(0); time.Since(last) < still; {
-		if !pause(ctx, time.Second) {
-			return ctx.Err()
-		}
-		info, err := os.Stat(filepath.Join(t.out, "calls.jsonl"))
-		if err == nil && info.Size() != size {
-			last, size = time.Now(), info.Size()
-		} else if err != nil && time.Since(s.from) < time.Minute {
-			last = time.Now()
-		}
+	if err := t.untilStill(ctx, s.from, still); err != nil {
+		return err
 	}
 	s.to, s.bytes = time.Now(), t.traffic.bytes.Load()-s.bytes
 	after, err := tableWrites(ctx, t.place.dsn)

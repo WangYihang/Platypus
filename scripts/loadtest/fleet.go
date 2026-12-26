@@ -282,32 +282,8 @@ func (f *fleet) halt() {
 }
 
 // connect is one link of an agent, from the dial to its end.
-func (f *fleet) connect(ctx context.Context, h host, backoff *agent.Backoff, up, collected func()) (time.Duration, error) {
-	id := f.identities[h]
-	static, err := link.StaticKeyFromEd25519(ed25519.PrivateKey(id.Key))
-	if err != nil {
-		return 0, agent.Permanent(err)
-	}
-	block, _ := pem.Decode(id.Cert)
-	if block == nil {
-		return 0, agent.Permanent(errors.New("no certificate"))
-	}
-	dialCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	sess, err := link.Dial(dialCtx, link.DialOptions{
-		URL: "wss://" + f.addr + "/api/v1/agent/link", HTTPClient: f.client(h), ServerKey: f.key, Static: static, Cert: block.Bytes,
-		Addresses: true, Relay: func() *link.HelloRelay { return f.reach(h) },
-	})
-	if err != nil {
-		return 0, err
-	}
-	f.online.Add(1)
-	defer f.online.Add(-1)
-	f.isUp(h, true)
-	defer f.isUp(h, false)
-	begin := time.Now()
-	_, again := f.seen.LoadOrStore(h, true)
-	up()
+// answers are what h does when the server asks.
+func (f *fleet) answers(ctx context.Context, h host, sess *link.Session, collected func()) agent.AgentHandlerDeps {
 	deps := h.handlers(f.has[h], collected)
 	if f.hangs(h) {
 		deps = hanging()
@@ -335,6 +311,36 @@ func (f *fleet) connect(ctx context.Context, h host, backoff *agent.Backoff, up,
 		}
 	}
 	deps.OnServerAddresses = func([]string) {}
+	return deps
+}
+
+func (f *fleet) connect(ctx context.Context, h host, backoff *agent.Backoff, up, collected func()) (time.Duration, error) {
+	id := f.identities[h]
+	static, err := link.StaticKeyFromEd25519(ed25519.PrivateKey(id.Key))
+	if err != nil {
+		return 0, agent.Permanent(err)
+	}
+	block, _ := pem.Decode(id.Cert)
+	if block == nil {
+		return 0, agent.Permanent(errors.New("no certificate"))
+	}
+	dialCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	sess, err := link.Dial(dialCtx, link.DialOptions{
+		URL: "wss://" + f.addr + "/api/v1/agent/link", HTTPClient: f.client(h), ServerKey: f.key, Static: static, Cert: block.Bytes,
+		Addresses: true, Relay: func() *link.HelloRelay { return f.reach(h) },
+	})
+	if err != nil {
+		return 0, err
+	}
+	f.online.Add(1)
+	defer f.online.Add(-1)
+	f.isUp(h, true)
+	defer f.isUp(h, false)
+	begin := time.Now()
+	_, again := f.seen.LoadOrStore(h, true)
+	up()
+	deps := f.answers(ctx, h, sess, collected)
 	deps.OnDrain = func(within time.Duration, _ string) { backoff.Drained(within) }
 	linkCtx, ended := context.WithCancel(ctx)
 	defer ended()
