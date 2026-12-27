@@ -39,7 +39,7 @@
     file: through-a-neighbour-zh-v2.mp4
     seconds: 114
     title: 主机无法连接服务端，仍可管理
-    text: 机房里 12 台主机中只有 2 台可以连接服务端，其余经由它们连接。影片演示开启、接入主机，以及断网和防火墙规则有误时自动切换路径。界面为实录，部分片段加速。
+    text: 机房中 12 台主机中只有 2 台可以连接服务端，其余经由它们连接。影片演示开启、接入主机，以及断网和防火墙规则有误时自动切换路径。界面为实录，部分片段加速。
 - id: better-ways
   release: v2.2.0
   on: hosts-behind-hosts.md#what-to-know-before

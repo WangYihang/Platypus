@@ -76,7 +76,7 @@ versions:
         - "[过去的网络](docs/hosts.md#the-network-in-the-past)：在拓扑图中回到主机离线的时间，并用文字查看发生了什么、原因是什么。"
         - "[预计磁盘写满时间](docs/hosts.md#when-a-disk-will-be-full)：新规则提前 7 天告警，每周摘要也会列出这些磁盘。"
         - "[大屏](docs/big-screen.md)用大号数字显示一个项目。[墙上的大屏](docs/big-screen.md#a-display-on-a-wall)通过链接打开，不需要登录。"
-        - "[主机离线或恢复时的消息](docs/alerts.md#hosts-online-and-offline)会说明已知的情况，也可以编写[自己的模板](docs/alerts.md#a-template-of-your-own)。[用于所有项目的渠道](docs/alerts.md#for-all-projects)覆盖整个服务端。"
+        - "[主机离线或恢复时的消息](docs/alerts.md#hosts-online-and-offline)会说明已知的情况，也可以编写[自定义模板](docs/alerts.md#a-template-of-your-own)。[用于所有项目的渠道](docs/alerts.md#for-all-projects)覆盖整个服务端。"
         - "[插件的设置](docs/plugins/USERS.md#settings-and-secrets)可以使用项目的密钥。"
         - "[*管理 → 服务端状态*](docs/observability.md#server-status-in-the-web-ui)说明服务端是否正常，以及不正常时的处理方法。"
         - "[服务端重启](docs/upgrading.md#what-the-server-does-on-sigterm)用时更短，连接数百台主机时同样如此：终端的标签页会保留，浏览器中的下载会继续。"
