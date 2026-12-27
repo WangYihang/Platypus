@@ -369,7 +369,11 @@ or `start_period` first.
 **Migration 000158** exchanges some indexes. With 1,000 hosts and a year of data the server was ready after 13 seconds on
 PostgreSQL and 43 to 52 on SQLite, most of them for the check of all foreign keys. On PostgreSQL other servers went on: reads
 waited at most 0.8 seconds, but new commands of the shell history were stored only when it had ended. With the history of
-5,000 hosts PostgreSQL needs 45 seconds for the largest index alone.
+5,000 hosts PostgreSQL needs 45 seconds for the largest index alone. With 1.5 million commands and 2 GB on PostgreSQL
+the server was ready after 20 seconds.
+
+If the server is killed in the middle, PostgreSQL goes on with the statement that runs, for up to about 45 seconds. A server that is started
+again waits for that: it was ready after 39 seconds, and nothing was lost.
 
 With several replicas on PostgreSQL the others go on meanwhile: pages load,
 terminals and `/readyz` work and usage is stored. Most other changes, such as
