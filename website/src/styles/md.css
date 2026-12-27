@@ -17,6 +17,8 @@
 .code-tabs button[aria-pressed="true"] { color: var(--color-text-primary); background: var(--color-surface); }
 .md table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 14px; }
 .md th, .md td { text-align: left; vertical-align: top; padding: 10px 14px; border: 1px solid var(--color-border); min-width: 110px; }
+/* Seven columns fit beside both menus. */
+@media (min-width: 901px) { .md tr:has(> :nth-child(7)) > * { min-width: 0; padding-inline: 8px; font-size: 13px; } }
 .md th { font-weight: 500; }
 .md td code { overflow-wrap: normal !important; }
 .md img { border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
