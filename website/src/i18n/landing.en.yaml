@@ -47,11 +47,11 @@ screens:
       alt: "A bulk task: one command on seven hosts, with the outcome and exit code of each"
 agent:
   h: Let a cloud AI manage your hosts
-  p: "Connect Claude (claude.ai), Claude Code, Codex or another MCP client to the Platypus server. It then reaches every host that you may access, also those without internet access."
+  p: "If signing in to an AI tool on a host is not practical, or you want no token or key there, connect Claude (claude.ai), Claude Code, Codex or another MCP client to the Platypus server. It reaches your hosts, also those without internet access."
   points:
-    - The hosts need only the Platypus agent, no AI tool and no key for a model.
-    - It can only read by default, and runs commands only if you allow it.
-    - Every call is in the activity log. You can withdraw access at any time, with immediate effect.
+    - The hosts need only the Platypus agent, not the sign-in or token of the AI.
+    - It only reads, unless you allow commands.
+    - Every call is logged. You can end its access at once.
   note: 'The cloud AI must be able to reach the server. What it reads goes to the provider of the model: see the <a href="/docs/mcp/#security-notes">security notes</a>.'
   guide: Connect an AI client
   alt: "The list of AI clients: two of Claude Code and one of Codex, each with its access, last use and end, one of them allowed to run commands; below, what the server allows"

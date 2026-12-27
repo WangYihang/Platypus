@@ -46,11 +46,11 @@ screens:
       alt: 批量任务：在七台主机上执行同一条命令，列出每台主机的结果和退出码
 agent:
   h: 让云端 AI 管理主机
-  p: "将 Claude（claude.ai）、Claude Code、Codex 或其他 MCP 客户端连接到 Platypus 服务端，即可管理当前用户有权访问的所有主机，包括无法访问互联网的主机。"
+  p: "不便或不希望在主机上登录 AI 工具、保存令牌和密钥时，可将 Claude（claude.ai）、Claude Code、Codex 等 MCP 客户端连接到 Platypus 服务端，管理当前用户有权访问的主机，包括无法访问互联网的主机。"
   points:
-    - 主机上只需安装 Platypus agent，无需安装 AI 工具或保存模型密钥。
+    - 主机上只需安装 Platypus agent，无需保存 AI 的登录信息和访问令牌。
     - 默认为只读；仅在授权后才能执行命令。
-    - 每次调用均记入活动日志，访问权限可随时吊销并立即生效。
+    - 每次调用均有记录，权限可立即吊销。
   note: '云端 AI 须能访问服务端。AI 读取的内容会发送给模型提供商，参见<a href="/docs/mcp/#security-notes">安全说明</a>。'
   guide: 接入 AI 客户端
   alt: AI 客户端列表：两个 Claude Code 和一个 Codex，各有权限、最近使用和过期时间，其中一个可以执行命令；下方是服务端允许的操作

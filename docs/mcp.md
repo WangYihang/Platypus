@@ -4,9 +4,20 @@ Claude Code, Codex, Cursor and other AI clients can look at your hosts: which ar
 files, [inventory](host-inventory.md) and alerts. If you allow it, they can also run commands. They connect over the
 [Model Context Protocol](https://modelcontextprotocol.io) (MCP), at `/api/v1/mcp` of your server.
 
+The client need not run on the hosts. This helps when
+
+- signing in to an AI tool on the host is not practical, or no token should be kept there, as on a server that several people share;
+- the host cannot reach the model, or has [no internet access](hosts-behind-hosts.md);
+- rules of your organisation do not allow AI tools on production hosts;
+- the host is too small for the AI tool, or the tool does not support its system or processor;
+- a question is about many hosts at once, such as "which disks are nearly full?".
+
+**What it reads goes to the provider of the model.** Where rules forbid that, this does not help, unless the client uses a
+model of your own. The Platypus agent has to be allowed on the host as well.
+
 A client uses a token and acts as you, so it can never do more than you can. The [activity log](#activity-log) has every call.
 
-**What it reads goes to the provider of the model.** Files, command history, logins and command lines can hold
+Files, command history, logins and command lines can hold
 passwords. So start with *Look at hosts*, and read the [security notes](#security-notes) before you allow more.
 
 ## Connecting an agent

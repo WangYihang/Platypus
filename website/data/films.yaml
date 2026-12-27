@@ -31,7 +31,7 @@
     seconds: 60
     title: 让云端 AI 管理主机
     text: 演示一次磁盘故障：连接客户端、查找原因、允许运行命令、清理日志、查看活动日志、吊销权限。
-    note: 影片演示一次磁盘故障的处理，使用 Claude Code 实录，画面重新排版，等待时间已缩短。
+    note: 影片为 Claude Code 实录，画面重新排版，等待时间已缩短。
 - id: through-a-neighbour
   release: v2.2.0
   on: hosts-behind-hosts.md
