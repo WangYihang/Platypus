@@ -66,6 +66,9 @@ function Last({ speaker, item, now, onOpen }: Pick<Props, "speaker" | "now" | "o
     );
 }
 
+/** Keeps a number and its unit in one line: "24 ms", "2m 5s". */
+const tight = (text: string) => text.replace(/(\d[wdhms]?) (?=(?:ms|[KMGT]B|[KMGT]iB|%|毫秒|秒|分钟|小时|天)|\d+[wdhms]\b)/g, "$1\u00a0");
+
 /** On a phone two lines each, with the time in the first one. */
 function Words({ title, more, time }: Told & { time: string }) {
     const t = useT();
@@ -73,9 +76,9 @@ function Words({ title, more, time }: Told & { time: string }) {
         <span className="min-w-0 max-md:block md:flex md:gap-2.5">
             <span className="max-md:line-clamp-2 md:contents">
                 <span className="shrink-0 text-text-secondary tabular-nums max-md:mr-2">{time}</span>{" "}
-                <span className="md:truncate">{title}</span>
+                <span className="md:truncate">{tight(title)}</span>
             </span>
-            <span className={cn("text-text-secondary max-md:line-clamp-2 max-md:text-xs md:truncate", more.length === 0 && "hidden")}>{more.join(t("topology:past.stop"))}</span>
+            <span className={cn("text-text-secondary max-md:line-clamp-2 max-md:text-xs md:truncate", more.length === 0 && "hidden")}>{tight(more.join(t("topology:past.stop")))}</span>
         </span>
     );
 }

@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"time"
@@ -82,6 +83,9 @@ func LinkSessionIDFromContext(ctx context.Context) string {
 	return l
 }
 
+// tooLarge is the answer in place of one that no frame can hold.
+const tooLarge = "answer_too_large: the result is larger than 1 MiB, the most that an agent sends at once"
+
 // ServeRPCStream reads one RpcRequest, calls the handler for it, writes one
 // RpcResponse and closes the stream. It returns only errors of the wire; those
 // of the handler are in RpcResponse.Error.
@@ -93,7 +97,12 @@ func ServeRPCStream(ctx context.Context, stream io.ReadWriteCloser, handlers Age
 		return fmt.Errorf("agent: ServeRPCStream read: %w", err)
 	}
 	resp := dispatchRPC(ctx, &req, handlers)
-	if err := link.WriteFrame(stream, resp); err != nil {
+	err := link.WriteFrame(stream, resp)
+	if errors.Is(err, link.ErrFrameTooLarge) { // nothing of it was sent
+		log.L.WarnContext(ctx, "rpc.serve.too_large", "rpc_method", log.RPCMethodName(req.GetPayload()), "error", err.Error())
+		err = link.WriteFrame(stream, &v2pb.RpcResponse{Error: tooLarge})
+	}
+	if err != nil {
 		return fmt.Errorf("agent: ServeRPCStream write: %w", err)
 	}
 	return nil

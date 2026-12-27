@@ -155,9 +155,6 @@ export default function SecurityTab({
 
     const rows = buildRows(available, scan, rescan.only);
 
-    const counts: SeverityCounts =
-        scan?.severity_counts ?? { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
-
     const isAnyRunning = rescan.busy;
 
     // First-load state: no checklist source available yet (agent
@@ -172,7 +169,6 @@ export default function SecurityTab({
         <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
             <Header
                 scan={scan}
-                counts={counts}
                 isAnyRunning={isAnyRunning}
                 onRescanAll={() => rescan.start({})}
             />
@@ -351,12 +347,10 @@ function CoverageRow({ c: sent }: { c: AvailableCheck }) {
 
 function Header({
     scan,
-    counts,
     isAnyRunning,
     onRescanAll,
 }: {
     scan: HostSecurityScan | null | undefined;
-    counts: SeverityCounts;
     isAnyRunning: boolean;
     onRescanAll: () => void;
 }) {
@@ -373,7 +367,8 @@ function Header({
                 flexWrap: "wrap",
             }}
         >
-            <SeverityChips counts={counts} />
+            {/* Zeros before the first scan would say that nothing was found. */}
+            {scan && <SeverityChips counts={scan.severity_counts} />}
             <span style={{ flex: 1 }} />
             <span style={{ fontSize: font.size.xs, color: palette.textSecondary }}>
                 {scannedAt ? t("security:lastScanned", { when: fromNow(scannedAt) }) : "—"}

@@ -115,3 +115,21 @@ func TestServeRPCStream_UnsupportedPayload(t *testing.T) {
 		t.Fatalf("expected no ListDir payload for unsupported type; got %+v", resp.GetListDir())
 	}
 }
+
+// An answer that is too large ends with that reason, not with a broken stream.
+func TestServeRPCStream_TooLarge(t *testing.T) {
+	here, there := net.Pipe()
+	defer func() { _ = here.Close() }()
+	go func() {
+		_ = ServeRPCStream(context.Background(), there, AgentRPCHandlers{Exec: func(context.Context, *v2pb.ExecRequest) *v2pb.ExecResponse {
+			return &v2pb.ExecResponse{Stdout: make([]byte, link.FrameMaxBytes)}
+		}})
+	}()
+	if err := link.WriteFrame(here, &v2pb.RpcRequest{Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{}}}); err != nil {
+		t.Fatal(err)
+	}
+	var resp v2pb.RpcResponse
+	if err := link.ReadFrame(here, &resp); err != nil || resp.GetError() != tooLarge {
+		t.Errorf("%q, %v", resp.GetError(), err)
+	}
+}
