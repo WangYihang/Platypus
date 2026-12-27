@@ -10,6 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -93,13 +94,7 @@ func TestDeletePaths_GoesOnToTheEnd(t *testing.T) {
 	paths := []string{"/srv/a", "/srv/stays", "/srv/b"}
 	f := newHostWithFiles(t, paths...)
 	rows := recordActivities(t, f.db)
-	first, goOn := make(chan struct{}), make(chan struct{})
-	f.ask = func(path string) {
-		if path == "/srv/a" {
-			close(first)
-			<-goOn
-		}
-	}
+	first, goOn := f.blockAt("/srv/a")
 	admin := f.callers["admin"]
 	gone, leave := context.WithCancel(t.Context())
 	task, err := f.svc.DeletePaths.Do(gone, admin, f.remove(paths...))
@@ -139,17 +134,35 @@ func TestDeletePaths_GoesOnToTheEnd(t *testing.T) {
 	}
 }
 
-// The server stops between two paths: the task ends as unknown, and a retry
-// takes the rest away, without an error for what was gone already.
-func TestDeletePaths_ServerRestarts(t *testing.T) {
-	f := newHostWithFiles(t, "/srv/a", "/srv/b")
-	second, never := make(chan struct{}), make(chan struct{})
-	f.ask = func(path string) {
-		if path == "/srv/b" {
-			close(second)
-			<-never
+// blockAt has the host wait with the answer for path.
+func (f *aHostWithFiles) blockAt(path string) (reached, goOn chan struct{}) {
+	reached, goOn = make(chan struct{}), make(chan struct{})
+	f.ask = func(p string) {
+		if p == path {
+			close(reached)
+			<-goOn
 		}
 	}
+	return reached, goOn
+}
+
+func (f *aHostWithFiles) put(path string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.files = append(f.files, path)
+}
+
+func (f *aHostWithFiles) retry(svc *Service, id, state string) (*BulkTaskView, error) {
+	return svc.RetryBulkTask.Do(context.Background(), f.callers["admin"], &RetryBulkTaskRequest{
+		BulkTaskRequest: BulkTaskRequest{Project: "A", ID: id}, States: []string{state},
+	})
+}
+
+// The server is killed: it is not known what is gone, so there is no retry,
+// which could take a later file of the same name.
+func TestDeletePaths_ServerKilled(t *testing.T) {
+	f := newHostWithFiles(t, "/srv/a", "/srv/b")
+	second, never := f.blockAt("/srv/b")
 	defer func() { close(never) }()
 	stops := newBulkServer(f.db, f.links, "s/1", "")
 	task, err := stops.svc.DeletePaths.Do(t.Context(), f.callers["admin"], f.remove("/srv/a", "/srv/b"))
@@ -158,20 +171,65 @@ func TestDeletePaths_ServerRestarts(t *testing.T) {
 	}
 	<-second
 	stops.kill()
-	f.ask = func(string) {}
+	f.put("/srv/a")
 	b := newBulkServer(f.db, f.links, "s/2", "")
 	b.run(t)
-	if h := f.end(t, task.ID); h.State != storage.BulkUnknown || h.Code != "server_stopped" {
+	if h := f.end(t, task.ID); h.State != storage.BulkUnknown || h.Code != "server_stopped" || pathsRemovedOf(h).Done != 1 {
 		t.Errorf("after the restart: %+v", h)
 	}
-	next, err := b.svc.RetryBulkTask.Do(t.Context(), f.callers["admin"], &RetryBulkTaskRequest{
-		BulkTaskRequest: BulkTaskRequest{Project: "A", ID: task.ID}, States: []string{storage.BulkUnknown},
-	})
+	if v, err := b.svc.bulkTaskNow(t.Context(), storage.AllHosts(), task.ID); err != nil || v.CanRetry {
+		t.Errorf("the task: %+v, %v", v, err)
+	}
+	if next, err := f.retry(b.svc, task.ID, storage.BulkUnknown); KindOf(err) != apierror.CodeConflict {
+		t.Errorf("a retry: %+v, %v", next, err)
+	}
+}
+
+// The server stops in order: the task ends at the next path, and a retry goes
+// on from there.
+func TestDeletePaths_ServerStops(t *testing.T) {
+	f := newHostWithFiles(t, "/srv/a", "/srv/b", "/srv/c")
+	second, goOn := f.blockAt("/srv/b")
+	stops := newBulkServer(f.db, f.links, "s/1", "")
+	stops.svc.bulk.Drain = drain.New()
+	task, err := stops.svc.DeletePaths.Do(t.Context(), f.callers["admin"], f.remove("/srv/a", "/srv/b", "/srv/c"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h := f.end(t, next.ID); h.State != storage.BulkSucceeded || pathsRemovedOf(h).Done != 2 || len(f.files) != 0 {
-		t.Errorf("the retry: %+v, still there %v", h, f.files)
+	<-second
+	stops.svc.bulk.Drain.Begin()
+	close(goOn)
+	if h := f.end(t, task.ID); h.State != storage.BulkCancelled || h.Code != bulkCodeServerStopped || pathsRemovedOf(h).Done != 2 {
+		t.Errorf("after the stop: %+v", h)
+	}
+	f.put("/srv/a")
+	f.said()
+	next, err := f.retry(f.svc, task.ID, storage.BulkCancelled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.end(t, next.ID)
+	if said := f.said(); !slices.Equal(said, []string{"/srv/c"}) || !slices.Equal(f.files, []string{"/srv/a"}) {
+		t.Errorf("the retry asked for %v, still there %v", said, f.files)
+	}
+}
+
+// Who cancels before the first path loses none.
+func TestDeletePaths_CancelledAtOnce(t *testing.T) {
+	f := newHostWithFiles(t, "/srv/a")
+	f.svc.bulk.probe = func(point string) error {
+		if point == bulkPointSend {
+			_, err := f.db.ExecContext(context.Background(), `UPDATE bulk_tasks SET cancelled_at = 1`)
+			return err
+		}
+		return nil
+	}
+	task, err := f.svc.DeletePaths.Do(t.Context(), f.callers["admin"], f.remove("/srv/a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h := f.end(t, task.ID); h.State != storage.BulkCancelled || len(f.said()) != 0 {
+		t.Errorf("%+v, still there %v", h, f.files)
 	}
 }
 
@@ -193,13 +251,7 @@ func TestDeletePaths_StopsInBetween(t *testing.T) {
 		t.Run(code, func(t *testing.T) {
 			f := newHostWithFiles(t, "/srv/a", "/srv/b", "/srv/c")
 			f.svc.bulk.stopLook, f.svc.bulk.recheck = 0, 0
-			second, goOn := make(chan struct{}), make(chan struct{})
-			f.ask = func(path string) {
-				if path == "/srv/b" {
-					close(second)
-					<-goOn
-				}
-			}
+			second, goOn := f.blockAt("/srv/b")
 			task, err := f.svc.DeletePaths.Do(t.Context(), f.callers["admin"], f.remove("/srv/a", "/srv/b", "/srv/c"))
 			if err != nil {
 				t.Fatal(err)

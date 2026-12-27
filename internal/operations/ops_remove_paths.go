@@ -23,8 +23,13 @@ const (
 	bulkKindFileTrash  = "file_trash"
 )
 
-// bulkCodeSomeLeft: not every path could be taken away.
-const bulkCodeSomeLeft = "some_left"
+const (
+	// bulkCodeSomeLeft: not every path could be taken away.
+	bulkCodeSomeLeft = "some_left"
+	// bulkCodeServerStopped: the server stopped and the work with it, where it
+	// can go on later.
+	bulkCodeServerStopped = "server_stopped"
+)
 
 const (
 	maxRemovedPaths = 1000
@@ -120,7 +125,7 @@ func (s *Service) removePaths(ctx context.Context, c *Call, kind string, req *Re
 }
 
 func (b *BulkTasks) removeKind(kind string) bulkKind {
-	k := bulkKind{action: authz.FilesDelete, hostUser: HostUserRuns, category: storage.CategoryFile, cancel: (*Service).stopTask}
+	k := bulkKind{action: authz.FilesDelete, hostUser: HostUserRuns, category: storage.CategoryFile, cancel: (*Service).stopTask, retryKnown: true}
 	if kind == bulkKindFileTrash {
 		k.action = authz.FilesWrite
 	}
@@ -152,9 +157,10 @@ type pathRemoval struct {
 
 func (r *pathRemoval) run(ctx context.Context, progress func(string)) bulkOutcome {
 	r.did.Total = len(r.req.Paths)
-	told, asked, allowed := time.Now(), time.Now(), time.Now()
+	var told, asked time.Time
+	allowed := time.Now() // admit just did
 	for i := range r.req.Paths {
-		if stop := r.stop(ctx, &asked, &allowed); i > 0 && stop != nil {
+		if stop := r.stop(ctx, &asked, &allowed); stop != nil {
 			stop.result = r.result()
 			return *stop
 		}
@@ -174,9 +180,17 @@ func (r *pathRemoval) run(ctx context.Context, progress func(string)) bulkOutcom
 	return out
 }
 
-// stop is why the rest stays, or nil: somebody cancelled, or who started it may
-// no longer do it. asked and allowed are when it last looked.
+// stop is why the rest stays, or nil: the server stops, the time is over,
+// somebody cancelled, or who started it may no longer do it. asked and allowed
+// are when it last looked. What is done until then is known exactly, so that a
+// retry can go on from there.
 func (r *pathRemoval) stop(ctx context.Context, asked, allowed *time.Time) *bulkOutcome {
+	switch {
+	case r.b.Drain.Draining():
+		return bulkCancelled(bulkCodeServerStopped, "the server stopped")
+	case ctx.Err() != nil:
+		return bulkCancelled(bulkCodeTimeout, "it took too long")
+	}
 	if time.Since(*asked) >= r.b.stopLook {
 		*asked = time.Now()
 		if yes, err := r.b.db.BulkTasks().AskedToStop(ctx, r.task.ID); err == nil && yes {
@@ -211,7 +225,7 @@ func (r *pathRemoval) takeAway(ctx context.Context, i int) error {
 	}
 	said, err := r.ask(ctx, req)
 	if said != "" && r.task.RetryOf != "" && noSuchFile(said) {
-		said = "" // The first try did take it away, and only its answer was lost.
+		said = "" // It stayed the first time and is gone now, as was wanted.
 	}
 	r.record(row, at, said, err)
 	switch {
@@ -362,6 +376,10 @@ func (s *Service) retryRemoval(ctx context.Context, caller *Caller, t *storage.B
 	hosts, err := s.db.BulkTasks().Hosts(ctx, storage.AllHosts(), t.ID, storage.BulkHostFilter{})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read task", Err: err}
+	}
+	if hosts[0].State == storage.BulkUnknown {
+		// Another file may have the name of one that is gone.
+		return nil, Errorf(apierror.CodeConflict, "it is not known which files are gone; choose again in their folder what is left")
 	}
 	paths := task.Paths
 	if did := pathsRemovedOf(hosts[0]); did != nil {

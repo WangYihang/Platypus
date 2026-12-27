@@ -82,6 +82,8 @@ type bulkKind struct {
 	// retry starts the task again on agents. Nil: it is not to be repeated as
 	// it was, as the host may have changed since.
 	retry func(s *Service, ctx context.Context, caller *Caller, t *storage.BulkTask, agents []string) (*BulkTaskView, error)
+	// retryKnown is set if it can only go on from a known end.
+	retryKnown bool
 	// cancel stops what runs, for the user by; without it, that goes on to its
 	// end.
 	cancel func(s *Service, ctx context.Context, t *storage.BulkTask, by string) error
