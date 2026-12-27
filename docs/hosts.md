@@ -327,7 +327,7 @@ stay where they are for a moment, and then go one after another to where they ar
 shows where each was. A host that only found a better way goes there without a cross. If the old way had become slow, that keeps its colour
 and latency until the host goes.
 
-The number at a line is its own latency, on a card that of the whole way to the server. With more than 12 hosts only the lines that take 50 ms
+The number at a line is its own latency (on a phone without "ms"), on a card that of the whole way to the server. With more than 12 hosts only the lines that take 50 ms
 or more, that have just changed, or that lead to the host below the pointer or whose details are open have one. Only whole ways are measured: a line behind a host is the difference of two, marked "≈",
 or "<5 ms", which is all that can be told. When it gets slower, it shows only once two measurements agree.
 

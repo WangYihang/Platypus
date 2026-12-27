@@ -69,7 +69,7 @@ describe("picture", () => {
     it("fills columns of the same height in the order given", () => {
         const { arranged } = draw(many(12), CARD);
         const columns = [...Map.groupBy(arranged.cards.slice(1), (c) => c.x).values()];
-        expect(columns.map((c) => c.length)).toEqual([3, 3, 3, 3]);
+        expect(columns.map((c) => c.length)).toEqual([4, 4, 4]);
         expect(columns.flat().map((c) => c.id)).toEqual(many(12).map((h) => h.id));
     });
 
@@ -100,7 +100,7 @@ describe("picture", () => {
         const { arranged } = draw([...many(12), host("x", "h0003"), host("y", "h0003")], FULL);
         for (const id of ["h0000", "h0001", "x", "y"]) {
             const line = own(arranged, id);
-            expect(at(arranged, id).x - nth(line.own, 0).x).toBe(28);
+            expect(at(arranged, id).x - nth(line.own, 0).x).toBe(36);
             expect(line.shared.length).toBeGreaterThan(1);
         }
     });

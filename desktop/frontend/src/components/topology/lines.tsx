@@ -6,6 +6,7 @@ import { palette } from "@/layout/theme";
 import type { Point } from "./arrange";
 import type { Broken } from "./broken";
 import type { HostState } from "./hostTree";
+import { labelAt } from "./label";
 import { isQuick, latencyColor } from "./latency";
 import { type Busy, FROM, rateText } from "./quality";
 
@@ -29,6 +30,8 @@ export type SharedEdge = Edge<{ ways: Point[][] }, "shared">;
 export type HostEdge = Edge<Look, "host">;
 export type WordsEdge = Edge<Words, "words">;
 
+/** The library's, of the whole picture. */
+const GROUND = "var(--xy-background-color-default)";
 /** How round the corners are. */
 const CORNER = 8;
 const WIDTH: Record<Busy, number> = { quiet: 1.5, some: 3, much: 4.5, most: 6 };
@@ -90,26 +93,23 @@ export const HostLine = memo(function HostLine({ data }: EdgeProps<HostEdge>) {
     );
 });
 
-/** How long a line takes, over all lines: above its end, or beside one that
- *  comes from above. */
+/** How long a line takes, on a ground of its own over all lines. */
 export const LineWords = memo(function LineWords({ data }: EdgeProps<WordsEdge>) {
     const { way, ns, busy, text, faint } = data!;
-    const [a, b] = [way.at(-2)!, way.at(-1)!];
-    const off = WIDTH[busy] / 2;
-    const at = a.x === b.x ? { x: b.x + 6 + off, y: b.y - 8 } : { x: b.x - 4, y: b.y - 4 - off, textAnchor: "end" as const };
+    const { x, y, left, top, width, height } = labelAt(way, text, WIDTH[busy]);
     return (
-        <text
-            {...at}
-            className="line text-[11px] tabular-nums"
-            style={{ fill: isQuick(ns) ? palette.textSecondary : latencyColor(ns), opacity: faint ? 0.25 : 1 }}
-            // The lines behind it are cut out.
-            stroke={palette.main}
-            strokeWidth={4}
-            paintOrder="stroke"
-            pointerEvents="none"
-        >
-            {text}
-        </text>
+        <g pointerEvents="none">
+            <rect x={left} y={top} width={width} height={height} rx={3} fill={GROUND} />
+            <text
+                x={x}
+                y={y + 4}
+                textAnchor="middle"
+                className="line text-[11px] tabular-nums"
+                style={{ fill: isQuick(ns) ? palette.textSecondary : latencyColor(ns), opacity: faint ? 0.25 : 1 }}
+            >
+                {text}
+            </text>
+        </g>
     );
 });
 
@@ -128,7 +128,7 @@ function Break({ way, first, at }: Broken & { way: Point[] }) {
             <path d={roundPath(way)} strokeDasharray="4 4" />
             {first && (
                 <>
-                    <circle cx={x} cy={y} r={9} fill={palette.main} />
+                    <circle cx={x} cy={y} r={9} fill={GROUND} />
                     <path d={`M${x - 3},${y - 3}l6,6m0,-6l-6,6`} />
                 </>
             )}

@@ -47,12 +47,13 @@ const NARROW = 480;
 export const LOW = 56;
 const HIGH = 80;
 
-/** Between two cards above each other, and between two columns. */
+/** Between two cards above each other. */
 const ROW_GAP = 14;
-const COLUMN_GAP = 20;
-/** Between a line down a column and its cards: the line of one host. */
-const STUB = 28;
-const SMALL_STUB = 20;
+/** Between a line down a column and its cards, which is the line of one host, and
+ *  between that line and the column before. The number of a line is on its last
+ *  corner: there is room for four digits to both sides (label.ts). */
+const STUB = 36;
+const SMALL_STUB = 24;
 /** Where the line down from a host to those behind it begins. */
 const SPINE = 12;
 /** Below the server; more on a small picture, whose first row is beside the
@@ -140,7 +141,7 @@ function withRows(behind: ReadonlyMap<string, string[]>, rows: number, card: Siz
     const cards: Arranged["cards"] = [];
     const lines: Line[] = [];
     const starts: ((from: number) => void)[] = [];
-    let x = 0;
+    let x = single || card.width === SMALL_WIDTH ? 0 : SPINE;
     let height = LOW;
     const alone = columns.flat().length === 1;
     for (const column of columns) {
@@ -160,9 +161,9 @@ function withRows(behind: ReadonlyMap<string, string[]>, rows: number, card: Siz
             y += block.height + ROW_GAP;
         }
         height = Math.max(height, y - ROW_GAP);
-        x = left + Math.max(...column.map((b) => b.width)) + COLUMN_GAP;
+        x = left + Math.max(...column.map((b) => b.width)) + stubOf(card);
     }
-    const width = Math.max(card.width, x - COLUMN_GAP);
+    const width = Math.max(card.width, x - stubOf(card));
     for (const start of starts) start(width / 2);
     return { width, height, card, lines, cards: [{ id: SERVER, x: (width - card.width) / 2, y: 0 }, ...cards] };
 }
@@ -197,7 +198,7 @@ function blockOf(behind: ReadonlyMap<string, string[]>, id: string, rows: number
         block.height = Math.max(block.height, y - ROW_GAP);
         const width = Math.max(...column.map((b) => b.width));
         block.width = Math.max(block.width, x + width);
-        x += width + stub + COLUMN_GAP;
+        x += width + 2 * stub;
     }
     return block;
 }

@@ -17,6 +17,7 @@ import { useGlide } from "./glide";
 import { LIT_MS, type News } from "./follow";
 import { HostCard, type HostNode, LeftCard, type LeftNode, MoreCard, type MoreNode, ServerCard, type ServerNode } from "./HostCard";
 import { type HostTree, SERVER } from "./hostTree";
+import { labelText } from "./label";
 import { isQuick } from "./latency";
 import Legend from "./Legend";
 import { type HostEdge, HostLine, LineWords, type SharedEdge, SharedLine, type WordsEdge } from "./lines";
@@ -343,7 +344,7 @@ function edgesOf(t: T, { arranged, rest }: Picture, { hosts }: HostTree, { traff
             const look = { way, whole: [...shared, ...way], broken: broken.get(to), state, ns, busy: busyOf(moved), faint: chosen && !chosen.has(to) };
             const line = edge(to, parent, host.name, look, [t(`common:host.${state}`), rttText(link?.rtt_ns), trafficText(moved)]);
             if (state !== "online" || look.broken || !time?.text) return [line];
-            const words = { way, ns: time.ns, busy: look.busy, text: time.text, faint: look.faint };
+            const words = { way, ns: time.ns, busy: look.busy, text: labelText(time.text, arranged.card), faint: look.faint };
             return [line, { id: `words ${to}`, type: "words", ...ANY_ENDS, zIndex: 1000, ariaLabel: words.text, domAttributes: { "aria-hidden": true }, data: words }];
         }),
     ];
