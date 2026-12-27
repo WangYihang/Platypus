@@ -51,6 +51,8 @@ const (
 	// soonerConcurrency is for the hosts of Sooner. They have turns of
 	// their own, so that the others do not wait for them.
 	soonerConcurrency = 2
+	// mostPause is between two starts when few collections are due.
+	mostPause = time.Second
 )
 
 // Scheduler re-collects the inventory of connected hosts on a schedule.
@@ -114,11 +116,18 @@ func NewScheduler(db *storage.DB, svc *core.AgentLinkService, settings ScheduleS
 }
 
 // Run sweeps every lane each tick until ctx is cancelled. A sweep still
-// running when the next tick fires delays it rather than overlapping.
+// running when the next tick fires delays it rather than overlapping. The
+// lanes tick one after another and spread their starts over half a tick:
+// agents that share a machine would else all work in the same second.
 func (s *Scheduler) Run(ctx context.Context) {
 	var wg sync.WaitGroup
-	for _, l := range s.lanes {
+	for i, l := range s.lanes {
+		offset, over := s.tick*time.Duration(i)/time.Duration(len(s.lanes)), s.tick/2
+		if l.sooner { // somebody waits for it
+			offset, over = 0, 0
+		}
 		wg.Go(func() {
+			sleepUntil(ctx, time.Now().Add(offset))
 			ticker := time.NewTicker(s.tick)
 			defer ticker.Stop()
 			for {
@@ -126,7 +135,7 @@ func (s *Scheduler) Run(ctx context.Context) {
 				case <-ctx.Done():
 					return
 				case <-ticker.C:
-					s.sweep(ctx, l)
+					s.sweep(ctx, l, over)
 				}
 			}
 		})
@@ -139,17 +148,32 @@ type scheduledJob struct {
 	due           int64
 }
 
-// Sweep collects everything that is due and returns how many
-// collections it ran.
+// sleepUntil returns at t, or when ctx ends.
+func sleepUntil(ctx context.Context, t time.Time) {
+	d := time.Until(t)
+	if d <= 0 {
+		return
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+	case <-timer.C:
+	}
+}
+
+// Sweep collects everything that is due, without pauses, and returns how
+// many collections it ran.
 func (s *Scheduler) Sweep(ctx context.Context) int {
 	n := 0
 	for _, l := range s.lanes {
-		n += s.sweep(ctx, l)
+		n += s.sweep(ctx, l, 0)
 	}
 	return n
 }
 
-func (s *Scheduler) sweep(ctx context.Context, l lane) int {
+// sweep collects what is due in l, and spreads the starts over that time.
+func (s *Scheduler) sweep(ctx context.Context, l lane, over time.Duration) int {
 	jobs, err := s.dueJobs(ctx, l, s.now())
 	if err != nil {
 		if ctx.Err() == nil {
@@ -159,7 +183,11 @@ func (s *Scheduler) sweep(ctx context.Context, l lane) int {
 	}
 	sem := make(chan struct{}, l.concurrency)
 	var wg sync.WaitGroup
-	for _, j := range jobs {
+	pause := min(over/time.Duration(max(len(jobs), 1)), mostPause)
+	begin := time.Now()
+	for i, j := range jobs {
+		// By the clock: starts that are late, as with thousands of jobs, do not wait.
+		sleepUntil(ctx, begin.Add(time.Duration(i)*pause))
 		sem <- struct{}{}
 		if ctx.Err() != nil {
 			break
