@@ -148,6 +148,15 @@ func (r *Runner) changed(job *storage.ResumableJob) {
 	}
 }
 
+// changedNow is changed for jobs that are not at hand.
+func (r *Runner) changedNow(ctx context.Context, ids ...string) {
+	for _, id := range ids {
+		if job, err := r.db.ResumableJobs().Get(ctx, id); err == nil {
+			r.changed(job)
+		}
+	}
+}
+
 // ErrNotAllowed marks a job whose creator may no longer run it: it fails.
 var ErrNotAllowed = errors.New("the user who started this may no longer do it")
 
@@ -301,6 +310,7 @@ func (r *Runner) Cancel(ctx context.Context, id string) (bool, error) {
 	if r.onCancel != nil {
 		r.onCancel([]string{id})
 	}
+	r.changedNow(ctx, id)
 	r.logger.Info("job.cancel", "job_id", id)
 	return true, nil
 }
@@ -337,6 +347,7 @@ func (r *Runner) CancelForHost(ctx context.Context, hostID, reason string) (int,
 	for _, id := range ids {
 		r.logger.Info("job.cancel", "job_id", id, "host_id", hostID, "reason", reason)
 	}
+	r.changedNow(ctx, ids...)
 	return len(ids), nil
 }
 
@@ -456,6 +467,7 @@ func (r *Runner) markWaiting(ctx context.Context, id string, now int64) {
 	if _, err := r.db.ResumableJobs().MarkWaiting(ctx, id, "agent offline", next, now); err != nil {
 		r.logger.Warn("wait job", "job_id", id, "error", err.Error())
 	}
+	r.changedNow(ctx, id)
 }
 
 // dispatch claims the job and runs one segment in a goroutine. The

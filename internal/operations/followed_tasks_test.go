@@ -83,8 +83,14 @@ func TestScanIsATask(t *testing.T) {
 	if started, err = f.scan(ctx, "operator", "suid"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.CancelBulkTask.Do(ctx, f.callers["admin"], &BulkTaskRequest{Project: "A", ID: started.Job.ID}); err != nil {
-		t.Fatal(err)
+	told := 0
+	f.runner.SetOnChange(func(_, id, _ string) {
+		if id == started.Job.ID {
+			told++
+		}
+	})
+	if _, err := f.svc.CancelBulkTask.Do(ctx, f.callers["admin"], &BulkTaskRequest{Project: "A", ID: started.Job.ID}); err != nil || told != 1 {
+		t.Fatal(err, told)
 	}
 	if job := f.run(t, started.Job.ID); job.State != storage.ResumableStateCancelled {
 		t.Errorf("the job is %s", job.State)
