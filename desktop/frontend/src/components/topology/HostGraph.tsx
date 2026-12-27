@@ -20,6 +20,7 @@ import { type HostTree, SERVER } from "./hostTree";
 import { type HostEdge, HostLine, type SharedEdge, SharedLine } from "./lines";
 import { MORE, type Picture } from "./picture";
 import type { Places } from "./places";
+import { type Hop, hopText } from "./hops";
 import { busyOf, isSlow, rttText, type Traffic, trafficText } from "./quality";
 import { scrollPast } from "./scrollPast";
 import { GLIDE_MS, parentsOf } from "./stage";
@@ -40,6 +41,8 @@ const MARGIN = 20;
 const BUTTONS = 56;
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 2;
+/** So many hosts have the time at each line. */
+const FEW = 12;
 
 interface Props {
     /** What the picture shows, for who cannot see it. */
@@ -51,6 +54,12 @@ interface Props {
     /** The hosts whose last connection failed, as far as that is known; the
      *  others left theirs for a better one. */
     failed?: ReadonlySet<string>;
+    /** By host, how long the line to it takes, in ns. */
+    hops?: ReadonlyMap<string, Hop>;
+    /** By host, how slow the way was that it left for a better one, in ns. */
+    left?: ReadonlyMap<string, number>;
+    /** The host whose details are open. */
+    chosen?: string;
     /** By host, of those whose connection is not quiet. */
     traffic: Traffics;
     /** The project's slug. */
@@ -92,7 +101,7 @@ export default function HostGraph(props: Props) {
     );
 }
 
-function Graph({ label, tree, places, news, failed = NOBODY, traffic, slug, onOpenHost, onOpenLink, pageScrolls, past = false, way, size }: Props & { size: Size }) {
+function Graph({ label, tree, places, news, failed = NOBODY, hops = NONE, left = NONE, chosen, traffic, slug, onOpenHost, onOpenLink, pageScrolls, past = false, way, size }: Props & { size: Size }) {
     const t = useT();
     const still = useMediaQuery("(prefers-reduced-motion: reduce)");
     const flow = useRef<ReactFlowInstance<GraphNode, GraphEdge>>(null);
@@ -104,11 +113,14 @@ function Graph({ label, tree, places, news, failed = NOBODY, traffic, slug, onOp
     const room = useMemo(() => roomIn(size), [size]);
     const shown = usePicture({ tree, places, room, usage: !pageScrolls, high, past });
     const parents = useMemo(() => parentsOf(tree), [tree]);
-    const { at, view, going, held } = useGlide(shown.arranged, parents, { still, plain: past, wait: (held) => waitsForMore({ tree, news, failed, held }) });
+    const { at, view, going, held } = useGlide(shown.arranged, parents, { still, plain: past, wait: (held) => waitsForMore({ tree, news, failed, held }, (id) => isSlow(left.get(id))) });
     const broken = useMemo(() => brokenOf({ tree, news, failed, held }), [tree, news, failed, held]);
-    const cards = useMemo(() => cardsOf(shown, tree, { news, going, traffic, slug, way, onOpenHost }), [shown, tree, news, going, traffic, slug, way, onOpenHost]);
+    // At its old place a host has the latency of the old way, if that is known: it is why it goes.
+    const seen = useMemo(() => ({ ...tree, hosts: tree.hosts.map((h) => (held.has(h.id) && h.link ? { ...h, link: { ...h.link, rtt_ns: left.get(h.id) } } : h)) }), [tree, held, left]);
+    const timed = useMemo(() => timesOf(seen, { hops, news, held, chosen }), [seen, hops, news, held, chosen]);
+    const cards = useMemo(() => cardsOf(shown, seen, { news, going, traffic, slug, way, onOpenHost }), [shown, seen, news, going, traffic, slug, way, onOpenHost]);
     const nodes = useMemo(() => nodesAt(at, cards, going), [at, cards, going]);
-    const edges = useMemo(() => edgesOf(t, { ...shown, arranged: at }, tree, { traffic, broken, way }), [t, shown, at, tree, traffic, broken, way]);
+    const edges = useMemo(() => edgesOf(t, { ...shown, arranged: at }, seen, { traffic, broken, way, timed }), [t, shown, at, seen, traffic, broken, way, timed]);
     const all = useMemo(() => middle(view, size), [view, size]);
     // Where it is, or where it is on the way to: what is asked for next starts
     // from there, not from a place on the way.
@@ -192,6 +204,7 @@ function Graph({ label, tree, places, news, failed = NOBODY, traffic, slug, onOp
 }
 
 const marginsIn = ({ width }: Size) => (width < 640 ? MARGIN : BUTTONS);
+const NONE: ReadonlyMap<string, never> = new Map<string, never>();
 const NOBODY: ReadonlySet<string> = new Set();
 const roomIn = (size: Size): Size => ({ width: size.width - 2 * marginsIn(size), height: size.height - 2 * MARGIN });
 
@@ -257,8 +270,31 @@ function nodesAt({ cards, left, card }: Arranged, on: ReadonlyMap<string, CardDa
 
 type Traffics = ReadonlyMap<string, Traffic>;
 
+/** The time of a line, and whether it is written there. */
+interface Timed {
+    ns: number;
+    text?: string;
+}
+
+/** On a small picture all lines have their time; else those that are slow, that
+ *  have just changed, or that are on the way to the host chosen. */
+function timesOf({ hosts }: HostTree, { hops, news, held, chosen }: Pick<Props, "news" | "chosen"> & { hops: ReadonlyMap<string, Hop>; held: ReadonlyMap<string, string> }): Map<string, Timed> {
+    const byId = new Map(hosts.map((h) => [h.id, h]));
+    const way = new Set<string>();
+    for (let at = chosen; at && !way.has(at); at = byId.get(at)?.parent) way.add(at);
+    return new Map(hosts.flatMap(({ id, link }): [string, Timed][] => {
+        const from = held.get(id);
+        // Of the line it is leaving, only the whole way was measured.
+        const ns = from === undefined ? hops.get(id)?.ns : from === SERVER ? link?.rtt_ns : undefined;
+        if (!ns) return [];
+        const isDifference = (from ?? hops.get(id)!.parent) !== SERVER;
+        const isTold = hosts.length <= FEW || isSlow(ns) || news.has(id) || way.has(id);
+        return [[id, { ns, text: isTold ? hopText(ns, isDifference) : undefined }]];
+    }));
+}
+
 /** The lines to the hosts, over what they share. */
-function edgesOf(t: T, { arranged, rest }: Picture, { hosts }: HostTree, { traffic, broken, way: chosen }: Pick<Props, "traffic" | "way"> & { broken: ReadonlyMap<string, Broken> }): GraphEdge[] {
+function edgesOf(t: T, { arranged, rest }: Picture, { hosts }: HostTree, { traffic, broken, way: chosen, timed }: Pick<Props, "traffic" | "way"> & { broken: ReadonlyMap<string, Broken>; timed: ReadonlyMap<string, Timed> }): GraphEdge[] {
     const byId = new Map(hosts.map((h) => [h.id, h]));
     const nameOf = (id: string) => byId.get(id)?.name ?? t("topology:graph.server");
     const edge = (id: string, from: string, to: string, data: Omit<HostEdge["data"] & object, "title">, more: (string | undefined)[]): HostEdge => {
@@ -277,7 +313,8 @@ function edgesOf(t: T, { arranged, rest }: Picture, { hosts }: HostTree, { traff
             }
             const { state, link, parent } = host;
             const moved = traffic.get(to);
-            const look = { way, whole: [...shared, ...way.slice(shared.length > 0 ? 1 : 0)], broken: broken.get(to), state, slow: isSlow(link?.rtt_ns), busy: chosen?.has(to) ? ("some" as const) : busyOf(moved), faint: chosen && !chosen.has(to) };
+            const time = timed.get(to);
+            const look = { way, whole: [...shared, ...way.slice(shared.length > 0 ? 1 : 0)], broken: broken.get(to), state, slow: isSlow(time?.ns ?? link?.rtt_ns), time: time?.text, busy: chosen?.has(to) ? ("some" as const) : busyOf(moved), faint: chosen && !chosen.has(to) };
             return edge(to, parent, host.name, look, [t(`common:host.${state}`), rttText(link?.rtt_ns), trafficText(moved)]);
         }),
     ];

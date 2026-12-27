@@ -205,6 +205,9 @@ func (w *Ways) Hello() *link.HelloRelay {
 	if h.Why = w.left.Why; !w.left.Alive.IsZero() {
 		h.QuietMS = time.Since(w.left.Alive).Milliseconds()
 	}
+	if was, now := w.left.Was, w.left.Now; was != nil && now != nil {
+		h.Better = &link.Better{WasRTTMS: was.RTT.Milliseconds(), RTTMS: now.RTT.Milliseconds(), WasLoad: int64(was.Load), Load: int64(now.Load)}
+	}
 	return h
 }
 

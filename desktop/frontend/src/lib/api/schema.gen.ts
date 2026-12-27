@@ -6144,7 +6144,20 @@ export interface Partition {
     size_bytes?: number;
 }
 
+export interface PastBetter {
+    load: number;
+    rtt_ms: number;
+    /** How many connections the busiest host on the way carried; 0 without one. */
+    was_load: number;
+    was_rtt_ms: number;
+}
+
 export interface PastLink {
+    /**
+     * Better is what the agent measured of the way it left and of this one. Absent
+     * if its link before had failed, and from older agents.
+     */
+    better?: PastBetter;
     end?: string;
     /**
      * EndedBy says how End is known: peer, the connection was closed; agent, it

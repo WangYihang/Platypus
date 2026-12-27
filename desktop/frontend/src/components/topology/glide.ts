@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import type { Arranged } from "./arrange";
+import type { Arranged, Size } from "./arrange";
 import { between, HOLD_MS, isAnother, type Parents, samePlaces, type Stage, stageOf } from "./stage";
 
 /** So long, at most, a host waits for those behind it: the page hears every
@@ -27,7 +27,7 @@ const drawnOn = ({ before, after, stage, ms }: Way): Parents =>
 export interface Glide {
     at: Arranged;
     /** The picture that all of the view is to show. */
-    view: Arranged;
+    view: Size;
     /** The hosts that go elsewhere, until all are there. */
     going: ReadonlySet<string>;
     /** Those of them that are still where they were, and behind whom that is. */
@@ -80,12 +80,14 @@ export function useGlide(to: Arranged, parents: Parents, { still, plain, wait }:
     }, [to, moving, holds, waits, still]);
 
     const at = useMemo(() => shownOn(now), [now]);
-    const smaller = to.width <= now.from.width && to.height <= now.from.height;
+    // Before the hosts go there has to be room for both pictures, until all are there.
+    const view = useMemo((): Size => {
+        if (!moving || now.stage.goes.size === 0) return to;
+        return holds ? now.from : { width: Math.max(now.from.width, to.width), height: Math.max(now.from.height, to.height) };
+    }, [moving, holds, now.from, now.stage, to]);
     return {
         at,
-        // A larger picture needs its room before the hosts go, a smaller one
-        // is seen as a whole all the time.
-        view: moving && (smaller ? now.stage.goes.size > 0 : holds) ? now.from : to,
+        view,
         going: useMemo(() => (moving ? new Set(now.stage.goes.keys()) : NOBODY), [moving, now.stage]),
         held,
     };

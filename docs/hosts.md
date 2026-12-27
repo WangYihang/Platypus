@@ -308,7 +308,7 @@ The topology has a card for each host with a line to the server.
 | Line | Meaning |
 |---|---|
 | green | connected |
-| amber | connected, 200 ms or more |
+| amber | connected, and this line takes 200 ms or more |
 | dashed | offline, or waits for approval |
 | thick, thickest | more than 16, more than 128 KiB a second go over it, as when a file is copied |
 
@@ -318,11 +318,18 @@ and memory, amber from 80 %. With several replicas of the server, how much goes 
 
 When a connection fails, its line is red with a cross, and the hosts that were connected through it have red lines, too. The hosts
 stay where they are for a moment, and then go one after another to where they are connected now. For an hour a dashed outline
-shows where each was. A host that only found a better way goes there without any red.
+shows where each was. A host that only found a better way goes there without any red. If the old way had become slow, that is amber
+with its latency until the host goes.
+
+The number at a line is its own latency, on a card that of the whole way to the server. With more than 12 hosts only the lines that are amber,
+that have just changed, or that lead to the host whose details are open have one. Only whole ways are measured: a line behind a host is the difference of two, marked "≈",
+or "<5 ms", which is all that can be told. When it gets slower, it shows only once two measurements agree.
 
 Below the picture under *Hosts → Topology* is the last change, with its reason: "mes-01 lost its connection to the server, and with it 5 hosts
 connected through it. 6 hosts came back within 4s, 5 hosts now through web-01, 1 host now through line-01". Click it for the list of all
 [changes](#the-network-in-the-past). The details of a host say since when it is on its way, and why.
+For a better way, the reason has the latency before and after as the agent measured it, or how many connections the hosts on it carry. Traffic is
+never a reason: agents do not go by it. Older agents do not send these numbers.
 
 To zoom the map or topology in the overview, use the buttons, Ctrl or Cmd with the wheel, or two fingers.
 

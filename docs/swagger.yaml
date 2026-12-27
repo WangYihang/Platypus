@@ -16993,8 +16993,32 @@ definitions:
     - expires_at
     - id
     type: object
+  internal_api.pastBetter:
+    properties:
+      load:
+        type: integer
+      rtt_ms:
+        type: integer
+      was_load:
+        description: How many connections the busiest host on the way carried; 0 without
+          one.
+        type: integer
+      was_rtt_ms:
+        type: integer
+    required:
+    - load
+    - rtt_ms
+    - was_load
+    - was_rtt_ms
+    type: object
   internal_api.pastLink:
     properties:
+      better:
+        allOf:
+        - $ref: '#/definitions/internal_api.pastBetter'
+        description: |-
+          Better is what the agent measured of the way it left and of this one. Absent
+          if its link before had failed, and from older agents.
       end:
         type: string
       ended_by:

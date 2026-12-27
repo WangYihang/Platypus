@@ -21,6 +21,8 @@ export interface Link {
     to?: number;
     rtt?: number;
     why?: PastLink["why"];
+    /** What the agent measured of the way it left, and of this better one. */
+    better?: PastLink["better"];
     endedBy?: PastLink["ended_by"];
     /** The server ended it by stopping: until when that is why the host has no
      *  connection. From then on it is offline. */
@@ -32,6 +34,9 @@ export interface Link {
 /** By host, its links from the oldest on. */
 export type Links = ReadonlyMap<string, readonly Link[]>;
 
+/** Under a millisecond is stored as 0, which would read as not known. */
+export const inNs = (ms: number) => Math.max(ms, 0.5) * 1e6;
+
 const viaOf = (l: PastLink, known: ReadonlyMap<string, unknown>) =>
     l.way === "direct" ? SERVER : l.way === "unknown" ? UNKNOWN : l.via && known.has(l.via) ? l.via : HIDDEN;
 
@@ -40,7 +45,7 @@ export function linksOf({ links, cut = [] }: Pick<TopologyHistory, "links" | "cu
     const out = new Map<string, Link[]>();
     for (const l of links) {
         if (!known.has(l.host_id)) continue;
-        const link: Link = { host: l.host_id, via: viaOf(l, known), from: Date.parse(l.start), to: l.end ? Date.parse(l.end) : undefined, rtt: l.rtt_ms, why: l.why, endedBy: l.ended_by };
+        const link: Link = { host: l.host_id, via: viaOf(l, known), from: Date.parse(l.start), to: l.end ? Date.parse(l.end) : undefined, rtt: l.rtt_ms, why: l.why, better: l.better, endedBy: l.ended_by };
         const list = out.get(l.host_id);
         if (list) list.push(link);
         else out.set(l.host_id, [link]);

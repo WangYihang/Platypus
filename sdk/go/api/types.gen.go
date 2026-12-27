@@ -5801,8 +5801,19 @@ type Partition struct {
 	SizeBytes int64  `json:"size_bytes,omitzero"`
 }
 
+type PastBetter struct {
+	Load  int64 `json:"load"`
+	RttMs int64 `json:"rtt_ms"`
+	// How many connections the busiest host on the way carried; 0 without one.
+	WasLoad  int64 `json:"was_load"`
+	WasRttMs int64 `json:"was_rtt_ms"`
+}
+
 type PastLink struct {
-	End string `json:"end,omitzero"`
+	// Better is what the agent measured of the way it left and of this one. Absent
+	// if its link before had failed, and from older agents.
+	Better *PastBetter `json:"better,omitzero"`
+	End    string      `json:"end,omitzero"`
 	// EndedBy says how End is known: peer, the connection was closed; agent, it
 	// said so later; notice, the server noticed a silence, up to a minute late;
 	// server, the server stopped.

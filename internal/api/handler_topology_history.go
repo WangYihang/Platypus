@@ -43,6 +43,18 @@ type pastLink struct {
 	EndedBy string `json:"ended_by,omitempty" enums:"peer,agent,notice,server"`
 	// RTTMS is a round trip in milliseconds, at the end or soon after the start.
 	RTTMS *int64 `json:"rtt_ms,omitempty"`
+	// Better is what the agent measured of the way it left and of this one. Absent
+	// if its link before had failed, and from older agents.
+	Better *pastBetter `json:"better,omitempty"`
+}
+
+// pastBetter compares two ways, each to the server and back.
+type pastBetter struct {
+	WasRTTMS int64 `json:"was_rtt_ms"`
+	RTTMS    int64 `json:"rtt_ms"`
+	// How many connections the busiest host on the way carried; 0 without one.
+	WasLoad int64 `json:"was_load"`
+	Load    int64 `json:"load"`
 }
 
 // GetHistory handles GET /api/v1/projects/:pid/topology/history.
@@ -100,6 +112,9 @@ func (h *TopologyHandler) GetHistory(c *gin.Context) {
 
 func pastLinkOf(l operations.PastLink) pastLink {
 	p := pastLink{HostID: l.HostID, Way: "direct", Why: l.Why, Start: l.Start.UTC().Format(time.RFC3339Nano), EndedBy: l.EndedBy, RTTMS: l.RTTMS}
+	if l.Better != nil {
+		p.Better = (*pastBetter)(l.Better)
+	}
 	switch {
 	case l.ThroughAnother:
 		p.Way = "another"

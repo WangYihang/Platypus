@@ -15,6 +15,8 @@ type Look = {
     state: HostState;
     slow: boolean;
     busy: Busy;
+    /** How long this line takes, if that is to be read here. */
+    time?: string;
     faint?: boolean;
     broken?: Broken;
     /** All of it from the host in front, for one that is broken. */
@@ -62,7 +64,7 @@ export const SharedLine = memo(function SharedLine({ data }: EdgeProps<SharedEdg
 /** The connection of one host: in the colour of its state, dashed if there
  *  is none, and the thicker the more goes over it. */
 export const HostLine = memo(function HostLine({ data }: EdgeProps<HostEdge>) {
-    const { way, state, busy, faint, title, broken, whole } = data!;
+    const { way, state, busy, faint, title, broken, whole, slow, time } = data!;
     // It has left this line, but is still drawn there.
     const left = broken && broken.at === undefined;
     const d = roundPath(way);
@@ -78,6 +80,7 @@ export const HostLine = memo(function HostLine({ data }: EdgeProps<HostEdge>) {
                 pointerEvents="none"
             />}
             {broken && <Break key={broken.at} way={broken.first ? whole : way} {...broken} />}
+            {time && !broken && <Time way={way} slow={slow} busy={busy}>{time}</Time>}
             <path d={d} fill="none" stroke="transparent" strokeWidth={20}>
                 <title>{title}</title>
             </path>
@@ -90,6 +93,26 @@ function middleOf(way: readonly Point[]): Point {
     const parts = way.slice(1).map((b, i) => ({ a: way[i]!, b, long: Math.hypot(b.x - way[i]!.x, b.y - way[i]!.y) }));
     const { a, b } = parts.reduce((x, y) => (y.long > x.long ? y : x));
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+/** Above the end of a line, or beside one that comes from above. */
+function Time({ way, slow, busy, children }: { way: Point[]; slow: boolean; busy: Busy; children: string }) {
+    const [a, b] = [way.at(-2)!, way.at(-1)!];
+    const down = a.x === b.x;
+    return (
+        <text
+            {...(down ? { x: b.x + 8, y: b.y - 8 } : { x: b.x - 4, y: b.y - 4 - WIDTH[busy] / 2, textAnchor: "end" })}
+            className="text-[11px] tabular-nums"
+            fill={slow ? palette.warning : palette.textSecondary}
+            // The lines behind it are cut out.
+            stroke={palette.main}
+            strokeWidth={4}
+            paintOrder="stroke"
+            pointerEvents="none"
+        >
+            {children}
+        </text>
+    );
 }
 
 /** A connection that has just failed, with a cross on the one that failed first. */

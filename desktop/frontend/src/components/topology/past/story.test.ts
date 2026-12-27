@@ -44,6 +44,22 @@ it("tells next what is not a consequence of it", () => {
     expect([...failedIn(links)].sort()).toEqual(["a", "b"]);
 });
 
+it("tells a slow way with what was measured, also as one line", () => {
+    const slow = (host: string, was: string, end: number, via: string, a: number, b: number): PastLink[] =>
+        cut(host, was, end, via, "slow", b).map((l, i) => (i === 0 ? { ...l, end: iso(end) } : { ...l, better: { was_rtt_ms: a, rtt_ms: b, was_load: 5, load: 3 } }));
+    const gw = slow("gw", "", 0, "web", 238, 14);
+    expect(read([...gw, ...slow("a", "gw", 2, "web", 240, 15), ...slow("b", "gw", 3, "c", 250, 22), ...FAULT.slice(6)]).told()).toEqual([
+        "gw took another way, and so did 2 hosts connected through it",
+        "Reason: the old way had become slow, latency down from about 240 ms to about 15 ms",
+        "2 hosts now through web, 1 host now through c",
+    ]);
+    // An older agent does not say it, and the server had not noticed yet.
+    const { better: _, ...older } = gw[1]!;
+    expect(read([gw[0]!, older, ...FAULT.slice(6)]).told()[1]).toBe("Reason: the old way had become slow");
+    const lighter = { ...gw[1]!, why: "lighter" as const, better: { was_rtt_ms: 14, rtt_ms: 14, was_load: 40, load: 12 } };
+    expect(read([gw[0]!, lighter, ...FAULT.slice(6)]).told()[1]).toBe("Reason: a way through a host that carries fewer others, the busiest host on the way carries 12 connections, before 40");
+});
+
 it("says of a host why it is on its way, and never guesses", () => {
     const { why } = read(FAULT);
     expect(why("a")).toEqual(["On this way since 03:00:01", "Reason: gw lost its connection", "before: through gw", "interrupted for 1s", "latency up from 5 ms to 14 ms"]);

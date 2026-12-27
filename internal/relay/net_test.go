@@ -19,6 +19,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/link"
 )
 
 // A world is some hosts and a server in one process, in networks of memory.
@@ -439,6 +441,9 @@ func (h *host) agent(ctx context.Context) {
 			if quiet := time.Since(why.Alive); why.Why == "" || quiet < 0 || quiet > time.Minute {
 				h.w.t.Errorf("%s left with %+v", h.name, why)
 			}
+			if !supported(why) {
+				h.w.t.Errorf("%s left as %q, from %+v to %+v", h.name, why.Why, why.Was, why.Now)
+			}
 		}
 		delete(h.w.links, h.name)
 		h.w.mu.Unlock()
@@ -576,3 +581,19 @@ func (p *project) cert(name string) tls.Certificate {
 func commonName(c *x509.Certificate) (string, error) { return c.Subject.CommonName, nil }
 
 func atServer() string { return serverAddr }
+
+// supported tells whether what was measured agrees with the reason.
+func supported(l *Left) bool {
+	was, now := l.Was, l.Now
+	switch l.Why {
+	case link.LeftSilent:
+		return was == nil && now == nil
+	case link.LeftLighter:
+		return was.Load > now.Load
+	case link.LeftSlow:
+		return now.RTT < was.RTT
+	case link.LeftFaster:
+		return cost(now.RTT, now.Path) < cost(was.RTT, was.Path)
+	}
+	return was != nil && now != nil
+}

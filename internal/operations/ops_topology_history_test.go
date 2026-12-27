@@ -29,7 +29,7 @@ func TestTopologyHistory(t *testing.T) {
 	begin(web, -200, storage.SessionWay{}) // the last one before
 	begin(db, -100, storage.SessionWay{Through: f.hostA.AgentID})
 	begin(db, 10, storage.SessionWay{Why: "silent", Quiet: time.Minute})
-	begin(db, 20, storage.SessionWay{Through: "ag-gone", Why: "faster"})
+	begin(db, 20, storage.SessionWay{Through: "ag-gone", Why: "faster", Better: &storage.BetterWay{WasRTTMS: 240, RTTMS: 35, WasLoad: 2}})
 	begin(db, 90, storage.SessionWay{}) // after the end
 
 	show := func(res *TopologyHistoryResult) (out []string) {
@@ -46,6 +46,9 @@ func TestTopologyHistory(t *testing.T) {
 				end = fmt.Sprint(l.End.Sub(noon).Minutes())
 			}
 			out = append(out, fmt.Sprintf("%s %v-%s via %q %s", map[string]string{db: "db", web: "web"}[l.HostID], l.Start.Sub(noon).Minutes(), end, via, l.Why))
+			if l.Better != nil {
+				out[len(out)-1] += fmt.Sprint(" ", *l.Better)
+			}
 		}
 		slices.Sort(out)
 		return out
@@ -55,7 +58,7 @@ func TestTopologyHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := show(res), []string{`db -100-9 via "web" `, `db 10-20 via "" silent`, `db 20-90 via "another" faster`, `web -200-- via "" `}; !slices.Equal(got, want) {
+	if got, want := show(res), []string{`db -100-9 via "web" `, `db 10-20 via "" silent`, `db 20-90 via "another" faster {240 35 2 0}`, `web -200-- via "" `}; !slices.Equal(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 

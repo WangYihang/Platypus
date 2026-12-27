@@ -8,7 +8,7 @@ import LatestChange from "@/components/topology/past/LatestChange";
 import PastBoundary from "@/components/topology/past/PastBoundary";
 import PastPicture from "@/components/topology/past/PastPicture";
 import type { Window } from "@/components/topology/past/spans";
-import { failedIn, latestOf } from "@/components/topology/past/story";
+import { failedIn, latestOf, slownessLeft } from "@/components/topology/past/story";
 import TimeBar from "@/components/topology/past/TimeBar";
 import { actionsOf, useEscape, usePast } from "@/components/topology/past/usePast";
 import { type PastFacts, usePastFacts } from "@/components/topology/past/usePastFacts";
@@ -101,6 +101,7 @@ function WithHistory({ project, shown, history, facts }: WithHistoryProps) {
     const spanWords = t(`topology:past.span.${span}`);
     const speaker = { t, nameOf: facts.nameOf, items: facts.items, live: at === undefined };
     const failed = useMemo(() => failedIn(facts.links), [facts]);
+    const left = useMemo(() => slownessLeft(facts.links), [facts]);
     const list = listed && (
         <ChangeList
             speaker={speaker}
@@ -141,7 +142,7 @@ function WithHistory({ project, shown, history, facts }: WithHistoryProps) {
             {at === undefined ? (
                 <div className={cn("flex size-full", phone ? "flex-col-reverse" : "flex-col")}>
                     <div className="min-h-0 flex-1">
-                        <HostTopology project={project} was={facts.was} failed={failed} whyOf={(host) => whyNow({ ...speaker, items: facts.causes }, facts.links.get(host)?.at(-1), facts.changes)} />
+                        <HostTopology project={project} was={facts.was} failed={failed} left={left} whyOf={(host) => whyNow({ ...speaker, items: facts.causes }, facts.links.get(host)?.at(-1), facts.changes)} />
                     </div>
                     {!tooMany && <LatestChange speaker={{ ...speaker, items: facts.causes }} item={latestOf(facts.causes)} now={window.to} none={<Quiet span={spanWords} last={facts.last} onLast={act.goTo} />} onOpen={act.openItem} />}
                 </div>

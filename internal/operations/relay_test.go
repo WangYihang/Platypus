@@ -461,7 +461,7 @@ func TestLinkKeepsItsWay(t *testing.T) {
 	f := newFixtureOn(t, storagetest.OpenDB(t))
 	f.svc = New(Deps{DB: f.db, Links: newLinks(), Settings: settings.New(f.db, nil)})
 	linkedAs(t, f.svc, "ag-db-a", &link.HelloRelay{Next: "ag-web-a", Why: link.LeftSilent, QuietMS: 7000})
-	linkedAs(t, f.svc, "ag-web-a", &link.HelloRelay{Why: "made up"})
+	linkedAs(t, f.svc, "ag-web-a", &link.HelloRelay{Why: "made up", Better: &link.Better{WasRTTMS: 240, RTTMS: -1, WasLoad: 1 << 40, Load: 3}})
 	row := func(agent string) (via, why string, rtt *int64) {
 		err := f.db.QueryRow(`SELECT COALESCE(v.agent_id, ''), s.why, s.rtt_ms FROM sessions s
 			JOIN hosts h ON h.id = s.host_id LEFT JOIN hosts v ON v.id = s.via_host_id
@@ -485,5 +485,13 @@ func TestLinkKeepsItsWay(t *testing.T) {
 	}
 	if via, why, _ := row("ag-web-a"); via != "" || why != "" {
 		t.Errorf("web is through %q as %q", via, why)
+	}
+	// Numbers that cannot be are not stored as they are.
+	var b storage.BetterWay
+	if err := f.db.QueryRow(`SELECT was_rtt_ms, new_rtt_ms, was_load, new_load FROM sessions WHERE was_rtt_ms IS NOT NULL`).Scan(&b.WasRTTMS, &b.RTTMS, &b.WasLoad, &b.Load); err != nil {
+		t.Fatal(err)
+	}
+	if want := (storage.BetterWay{WasRTTMS: 240, WasLoad: mostLoad, Load: 3}); b != want {
+		t.Errorf("got %+v, want %+v", b, want)
 	}
 }

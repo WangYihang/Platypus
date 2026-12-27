@@ -23,6 +23,7 @@ interface Props {
     was?: ReadonlyMap<string, string>;
     /** The hosts whose last connection failed: see HostGraph. */
     failed?: ReadonlySet<string>;
+    left?: ReadonlyMap<string, number>;
     /** Why a host is connected as it is, if that is known. */
     whyOf?: (host: string) => Told | undefined;
 }
@@ -48,7 +49,7 @@ function trafficByHost({ mesh_nodes }: TopologySnapshot, traffic: TopologyTraffi
     return new Map((traffic?.links ?? []).map((l) => [hosts.get(l.node_id) ?? "", l]));
 }
 
-function Graph({ project, pageScrolls, was, failed, whyOf, snapshot }: Props & { pageScrolls: boolean } & { snapshot: TopologySnapshot }) {
+function Graph({ project, pageScrolls, was, failed, left, whyOf, snapshot }: Props & { pageScrolls: boolean } & { snapshot: TopologySnapshot }) {
     const t = useT();
     const [openHost, setOpenHost] = useState<string | null>(null);
     const [openLink, setOpenLink] = useState<string | null>(null);
@@ -66,6 +67,7 @@ function Graph({ project, pageScrolls, was, failed, whyOf, snapshot }: Props & {
     }
     const link = snapshot.links.find((l) => keyOf(l) === openLink) ?? null;
     const [a, b] = link ? endsOf(tree, link) : [];
+    const behind = tree.hosts.find((h) => h.link && h.link === link);
     const server = t("topology:graph.server");
     const hidden = !!link?.through_another;
     return (
@@ -80,6 +82,9 @@ function Graph({ project, pageScrolls, was, failed, whyOf, snapshot }: Props & {
                     places={calm.places}
                     news={calm.news}
                     failed={failed}
+                    hops={calm.hops}
+                    left={left}
+                    chosen={openHost ?? undefined}
                     traffic={traffic}
                     slug={project.slug}
                     pageScrolls={pageScrolls}
@@ -100,8 +105,9 @@ function Graph({ project, pageScrolls, was, failed, whyOf, snapshot }: Props & {
                 link={link}
                 ends={[a ?? (hidden ? t("topology:graph.another") : server), b ?? server]}
                 through={a !== undefined || hidden}
+                alone={calm.hops.get(behind?.id ?? "")?.ns}
                 // What goes through a host is that of the one behind it.
-                traffic={traffic.get(tree.hosts.find((h) => h.link && h.link === link)?.id ?? "")}
+                traffic={traffic.get(behind?.id ?? "")}
                 onClose={() => setOpenLink(null)}
             />
         </>

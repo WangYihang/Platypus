@@ -1,13 +1,13 @@
 import dayjs from "dayjs";
 
 import { language, type T } from "@/i18n";
-import { counted, spaced } from "@/lib/nouns";
+import { counted, spaced, written } from "@/lib/nouns";
 import { formatSeconds } from "@/lib/time";
 
 import { SERVER } from "../hostTree";
 import { rttText } from "../quality";
 import { type Item, lostWith } from "./items";
-import { type Change, HIDDEN, isElsewhere, type Link, UNKNOWN } from "./model";
+import { type Change, HIDDEN, inNs, isElsewhere, type Link, UNKNOWN } from "./model";
 import { NO_NET } from "./parts";
 
 export const clock = (at: number) => dayjs(at).format("HH:mm:ss");
@@ -97,15 +97,27 @@ function reason(s: Speaker, c: Change): string {
 
 /** "Latency from 12 ms up to 41 ms". */
 function latency(t: T, changes: readonly Change[]): string | undefined {
-    const known = changes.filter((c) => c.before?.rtt !== undefined && c.after?.rtt !== undefined);
+    // What the agent itself has measured and gone by comes first. The server
+    // takes the shortest time of the last minutes: of a way that has just become
+    // slow it does not know yet.
+    const known = changes.flatMap(({ before, after }) => {
+        if (after?.better) return [[after.better.was_rtt_ms, after.better.rtt_ms] as const];
+        return before?.rtt === undefined || after?.rtt === undefined || after.why === "slow" ? [] : [[before.rtt, after.rtt] as const];
+    });
     if (known.length === 0) return undefined;
-    const ns = (link: Link | undefined) => Math.max(link!.rtt!, 0.5) * 1e6;
-    const [from, to] = [middle(known.map((c) => ns(c.before)))!, middle(known.map((c) => ns(c.after)))!];
+    const [from, to] = [inNs(middle(known.map(([a]) => a))!), inNs(middle(known.map(([, b]) => b))!)];
     const [a, b] = [rttText(from), rttText(to)];
     if (a === b) return undefined;
     // "about <1 ms" would say it twice.
     const about = (ms = "") => spaced(changes.length > 1 && !ms.startsWith("<") ? `${t("topology:past.about")}${ms}` : ms);
     return t(to > from ? "topology:past.slower" : "topology:past.faster", { a: about(a), b: about(b) });
+}
+
+/** "The busiest host on the way carried 40 connections, now 12", if that is why. */
+function load(t: T, changes: readonly Change[]): string | undefined {
+    const known = changes.flatMap(({ after }) => (after?.why === "lighter" && after.better ? [after.better] : []));
+    if (known.length === 0) return undefined;
+    return t("topology:past.load", { a: written(middle(known.map((b) => b.was_load))!), b: written(middle(known.map((b) => b.load))!) });
 }
 
 /** That only a part is told of these hosts. */
@@ -195,7 +207,11 @@ function told(s: Speaker, item: Item): Told {
     const outage = changes.filter((c) => c.away > 0).map((c) => c.away);
     const lead = changes.find((c) => c.host === head);
     const why = lead ? reason(s, lead) : common(changes, (c) => reason(s, c));
-    const more = [said(t, why, outage.length > 0 && t("topology:past.broken", { time: range(t, outage) }), latency(t, changes))].filter(Boolean);
+    const more = [said(t, why, outage.length > 0 && t("topology:past.broken", { time: range(t, outage) }), load(t, changes), latency(t, changes))].filter(Boolean);
+    if (kind === "moved" && head !== undefined) {
+        const to = Map.groupBy(changes, (c) => c.after!.via);
+        return { title: t("topology:past.movedHead", { host: between(s.nameOf(head)), who: between(counted(t, "host", hosts(changes) - 1)) }), more: [...more, said(t, ...wentTo(s, to))] };
+    }
     if (kind === "moved") return { title: wayTitle(s, who, first), more };
     if (head !== undefined) return { title: t("topology:past.backHead", { host: between(s.nameOf(head)), who: between(counted(t, "host", hosts(changes) - 1)) }), more };
     const via = common(changes, (c) => c.after?.via);
@@ -238,7 +254,7 @@ export function whyNow(s: Speaker, link: Link | undefined, changes: readonly Cha
     const { t } = s;
     const c = changes.findLast((c) => c.after === link) ?? { host: link.host, at: link.from, kind: "back" as const, after: link, away: 0 };
     const was = isElsewhere(c) && ways(s).was(c.before!.via).trim();
-    const more = [reason(s, c), was, c.away > 0 && c.away < Infinity && t("topology:past.broken", { time: lasting(t, c.away) }), latency(t, [c])];
+    const more = [reason(s, c), was, c.away > 0 && c.away < Infinity && t("topology:past.broken", { time: lasting(t, c.away) }), load(t, [c]), latency(t, [c])];
     const today = Date.now() - link.from < 12 * 3_600_000;
     return tidied({ title: t("topology:past.sinceWay", { time: `${today ? "" : `${day(t, link.from)} `}${clock(link.from)}` }), more: more.filter((x) => typeof x === "string") });
 }

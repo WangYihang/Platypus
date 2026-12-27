@@ -15,14 +15,20 @@ type WayRow struct {
 	Why     string // one of link.Left…, "" if not said
 	EndedBy string // one of EndedBy…
 	RTTMS   *int64
+	Better  *BetterWay // nil if not said
 	Start   time.Time
 	End     *time.Time // nil while it is up
 }
 
-const wayCols = `s.host_id, s.via_host_id, s.why, s.ended_by, s.rtt_ms, s.connected_at, s.disconnected_at`
+const wayCols = `s.host_id, s.via_host_id, s.why, s.ended_by, s.rtt_ms, s.connected_at, s.disconnected_at,
+	s.was_rtt_ms, s.new_rtt_ms, s.was_load, s.new_load`
 
 func scanWay(rows *sql.Rows) (w WayRow, err error) {
-	err = rows.Scan(&w.HostID, &w.Via, &w.Why, &w.EndedBy, &w.RTTMS, &w.Start, &w.End)
+	var was, rtt, wasLoad, load *int64
+	err = rows.Scan(&w.HostID, &w.Via, &w.Why, &w.EndedBy, &w.RTTMS, &w.Start, &w.End, &was, &rtt, &wasLoad, &load)
+	if was != nil && rtt != nil && wasLoad != nil && load != nil {
+		w.Better = &BetterWay{WasRTTMS: *was, RTTMS: *rtt, WasLoad: *wasLoad, Load: *load}
+	}
 	return w, err
 }
 

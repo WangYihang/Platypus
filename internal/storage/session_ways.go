@@ -13,6 +13,14 @@ type SessionWay struct {
 	Why     string // one of link.Left…, "" if not said
 	// Quiet is for how long the agent had not heard the server, 0 if not said.
 	Quiet time.Duration
+	// Better is set if it left a way that worked for this one.
+	Better *BetterWay
+}
+
+// BetterWay is what the agent measured of the way it left and of the new one.
+type BetterWay struct {
+	WasRTTMS, RTTMS int64 // from the agent to the server and back
+	WasLoad, Load   int64 // connections of the busiest host on it
 }
 
 // Who said when a session ended.
@@ -58,6 +66,12 @@ func (r *SessionRepo) Begin(ctx context.Context, s *Session, way SessionWay) err
 		UPDATE sessions SET why = ?, via_host_id = COALESCE((SELECT id FROM hosts WHERE agent_id = ? AND project_id = ?), ?) WHERE id = ?`,
 		way.Why, way.Through, s.ProjectID, way.Through, s.ID); err != nil {
 		return err
+	}
+	if b := way.Better; b != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE sessions SET was_rtt_ms = ?, new_rtt_ms = ?, was_load = ?, new_load = ? WHERE id = ?`,
+			b.WasRTTMS, b.RTTMS, b.WasLoad, b.Load, s.ID); err != nil {
+			return err
+		}
 	}
 	// So that open pages read the topology again: a host that only takes another
 	// way is never offline.

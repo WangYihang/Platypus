@@ -3,11 +3,11 @@ import type { HostTree } from "./hostTree";
 
 /** How long a card, or the view, is on its way. */
 export const GLIDE_MS = 500;
-/** So long all stay where they were: one sees what broke before anything moves. */
-export const HOLD_MS = 600;
+/** So long all stay where they were: one sees what broke, or how slow it was, before anything moves. */
+export const HOLD_MS = 1000;
 /** Then the others make room, and after that the hosts go, all by the end. */
 const ROOM_MS = 300;
-export const END_MS = 2200;
+export const END_MS = 2600;
 /** From one host that goes to the next one, at most. */
 const STEP_MS = 250;
 

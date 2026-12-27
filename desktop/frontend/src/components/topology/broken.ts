@@ -36,6 +36,7 @@ export function brokenOf(seen: Seen, now = Date.now()): Map<string, Broken> {
     }));
 }
 
-/** Whether a host that goes elsewhere, as its connection failed, has others
- *  behind it: these lost theirs too, and are soon somewhere else. */
-export const waitsForMore = (seen: Seen) => seen.tree.hosts.some((h) => !seen.held.has(h.id) && seen.held.has(h.parent) && isHit(seen, h.parent));
+/** Whether a host that goes elsewhere, as its connection failed or was slow, has
+ *  others behind it: theirs was too, and they are soon somewhere else. */
+export const waitsForMore = (seen: Seen, wasSlow: (id: string) => boolean = () => false) =>
+    seen.tree.hosts.some((h) => !seen.held.has(h.id) && seen.held.has(h.parent) && (isHit(seen, h.parent) || wasSlow(h.parent)));

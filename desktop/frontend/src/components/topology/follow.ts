@@ -1,3 +1,4 @@
+import { type Hop, hopsOf } from "./hops";
 import { type HostTree, SERVER, type TreeHost } from "./hostTree";
 import type { Places } from "./places";
 
@@ -14,6 +15,8 @@ export interface Followed {
     tree: HostTree;
     places: Places;
     news: ReadonlyMap<string, News>;
+    /** By host, how long the line to it takes. */
+    hops: ReadonlyMap<string, Hop>;
 }
 
 /** For how long the place that a host has left stays free. */
@@ -42,7 +45,7 @@ export function follow(tree: HostTree, before: Known | undefined, was: ReadonlyM
     }
     // Places are given up only when something moves anyway.
     const same = before && old.size === hosts.length && hosts.every((h) => old.get(h.id)?.parent === h.parent);
-    return { tree: { ...tree, hosts }, news, ...(same ? { places: before.places, leftAt: before.leftAt } : placesAfter(hosts, old, before, now)) };
+    return { tree: { ...tree, hosts }, news, hops: hopsOf({ hosts }, before?.hops, now), ...(same ? { places: before.places, leftAt: before.leftAt } : placesAfter(hosts, old, before, now)) };
 }
 
 type Hosts = ReadonlyMap<string, TreeHost>;

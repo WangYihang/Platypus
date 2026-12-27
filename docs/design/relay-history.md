@@ -9,13 +9,14 @@ all behind gw-01. This keeps the ways of the past and shows them.
 
 **No new table.** The server takes one link per agent, and a host that takes another way
 makes a new link, so `sessions` already has one row for each way that a host ever had, with
-its start and end. What is missing is which way it was. Four columns:
+its start and end. What is missing is which way it was, and why. These columns:
 
 | Column | From | |
 |---|---|---|
 | `via_host_id` | the `Next` of the hello | the host it goes through, `''` = direct, NULL = a row from before |
 | `rtt_ms` | the pings | a round trip, soon after the start and the last one at the end |
 | `why` | new on the agent | why it made this link: started, ended, silent, or a better way (faster, shorter, …) |
+| `was_rtt_ms`, `new_rtt_ms`, `was_load`, `new_load` | `Better` of the hello, since migration 000159 | what the agent went by when it left for a better way: both latencies, and the connections of the busiest host on each |
 | `ended_by` | who said when it ended | the agent, the end of the connection, silence (a late guess), or a stop of the server |
 
 The agent also says **how long it had heard nothing**. That is a duration, so its clock does not matter, and it
@@ -76,16 +77,22 @@ only. The tags of now decide, also about the past.
 ## In the UI
 
 - **Now**: the topology as it is, with a bar below. A change is shown as cause and then effect
-  (`stage.ts`): states and colors at once, and the connection that failed in red with a cross; after 0.6 s the
-  others make room and the view changes; then the hosts go one after another, all within 2.2 s.
+  (`stage.ts`): states and colors at once, and the connection that failed in red with a cross; after 1 s the
+  others make room and the view changes; then the hosts go one after another, all within 2.6 s.
   A page hears of changes every 3 s, so one fault comes in parts: a host whose own connection failed waits up to 3.5 s for
   those behind it, and all go in one movement. The hosts behind a home keep their outlines there, so nobody else moves.
   With `prefers-reduced-motion` they are there at once after the same moment.
   An offline host stays behind the one it was last behind, and an
   empty place is kept for an hour, so that who comes back finds it. Where cards without processor and memory make all hosts
   fit beside the bar, those are used.
+- **Latency per line** (`hops.ts`): the server measures only the way to each host, so of a line behind a host the picture has
+  the difference of two. Each host is measured every 20 s at its own time and shows the best of five, so for up to 20 s a line in front that became slow
+  would be blamed on the next one: another value counts only when it is still so 25 s later. To measure each line, an agent would have to
+  send the round trip to its next host (the kernel knows that of the TCP connection) with the heartbeat, for a new field of the topology.
+- **A slow way is seen before it is left**: until the host goes, its old line and card show what the agent had measured there (`was_rtt_ms`). The
+  server's own number is too old for that: an agent leaves a slow way after some seconds, and the best of five shows it after 100.
 - **The last change** is a line between picture and bar, always there so that the picture keeps its height. It is
-  the entry of the list, for a comeback the one of the loss before it: one line for one cause, also over 60 hosts. "Lost its connection to" is said
+  the entry of the list, for a comeback the one of the loss before it: one line for one cause, also over 60 hosts. A host that left a slow way and those behind it that did so too are one line as well. "Lost its connection to" is said
   if the agent was back within a minute and says `ended` or `silent`; else the host "went offline".
 - **Bar**: up is back or another way, down is offline. 1 minute, 1 hour, 24 hours, 7, 30 and
   90 days, so that all that is kept can be reached. On a phone it is above the picture.

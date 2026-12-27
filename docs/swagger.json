@@ -54177,6 +54177,30 @@
                 }
             }
         },
+        "internal_api.pastBetter": {
+            "type": "object",
+            "required": [
+                "load",
+                "rtt_ms",
+                "was_load",
+                "was_rtt_ms"
+            ],
+            "properties": {
+                "load": {
+                    "type": "integer"
+                },
+                "rtt_ms": {
+                    "type": "integer"
+                },
+                "was_load": {
+                    "description": "How many connections the busiest host on the way carried; 0 without one.",
+                    "type": "integer"
+                },
+                "was_rtt_ms": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_api.pastLink": {
             "type": "object",
             "required": [
@@ -54185,6 +54209,14 @@
                 "way"
             ],
             "properties": {
+                "better": {
+                    "description": "Better is what the agent measured of the way it left and of this one. Absent\nif its link before had failed, and from older agents.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.pastBetter"
+                        }
+                    ]
+                },
                 "end": {
                     "type": "string"
                 },

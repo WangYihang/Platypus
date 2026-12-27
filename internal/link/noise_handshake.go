@@ -48,6 +48,18 @@ type HelloRelay struct {
 	// QuietMS is for how long the server has not been heard, since that link.
 	// A duration, as the clocks may differ.
 	QuietMS int64 `json:"quiet_ms,omitempty"`
+	// Better is set if that link worked, but there was a better way.
+	Better *Better `json:"better,omitempty"`
+}
+
+// Better is what an agent measured of the way it left and of the new one, by
+// which it chose. RTTs are from the agent to the server and back.
+type Better struct {
+	WasRTTMS int64 `json:"was_rtt_ms"`
+	RTTMS    int64 `json:"rtt_ms"`
+	// How many connections the busiest host on the way carried, 0 without one.
+	WasLoad int64 `json:"was_load"`
+	Load    int64 `json:"load"`
 }
 
 // Lefts are the words for HelloRelay.Why.

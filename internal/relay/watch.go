@@ -29,19 +29,24 @@ var (
 type Left struct {
 	Why   string    // one of link.Left…
 	Alive time.Time // when the server was heard last
-	err   error
+	// Was and Now are the old way and the better one, if there is a better one.
+	Was, Now *Way
+	err      error
 }
 
 func (l *Left) Error() string { return l.err.Error() }
 func (l *Left) Unwrap() error { return l.err }
 
-// left makes err a Left. better is why the new way is, if it is ErrBetter.
-func left(err error, alive time.Time, better string) error {
+// left makes err a Left, unless the link only ended.
+func (h *watcher) left(err error) error {
 	switch {
 	case errors.Is(err, ErrBetter):
-		return &Left{better, time.Now(), err}
+		was := h.way
+		was.RTT = h.rtt
+		h.r.measured(func(w *Way) { was.Load = w.Load })
+		return &Left{Why: h.why, Alive: time.Now(), Was: &was, Now: h.now, err: err}
 	case errors.Is(err, ErrSilent):
-		return &Left{link.LeftSilent, alive, err}
+		return &Left{Why: link.LeftSilent, Alive: h.alive, err: err}
 	}
 	return err
 }
@@ -85,7 +90,8 @@ type watcher struct {
 	looked  time.Time
 	saw     chan seen
 	better  int    // looks in a row that found a better way
-	why     string // the one that it goes over to is
+	now     *Way   // the one that it goes over to
+	why     string // that is better
 }
 
 // Watch lets others use the way of the link while it is up, and returns when
@@ -95,7 +101,7 @@ func (r *Relay) Watch(ctx context.Context, w Way, l Link) error {
 	rtt, err := firstPing(ctx, l)
 	if err != nil {
 		r.strike(w.next(), "no link through it")
-		return left(err, begin, "")
+		return (&watcher{alive: begin}).left(err)
 	}
 	w.RTT = rtt
 	h := &watcher{r: r, way: w, link: l, begin: time.Now(), rtt: rtt, slowest: rtt, alive: time.Now(), found: make(chan *Way, 1), saw: make(chan seen, 1)}
@@ -105,7 +111,7 @@ func (r *Relay) Watch(ctx context.Context, w Way, l Link) error {
 	defer cancel()
 	err = h.run(ctx)
 	r.log.Info("relay: down", "path", w.Path, "why", err)
-	err = left(err, h.alive, h.why)
+	err = h.left(err)
 	if errors.Is(err, ErrBetter) {
 		// What is carried goes on by the old way, that works.
 		r.leaveWay()
@@ -314,7 +320,7 @@ func (h *watcher) change(s seen) bool {
 	if s.now == nil || !h.link.Idle() {
 		return false
 	}
-	h.why = s.why
+	h.now, h.why = s.now, s.why
 	h.r.choseNext(s.now)
 	return true
 }

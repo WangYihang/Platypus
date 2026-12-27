@@ -55,7 +55,8 @@
         "up": "已连接",
         "down": "已断开",
         "rtt": "往返 {{time}}",
-        "rttServer": "从 {{host}} 到服务端往返 {{time}}"
+        "rttServer": "从 {{host}} 到服务端往返 {{time}}",
+        "rttAlone": "其中这一段 {{time}}"
     },
     "machine": {
         "sessions": "会话",
@@ -140,6 +141,7 @@
         "backHead": "{{host}}恢复连接，经由它连接的{{who}}随后恢复",
         "new": "{{who}}首次连接",
         "moved": "{{who}}更换路径",
+        "movedHead": "{{host}}和经由它连接的{{who}}更换路径",
         "toDirect": "{{who}}改为直接连接（{{was}}）",
         "toVia": "{{who}}改为通过{{via}}连接（{{was}}）",
         "wasDirect": "原来直接连接",
@@ -167,6 +169,7 @@
         "slower": "延迟从{{a}} 升到{{b}}",
         "faster": "延迟从{{a}} 降到{{b}}",
         "sameLatency": "延迟不变",
+        "load": "路径上最繁忙的主机承载的连接从 {{a}} 条降到 {{b}} 条",
         "waiting_other": "{{n}} 台等待重连",
         "parts": {
             "online": "{{online}} 台在线",
