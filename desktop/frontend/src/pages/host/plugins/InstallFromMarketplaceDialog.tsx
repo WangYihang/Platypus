@@ -2,7 +2,6 @@ import { useState } from "react";
 
 import { useResetOnOpen } from "@/lib/useOnValueChange";
 import { useMutation } from "@tanstack/react-query";
-import { toast } from "sonner";
 
 import {
     Dialog,
@@ -13,17 +12,17 @@ import {
 } from "@/components/ui/dialog";
 
 import {
-    InstallResult,
     type ScopeApproval,
     type ScopeChange,
     installFromMarketplace,
 } from "../../../lib/api/agents/plugins";
 import ApproveScopeChange from "./ApproveScopeChange";
-import { InstallingView, InstallResultView } from "./InstallProgressView";
+import { InstallingView } from "./InstallProgressView";
 import { explainInstallError, scopeChangeOf } from "@/pages/host/plugins/installErrors";
 import type { MarketplacePlugin } from "../../../lib/api/marketplace";
 import ConfirmMarketplacePlugin, { type MarketplaceApproval } from "./ConfirmMarketplacePlugin";
 import { MarketplacePicker } from "./MarketplacePicker";
+import { useStartedTask } from "./useStartedTask";
 import { Alert } from "@/components/ui/alert";
 import { useT } from "@/i18n";
 
@@ -40,23 +39,19 @@ interface Props {
      *  per-agent install endpoint keys on this. */
     agentID: string;
     onClose: () => void;
-    /** Called once after a plugin is successfully installed so the
-     *  parent can invalidate its plugin list. */
-    onInstalled: (pluginID: string) => void;
 }
 
 // Installs a plugin from the marketplace: pick it, confirm its capabilities in a dialog of
-// its own, watch the progress.
+// its own, and go to the task that installs it.
 export default function InstallFromMarketplaceDialog({
     open,
     projectID,
     agentID,
     onClose,
-    onInstalled,
 }: Props) {
     const t = useT();
     const [picked, setPicked] = useState<MarketplacePlugin | null>(null);
-    const [installResult, setInstallResult] = useState<InstallResult | null>(null);
+    const { started, refused } = useStartedTask(open, onClose);
     // An install over the installed plugin that widens its scope
     // waits here for approval (#475).
     const [pending, setPending] = useState<{ change: ScopeChange; vars: InstallVars } | null>(null);
@@ -70,20 +65,9 @@ export default function InstallFromMarketplaceDialog({
                 grantedCapabilities: vars.granted,
                 approve: vars.approve,
             }),
-        onSuccess: (res) => {
-            setPending(null);
-            setInstallResult(res);
-            // Close the cap dialog so the operator sees the progress
-            // in the outer dialog (we do the close by clearing
-            // `picked`); fire onInstalled on the happy path so the
-            // parent refetches its list.
-            setPicked(null);
-            if (res.status === "installed") {
-                toast.success(t("plugins:install.done", { plugin: res.plugin_id }));
-                onInstalled(res.plugin_id);
-            }
-        },
+        onSuccess: started,
         onError: (err, vars) => {
+            if (refused(err)) return;
             setPicked(null);
             const change = scopeChangeOf(err);
             setPending(change ? { change, vars } : null);
@@ -94,19 +78,15 @@ export default function InstallFromMarketplaceDialog({
     // would surprise an operator who closed mid-flow then reopened.
     useResetOnOpen(open, () => {
         setPicked(null);
-        setInstallResult(null);
         setPending(null);
+        install.reset();
     });
 
     return (
         <>
             <Dialog
                 open={open}
-                onOpenChange={(next) => {
-                    if (next) return;
-                    install.reset();
-                    onClose();
-                }}
+                onOpenChange={(next) => !next && onClose()}
             >
                 <DialogContent className="max-w-2xl">
                     <DialogHeader>
@@ -116,14 +96,8 @@ export default function InstallFromMarketplaceDialog({
                         </DialogDescription>
                     </DialogHeader>
 
-                    {installResult ? (
-                        <InstallResultView
-                            result={installResult}
-                            onClose={onClose}
-                            onReset={() => setInstallResult(null)}
-                        />
-                    ) : install.isPending ? (
-                        <InstallingView>{t("plugins:install.running")}</InstallingView>
+                    {install.isPending ? (
+                        <InstallingView />
                     ) : pending ? (
                         <ApproveScopeChange
                             key={pending.change.digest}

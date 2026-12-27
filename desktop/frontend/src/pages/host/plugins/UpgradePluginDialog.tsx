@@ -22,8 +22,9 @@ import { useResetOnOpen } from "@/lib/useOnValueChange";
 
 import ApproveScopeChange from "./ApproveScopeChange";
 import PublisherBadge from "./PublisherBadge";
-import { explainInstallError, explainPublisher, installFailureHint, isBuildChanged, scopeChangeOf } from "./installErrors";
+import { explainInstallError, explainPublisher, isBuildChanged, scopeChangeOf } from "./installErrors";
 import { compareVersions } from "./pluginVersions";
+import type { StartedTask } from "./useStartedTask";
 import StateView from "@/components/StateView";
 import OptionSelect from "@/components/OptionSelect";
 import Field from "@/components/Field";
@@ -64,7 +65,7 @@ export default function UpgradePluginDialog({
     plugin,
     latest,
     onClose,
-    onUpgraded,
+    startedTask: { started, refused },
 }: {
     open: boolean;
     projectID: string;
@@ -73,7 +74,7 @@ export default function UpgradePluginDialog({
     /** The newest version, preselected. */
     latest?: string;
     onClose: () => void;
-    onUpgraded: () => void;
+    startedTask: StartedTask;
 }) {
     const t = useT();
     const [picked, setPicked] = useState<string | null>(null);
@@ -93,16 +94,9 @@ export default function UpgradePluginDialog({
     const upgrade = useMutation({
         mutationFn: ({ shown, approve }: { shown: PluginUpgradePreview; approve?: ScopeApproval }) =>
             upgradePlugin(projectID, agentID, pluginID, shown.to_version, shown.build_sha256, approve),
-        onSuccess: (res) => {
-            if (res.status !== "installed") {
-                toast.error(installFailureHint(res) ?? `${res.plugin_id} ${res.version}: ${res.status}`);
-                return;
-            }
-            toast.success(`${res.plugin_id}: ${res.from_version} → ${res.version}`);
-            onUpgraded();
-            onClose();
-        },
+        onSuccess: started,
         onError: (err) => {
+            if (refused(err)) return;
             const otherFiles = isBuildChanged(err);
             if (otherFiles || scopeChangeOf(err)) {
                 // The host or the files changed since the preview: show the new change.
@@ -115,7 +109,7 @@ export default function UpgradePluginDialog({
     });
 
     return (
-        <Dialog open={open} onOpenChange={(o) => !o && !upgrade.isPending && onClose()}>
+        <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
             <DialogContent className="sm:max-w-2xl" data-testid="upgrade-plugin-dialog">
                 <DialogHeader>
                     <DialogTitle>{t("plugins:upgrade.title", { plugin: plugin ? pluginName(plugin) : "" })}</DialogTitle>

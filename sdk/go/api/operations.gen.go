@@ -1910,9 +1910,36 @@ func (c *Client) InspectPlugin(ctx context.Context, body *InspectRequest) (*Insp
 	return call[InspectResponse](ctx, c, request{method: "POST", path: "/api/v1/plugins/inspect", body: body})
 }
 
+// InstallMarketplacePluginAnswer has one of its fields set.
+type InstallMarketplacePluginAnswer struct {
+	// async: the stored task, or the one that does the same on the host already
+	BulkTaskView    *BulkTaskView
+	InstallResponse *InstallResponse
+}
+
 // InstallMarketplacePlugin: Install a plugin from the marketplace catalog
-func (c *Client) InstallMarketplacePlugin(ctx context.Context, pid string, agentID string, body *InstallMarketplaceRequest) (*InstallResponse, error) {
-	return call[InstallResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/install_marketplace", body: body})
+func (c *Client) InstallMarketplacePlugin(ctx context.Context, pid string, agentID string, body *InstallMarketplaceRequest) (*InstallMarketplacePluginAnswer, error) {
+	answer := &InstallMarketplacePluginAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/install_marketplace", body: body}, func(status int) any {
+		switch status {
+		case 202:
+			return &answer.BulkTaskView
+		case 200:
+			return &answer.InstallResponse
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// InstallPluginAnswer has one of its fields set.
+type InstallPluginAnswer struct {
+	// async: the stored task, or the one that does the same on the host already
+	BulkTaskView    *BulkTaskView
+	InstallResponse *InstallResponse
 }
 
 // InstallPlugin: Install a plugin from inline artefacts
@@ -1920,13 +1947,46 @@ func (c *Client) InstallMarketplacePlugin(ctx context.Context, pid string, agent
 // the install progression. Refused with 409 when the agent's advertised
 // support lacks a host function or feature the build needs; the agent
 // refuses such a build itself too (progress error_code needs_agent_upgrade).
-func (c *Client) InstallPlugin(ctx context.Context, pid string, agentID string, body *InstallRequest) (*InstallResponse, error) {
-	return call[InstallResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins", body: body})
+func (c *Client) InstallPlugin(ctx context.Context, pid string, agentID string, body *InstallRequest) (*InstallPluginAnswer, error) {
+	answer := &InstallPluginAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins", body: body}, func(status int) any {
+		switch status {
+		case 202:
+			return &answer.BulkTaskView
+		case 200:
+			return &answer.InstallResponse
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// InstallSystemPluginAnswer has one of its fields set.
+type InstallSystemPluginAnswer struct {
+	// async: the stored task, or the one that does the same on the host already
+	BulkTaskView    *BulkTaskView
+	InstallResponse *InstallResponse
 }
 
 // InstallSystemPlugin: Install a system plugin from the server's bundle
-func (c *Client) InstallSystemPlugin(ctx context.Context, pid string, agentID string, body *InstallSystemRequest) (*InstallResponse, error) {
-	return call[InstallResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/install_system", body: body})
+func (c *Client) InstallSystemPlugin(ctx context.Context, pid string, agentID string, body *InstallSystemRequest) (*InstallSystemPluginAnswer, error) {
+	answer := &InstallSystemPluginAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/install_system", body: body}, func(status int) any {
+		switch status {
+		case 202:
+			return &answer.BulkTaskView
+		case 200:
+			return &answer.InstallResponse
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
 }
 
 // IssueEnrollmentToken: Create an enrollment token
@@ -5284,6 +5344,13 @@ func (c *Client) UpgradeAgent(ctx context.Context, pid string, agentID string, b
 	return call[UpgradeResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/upgrade", body: body})
 }
 
+// UpgradePluginAnswer has one of its fields set.
+type UpgradePluginAnswer struct {
+	// async: the stored task, or the one that does the same on the host already
+	BulkTaskView          *BulkTaskView
+	PluginUpgradeResponse *PluginUpgradeResponse
+}
+
 // UpgradePlugin: Upgrade or roll back a plugin
 // Installs another marketplace version of a plugin the agent has, keeping
 // its grant: granted families the new version still requests, plus
@@ -5293,8 +5360,21 @@ func (c *Client) UpgradeAgent(ctx context.Context, pid string, agentID string, b
 // describe) is refused with 409 scope_change_needs_approval unless
 // confirm_scope_change is true (and scope_digest, when sent, matches);
 // the system publisher's builds need no approval.
-func (c *Client) UpgradePlugin(ctx context.Context, pid string, agentID string, pluginID string, body *PluginUpgradeRequest) (*PluginUpgradeResponse, error) {
-	return call[PluginUpgradeResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/upgrade", body: body})
+func (c *Client) UpgradePlugin(ctx context.Context, pid string, agentID string, pluginID string, body *PluginUpgradeRequest) (*UpgradePluginAnswer, error) {
+	answer := &UpgradePluginAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/upgrade", body: body}, func(status int) any {
+		switch status {
+		case 202:
+			return &answer.BulkTaskView
+		case 200:
+			return &answer.PluginUpgradeResponse
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
 }
 
 // UseInvitation: Create your account with an invitation

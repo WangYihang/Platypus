@@ -19,6 +19,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- (web, server) **Installing, updating and rolling back a plugin on one host is a [bulk task](docs/hosts.md#bulk-tasks).** The dialog asks for the permissions as before, then closes
+  and opens the task. A host that already gets the same version gets no second task. **API**: `POST …/agents/{id}/plugins`, `…/install_marketplace`, `…/install_system` and
+  `…/plugins/{plugin}/upgrade` take `async`: what the host or the approval does not allow is refused, else the answer is 202 with the task. Without it, an install whose end is not
+  known answers 200 instead of 202, with `status` `in_progress`.
 - (web, server) **Collecting now and the check of installed files go on without the page.** After 2 seconds the page says since when the host is being read, and you can leave it.
   Who asks for the same meanwhile sees the one that runs. The same goes for *Read now* in the comparison of hosts. **API**: the `POST …/refresh` of each inventory and
   `…/package-audit/check-files` answer 200 with the result as before, or 202 with `reading` when it takes longer. `GET …/inventory/status` has `reading_since_unix` for each kind, and

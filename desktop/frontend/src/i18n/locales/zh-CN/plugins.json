@@ -192,31 +192,17 @@
         "same": "插件的权限范围没有变化。"
     },
     "install": {
-        "done": "已安装 {{plugin}}",
         "files": {
             "title": "从文件安装",
             "description": "安装自行构建并签名的插件。agent 会验证签名，并信任你的公钥作为该密钥 ID 对应的公钥。"
         },
-        "running": "正在安装：验证签名、解压、加载…",
+        "running": "正在检查主机…",
         "approve": "批准并安装",
         "review": "查看权限",
         "market": {
             "title": "从插件市场安装",
             "description": "选择要安装到这个 agent 的插件，下一步再决定授予哪些权限。"
-        },
-        "installed": "已安装",
-        "failed": "安装失败",
-        "another": "选择其他插件",
-        "phase": {
-            "RECEIVE": "接收文件",
-            "VERIFY_SHA": "核对校验和",
-            "VERIFY_SIG": "验证签名",
-            "EXTRACT": "解压",
-            "LOAD": "加载",
-            "INSTALLED": "已安装",
-            "FAILED": "失败"
-        },
-        "bytes": "{{phase}}：{{done}} / {{total}} 字节"
+        }
     },
     "pick": {
         "none": "没有插件",

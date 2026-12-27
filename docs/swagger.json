@@ -8106,9 +8106,9 @@
                         }
                     },
                     "202": {
-                        "description": "outcome unknown: the progress stream ended early",
+                        "description": "async: the stored task, or the one that does the same on the host already",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.installResponse"
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
                         }
                     },
                     "400": {
@@ -8196,9 +8196,9 @@
                         }
                     },
                     "202": {
-                        "description": "outcome unknown: the progress stream ended early",
+                        "description": "async: the stored task, or the one that does the same on the host already",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.installResponse"
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
                         }
                     },
                     "400": {
@@ -8294,9 +8294,9 @@
                         }
                     },
                     "202": {
-                        "description": "outcome unknown: the progress stream ended early",
+                        "description": "async: the stored task, or the one that does the same on the host already",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.installResponse"
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
                         }
                     },
                     "400": {
@@ -8866,9 +8866,9 @@
                         }
                     },
                     "202": {
-                        "description": "outcome unknown: the progress stream ended early",
+                        "description": "async: the stored task, or the one that does the same on the host already",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.pluginUpgradeResponse"
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
                         }
                     },
                     "400": {
@@ -52859,6 +52859,10 @@
                 "version"
             ],
             "properties": {
+                "async": {
+                    "description": "Async answers 202 with a stored bulk task instead of the outcome, once\nthe host and the approval allow it.",
+                    "type": "boolean"
+                },
                 "build_sha256": {
                     "description": "BuildSHA256 is the build_sha256 of the version as it was shown. If the\nmarketplace now gives other files, the answer is 409 build_changed.",
                     "type": "string"
@@ -52963,6 +52967,10 @@
                 "wasm_b64"
             ],
             "properties": {
+                "async": {
+                    "description": "Async answers 202 with a stored bulk task instead of the outcome, once\nthe host and the approval allow it.",
+                    "type": "boolean"
+                },
                 "confirm_scope_change": {
                     "description": "ConfirmScopeChange approves the change.",
                     "type": "boolean"
@@ -53043,6 +53051,10 @@
                 "version"
             ],
             "properties": {
+                "async": {
+                    "description": "Async answers 202 with a stored bulk task instead of the outcome, once\nthe host and the approval allow it.",
+                    "type": "boolean"
+                },
                 "confirm_scope_change": {
                     "description": "ConfirmScopeChange approves the change.",
                     "type": "boolean"
@@ -54668,6 +54680,10 @@
                 "version"
             ],
             "properties": {
+                "async": {
+                    "description": "Async answers 202 with a stored bulk task instead of the outcome, once\nthe host and the approval allow it.",
+                    "type": "boolean"
+                },
                 "build_sha256": {
                     "description": "BuildSHA256 is the build_sha256 of the version as it was shown. If the\nmarketplace now gives other files, the answer is 409 build_changed.",
                     "type": "string"

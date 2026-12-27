@@ -29,6 +29,10 @@ vi.mock("../../lib/api/agents/plugins", () => ({
     upgradePlugin: vi.fn(),
 }));
 
+vi.mock("../../lib/api/bulk", () => ({ taskOfOneEnded: vi.fn() }));
+const openTask = vi.hoisted(() => vi.fn());
+vi.mock("@/pages/tasks/useOpenTask", () => ({ useOpenTask: () => openTask }));
+
 vi.mock("../../lib/api/marketplace", () => ({
     pluginVersions: vi.fn(),
 }));
@@ -47,12 +51,15 @@ import {
     previewPluginUpgrade,
     upgradePlugin,
 } from "../../lib/api/agents/plugins";
+import { type BulkTask, type BulkTaskHost, taskOfOneEnded } from "../../lib/api/bulk";
 import { pluginVersions } from "../../lib/api/marketplace";
 import { listSystemPlugins } from "../../lib/api/system_plugins";
 import { ApiError } from "../../lib/apiError";
 import { MemoryRouter } from "react-router-dom";
 import PluginsTab from "./PluginsTab";
 import { useTerminals } from "@/terminal/terminals";
+
+const TASK = { id: "t1" } as BulkTask;
 
 function makeClient(): QueryClient {
     return new QueryClient({
@@ -104,6 +111,7 @@ beforeEach(() => {
     mocked.enablePlugin.mockReset();
     mocked.uninstallPlugin.mockReset();
     mocked.installFromSystem.mockReset();
+    vi.mocked(taskOfOneEnded).mockReset().mockResolvedValue({ state: "succeeded" } as BulkTaskHost);
     mocked.listSystemPlugins.mockReset();
     // Default: empty system catalog so the legacy specs don't have
     // to think about Available section state.
@@ -507,14 +515,7 @@ describe("<PluginsTab>", () => {
                 capabilities: ["log", "fs.read"],
             },
         ]);
-        mocked.installFromSystem.mockResolvedValueOnce({
-            // The InstallResult shape carries more fields; the
-            // PluginsTab only consumes "ok"-vs-error and refetches
-            // installed plugins on success.
-            plugin_id: "com.platypus.sys-procs-linux",
-            version: "2.0.0",
-            progress: [],
-        } as unknown as Awaited<ReturnType<typeof installFromSystem>>);
+        mocked.installFromSystem.mockResolvedValueOnce(TASK);
         // Refetch returns the now-installed plugin.
         mocked.listPlugins.mockResolvedValueOnce([
             {
@@ -549,6 +550,23 @@ describe("<PluginsTab>", () => {
         });
     });
 
+    it("waits for the task that installs one, and says why it failed", async () => {
+        mocked.listPlugins.mockResolvedValue([]);
+        mocked.listSystemPlugins.mockResolvedValue([
+            { id: "com.platypus.sys-procs-linux", name: "Process list (linux)", version: "2.0.0", optional: false, scopes: [], capabilities: [] },
+        ]);
+        mocked.installFromSystem.mockResolvedValue(TASK);
+        let end: (h: BulkTaskHost) => void = () => {};
+        vi.mocked(taskOfOneEnded).mockReturnValue(new Promise((r) => (end = r)));
+        renderTab();
+        const install = await screen.findByRole("button", { name: /^install$/i });
+        await userEvent.click(install);
+        await waitFor(() => expect(taskOfOneEnded).toHaveBeenCalledWith("proj1", "t1"));
+        expect(install).toBeDisabled();
+        end({ state: "failed", plugin: { status: "failed", code: "signature_mismatch" } } as BulkTaskHost);
+        await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith(expect.stringMatching(/changed after it was signed/)));
+    });
+
     it.each([
         ["asks first in the address of the marketplace", ["/?install=com.platypus.sys-redis"]],
         ["asks first at Install", ["/"]],
@@ -561,7 +579,7 @@ describe("<PluginsTab>", () => {
                 capabilities: ["commands"], scopes: [{ family: "commands", commands: [command] }],
             },
         ]);
-        mocked.installFromSystem.mockResolvedValue({ status: "installed", plugin_id: "com.platypus.sys-redis", version: "1.0.0", progress: [] });
+        mocked.installFromSystem.mockResolvedValue(TASK);
         const user = userEvent.setup();
         renderTab(true, "linux", at);
         if (at[0] === "/") await user.click(await screen.findByRole("button", { name: /^install$/i }));
@@ -599,7 +617,7 @@ describe("<PluginsTab>", () => {
         const change = { publisher_changed: false, scopes, digest: "d1" };
         mocked.installFromSystem
             .mockRejectedValueOnce(new ApiError(409, JSON.stringify({ error: "x", code: "scope_change_needs_approval", scope_change: change })))
-            .mockResolvedValueOnce({ status: "installed", plugin_id: redis, version: "1.0.0", progress: [] });
+            .mockResolvedValueOnce(TASK);
         const user = userEvent.setup();
         renderTab();
         expect(await screen.findByText("Not granted: Filesystem read")).toBeInTheDocument();
@@ -761,14 +779,7 @@ describe("<PluginsTab> upgrade", () => {
             build_sha256: "f1",
             scope_change,
         });
-        mocked.upgradePlugin.mockResolvedValue({
-            status: "installed",
-            plugin_id: "com.acme.disk",
-            version: "1.1.0",
-            progress: [],
-            from_version: "1.0.0",
-            scope_change,
-        });
+        mocked.upgradePlugin.mockResolvedValue(TASK);
 
         renderTab();
         expect(await screen.findByText("marketplace")).toBeInTheDocument();
@@ -786,7 +797,7 @@ describe("<PluginsTab> upgrade", () => {
                 digest: "d1g3st",
             }),
         );
-        expect(toastMocks.success).toHaveBeenCalledWith("com.acme.disk: 1.0.0 → 1.1.0");
+        await waitFor(() => expect(openTask).toHaveBeenCalledWith(TASK));
     });
 
     it("offers only the server's version of a plugin that comes with it", async () => {

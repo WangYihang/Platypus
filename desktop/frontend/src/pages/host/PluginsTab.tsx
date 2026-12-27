@@ -30,7 +30,7 @@ import { space } from "../../layout/theme";
 import { capabilityMeta, withoutFamily } from "../../lib/capabilities";
 import { osName, runsOn } from "../../lib/os";
 import { humanizeError } from "../../lib/humanizeError";
-import { explainInstallError, installFailureHint, scopeChangeOf } from "./plugins/installErrors";
+import { explainInstallError, pluginInstalled, scopeChangeOf } from "./plugins/installErrors";
 import {
     InstalledPlugin,
     PluginInstallBlock,
@@ -59,6 +59,7 @@ import { Alert } from "@/components/ui/alert";
 import CapabilityConfirmDialog from "@/components/CapabilityConfirmDialog";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import { HostActionButton, useWhyNot } from "./HostContext";
+import { useStartedTask } from "./plugins/useStartedTask";
 import PluginItem from "./PluginItem";
 import { lazyPart } from "@/components/lazyPart";
 import { t, useT, withTexts } from "@/i18n";
@@ -118,8 +119,8 @@ export default function PluginsTab({
         // 404 ("agent not connected") and the empty-state below covers
         // the "host exists but agent never enrolled" case more cleanly.
         enabled: active && agentID !== "",
-        // Plugins state changes only on operator action; no need to
-        // poll. Mutations invalidate this key.
+        // A task may have changed them since the page was left.
+        staleTime: 0,
         refetchOnWindowFocus: false,
         retry: false,
     });
@@ -170,6 +171,7 @@ export default function PluginsTab({
     }
 
     const [upgrading, setUpgrading] = useState<InstalledPlugin | null>(null);
+    const upgradeTask = useStartedTask(!!upgrading, () => setUpgrading(null));
     // Newest marketplace version per installed plugin (#475).
     const latestOf = usePluginLatest(projectID, active && agentID !== "");
     const mayNotSave = useWhyNot("plugins:manage");
@@ -192,21 +194,20 @@ export default function PluginsTab({
                 // One that every host gets has all it asks for, as if it had come by itself.
                 grantedCapabilities: granted ?? p.capabilities ?? [],
             };
-            try {
-                return await installFromSystem(projectID, agentID, args);
-            } catch (err) {
+            const task = await installFromSystem(projectID, agentID, args).catch((err: unknown) => {
                 const change = scopeChangeOf(err);
                 if (!granted || !change || !wasShown(change, p)) throw err;
                 return installFromSystem(projectID, agentID, { ...args, approve: { digest: change.digest } });
-            }
+            });
+            // The row shows the rest.
+            setParams({}, { replace: true });
+            await pluginInstalled(projectID, task);
         },
-        onSuccess: (res, vars) => {
+        onSuccess: (_, vars) => {
             const plugin = pluginName(vars.p);
             // The same version again: only its permissions changed.
             const same = plugins.data?.some((p) => p.id === vars.p.id && p.version === vars.p.version);
-            if (res.status === "installed") toast.success(t(same ? "host:plugins.permissionsSaved" : "host:plugins.installed", { plugin }));
-            else toast.error(installFailureHint(res) ?? `${plugin}: ${res.status}`);
-            setParams({}, { replace: true });
+            toast.success(t(same ? "host:plugins.permissionsSaved" : "host:plugins.installed", { plugin }));
             void queryClient.invalidateQueries({ queryKey });
             void queryClient.invalidateQueries({ queryKey: compatKey });
         },
@@ -393,10 +394,7 @@ export default function PluginsTab({
                         plugin={upgrading}
                         latest={latestOf(upgrading)}
                         onClose={() => setUpgrading(null)}
-                        onUpgraded={() => {
-                            void queryClient.invalidateQueries({ queryKey });
-                            void queryClient.invalidateQueries({ queryKey: ["plugin-updates", projectID] });
-                        }}
+                        startedTask={upgradeTask}
                     />
                 </Suspense>
             )}
@@ -421,9 +419,6 @@ export default function PluginsTab({
                 projectID={projectID}
                 agentID={agentID}
                 onClose={() => setInstallerOpen(false)}
-                onInstalled={() => {
-                    void queryClient.invalidateQueries({ queryKey });
-                }}
             />
 
             <InstallFromFilesDialog
@@ -431,9 +426,6 @@ export default function PluginsTab({
                 projectID={projectID}
                 agentID={agentID}
                 onClose={() => setFilesInstallerOpen(false)}
-                onInstalled={() => {
-                    void queryClient.invalidateQueries({ queryKey });
-                }}
             />
         </div>
     );

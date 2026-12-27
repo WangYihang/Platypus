@@ -41,6 +41,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ### Work in the background
 
+- Installing or updating a plugin on one host is a [task](hosts.md#bulk-tasks). You approve its permissions first, as before.
 - *Collect now* and the check of installed files go on when you leave the page, which says since when they run.
 - [Security scans and config audits](hosts.md#security-scans-and-config-audits) go on when you leave the page, when the host is offline for a while and when the server restarts.
 - A dialog that takes longer than 2 seconds offers *Continue in the background*. A message says how it ended.

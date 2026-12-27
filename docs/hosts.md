@@ -540,7 +540,8 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 
 Upgrades the chosen agents to the latest version, four at a time. Some
 [cannot be upgraded](agent-link.md#reboot-persistence-and-self-upgrade).
-Upgrading from the page of a host starts such a task for that host alone.
+Upgrading from the page of a host starts such a task for that host alone. So does
+installing, updating or rolling back a plugin there.
 
 Each downloads about 11 MB, or 25 MB when many do it at once. The
 server waits 5 minutes for the result. With a slow connection the agent goes on for up to 30 minutes, and

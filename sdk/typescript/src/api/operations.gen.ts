@@ -1689,7 +1689,7 @@ export class Operations {
     }
 
     /** Install a plugin from the marketplace catalog */
-    installMarketplacePlugin(pid: string, agentId: string, body: t.InstallMarketplaceRequest): Promise<t.InstallResponse> {
+    installMarketplacePlugin(pid: string, agentId: string, body: t.InstallMarketplaceRequest): Promise<t.InstallResponse | t.BulkTaskView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/install_marketplace`, { body });
     }
 
@@ -1700,12 +1700,12 @@ export class Operations {
      * support lacks a host function or feature the build needs; the agent
      * refuses such a build itself too (progress error_code needs_agent_upgrade).
      */
-    installPlugin(pid: string, agentId: string, body: t.InstallRequest): Promise<t.InstallResponse> {
+    installPlugin(pid: string, agentId: string, body: t.InstallRequest): Promise<t.InstallResponse | t.BulkTaskView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins`, { body });
     }
 
     /** Install a system plugin from the server's bundle */
-    installSystemPlugin(pid: string, agentId: string, body: t.InstallSystemRequest): Promise<t.InstallResponse> {
+    installSystemPlugin(pid: string, agentId: string, body: t.InstallSystemRequest): Promise<t.InstallResponse | t.BulkTaskView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/install_system`, { body });
     }
 
@@ -3830,7 +3830,7 @@ export class Operations {
      * confirm_scope_change is true (and scope_digest, when sent, matches);
      * the system publisher's builds need no approval.
      */
-    upgradePlugin(pid: string, agentId: string, pluginId: string, body: t.PluginUpgradeRequest): Promise<t.PluginUpgradeResponse> {
+    upgradePlugin(pid: string, agentId: string, pluginId: string, body: t.PluginUpgradeRequest): Promise<t.PluginUpgradeResponse | t.BulkTaskView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/${encodeURIComponent(pluginId)}/upgrade`, { body });
     }
 

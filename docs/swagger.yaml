@@ -15908,6 +15908,11 @@ definitions:
     type: object
   internal_api.installMarketplaceRequest:
     properties:
+      async:
+        description: |-
+          Async answers 202 with a stored bulk task instead of the outcome, once
+          the host and the approval allow it.
+        type: boolean
       build_sha256:
         description: |-
           BuildSHA256 is the build_sha256 of the version as it was shown. If the
@@ -15984,6 +15989,11 @@ definitions:
     type: object
   internal_api.installRequest:
     properties:
+      async:
+        description: |-
+          Async answers 202 with a stored bulk task instead of the outcome, once
+          the host and the approval allow it.
+        type: boolean
       confirm_scope_change:
         description: ConfirmScopeChange approves the change.
         type: boolean
@@ -16049,6 +16059,11 @@ definitions:
     type: object
   internal_api.installSystemRequest:
     properties:
+      async:
+        description: |-
+          Async answers 202 with a stored bulk task instead of the outcome, once
+          the host and the approval allow it.
+        type: boolean
       confirm_scope_change:
         description: ConfirmScopeChange approves the change.
         type: boolean
@@ -17300,6 +17315,11 @@ definitions:
     type: object
   internal_api.pluginUpgradeRequest:
     properties:
+      async:
+        description: |-
+          Async answers 202 with a stored bulk task instead of the outcome, once
+          the host and the approval allow it.
+        type: boolean
       build_sha256:
         description: |-
           BuildSHA256 is the build_sha256 of the version as it was shown. If the
@@ -24531,9 +24551,10 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.installResponse'
         "202":
-          description: 'outcome unknown: the progress stream ended early'
+          description: 'async: the stored task, or the one that does the same on the
+            host already'
           schema:
-            $ref: '#/definitions/internal_api.installResponse'
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
         "400":
           description: Bad Request
           schema:
@@ -24938,9 +24959,10 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.pluginUpgradeResponse'
         "202":
-          description: 'outcome unknown: the progress stream ended early'
+          description: 'async: the stored task, or the one that does the same on the
+            host already'
           schema:
-            $ref: '#/definitions/internal_api.pluginUpgradeResponse'
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
         "400":
           description: Bad Request
           schema:
@@ -25085,9 +25107,10 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.installResponse'
         "202":
-          description: 'outcome unknown: the progress stream ended early'
+          description: 'async: the stored task, or the one that does the same on the
+            host already'
           schema:
-            $ref: '#/definitions/internal_api.installResponse'
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
         "400":
           description: Bad Request
           schema:
@@ -25153,9 +25176,10 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.installResponse'
         "202":
-          description: 'outcome unknown: the progress stream ended early'
+          description: 'async: the stored task, or the one that does the same on the
+            host already'
           schema:
-            $ref: '#/definitions/internal_api.installResponse'
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
         "400":
           description: Bad Request
           schema:

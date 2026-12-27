@@ -65,6 +65,8 @@ type pluginFleet struct {
 	mu        sync.Mutex
 	installed map[string][]*v2pb.PluginInfo
 	pushed    map[string]*v2pb.PluginInstallRequest
+	// hold, unless it is nil, keeps back how an install ended.
+	hold chan struct{}
 }
 
 func newPluginFleet(t *testing.T, agents ...string) (*pluginFleet, Deps) {
@@ -86,6 +88,9 @@ func newPluginFleet(t *testing.T, agents ...string) (*pluginFleet, Deps) {
 			fl.mu.Lock()
 			fl.pushed[agentID] = in
 			fl.mu.Unlock()
+			if fl.hold != nil {
+				<-fl.hold
+			}
 			installReply(stream, &v2pb.PluginInstallProgress{Phase: v2pb.PluginInstallProgress_PHASE_INSTALLED})
 		}
 	}, agents...)

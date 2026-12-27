@@ -23,6 +23,9 @@ type installRequest struct {
 	SignatureB64        string                      `json:"signature_b64" binding:"required" example:"<plugin.yaml.minisig in base64>"`
 	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
+	// Async answers 202 with a stored bulk task instead of the outcome, once
+	// the host and the approval allow it.
+	Async bool `json:"async,omitempty"`
 }
 
 // scopeApprovalJSON approves the scope change of an install over a
@@ -75,23 +78,23 @@ type installResponse struct {
 // @Param       agent_id path string         true "Agent ID"
 // @Param       body     body installRequest true "Plugin artefacts"
 // @Success     200 {object} installResponse
-// @Success     202 {object} installResponse "outcome unknown: the progress stream ended early"
+// @Success     202 {object} operations.BulkTaskView "async: the stored task, or the one that does the same on the host already"
 // @Failure     400 {object} errorJSON
 // @Failure     404 {object} errorJSON "no such project"
 // @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), the publisher key is refused (publisherRefusedJSON: code publisher_not_trusted or publisher_key_conflict), or the agent has the plugin and the build widens its scope (scopeChangeJSON: code scope_change_needs_approval)"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins [post]
 func (h *AgentPluginsHandler) Install(c *gin.Context) {
-	h.install(c, "inline", func(ctx context.Context) (*operations.PluginBuild, operations.ScopeApproval, error) {
+	h.install(c, "inline", func(ctx context.Context) (*operations.PluginBuild, installOptions, error) {
 		var body installRequest
 		if err := c.ShouldBindJSON(&body); err != nil {
-			return nil, operations.ScopeApproval{}, operations.Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
+			return nil, installOptions{}, operations.Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 		}
 		b, err := inlineBuildFrom(&body)
 		if err == nil {
 			h.withListedKey(ctx, b)
 		}
-		return b, body.approval(), err
+		return b, installOptions{body.approval(), body.Async}, err
 	})
 }
 
@@ -137,17 +140,22 @@ func inlineBuildFrom(body *installRequest) (*operations.PluginBuild, error) {
 	}, nil
 }
 
+// installOptions are how the body wants the build installed.
+type installOptions struct {
+	approval operations.ScopeApproval
+	async    bool
+}
+
 // install runs install_plugin with the build that resolve fetches once the
-// caller is authorized. 200 when the agent reached an end, 202 when the stream
-// ended before: then only the activity log tells the outcome. resolve also
-// reads the approval of wider scopes from the body.
+// caller is authorized. The status is in_progress when the stream ended before
+// the agent reached an end.
 func (h *AgentPluginsHandler) install(c *gin.Context, source string,
-	resolve func(context.Context) (*operations.PluginBuild, operations.ScopeApproval, error),
+	resolve func(context.Context) (*operations.PluginBuild, installOptions, error),
 ) {
 	req := &operations.InstallPluginRequest{HostTarget: restAgentTarget(c), Source: source}
 	req.Resolve = func(ctx context.Context) (*operations.PluginBuild, error) {
-		b, approval, err := resolve(ctx)
-		req.ScopeApproval = approval
+		b, how, err := resolve(ctx)
+		req.ScopeApproval, req.Async = how.approval, how.async
 		return b, err
 	}
 	res, err := h.ops.InstallPlugin.Do(c.Request.Context(), restCaller(c), req)
@@ -155,15 +163,15 @@ func (h *AgentPluginsHandler) install(c *gin.Context, source string,
 		writeError(c, err)
 		return
 	}
+	if res.Task != nil {
+		c.JSON(http.StatusAccepted, res.Task)
+		return
+	}
 	resp := installResponse{
 		Status:   res.Status,
 		PluginID: res.PluginID,
 		Version:  res.Version,
 		Progress: operations.InstallProgressRows(res.Progress),
-	}
-	if res.Unknown {
-		c.JSON(http.StatusAccepted, resp)
-		return
 	}
 	c.JSON(http.StatusOK, resp)
 }

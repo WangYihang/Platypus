@@ -31,6 +31,9 @@ type pluginUpgradeRequest struct {
 	GrantedCapabilities []string `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
 	reviewedBuildJSON
+	// Async answers 202 with a stored bulk task instead of the outcome, once
+	// the host and the approval allow it.
+	Async bool `json:"async,omitempty"`
 }
 
 // pluginUpgradeResponse is an upgrade's progression and the change it made.
@@ -137,7 +140,7 @@ func (h *AgentPluginsHandler) UpgradePreview(c *gin.Context) {
 // @Param       plugin_id path string         true "Plugin ID" example(com.example.disk-monitor)
 // @Param       body      body pluginUpgradeRequest true "Target version and approval"
 // @Success     200 {object} pluginUpgradeResponse
-// @Success     202 {object} pluginUpgradeResponse "outcome unknown: the progress stream ended early"
+// @Success     202 {object} operations.BulkTaskView "async: the stored task, or the one that does the same on the host already"
 // @Failure     400 {object} errorJSON
 // @Failure     403 {object} deniedJSON "no plugins:manage"
 // @Failure     404 {object} errorJSON "no such marketplace version, or the plugin is not installed on the agent"
@@ -155,20 +158,20 @@ func (h *AgentPluginsHandler) Upgrade(c *gin.Context) {
 	pluginID := c.Param("plugin_id")
 	res, err := h.ops.UpgradePlugin.Do(c.Request.Context(), restCaller(c), &operations.UpgradePluginRequest{
 		HostTarget: restAgentTarget(c), PluginID: pluginID, Version: body.Version,
-		GrantedCapabilities: body.GrantedCapabilities, ScopeApproval: body.approval(),
+		GrantedCapabilities: body.GrantedCapabilities, ScopeApproval: body.approval(), Async: body.Async,
 		Resolve: h.upgradeResolver(pluginID, body.Version, body.BuildSHA256),
 	})
 	if err != nil {
 		writeError(c, err)
 		return
 	}
+	if res.Task != nil {
+		c.JSON(http.StatusAccepted, res.Task)
+		return
+	}
 	resp := pluginUpgradeResponse{
 		Status: res.Status, PluginID: res.PluginID, Version: res.Version, Progress: operations.InstallProgressRows(res.Progress),
 		FromVersion: res.FromVersion, ScopeChange: res.ScopeChange,
-	}
-	if res.Unknown {
-		c.JSON(http.StatusAccepted, resp)
-		return
 	}
 	c.JSON(http.StatusOK, resp)
 }

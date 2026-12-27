@@ -19,6 +19,10 @@ const toastMocks = vi.hoisted(() => ({
 }));
 vi.mock("sonner", () => ({ toast: toastMocks }));
 
+const openTask = vi.hoisted(() => vi.fn());
+vi.mock("@/pages/tasks/useOpenTask", () => ({ useOpenTask: () => openTask }));
+vi.mock("@/lib/api/bulk", () => ({ taskOfOneEnded: vi.fn() }));
+
 vi.mock("@/lib/api/agents/plugins", () => ({
     inspectPluginManifest: vi.fn(),
     installFromFiles: vi.fn(),
@@ -26,12 +30,15 @@ vi.mock("@/lib/api/agents/plugins", () => ({
 
 import { inspectPluginManifest, installFromFiles } from "@/lib/api/agents/plugins";
 import type { PluginBundleInfo } from "@/lib/api/agents/plugins";
+import type { BulkTask } from "@/lib/api/bulk";
 import InstallFromFilesDialog from "./InstallFromFilesDialog";
 
 const mocked = {
     inspect: vi.mocked(inspectPluginManifest),
     install: vi.mocked(installFromFiles),
 };
+
+const TASK = { id: "t1" } as BulkTask;
 
 const PUB = "untrusted comment: minisign public key 0123456789abcdef\nRWQ...\n";
 
@@ -56,7 +63,6 @@ beforeEach(() => {
 
 function renderOpen() {
     const onClose = vi.fn();
-    const onInstalled = vi.fn();
     const client = new QueryClient({
         defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
@@ -69,11 +75,10 @@ function renderOpen() {
             projectID="proj1"
             agentID="agent-a1"
             onClose={onClose}
-            onInstalled={onInstalled}
         />,
         { wrapper: Wrapper },
     );
-    return { onInstalled };
+    return { onClose };
 }
 
 function pick(...files: File[]) {
@@ -144,13 +149,8 @@ describe("<InstallFromFilesDialog>", () => {
 
     it("grants through the capability dialog and sends the files", async () => {
         mocked.inspect.mockResolvedValue(info);
-        mocked.install.mockResolvedValue({
-            status: "installed",
-            plugin_id: info.plugin_id,
-            version: info.version,
-            progress: [{ phase: "PHASE_VERIFY_SIG" }, { phase: "PHASE_INSTALLED" }],
-        });
-        const { onInstalled } = renderOpen();
+        mocked.install.mockResolvedValue(TASK);
+        const { onClose } = renderOpen();
         pickAll();
         await screen.findByTestId("plugin-manifest");
         await grantReadOnlyAndInstall();
@@ -162,8 +162,8 @@ describe("<InstallFromFilesDialog>", () => {
         expect(args.grantedCapabilities.sort()).toEqual(["fs.read", "log"]);
         expect(Array.from(args.wasm)).toEqual([0, 97, 115, 109]);
         expect(new TextDecoder().decode(args.signature)).toBe("untrusted comment: sig\n");
-        expect(await screen.findByText("Installed")).toBeInTheDocument();
-        expect(onInstalled).toHaveBeenCalledWith("com.example.hello");
+        await waitFor(() => expect(openTask).toHaveBeenCalledWith(TASK));
+        expect(onClose).toHaveBeenCalledOnce();
     });
 
     it("explains a 409 needs_agent_upgrade refusal", async () => {
@@ -176,43 +176,5 @@ describe("<InstallFromFilesDialog>", () => {
         await screen.findByTestId("plugin-manifest");
         await grantReadOnlyAndInstall();
         expect(await screen.findByText(/too old for the plugin \(missing host_fs_readlink\)/)).toBeInTheDocument();
-    });
-
-    it("explains the agent's publisher key conflict", async () => {
-        mocked.inspect.mockResolvedValue(info);
-        mocked.install.mockResolvedValue({
-            status: "failed",
-            plugin_id: info.plugin_id,
-            version: info.version,
-            progress: [
-                {
-                    phase: "PHASE_FAILED",
-                    error_code: "publisher_key_conflict",
-                    error_message: "key id 0123456789abcdef is already pinned to a different key",
-                },
-            ],
-        });
-        renderOpen();
-        pickAll();
-        await screen.findByTestId("plugin-manifest");
-        await grantReadOnlyAndInstall();
-        expect(await screen.findByText("Install failed")).toBeInTheDocument();
-        expect(screen.getByText(/already trusts a different public key/)).toBeInTheDocument();
-        expect(screen.getByText(/already pinned to a different key/)).toBeInTheDocument();
-    });
-
-    it("explains a bad signature", async () => {
-        mocked.inspect.mockResolvedValue(info);
-        mocked.install.mockResolvedValue({
-            status: "failed",
-            plugin_id: info.plugin_id,
-            version: info.version,
-            progress: [{ phase: "PHASE_FAILED", error_code: "signature_mismatch", error_message: "invalid signature" }],
-        });
-        renderOpen();
-        pickAll();
-        await screen.findByTestId("plugin-manifest");
-        await grantReadOnlyAndInstall();
-        expect(await screen.findByText(/changed after it was signed/)).toBeInTheDocument();
     });
 });

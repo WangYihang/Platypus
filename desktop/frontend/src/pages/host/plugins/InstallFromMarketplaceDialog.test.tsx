@@ -14,6 +14,10 @@ const toastMocks = vi.hoisted(() => ({
 }));
 vi.mock("sonner", () => ({ toast: toastMocks }));
 
+const openTask = vi.hoisted(() => vi.fn());
+vi.mock("@/pages/tasks/useOpenTask", () => ({ useOpenTask: () => openTask }));
+vi.mock("@/lib/api/bulk", () => ({ taskOfOneEnded: vi.fn() }));
+
 vi.mock("../../../lib/api/marketplace", () => ({
     searchPlugins: vi.fn(),
     inspectMarketplacePlugin: vi.fn(),
@@ -24,7 +28,11 @@ vi.mock("../../../lib/api/agents/plugins", () => ({
 
 import { type MarketplaceBuild, inspectMarketplacePlugin, searchPlugins } from "../../../lib/api/marketplace";
 import { installFromMarketplace } from "../../../lib/api/agents/plugins";
+import type { BulkTask } from "@/lib/api/bulk";
+import { ApiError } from "@/lib/apiError";
 import InstallFromMarketplaceDialog from "./InstallFromMarketplaceDialog";
+
+const TASK = { id: "t1" } as BulkTask;
 
 const mocked = {
     searchPlugins: vi.mocked(searchPlugins),
@@ -48,22 +56,20 @@ function makeClient(): QueryClient {
 
 function renderOpen() {
     const onClose = vi.fn();
-    const onInstalled = vi.fn();
     const client = makeClient();
     function Wrapper({ children }: { children: ReactNode }) {
         return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
     }
-    render(
+    const page = render(
         <InstallFromMarketplaceDialog
             open={true}
             projectID="proj1"
             agentID="agent-a1"
             onClose={onClose}
-            onInstalled={onInstalled}
         />,
         { wrapper: Wrapper },
     );
-    return { onClose, onInstalled };
+    return { onClose, unmount: page.unmount };
 }
 
 const fakePlugin = {
@@ -109,17 +115,9 @@ describe("<InstallFromMarketplaceDialog>", () => {
 
     it("picks a plugin → opens cap confirm → install fires", async () => {
         mocked.searchPlugins.mockResolvedValueOnce([fakePlugin]);
-        mocked.installFromMarketplace.mockResolvedValueOnce({
-            status: "installed",
-            plugin_id: fakePlugin.plugin_id,
-            version: fakePlugin.version,
-            progress: [
-                { phase: "PHASE_VERIFY_SIG" },
-                { phase: "PHASE_INSTALLED" },
-            ],
-        });
+        mocked.installFromMarketplace.mockResolvedValueOnce(TASK);
 
-        const { onInstalled } = renderOpen();
+        const { onClose } = renderOpen();
         const user = userEvent.setup();
 
         await waitFor(() => screen.getByText(/Example Plugin/i));
@@ -145,38 +143,22 @@ describe("<InstallFromMarketplaceDialog>", () => {
             );
         });
 
-        // After install completes the parent is notified.
-        await waitFor(() => {
-            expect(onInstalled).toHaveBeenCalled();
-        });
+        await waitFor(() => expect(openTask).toHaveBeenCalledWith(TASK));
+        expect(onClose).toHaveBeenCalledOnce();
     });
 
-    it("renders a failure when the install endpoint returns failed", async () => {
-        mocked.searchPlugins.mockResolvedValueOnce([fakePlugin]);
-        mocked.installFromMarketplace.mockResolvedValueOnce({
-            status: "failed",
-            plugin_id: fakePlugin.plugin_id,
-            version: fakePlugin.version,
-            progress: [
-                {
-                    phase: "PHASE_FAILED",
-                    error_code: "verify_sig",
-                    error_message: "bad signature",
-                },
-            ],
-        });
-
-        renderOpen();
+    it("says why it was refused, also to who has left", async () => {
+        mocked.searchPlugins.mockResolvedValue([fakePlugin]);
+        let refuse: (e: Error) => void = () => {};
+        mocked.installFromMarketplace.mockReturnValue(new Promise((_, no) => (refuse = no)));
+        const { unmount } = renderOpen();
         const user = userEvent.setup();
-        await waitFor(() => screen.getByText(/Example Plugin/i));
-        await user.click(screen.getByText(/Example Plugin/i));
-        // Just open + immediately install (empty grant set is allowed).
+        await user.click(await screen.findByText(/Example Plugin/i));
         await screen.findByText("/etc/example");
         await user.click(screen.getByRole("button", { name: /^install$/i }));
-
-        await waitFor(() => {
-            // The failure message + code surface in the progress view.
-            expect(screen.getByText(/bad signature/i)).toBeInTheDocument();
-        });
+        expect(await screen.findByText("Checking the host…")).toBeInTheDocument();
+        unmount();
+        refuse(new ApiError(409, '{"error":"x","code":"publisher_not_trusted","key_id":"k1"}'));
+        await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith(expect.stringMatching(/k1/)));
     });
 });

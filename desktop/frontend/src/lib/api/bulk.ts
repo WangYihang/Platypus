@@ -150,6 +150,15 @@ export async function listAllBulkTaskHosts(pid: string, id: string, states: read
     return fetchRest(await fetchPage(), fetchPage);
 }
 
+/** Waits until a task on one host has ended there. */
+export async function taskOfOneEnded(pid: string, id: string): Promise<BulkTaskHost> {
+    for (;;) {
+        const host = (await listBulkTaskHosts(pid, id)).items[0];
+        if (host && host.state !== "queued" && host.state !== "running") return host;
+        await new Promise((r) => setTimeout(r, 1000));
+    }
+}
+
 export function getBulkTaskHost(pid: string, id: string, seq: number): Promise<BulkTaskHost> {
     return authJSON(`${taskPath(pid, id)}/hosts/${seq}`);
 }

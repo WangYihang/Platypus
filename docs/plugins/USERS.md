@@ -123,10 +123,10 @@ by extension). The dialog shows the plugin id, version, publisher key
 id and requested capabilities read from the manifest, and refuses a
 `.pub` whose key id is not the one the manifest names. **Review
 capabilities** opens the usual capability dialog; nothing is granted
-unless you tick it. The result lists the agent's install phases and
-explains a failure: a bad signature, a key that conflicts with the one
-the agent pinned, or an agent too old for the plugin (HTTP 409
-`needs_agent_upgrade`). When the install would widen the scope of a
+unless you tick it. An agent too old for the plugin is refused at
+once (HTTP 409 `needs_agent_upgrade`). Else the install becomes a [bulk
+task](../hosts.md#bulk-tasks), whose page opens and explains a failure, such as
+a bad signature or a key that conflicts with the one the agent pinned. When the install would widen the scope of a
 plugin the host already runs, the dialog shows the change and asks you
 to approve it (see [Approval](#upgrading-and-rolling-back)).
 
@@ -173,7 +173,8 @@ The endpoint is
 
 The server pushes the bytes through a `STREAM_TYPE_PLUGIN_MGMT`
 stream to the agent. The agent walks the install pipeline and
-streams progress back; the response body is the full progression:
+streams progress back; the response body is the full progression, or with
+`"async": true` the [bulk task](../hosts.md#bulk-tasks) that installs it:
 
 ```json
 {

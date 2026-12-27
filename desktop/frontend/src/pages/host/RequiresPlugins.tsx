@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 import { font, palette, space } from "../../layout/theme";
-import { humanizeError } from "../../lib/humanizeError";
 import {
     installFromSystem,
 } from "../../lib/api/agents/plugins";
@@ -19,8 +18,12 @@ import StateView from "@/components/StateView";
 import PluginItem from "./PluginItem";
 import { type HostView, guidesInstall, missingPlugins, readLive, viewLimits } from "./views";
 import Trans from "@/i18n/Trans";
-import { useT } from "@/i18n";
+import { humanizeError } from "@/lib/humanizeError";
+import { useT, withTexts } from "@/i18n";
 import { pluginName } from "@/lib/pluginName";
+
+// Not with every page of a host.
+const loadInstallErrors = withTexts(() => import("./plugins/installErrors"), "plugins");
 
 interface Props {
     projectID: string;
@@ -92,13 +95,19 @@ export function InstallGuide({
 
     const installOne = useMutation({
         mutationFn: async (entry: SystemPlugin) => {
-            // A system plugin gets all that its manifest declares: it is signed by the
-            // system publisher, whom the operator trusts already.
-            return installFromSystem(projectID, agentID, {
-                pluginID: entry.id,
-                version: entry.version,
-                grantedCapabilities: entry.capabilities,
-            });
+            const { explainInstallError, pluginInstalled } = await loadInstallErrors();
+            try {
+                // A system plugin gets all that its manifest declares: it is signed by the
+                // system publisher, whom the operator trusts already.
+                const task = await installFromSystem(projectID, agentID, {
+                    pluginID: entry.id,
+                    version: entry.version,
+                    grantedCapabilities: entry.capabilities,
+                });
+                await pluginInstalled(projectID, task);
+            } catch (err) {
+                throw new Error(explainInstallError(err), { cause: err });
+            }
         },
         onMutate: (entry) => {
             setInstalling((s) => new Set(s).add(entry.id));

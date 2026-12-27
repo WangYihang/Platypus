@@ -29,6 +29,9 @@ type installMarketplaceRequest struct {
 	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
 	reviewedBuildJSON
+	// Async answers 202 with a stored bulk task instead of the outcome, once
+	// the host and the approval allow it.
+	Async bool `json:"async,omitempty"`
 }
 
 // reviewedBuildJSON binds a request to the files that were reviewed.
@@ -60,7 +63,7 @@ func (r reviewedBuildJSON) check(b *operations.PluginBuild) error {
 // @Param       agent_id path string                    true "Agent ID"
 // @Param       body     body installMarketplaceRequest true "Plugin and version"
 // @Success     200 {object} installResponse
-// @Success     202 {object} installResponse "outcome unknown: the progress stream ended early"
+// @Success     202 {object} operations.BulkTaskView "async: the stored task, or the one that does the same on the host already"
 // @Failure     400 {object} errorJSON
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} incompatibleJSON "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), the publisher key is refused (publisherRefusedJSON: code publisher_not_trusted or publisher_key_conflict), or the agent has the plugin and the build widens its scope (scopeChangeJSON: code scope_change_needs_approval)"
@@ -69,16 +72,16 @@ func (r reviewedBuildJSON) check(b *operations.PluginBuild) error {
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/plugins/install_marketplace [post]
 func (h *AgentPluginsHandler) InstallFromMarketplace(c *gin.Context) {
-	h.install(c, "marketplace", func(ctx context.Context) (*operations.PluginBuild, operations.ScopeApproval, error) {
+	h.install(c, "marketplace", func(ctx context.Context) (*operations.PluginBuild, installOptions, error) {
 		if h.catalog == nil || h.fetcher == nil {
-			return nil, operations.ScopeApproval{}, operations.Errorf(apierror.CodeNotConfigured, "marketplace catalog not configured on this server")
+			return nil, installOptions{}, operations.Errorf(apierror.CodeNotConfigured, "marketplace catalog not configured on this server")
 		}
 		var body installMarketplaceRequest
 		if err := c.ShouldBindJSON(&body); err != nil {
-			return nil, operations.ScopeApproval{}, operations.Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
+			return nil, installOptions{}, operations.Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 		}
 		b, err := h.marketplaceBuildFrom(ctx, &body)
-		return b, body.approval(), err
+		return b, installOptions{body.approval(), body.Async}, err
 	})
 }
 

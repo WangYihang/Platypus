@@ -4801,6 +4801,11 @@ export interface InstallListItem {
 
 export interface InstallMarketplaceRequest {
     /**
+     * Async answers 202 with a stored bulk task instead of the outcome, once
+     * the host and the approval allow it.
+     */
+    async?: boolean;
+    /**
      * BuildSHA256 is the build_sha256 of the version as it was shown. If the
      * marketplace now gives other files, the answer is 409 build_changed.
      */
@@ -4852,6 +4857,11 @@ export interface InstallProgressJSON {
 }
 
 export interface InstallRequest {
+    /**
+     * Async answers 202 with a stored bulk task instead of the outcome, once
+     * the host and the approval allow it.
+     */
+    async?: boolean;
     /** ConfirmScopeChange approves the change. */
     confirm_scope_change?: boolean;
     granted_capabilities?: CapabilityID[];
@@ -4879,6 +4889,11 @@ export interface InstallResponse {
 }
 
 export interface InstallSystemRequest {
+    /**
+     * Async answers 202 with a stored bulk task instead of the outcome, once
+     * the host and the approval allow it.
+     */
+    async?: boolean;
     /** ConfirmScopeChange approves the change. */
     confirm_scope_change?: boolean;
     granted_capabilities?: CapabilityID[];
@@ -6492,6 +6507,11 @@ export interface PluginUpgradePreviewRequest {
 }
 
 export interface PluginUpgradeRequest {
+    /**
+     * Async answers 202 with a stored bulk task instead of the outcome, once
+     * the host and the approval allow it.
+     */
+    async?: boolean;
     /**
      * BuildSHA256 is the build_sha256 of the version as it was shown. If the
      * marketplace now gives other files, the answer is 409 build_changed.

@@ -652,6 +652,13 @@ func (r *BulkTasksRepo) SaveProgress(ctx context.Context, h *BulkTaskHost, resul
 	return nil
 }
 
+// Pushing returns the unfinished tasks of a kind that bring the build stored as
+// key to the host.
+func (r *BulkTasksRepo) Pushing(ctx context.Context, kind, key, hostID string) ([]string, error) {
+	return r.strings(ctx, `SELECT t.id FROM bulk_tasks t JOIN bulk_task_hosts h ON h.task_id = t.id
+		WHERE h.host_id = ? AND h.state IN ('queued', 'running') AND t.kind = ? AND t.build_key = ?`, hostID, kind, key)
+}
+
 // UsesBuild reports whether a task needs the plugin build stored as key.
 func (r *BulkTasksRepo) UsesBuild(ctx context.Context, key string) (bool, error) {
 	var n int

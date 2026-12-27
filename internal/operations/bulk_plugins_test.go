@@ -473,3 +473,44 @@ func TestBulkKindPermissions(t *testing.T) {
 		t.Errorf("operator sees %v", got)
 	}
 }
+
+// An upgrade of one host is refused at once for what the host or the approval
+// does not allow. Then it is a task: who asked may leave, and who asks again
+// for the same gets the same.
+func TestPluginOnOneHostAsTask(t *testing.T) {
+	f, fl, p, _ := pluginTaskFixture(t, "ag-1")
+	fl.hold = make(chan struct{})
+	fl.set("ag-1", p.installedAs(t, "1.0.0", capsV1, []string{"fs.read"}, false))
+	upgrade := func(approval ScopeApproval) (*PluginUpgradeOutcome, error) {
+		ctx, leave := context.WithCancel(t.Context())
+		return f.svc.UpgradePlugin.Do(ctx, f.callers["admin"], &UpgradePluginRequest{
+			HostTarget: HostTarget{Project: "A", AgentID: "ag-1"}, PluginID: upPlugin, Version: "1.1.0", ScopeApproval: approval, Async: true,
+			Resolve: func(context.Context) (*PluginBuild, error) { leave(); return p.upBuild("1.1.0", capsHome), nil },
+		})
+	}
+	_, err := upgrade(ScopeApproval{})
+	change := scopeRefusal(err)
+	if change == nil {
+		t.Fatalf("a wider scope: %v", err)
+	}
+	var ids [2]string
+	for i := range ids {
+		out, err := upgrade(ScopeApproval{Confirm: true, Digest: change.Digest})
+		if err != nil || out.Task == nil || out.Task.Kind != bulkKindPluginUpgrade {
+			t.Fatalf("upgrade = %+v, %v", out, err)
+		}
+		ids[i] = out.Task.ID
+	}
+	if ids[0] != ids[1] {
+		t.Error("asked twice, it is two tasks")
+	}
+	close(fl.hold)
+	if h := ended(t, f.db, ids[0])["ag-1"]; h.State != storage.BulkSucceeded || fl.sent("ag-1") == nil {
+		t.Errorf("the host = %+v", h)
+	}
+	// Another version than the one that is there, or that one again.
+	fl.set("ag-1", p.installedAs(t, "1.1.0", capsHome, []string{"fs.read"}, false))
+	if out, err := upgrade(ScopeApproval{}); err != nil || out.Task.Kind != bulkKindPluginInstall || ended(t, f.db, out.Task.ID)["ag-1"].Code != "" {
+		t.Errorf("installed again = %+v, %v", out, err)
+	}
+}

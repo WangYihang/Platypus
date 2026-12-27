@@ -4541,6 +4541,9 @@ type InstallListItem struct {
 }
 
 type InstallMarketplaceRequest struct {
+	// Async answers 202 with a stored bulk task instead of the outcome, once
+	// the host and the approval allow it.
+	Async *bool `json:"async,omitzero"`
 	// BuildSHA256 is the build_sha256 of the version as it was shown. If the
 	// marketplace now gives other files, the answer is 409 build_changed.
 	BuildSHA256 *string `json:"build_sha256,omitzero"`
@@ -4587,6 +4590,9 @@ type InstallProgressJSON struct {
 }
 
 type InstallRequest struct {
+	// Async answers 202 with a stored bulk task instead of the outcome, once
+	// the host and the approval allow it.
+	Async *bool `json:"async,omitzero"`
 	// ConfirmScopeChange approves the change.
 	ConfirmScopeChange  *bool          `json:"confirm_scope_change,omitzero"`
 	GrantedCapabilities []CapabilityID `json:"granted_capabilities,omitzero"`
@@ -4613,6 +4619,9 @@ type InstallResponse struct {
 }
 
 type InstallSystemRequest struct {
+	// Async answers 202 with a stored bulk task instead of the outcome, once
+	// the host and the approval allow it.
+	Async *bool `json:"async,omitzero"`
 	// ConfirmScopeChange approves the change.
 	ConfirmScopeChange  *bool          `json:"confirm_scope_change,omitzero"`
 	GrantedCapabilities []CapabilityID `json:"granted_capabilities,omitzero"`
@@ -6107,6 +6116,9 @@ type PluginUpgradePreviewRequest struct {
 }
 
 type PluginUpgradeRequest struct {
+	// Async answers 202 with a stored bulk task instead of the outcome, once
+	// the host and the approval allow it.
+	Async *bool `json:"async,omitzero"`
 	// BuildSHA256 is the build_sha256 of the version as it was shown. If the
 	// marketplace now gives other files, the answer is 409 build_changed.
 	BuildSHA256 *string `json:"build_sha256,omitzero"`

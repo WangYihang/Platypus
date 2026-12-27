@@ -29,6 +29,9 @@ type InstallPluginRequest struct {
 	// already installed on the host: the install is then an upgrade
 	// (#475).
 	ScopeApproval
+	// Async makes a stored task of it once the host was asked: what the host
+	// or the approval refuses is refused at once.
+	Async bool `json:"async,omitempty"`
 }
 
 func (r *InstallPluginRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -86,6 +89,8 @@ type PluginInstallOutcome struct {
 	// Unknown: the stream ended before a terminal phase; how the
 	// install finished is not known.
 	Unknown bool
+	// Task is the stored task of an async call, which has no outcome yet.
+	Task *BulkTaskView
 }
 
 // PluginIncompatible is the cause of an install error: the
@@ -105,6 +110,10 @@ func (s *Service) installPlugin(ctx context.Context, c *Call, req *InstallPlugin
 	if req.Source != "" {
 		c.setMeta("source", req.Source)
 	}
+	if req.Async {
+		// Who has asked may leave.
+		ctx = context.WithoutCancel(ctx)
+	}
 	build, err := resolveBuild(ctx, req.Resolve)
 	if err != nil {
 		return nil, err
@@ -120,7 +129,8 @@ func (s *Service) installPlugin(ctx context.Context, c *Call, req *InstallPlugin
 	}
 	// Over an installed plugin an install is an upgrade: the same
 	// scope check applies.
-	plan, err := s.planHost(ctx, c.Host, &pushPlan{build: build, pub: pub, approval: req.ScopeApproval})
+	push := &pushPlan{build: build, pub: pub, approval: req.ScopeApproval}
+	plan, err := s.planHost(ctx, c.Host, push)
 	if err != nil {
 		return nil, err
 	}
@@ -130,6 +140,9 @@ func (s *Service) installPlugin(ctx context.Context, c *Call, req *InstallPlugin
 	}
 	if err := checkPluginCompat(c.Host, plan.build); err != nil {
 		return nil, err
+	}
+	if req.Async {
+		return s.pushAsTask(ctx, c, push, plan, req.Source)
 	}
 	out, err := s.pushPlanned(ctx, c.Host, pluginActor(c), plan, req.Source)
 	if err != nil {

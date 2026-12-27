@@ -104,6 +104,16 @@ func (s *Service) createPluginTask(ctx context.Context, c *Call, req *bulkPush, 
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store plugin build", Err: err}
 	}
+	if c.Host != nil && key != "" {
+		same, err := s.samePluginTask(ctx, req.kind, key, string(request), c.Host.ID)
+		if err != nil {
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "look for the same task", Err: err}
+		}
+		if same != nil {
+			c.setMeta("task_id", same.ID)
+			return same, nil
+		}
+	}
 	at := BulkRequest{Selector: req.Selector, MaxConcurrency: s.bulk.installs}
 	id := uuid.NewString()
 	s.bulk.accepted.Store(id, p.build)
@@ -114,6 +124,44 @@ func (s *Service) createPluginTask(ctx context.Context, c *Call, req *bulkPush, 
 		s.bulk.accepted.Delete(id)
 	}
 	return t, err
+}
+
+// pushAsTask makes a bulk task of the call's host of what plan allowed there.
+// The same one that still runs there is the answer to who asks again.
+func (s *Service) pushAsTask(ctx context.Context, c *Call, p *pushPlan, plan *hostPlan, source string) (*PluginInstallOutcome, error) {
+	kind := bulkKindPluginInstall
+	switch {
+	case p.upgrade && plan.was.GetVersion() == p.build.Version:
+		// An upgrade leaves a host alone that has the version already.
+		p.upgrade, p.build = false, plan.build
+	case p.upgrade:
+		kind = bulkKindPluginUpgrade
+	}
+	if p.approval.Confirm && plan.change != nil {
+		p.approval.Digest = plan.change.Digest
+	}
+	t, err := s.createPluginTask(ctx, c, &bulkPush{kind: kind, source: source}, p, taskHosts([]*storage.Host{c.Host}))
+	if err != nil {
+		return nil, err
+	}
+	s.bulk.start(ctx, t.ID, nil)
+	v := s.bulkTaskView(ctx, t, map[string]string{})
+	return &PluginInstallOutcome{PluginID: p.build.PluginID, Version: p.build.Version, Task: &v}, nil
+}
+
+// samePluginTask is the unfinished task on the host that does what request
+// says with the build of key, or nil.
+func (s *Service) samePluginTask(ctx context.Context, kind, key, request, hostID string) (*storage.BulkTask, error) {
+	ids, err := s.db.BulkTasks().Pushing(ctx, kind, key, hostID)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		if t, err := s.db.BulkTasks().Get(ctx, storage.AllHosts(), id); err != nil || t.Request == request {
+			return t, err
+		}
+	}
+	return nil, nil
 }
 
 // saveBuild stores p in the object store and returns its key. Storing a

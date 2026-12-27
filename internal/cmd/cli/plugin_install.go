@@ -57,10 +57,11 @@ func (c *pluginInstallCmd) send(rc *runContext, b *pluginBundle, granted []strin
 		return err
 	}
 	_, _ = fmt.Fprintf(rc.out, "Installing on agent %s (project %s)...\n", c.Agent, project)
-	reply, err := client.API().InstallPlugin(ctx, project, c.Agent, newInstallRequest(b, granted))
+	answer, err := client.API().InstallPlugin(ctx, project, c.Agent, newInstallRequest(b, granted))
 	if err != nil {
 		return installRefused(err)
 	}
+	reply := answer.InstallResponse
 	for _, p := range reply.Progress {
 		_, _ = fmt.Fprintf(rc.out, "  %s\n", strings.TrimPrefix(p.Phase, "PHASE_"))
 	}

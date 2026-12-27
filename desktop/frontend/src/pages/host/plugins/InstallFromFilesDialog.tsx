@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import { useMutation } from "@tanstack/react-query";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -14,14 +13,15 @@ import {
 } from "@/components/ui/dialog";
 import CapabilityConfirmDialog from "@/components/CapabilityConfirmDialog";
 import { space } from "@/layout/theme";
-import { InstallResult, type ScopeApproval, type ScopeChange, installFromFiles } from "@/lib/api/agents/plugins";
+import { type ScopeApproval, type ScopeChange, installFromFiles } from "@/lib/api/agents/plugins";
 import { useResetOnOpen } from "@/lib/useOnValueChange";
 
-import { InstallingView, InstallResultView } from "./InstallProgressView";
+import { InstallingView } from "./InstallProgressView";
 import { PluginFilesPicker, readPluginBuild, usePluginFiles } from "./PluginFilesPicker";
 import ApproveScopeChange from "./ApproveScopeChange";
-import { explainInstallError, installFailureHint, scopeChangeOf } from "./installErrors";
+import { explainInstallError, scopeChangeOf } from "./installErrors";
 import { Alert } from "@/components/ui/alert";
+import { useStartedTask } from "./useStartedTask";
 import { useT } from "@/i18n";
 
 interface Props {
@@ -30,10 +30,9 @@ interface Props {
     /** The host's agent_id, as for InstallFromMarketplaceDialog. */
     agentID: string;
     onClose: () => void;
-    onInstalled: (pluginID: string) => void;
 }
 
-// Installs a plugin from files: pick them, confirm the capabilities, watch the progress.
+// Installs a plugin from files: pick them, confirm the capabilities, go to the task that installs it.
 // The server reads the manifest. The public key is not in that, so the operator picks the
 // .pub that `plugin keygen` wrote.
 export default function InstallFromFilesDialog({
@@ -41,13 +40,12 @@ export default function InstallFromFilesDialog({
     projectID,
     agentID,
     onClose,
-    onInstalled,
 }: Props) {
     const t = useT();
     const picked = usePluginFiles(open);
     const { info } = picked;
     const [confirming, setConfirming] = useState(false);
-    const [result, setResult] = useState<InstallResult | null>(null);
+    const { started, refused } = useStartedTask(open, onClose);
     const [installError, setInstallError] = useState<string | null>(null);
     // An install over the installed plugin that widens its scope
     // waits here for approval (#475).
@@ -56,7 +54,6 @@ export default function InstallFromFilesDialog({
     useResetOnOpen(open, () => {
         picked.reset();
         setConfirming(false);
-        setResult(null);
         setInstallError(null);
         setPending(null);
     });
@@ -67,16 +64,9 @@ export default function InstallFromFilesDialog({
                 ...(await readPluginBuild(picked.files, info!, vars.granted)),
                 approve: vars.approve,
             }),
-        onSuccess: (res) => {
-            setConfirming(false);
-            setPending(null);
-            setResult(res);
-            if (res.status === "installed") {
-                toast.success(t("plugins:install.done", { plugin: res.plugin_id }));
-                onInstalled(res.plugin_id);
-            }
-        },
+        onSuccess: started,
         onError: (err, vars) => {
+            if (refused(err)) return;
             setConfirming(false);
             const change = scopeChangeOf(err);
             setPending(change ? { change, granted: vars.granted } : null);
@@ -101,15 +91,8 @@ export default function InstallFromFilesDialog({
                             {t("plugins:install.files.description")}
                         </DialogDescription>
                     </DialogHeader>
-                    {result ? (
-                        <InstallResultView
-                            result={result}
-                            hint={installFailureHint(result)}
-                            onClose={onClose}
-                            onReset={() => setResult(null)}
-                        />
-                    ) : install.isPending ? (
-                        <InstallingView>{t("plugins:install.running")}</InstallingView>
+                    {install.isPending ? (
+                        <InstallingView />
                     ) : pending ? (
                         <ApproveScopeChange
                             key={pending.change.digest}

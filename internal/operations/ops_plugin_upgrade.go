@@ -29,6 +29,8 @@ type UpgradePluginRequest struct {
 	// widening.
 	GrantedCapabilities []string `json:"granted_capabilities,omitempty"`
 	ScopeApproval
+	// Async is that of InstallPluginRequest.
+	Async   bool                                            `json:"async,omitempty"`
 	Resolve func(ctx context.Context) (*PluginBuild, error) `json:"-"`
 }
 
@@ -161,6 +163,10 @@ func resolveUpgrade(ctx context.Context, c *Call, pluginID, version string, reso
 }
 
 func (s *Service) upgradePlugin(ctx context.Context, c *Call, req *UpgradePluginRequest) (*PluginUpgradeOutcome, error) {
+	if req.Async {
+		// Who has asked may leave.
+		ctx = context.WithoutCancel(ctx)
+	}
 	build, err := resolveUpgrade(ctx, c, req.PluginID, req.Version, req.Resolve)
 	if err != nil {
 		return nil, err
@@ -172,9 +178,8 @@ func (s *Service) upgradePlugin(ctx context.Context, c *Call, req *UpgradePlugin
 	if _, err := needAgent(c); err != nil {
 		return nil, err
 	}
-	hp, err := s.planHost(ctx, c.Host, &pushPlan{
-		build: build, pub: pub, upgrade: true, requested: req.GrantedCapabilities, approval: req.ScopeApproval,
-	})
+	push := &pushPlan{build: build, pub: pub, upgrade: true, requested: req.GrantedCapabilities, approval: req.ScopeApproval}
+	hp, err := s.planHost(ctx, c.Host, push)
 	if err != nil {
 		return nil, err
 	}
@@ -185,11 +190,18 @@ func (s *Service) upgradePlugin(ctx context.Context, c *Call, req *UpgradePlugin
 	if err := checkPluginCompat(c.Host, hp.build); err != nil {
 		return nil, err
 	}
-	out, err := s.pushPlanned(ctx, c.Host, pluginActor(c), hp, upgradeSource(req.PluginID))
+	var out *PluginInstallOutcome
+	if req.Async {
+		out, err = s.pushAsTask(ctx, c, push, hp, upgradeSource(req.PluginID))
+	} else {
+		out, err = s.pushPlanned(ctx, c.Host, pluginActor(c), hp, upgradeSource(req.PluginID))
+	}
 	if err != nil {
 		return nil, err
 	}
-	c.setMeta("status", out.Status)
+	if out.Task == nil {
+		c.setMeta("status", out.Status)
+	}
 	return &PluginUpgradeOutcome{PluginInstallOutcome: *out, FromVersion: hp.was.GetVersion(), ScopeChange: hp.change}, nil
 }
 

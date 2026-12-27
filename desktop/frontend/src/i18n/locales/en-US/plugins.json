@@ -195,31 +195,17 @@
         "same": "What the plugin may do does not change."
     },
     "install": {
-        "done": "Installed {{plugin}}",
         "files": {
             "title": "Install from files",
             "description": "Install a plugin you built and signed. The agent checks the signature and trusts your public key for its key id."
         },
-        "running": "Installing — verifying signature, extracting, loading…",
+        "running": "Checking the host…",
         "approve": "Approve and install",
         "review": "Review capabilities",
         "market": {
             "title": "Install from Marketplace",
             "description": "Pick a plugin to install on this agent. The next step asks you to authorise its capabilities."
-        },
-        "installed": "Installed",
-        "failed": "Install failed",
-        "another": "Try another",
-        "phase": {
-            "RECEIVE": "RECEIVE",
-            "VERIFY_SHA": "VERIFY_SHA",
-            "VERIFY_SIG": "VERIFY_SIG",
-            "EXTRACT": "EXTRACT",
-            "LOAD": "LOAD",
-            "INSTALLED": "INSTALLED",
-            "FAILED": "FAILED"
-        },
-        "bytes": "{{phase}} — {{done}} / {{total}} bytes"
+        }
     },
     "pick": {
         "none": "No plugins",

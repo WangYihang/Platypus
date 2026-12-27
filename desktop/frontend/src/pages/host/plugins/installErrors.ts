@@ -6,19 +6,19 @@
 
 import { ApiError } from "@/lib/apiError";
 import { humanizeError } from "@/lib/humanizeError";
-import type { BulkInstallRow, InstallResult, ScopeChange } from "@/lib/api/agents/plugins";
+import { type BulkTask, taskOfOneEnded } from "@/lib/api/bulk";
+import type { BulkInstallRow, ScopeChange } from "@/lib/api/agents/plugins";
 import { pluginCommand } from "@/lib/pluginCommand";
 import { t, word } from "@/i18n";
 
 /** The explanation of an agent error code, or null when there is none. */
 const agentHint = (code: string) => word("plugins:agentError", code, "") || null;
 
-/** The explanation for the agent error that ended a failed install,
- *  or null when there is none. */
-export function installFailureHint(result: InstallResult): string | null {
-    const failed = [...result.progress].reverse().find((p) => p.error_code);
-    if (!failed?.error_code) return null;
-    return agentHint(failed.error_code);
+/** Waits until the task has installed the plugin on its host. Throws why not. */
+export async function pluginInstalled(pid: string, { id }: BulkTask): Promise<void> {
+    const host = await taskOfOneEnded(pid, id);
+    if (host.state === "succeeded") return;
+    throw new Error(host.plugin ? explainBulkInstallRow(host.plugin) : (host.error ?? t("plugins:bulk.lost")));
 }
 
 /** The scope change an install or upgrade was refused for (409

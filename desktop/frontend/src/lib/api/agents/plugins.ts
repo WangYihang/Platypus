@@ -134,13 +134,6 @@ export async function getPluginCompat(
     };
 }
 
-/** One progress phase emitted by the agent during install. */
-export type InstallProgress = api.InstallProgressJSON;
-
-/** REST response shape from the install endpoints. Mirrors the Go
- *  installResponse struct. */
-export type InstallResult = api.InstallResponse;
-
 export interface InstallFromMarketplaceArgs {
     pluginID: string;
     version: string;
@@ -158,8 +151,8 @@ function approvalBody(approve?: ScopeApproval) {
 }
 
 /**
- * Installs a plugin from the marketplace and returns the progress; the last phase is
- * INSTALLED when it worked.
+ * Has a plugin of the marketplace installed, as a bulk task of this host. What the host or
+ * the approval does not allow is refused before there is a task.
  *
  * 503: no marketplace configured. 502: the publisher's key is missing in the index. 404: no
  * such version.
@@ -168,8 +161,8 @@ export async function installFromMarketplace(
     pid: string,
     agentID: string,
     args: InstallFromMarketplaceArgs,
-): Promise<InstallResult> {
-    return authJSON<InstallResult>(
+): Promise<BulkTask> {
+    return authJSON<BulkTask>(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/install_marketplace`,
         {
             method: "POST",
@@ -181,14 +174,15 @@ export async function installFromMarketplace(
                 build_sha256: args.buildSHA256,
                 granted_capabilities: args.grantedCapabilities,
                 ...approvalBody(args.approve),
+                async: true,
             }),
         },
     );
 }
 
 /**
- * Installs a system plugin that the server has, signed by the system publisher. The
- * progress is that of any install.
+ * Installs a system plugin that the server has, signed by the system publisher. As
+ * installFromMarketplace.
  *
  * 503: the server has no system plugins, or no publisher.pub with them. 404: no such plugin
  * or version.
@@ -197,8 +191,8 @@ export async function installFromSystem(
     pid: string,
     agentID: string,
     args: Omit<InstallFromMarketplaceArgs, "buildSHA256">,
-): Promise<InstallResult> {
-    return authJSON<InstallResult>(
+): Promise<BulkTask> {
+    return authJSON<BulkTask>(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/install_system`,
         {
             method: "POST",
@@ -209,6 +203,7 @@ export async function installFromSystem(
                 version: args.version,
                 granted_capabilities: args.grantedCapabilities,
                 ...approvalBody(args.approve),
+                async: true,
             }),
         },
     );
@@ -259,15 +254,14 @@ export interface InstallFromFilesArgs {
  * Installs a plugin from files: manifest, wasm, signature and the publisher's public key.
  * The agent verifies the signature and pins the key to its id at first use.
  *
- * 409: the agent cannot run this build (needs_agent_upgrade or unsupported_plugin). What
- * the agent refuses, such as a bad signature, comes back as status "failed".
+ * 409: the agent cannot run this build (needs_agent_upgrade or unsupported_plugin).
  */
 export async function installFromFiles(
     pid: string,
     agentID: string,
     args: InstallFromFilesArgs,
-): Promise<InstallResult> {
-    return authJSON<InstallResult>(
+): Promise<BulkTask> {
+    return authJSON<BulkTask>(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins`,
         {
             method: "POST",
@@ -282,6 +276,7 @@ export async function installFromFiles(
                 signature_b64: base64Encode(args.signature),
                 granted_capabilities: args.grantedCapabilities,
                 ...approvalBody(args.approve),
+                async: true,
             }),
         },
     );
@@ -371,9 +366,6 @@ export interface ScopeApproval {
     digest: string;
 }
 
-/** The upgrade's progression and the change it applied. */
-export type UpgradeResult = api.PluginUpgradeResponse;
-
 /**
  * Upgrade (or roll back) a plugin on one agent to a marketplace
  * version. A widening change is refused with 409
@@ -387,12 +379,12 @@ export async function upgradePlugin(
     /** The files previewed: the server installs no others. */
     buildSHA256: string,
     approve?: ScopeApproval,
-): Promise<UpgradeResult> {
-    return authJSON<UpgradeResult>(agentPluginPath(pid, agentID, pluginID, "upgrade"), {
+): Promise<BulkTask> {
+    return authJSON<BulkTask>(agentPluginPath(pid, agentID, pluginID, "upgrade"), {
         method: "POST",
         waitMs: WAIT.long,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version, build_sha256: buildSHA256, ...approvalBody(approve) }),
+        body: JSON.stringify({ version, build_sha256: buildSHA256, ...approvalBody(approve), async: true }),
     });
 }
 
