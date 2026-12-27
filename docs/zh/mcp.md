@@ -4,9 +4,20 @@ Claude Code、Codex、Cursor 等 AI 客户端可以查看你的主机：哪些�
 如果你允许，它们还可以运行命令。它们通过 [Model Context Protocol](https://modelcontextprotocol.io)（MCP）连接，
 地址是服务端的 `/api/v1/mcp`。
 
+客户端无需在主机上运行。适合的情况：
+
+- 不便在主机上登录 AI 工具，或不应在主机上保存令牌，例如多人共用的服务器；
+- 主机无法访问模型服务，或[无法访问互联网](hosts-behind-hosts.md)；
+- 单位的规定不允许在生产主机上安装 AI 工具；
+- 主机配置较低，或 AI 工具不支持其系统或处理器架构；
+- 问题涉及多台主机，例如“哪些主机的磁盘快满了？”。
+
+**它读到的内容会发给模型的提供商。** 如果规定不允许这样做，此方式并不适用，除非客户端使用自有的模型。
+主机上也必须允许安装 Platypus agent。
+
 客户端使用一个令牌，以你的身份操作，所以它能做的不会比你多。每次调用都记在[活动日志](#活动日志)里。
 
-**它读到的内容会发给模型的提供商。** 文件、命令历史、登录记录和命令行里可能有密码。所以请先从*查看主机*开始，
+文件、命令历史、登录记录和命令行里可能有密码。所以请先从*查看主机*开始，
 允许更多之前，先看[安全说明](#安全说明)。
 
 ## 连接 AI 客户端
@@ -53,7 +64,7 @@ curl -s https://platypus.example.com/api/v1/account/pat \
 | [Codex](https://developers.openai.com/codex/mcp) | 环境变量 `PLATYPUS_CODEX_TOKEN` | 是，在 Linux 的 bash、zsh 和 fish 里 |
 | [Cursor](https://cursor.com/docs/context/mcp)，2026 年 11 月起改名为 Grok Build | `~/.cursor/mcp.json` | **还没有测试** |
 | [VS Code](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration)（GitHub Copilot） | `~/.copilot/mcp-config.json` | **还没有测试** |
-| [Claude 应用](https://support.claude.com/en/articles/11175166)（claude.ai、桌面版、手机版） | 保存在 Anthropic | **还没有测试** |
+| [Claude 应用](https://support.claude.com/en/articles/11175166)（claude.ai；桌面版和手机版使用同一个连接器） | 保存在 Anthropic | 是，在 claude.ai 上 |
 
 Windows（PowerShell）和 macOS 的命令也**还没有测试**。
 
@@ -113,6 +124,21 @@ VS Code 写在 `~/.copilot/mcp-config.json` 里：
 用 `/api/v1/mcp` 的地址添加一个自定义连接器，登录方式选择 **API key**，以 `Authorization: Bearer` 发送。
 连接服务端的是 Anthropic 的服务器，不是你的电脑。所以服务端必须能从互联网访问，使用 443 端口和受信任的证书，
 而且**令牌保存在 Anthropic**。在 Team 或 Enterprise 套餐里，只有所有者（owner）能添加它，而使用它的每个人都以你的身份操作。
+
+### 云端 agent
+
+云端 agent 运行在服务商的机器上，所以服务端必须能从互联网访问；令牌由服务商保存。
+这些服务商的文档说明可以用令牌连接自己的 MCP 服务器，**我们还没有测试**。
+
+无论使用哪一种，我们都建议服务端使用[受信任的证书](#证书不受信任)。这是我们的建议，不是服务商的说明。
+
+| 云端 agent | 在哪里设置 | 须知 |
+|---|---|---|
+| [Claude Code 云端会话](https://code.claude.com/docs/en/mcp#how-connectors-reach-claude-code) | 在 claude.ai 上添加连接器，见 [Claude 应用](#claude-应用) | 不会使用你电脑上的 Claude Code 所配置的服务器 |
+| [Cursor 云端 agent](https://cursor.com/docs/cloud-agent/capabilities)（Grok Build） | 在[网页版](https://cursor.com/agents)的 MCP 菜单里，类型为 HTTP | 不读取 `~/.cursor/mcp.json` |
+| [GitHub Copilot 云端 agent](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/configure-mcp-servers) | 在仓库设置里；令牌保存为 Agents 密钥，名称以 `COPILOT_MCP_` 开头 | **它使用工具前不会询问**：请先从*查看主机*开始 |
+
+根据 [OpenAI 的文档](https://developers.openai.com/plugins/build/auth)，ChatGPT 不能向 MCP 服务器发送用户自己的密钥。Codex 云端是否可以，文档没有说明，我们也没有试过。
 
 ### 其他客户端
 

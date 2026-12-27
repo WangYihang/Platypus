@@ -4,6 +4,7 @@
 title: "Platypus: open-source host management"
 description: "Platypus is a server and an agent for each host. In the browser you can open terminals, transfer files, look up host information and receive alerts."
 h1: Platypus
+slogan: Every host within reach.
 sub: Open-source host management
 lead: Platypus is a server and an agent for each host. Once they are installed, you can open terminals, transfer files, look up host information and receive alerts in the browser.
 start: Quick start
@@ -35,15 +36,25 @@ screens:
     - h: Terminal
       p: A terminal opens below the page and stays open when you go to another page.
       alt: A terminal on a host with a few commands, open below the list of ports the host listens on
-    - h: SSH audit
-      p: "The settings the SSH server uses, and the problems found in them."
-      alt: "The SSH audit of a host: two findings above the effective settings of sshd"
+    - h: Remote desktop
+      p: "Connects to the desktop of a host over RDP or VNC in the browser; sessions are recorded and can be played back."
+      alt: "The recording of a desktop being played back: a Linux desktop with a page of metrics and a file of alert rules, the pointer and the typed keys on it, and the time bar below"
     - h: Resource usage
       p: "CPU, memory, load, disks and network, for the last hour up to the last 30 days."
       alt: "The usage of a host over 24 hours: CPU, memory, load and what it waited for"
     - h: Bulk task
       p: "One command on many hosts, with the output and the exit code of each."
       alt: "A bulk task: one command on seven hosts, with the outcome and exit code of each"
+agent:
+  h: Let a cloud agent manage your hosts
+  p: "A cloud agent runs on its provider's machines and usually has no way into your network. Connect Claude Code in the cloud, Cursor's cloud agents or GitHub Copilot's cloud agent to the Platypus server, and it reaches your hosts, also those without internet access."
+  points:
+    - The hosts need only the Platypus agent, not the sign-in or token of the AI.
+    - It only reads, unless you allow commands.
+    - Every call is logged. You can end its access at once.
+  note: 'The server must be reachable from the internet. What the AI reads goes to the provider of the model: see the <a href="/docs/mcp/#security-notes">security notes</a>. We name these three going by their documentation; for the setup and what we tested, see the <a href="/docs/mcp/#cloud-agents">guide</a>. Claude (claude.ai) and AI clients on your own computer work too.'
+  guide: Connect a cloud agent
+  alt: "The list of AI clients: agents for inspection, for incidents and for staging, each with its access, last use and end, one of them allowed to run commands; below, what the server allows"
 # The names in square brackets are filled in by Figures.astro.
 figures:
   h: The project on GitHub

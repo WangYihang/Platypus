@@ -113,7 +113,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (hosts) The list of pages of a new host says *Preparing* beside those whose plugin is being installed, not *Needs plugin*.
 - (hosts) The dialog of *Upgrade* on the page of a host stays open when the answer of the agent arrives. It closed by itself.
 
-## v2.2.0 (2026-12-26)
+## v2.2.0 (2026-12-27)
 
 ### Added (v2.2.0)
 

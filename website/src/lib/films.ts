@@ -1,0 +1,25 @@
+// Which films a page shows (data/films.yaml).
+import { type Film, readFilms, readRelease } from "./data.ts";
+import type { Lang } from "./i18n.ts";
+
+const upTo = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true }) <= 0;
+
+/** The films in this language at `place`, the first page or a file of docs/. `tag` is the release that the page is about, if it is about one. */
+export function filmsOn(place: string, lang: Lang, tag?: string, films: Film[] = readFilms(), newest = readRelease().tag) {
+    return films.flatMap(({ id, release, on, more, en, zh }) => {
+        const words = lang === "en" ? en : zh, [page, heading] = on.split("#");
+        return words && page === place && upTo(release, newest) && upTo(release, tag ?? newest) ? [{ id, more, heading, ...words }] : [];
+    });
+}
+export type Shown = ReturnType<typeof filmsOn>[number];
+
+/** Where a film goes in the HTML of a guide: below its heading, or before the first section. -1 when the heading is not there. */
+export function placeIn(html: string, heading?: string) {
+    if (!heading) return html.indexOf("<h2");
+    const at = html.indexOf(` id="${heading}"`), end = html.indexOf("</h", at);
+    return at < 0 || end < 0 ? -1 : end + "</h2>".length;
+}
+
+export const posterOf = (file: string) => `/films/${file.replace(/\.mp4$/, ".webp")}`;
+/** "1:36" */
+export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;

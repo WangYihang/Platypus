@@ -6,6 +6,8 @@ import { guideLinks } from "../lib/related.ts";
 import { closest, has, sidebar, urlOf, versions } from "../lib/docs.ts";
 import { ZH, inLang, isTranslated, ui } from "../lib/i18n.ts";
 import { type docPaths, titlesOf } from "../lib/paths.ts";
+import Film from "../components/Film.astro";
+import { filmsOn, placeIn } from "../lib/films.ts";
 import { must } from "../lib/util.ts";
 import { REPOSITORY } from "../../site.config.ts";
 
@@ -17,6 +19,9 @@ const en = lang === "en";
 const v = must(versions.find((x) => x.id === page.data.version), page.data.version);
 const titles = await titlesOf(v.id, lang);
 const { Content, headings } = await render(page);
+// The films are not in the Markdown, which GitHub and the web UI show too: the text is cut where one goes.
+const html = page.rendered?.html ?? "";
+const films = filmsOn(file, lang, v.tag).map((film) => ({ film, at: placeIn(html, film.heading) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at);
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const order = sidebar.flatMap((s) => s.pages).filter((f) => has(v, f));
 const at = order.indexOf(file);
@@ -36,7 +41,7 @@ const outdated = !en && outdatedSince(file, v);
   ))}
   {v.note && <p class="note small">{en ? v.note : t.note}</p>}
   {outdated && t.outdated && <p class="note small">{t.outdated.before.replace("{date}", outdated)}<a href={urlOf(v, file)} hreflang="en">{t.outdated.link}</a>{t.outdated.after}</p>}
-  <div class="md" data-ways={page.data.ways.length ? page.data.ways.map((w) => w.slug).join(" ") : undefined} data-ways-label={title} data-code-label={t.codeLanguage}><Content /></div>
+  <div class="md" data-ways={page.data.ways.length ? page.data.ways.map((w) => w.slug).join(" ") : undefined} data-ways-label={title} data-code-label={t.codeLanguage}>{films.length === 0 ? <Content /> : [<Fragment set:html={html.slice(0, films[0]?.at)} />, films.map(({ film, at }, i) => <><Film film={film} lang={lang} /><Fragment set:html={html.slice(at, films[i + 1]?.at)} /></>)]}</div>
   {more.length > 0 && <section class="related" aria-labelledby="related" data-pagefind-ignore><h2 id="related">{t.related}</h2><ul>{more.map((x) => <li><a href={x.href}>{x.text}</a></li>)}</ul></section>}
   <nav class="turn" aria-label={t.turn}>
     {prev && <a href={urlOf(v, prev)}><span class="soft small">{t.previous}</span>{titles[prev]}</a>}
