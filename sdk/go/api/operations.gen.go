@@ -202,6 +202,7 @@ func (c *Client) BulkInstallPlugin(ctx context.Context, pid string, body *BulkIn
 // Needs rpc:invoke, and for a method of a system plugin the permission of
 // the matching operation too (docs/permissions.md). A method whose result
 // the inventory policy masks, or that only the server calls, is a 403.
+// What is done to a service goes on when the client leaves; get_inventory_status shows it.
 func (c *Client) BulkPluginCall(ctx context.Context, pid string, body *BulkPluginCallRequest) (*BulkPluginCallResponse, error) {
 	return call[BulkPluginCallResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/bulk/plugin_call", body: body})
 }
@@ -5102,7 +5103,7 @@ func (c *Client) SSHKeysRemove(ctx context.Context, pid string, body *SSHKeysRem
 
 // StartContainer: Start a container
 // Starts a container of Docker or Podman and collects the host's containers again. Needs
-// hosts:exec. Rate limited.
+// hosts:exec. Rate limited. Goes on when the client leaves; get_inventory_status shows it.
 func (c *Client) StartContainer(ctx context.Context, pid string, hid string, cid string) (*ContainerActionResult, error) {
 	return call[ContainerActionResult](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/containers/" + url.PathEscape(cid) + "/start"})
 }

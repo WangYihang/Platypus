@@ -90,7 +90,7 @@ beforeEach(() => {
                     warnings: [],
                     policy_mode: "full",
                 };
-            return { kinds: [], reads: [] };
+            return { kinds: [], reads: [], actions: [] };
         };
         return Promise.resolve(answer() as never);
     });

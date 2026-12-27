@@ -149,6 +149,16 @@ type AcknowledgedAlerts struct {
 	Acknowledged int64 `json:"acknowledged"`
 }
 
+type Acting struct {
+	// One of: start, stop, restart, enable, disable
+	Action string `json:"action"`
+	// One of: container, service
+	Kind      string `json:"kind"`
+	SinceUnix int64  `json:"since_unix"`
+	// Target is the full ID of a container, or the name of a service.
+	Target string `json:"target"`
+}
+
 type ActiveJobJSON struct {
 	ActiveJobID string `json:"active_job_id,omitzero"`
 	// Code says it for programs, and is stable.
@@ -4820,9 +4830,11 @@ type InventoryPolicyView struct {
 }
 
 type InventoryStatusResult struct {
-	HostID string                `json:"host_id"`
-	Kinds  []InventoryKindStatus `json:"kinds"`
-	Online bool                  `json:"online"`
+	// Actions are what is being done to containers and services now.
+	Actions []Acting              `json:"actions"`
+	HostID  string                `json:"host_id"`
+	Kinds   []InventoryKindStatus `json:"kinds"`
+	Online  bool                  `json:"online"`
 	// One of: full, masked, disabled
 	PolicyMode string `json:"policy_mode"`
 	// Reads are the readings that only a person starts and that were made here.

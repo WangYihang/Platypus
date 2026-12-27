@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -188,30 +189,55 @@ func (s *Service) bulkPluginCall(ctx context.Context, c *Call, req *BulkPluginCa
 		return nil, Errorf(apierror.CodeInvalidArgument, "method is required")
 	}
 	c.setMeta("agents", len(req.Agents))
-	var told toldWorkers
-	act, name := serviceAct(req)
-	if act != "" {
-		told = s.tellWorkers(ctx, c, act, name)
-	}
-	res, err := s.fanOut(ctx, c, &req.BulkRequest, &v2pb.RpcRequest{
-		Payload: &v2pb.RpcRequest_PluginCall{PluginCall: &v2pb.PluginCallRequest{
-			PluginId: req.PluginID, Method: req.Method, Payload: req.Payload, TimeoutMs: req.TimeoutMs,
-		}},
-	})
+	res, err := s.callPlugins(ctx, c, req)
 	if err != nil {
 		return nil, err
-	}
-	for _, h := range c.Hosts {
-		for i := range res.Replies {
-			if act != "" && res.Replies[i].AgentID == h.AgentID {
-				told.ended(h.ID, endOfService(&res.Replies[i]))
-			}
-		}
 	}
 	if err := s.maskPluginReplies(ctx, c, req.pluginRef(), res.Replies); err != nil {
 		return nil, err
 	}
 	return res, nil
+}
+
+// serviceActionTimeout is more than any plugin gives a service.
+const serviceActionTimeout = 2 * time.Minute
+
+// callPlugins is to do something to a service on the hosts, or any other call.
+func (s *Service) callPlugins(ctx context.Context, c *Call, req *BulkPluginCallRequest) (res *BulkResult, err error) {
+	call := func(ctx context.Context) error {
+		res, err = s.fanOut(ctx, c, &req.BulkRequest, &v2pb.RpcRequest{
+			Payload: &v2pb.RpcRequest_PluginCall{PluginCall: &v2pb.PluginCallRequest{
+				PluginId: req.PluginID, Method: req.Method, Payload: req.Payload, TimeoutMs: req.TimeoutMs,
+			}},
+		})
+		return err
+	}
+	a := serviceActionOf(req)
+	if !a.noted() {
+		err = call(ctx)
+		return res, err
+	}
+	limit := max(serviceActionTimeout, time.Duration(req.TimeoutMs)*time.Millisecond+execReplyGrace)
+	err = s.act(ctx, c, c.Hosts, actOnService, a.Name, a.Action, func(ctx context.Context) error {
+		ctx, cancel := context.WithTimeout(ctx, limit)
+		defer cancel()
+		var told toldWorkers
+		if act := a.act(); act != "" {
+			told = s.tellWorkers(ctx, c, act, a.Name)
+		}
+		if err := call(ctx); err != nil {
+			return err
+		}
+		for _, h := range c.Hosts {
+			for i := range res.Replies {
+				if res.Replies[i].AgentID == h.AgentID {
+					told.ended(h.ID, endOfService(&res.Replies[i]))
+				}
+			}
+		}
+		return nil
+	})
+	return res, err
 }
 
 // fanOut sends rpc for c to every agent of req, at most MaxConcurrency at a

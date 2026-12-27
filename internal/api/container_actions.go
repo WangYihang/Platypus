@@ -44,7 +44,7 @@ func (h *HostsHandler) GetContainerLogs(c *gin.Context) {
 //
 // @Summary     Start a container
 // @Description Starts a container of Docker or Podman and collects the host's containers again. Needs
-// @Description hosts:exec. Rate limited.
+// @Description hosts:exec. Rate limited. Goes on when the client leaves; get_inventory_status shows it.
 // @ID          start_container
 // @Tags        inventory
 // @Produce     json
@@ -55,7 +55,7 @@ func (h *HostsHandler) GetContainerLogs(c *gin.Context) {
 // @Failure     400 {object} errorJSON "invalid id"
 // @Failure     403 {object} deniedJSON "missing hosts:exec"
 // @Failure     404 {object} errorJSON "no such host or container, or the host is offline"
-// @Failure     409 {object} errorJSON "a container of Kubernetes"
+// @Failure     409 {object} errorJSON "a container of Kubernetes, or something is being done to it"
 // @Failure     429 {object} errorJSON "rate limited"
 // @Failure     502 {object} errorJSON "the runtime refused, or sys-process is missing (plugin_not_installed)"
 // @Failure     504 {object} errorJSON "not done after 2 minutes"
@@ -82,7 +82,7 @@ func (h *HostsHandler) StartContainer(c *gin.Context) {
 // @Failure     400 {object} errorJSON "invalid id"
 // @Failure     403 {object} deniedJSON "missing hosts:exec"
 // @Failure     404 {object} errorJSON "no such host or container, or the host is offline"
-// @Failure     409 {object} errorJSON "it would be deleted (would_delete), or a container of Kubernetes"
+// @Failure     409 {object} errorJSON "it would be deleted (would_delete), a container of Kubernetes, or something is being done to it"
 // @Failure     429 {object} errorJSON "rate limited"
 // @Failure     502 {object} errorJSON "the runtime refused, or sys-process is missing (plugin_not_installed)"
 // @Failure     504 {object} errorJSON "not done after 2 minutes"

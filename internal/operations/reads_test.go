@@ -44,7 +44,7 @@ func inventoryStatus(t *testing.T, f *fixture) *InventoryStatusResult {
 func readEnded(t *testing.T, f *fixture, host *storage.Host) {
 	t.Helper()
 	for {
-		reading, err := f.db.HostWork().Reads(t.Context(), host.ID)
+		reading, _, err := f.db.HostWork().OnHost(t.Context(), host.ID)
 		if err != nil {
 			t.Fatal(err)
 		}

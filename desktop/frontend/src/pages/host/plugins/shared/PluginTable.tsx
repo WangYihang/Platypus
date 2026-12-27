@@ -1,14 +1,17 @@
 import { type ReactNode, useMemo, useState } from "react";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
 import type { CompleteColumn } from "@/components/DataTable";
 import StateView from "@/components/StateView";
 import { invokePluginRPC } from "@/lib/api/agents/plugins";
+import { qk } from "@/lib/queryKeys";
 import { type TableSort, toggled, useTableState } from "@/lib/useTableState";
 
 import { useWhyNot } from "../../HostContext";
 import type { PluginUIProps } from "../registry";
+import { ActingState, type ActingNow, actFailed, actKey, useActing } from "./acting";
 import LiveTable, { type LiveRows } from "./LiveTable";
 import { MetaStrip, useRefreshInterval } from "./MetaStrip";
 import RowActions, { type RowAction } from "./RowActions";
@@ -38,7 +41,7 @@ function actionFailure(t: T, { ok, exitCode = 0, output, error }: ActionAnswer):
     return output?.trim() || t("system:shared.actions.failed", { code: exitCode });
 }
 
-type Plugin = Pick<PluginUIProps, "projectID" | "agentID" | "pluginID" | "active">;
+type Plugin = Pick<PluginUIProps, "projectID" | "hostID" | "agentID" | "pluginID" | "active">;
 
 interface Props<Resp extends PluginAnswer, Row extends object> {
     plugin: Plugin;
@@ -67,6 +70,8 @@ interface Props<Resp extends PluginAnswer, Row extends object> {
     hostSearch?: string;
     /** What can be done to a row, for who may run commands on the host. */
     actions?: readonly RowAction<Row>[];
+    /** The column that says instead what is being done to the row. */
+    stateColumn?: string;
     /** A remark beside the toggles, such as a link to a related view. */
     aside?: ReactNode;
     /** How often to ask again unless the user chose; 0 is never. */
@@ -126,34 +131,70 @@ function PluginList<Resp extends PluginAnswer, Row extends object>(props: Props<
     );
 }
 
+interface Doing<Row> extends ActingNow {
+    does: RowAction<Row>;
+    row: Row;
+}
+
+// useRowActions does something to a row. The server goes on with it when the page is left.
+function useRowActions<Resp extends PluginAnswer, Row extends object>({ plugin, method, actions }: Props<Resp, Row>) {
+    const t = useT();
+    const queryClient = useQueryClient();
+    const at = [plugin.projectID, plugin.hostID, "service"] as const;
+    const reload = () => void queryClient.invalidateQueries({ queryKey: listKey({ plugin, method }) });
+    const acting = useActing(at, plugin.active && !!actions, reload);
+    const { mutate } = useMutation({
+        mutationKey: actKey(at),
+        mutationFn: async ({ does, row }: Doing<Row>) => {
+            const why = actionFailure(t, await call<ActionAnswer>(plugin, does.method, does.args(row)));
+            if (why) throw new Error(why);
+        },
+        onSuccess: (_, { does, target }) => toast.success(t("system:shared.actions.done", { action: does.label, name: target })),
+        onError: (e, { does, target }) => actFailed(t, `${does.label} ${target}`, e),
+        // Also after a failure: a failed restart leaves another state.
+        onSettled: () => {
+            reload();
+            void queryClient.invalidateQueries({ queryKey: qk.inventoryStatus(plugin.projectID, plugin.hostID) });
+        },
+    });
+    return { acting, mutate };
+}
+
 // useColumns are the columns, with the actions of a row as the last one.
 function useColumns<Resp extends PluginAnswer, Row extends object>(props: Props<Resp, Row>) {
     const t = useT();
-    const { plugin, method, columns, actions, rowID } = props;
-    const { projectID, agentID, pluginID, active } = plugin;
-    const queryClient = useQueryClient();
+    const { columns, actions, rowID, stateColumn } = props;
+    const { acting, mutate } = useRowActions(props);
     const why = useWhyNot("hosts:exec");
     return useMemo((): readonly CompleteColumn<Row>[] => {
         if (!actions) return columns;
-        const at = { projectID, agentID, pluginID, active };
-        const run = async (action: RowAction<Row>, row: Row) => {
-            const answer = await call<ActionAnswer>(at, action.method, action.args(row));
-            // Also after a failure: a failed restart leaves another state.
-            void queryClient.invalidateQueries({ queryKey: listKey({ plugin: at, method }) });
-            const why = actionFailure(t, answer);
-            if (why) throw new Error(why);
-        };
+        const withState = (c: CompleteColumn<Row>): CompleteColumn<Row> => ({
+            ...c,
+            cell: (row) => {
+                const now = acting(rowID(row));
+                return now ? <ActingState {...now} /> : c.cell(row);
+            },
+        });
         return [
-            ...columns,
+            ...columns.map((c) => (c.id === stateColumn ? withState(c) : c)),
             {
                 id: "actions",
                 header: t("system:shared.actions.header"),
                 actions: true,
                 phone: "beside",
-                cell: (row) => <RowActions row={row} name={rowID(row)} actions={actions} why={why} run={run} />,
+                cell: (row) => (
+                    <RowActions
+                        row={row}
+                        name={rowID(row)}
+                        actions={actions}
+                        why={why}
+                        busy={!!acting(rowID(row))}
+                        run={(does) => mutate({ does, row, target: rowID(row), action: does.id })}
+                    />
+                ),
             },
         ];
-    }, [t, columns, actions, why, rowID, method, projectID, agentID, pluginID, active, queryClient]);
+    }, [t, columns, actions, stateColumn, why, rowID, acting, mutate]);
 }
 
 function partNote(t: T, rows: number, of: LiveRows<unknown>["of"], onHost: boolean, searching: boolean) {

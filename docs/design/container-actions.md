@@ -58,6 +58,9 @@ runtime, never one that `DOCKER_HOST` or `CONTAINER_HOST` of the agent names:
   both), not after a restart. The inventory does not know it. So before a stop the server asks
   `inspect --format '{{.HostConfig.AutoRemove}}'` and answers 409 `would_delete`, unless
   the request has `delete: true`; the UI then asks again, and says it.
+- **It goes on without the page.** The question closes at once and the row says what is being done,
+  to everybody who looks at the host (`actions` of the inventory status, from `host_work`). While
+  it lasts, another start, stop or restart of the same container is a 409. The same goes for services.
 - Afterwards the server collects the containers of the host again, so list and state are true.
 - **Compose**: project and service, already collected, stand below the name. One
   container is started or stopped, not what depends on it.

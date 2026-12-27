@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 
 import type { CompleteColumn } from "@/components/DataTable";
+import { type Acting, getInventoryStatus, type InventoryStatus } from "@/lib/api";
 import { invokePluginRPC } from "@/lib/api/agents/plugins";
 import { nth } from "@/lib/list";
 import type { Permission } from "@/lib/permissions";
@@ -20,8 +21,10 @@ import type { RowAction } from "./RowActions";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/api/agents/plugins", () => ({ invokePluginRPC: vi.fn() }));
+vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), getInventoryStatus: vi.fn() }));
 
 const rpc = vi.mocked(invokePluginRPC);
+const acts = (actions: Acting[]) => vi.mocked(getInventoryStatus).mockResolvedValue({ kinds: [], reads: [], actions } as unknown as InventoryStatus);
 
 interface Unit {
     name: string;
@@ -66,7 +69,7 @@ function show({ active = true, holds, ...extra }: Extra & { active?: boolean; ho
             <HostContextProvider value={access ? ({ access, host: { id: "h1", project_id: "p1" } } as HostContextValue) : null}>
             <QueryClientProvider client={new QueryClient()}>
                 <PluginTable<Answer, Unit>
-                    plugin={{ projectID: "p1", agentID: "a1", pluginID: "plug", active }}
+                    plugin={{ projectID: "p1", hostID: "h1", agentID: "a1", pluginID: "plug", active }}
                     method="list"
                     id="units"
                     noun="unit"
@@ -94,6 +97,7 @@ const requests = () => rpc.mock.calls.map((c) => c[4]);
 beforeEach(() => {
     vi.clearAllMocks();
     rpc.mockReset().mockResolvedValue({ units: UNITS });
+    acts([]);
     localStorage.clear();
 });
 
@@ -151,7 +155,7 @@ describe("<PluginTable>", () => {
 describe("<PluginTable> beside another list of the same method", () => {
     const list = (id: string, rowsFrom: (r: Answer) => Unit[] | undefined) => (
         <PluginTable<Answer, Unit>
-            plugin={{ projectID: "p1", agentID: "a1", pluginID: "plug", active: true }}
+            plugin={{ projectID: "p1", hostID: "h1", agentID: "a1", pluginID: "plug", active: true }}
             method="list" id={id} noun="unit" columns={COLUMNS} rowsFrom={rowsFrom} rowID={(u) => u.name} empty="No units"
         />
     );
@@ -230,7 +234,7 @@ describe("<PluginTable> actions", () => {
         const start = nth(await menu("ssh"), 0);
         rpc.mockResolvedValueOnce({ error: "unit is masked" });
         await userEvent.click(start);
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/unit is masked/i)));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed: Start ssh", { description: expect.stringMatching(/unit is masked/i), duration: Infinity }));
         expect(toast.success).not.toHaveBeenCalled();
     });
 
@@ -242,10 +246,35 @@ describe("<PluginTable> actions", () => {
         const start = nth(await menu("ssh"), 0);
         rpc.mockResolvedValueOnce(answer);
         await userEvent.click(start);
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(why)));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed: Start ssh", expect.objectContaining({ description: expect.stringMatching(why) })));
         expect(toast.success).not.toHaveBeenCalled();
         // The state may have changed all the same.
         await waitFor(() => expect(rpc.mock.calls.at(-1)?.[3]).toBe("list"));
+    });
+
+    it("closes the question at once, and the row says what goes on", async () => {
+        show({ actions: ACTIONS, stateColumn: "state", holds: ["rpc:invoke", "hosts:exec"] });
+        const stop = nth(await menu("nginx"), 1);
+        rpc.mockReturnValueOnce(new Promise(() => {}));
+        await userEvent.click(stop);
+        await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Stop" }));
+        await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+        const row = screen.getByRole("row", { name: /nginx/ });
+        expect(row).toHaveTextContent("stopping");
+        expect(row).not.toHaveTextContent("active");
+        expect(screen.getByRole("row", { name: /ssh/ })).toHaveTextContent("active");
+    });
+
+    it("shows what was begun before, and reads the list again when it ends", async () => {
+        acts([{ kind: "service", target: "nginx", action: "restart", since_unix: 1_700_000_000 }]);
+        show({ actions: ACTIONS, stateColumn: "state" });
+        expect(await screen.findByText("restarting")).toBeInTheDocument();
+        expect(screen.getByText(/^since /)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Actions for nginx" })).toBeDisabled();
+        acts([]);
+        rpc.mockClear();
+        await waitFor(() => expect(screen.queryByText("restarting")).toBeNull(), { timeout: 4000 });
+        await waitFor(() => expect(rpc.mock.calls.map((c) => c[3])).toEqual(["list"]));
     });
 
     it("shows that one is running, and does not start another", async () => {

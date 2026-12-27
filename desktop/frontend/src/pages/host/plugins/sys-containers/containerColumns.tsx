@@ -10,6 +10,7 @@ import { counted } from "@/lib/nouns";
 import { ago, fromNow } from "@/lib/time";
 import { useTick } from "@/lib/useTick";
 
+import { ActingState, type ActingNow } from "../shared/acting";
 import { filterOptions, flagsColumn } from "../shared/flags";
 import { locale, type T, translated, useT } from "@/i18n";
 
@@ -47,9 +48,10 @@ const runtimeColumn = (t: T) => ({
     cell: (r: { runtime: ContainerRuntime }) => RUNTIME_LABEL[r.runtime] ?? r.runtime,
 });
 
-/** The state in a word, and since when. */
-export function ContainerState({ container: c }: { container: Container }) {
+/** The state in a word, and since when; or what is being done to it. */
+export function ContainerState({ container: c, acting }: { container: Container; acting?: ActingNow }) {
     useTick();
+    if (acting) return <ActingState {...acting} />;
     const running = c.state === "running";
     const since = running ? c.started : c.finished;
     return (
@@ -75,7 +77,7 @@ export const composeName = (c: Container) =>
 const stateWord = (state: string) => translated("collected:containers.states", state, state);
 const when = (at: string) => <span title={new Date(at).toLocaleString(locale())}><Ago at={at} /></span>;
 
-export function containerColumns(t: T, states: readonly string[], buttons: (c: Container) => ReactNode): ServerColumn<Container>[] {
+export function containerColumns(t: T, states: readonly string[], acting: (id: string) => ActingNow | undefined, buttons: (c: Container) => ReactNode): ServerColumn<Container>[] {
     return [
         {
             id: "name",
@@ -95,7 +97,7 @@ export function containerColumns(t: T, states: readonly string[], buttons: (c: C
             header: t("collected:containers.state"),
             phone: "right",
             filter: { single: true, options: states.map((value) => ({ value, label: stateWord(value) })) },
-            cell: (c) => <ContainerState container={c} />,
+            cell: (c) => <ContainerState container={c} acting={acting(c.id)} />,
         },
         {
             id: "image",

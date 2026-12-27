@@ -165,20 +165,24 @@ func containerAct(verb string, deletes bool) string {
 	return ""
 }
 
-// serviceAct is what a call of a plugin does to a service, or "".
-func serviceAct(req *BulkPluginCallRequest) (action, name string) {
-	if req.Method != "unit_action" || systemPluginRules[req.PluginID] == nil {
-		return "", ""
+// serviceAction is what a call of a plugin does to a service.
+type serviceAction struct{ Name, Action string }
+
+// serviceActionOf is empty for any other call.
+func serviceActionOf(req *BulkPluginCallRequest) (a serviceAction) {
+	if req.Method != "unit_action" || systemPluginRules[req.PluginID] == nil || json.Unmarshal(req.Payload, &a) != nil {
+		return serviceAction{}
 	}
-	var p struct{ Name, Action string }
-	if json.Unmarshal(req.Payload, &p) != nil {
-		return "", ""
-	}
-	switch p.Action {
+	return a
+}
+
+// act is what to tell others of it, or "".
+func (a serviceAction) act() string {
+	switch a.Action {
 	case "restart":
-		return ActRestartService, p.Name
+		return ActRestartService
 	case "stop":
-		return ActStopService, p.Name
+		return ActStopService
 	}
-	return "", ""
+	return ""
 }

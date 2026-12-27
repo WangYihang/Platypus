@@ -142,7 +142,15 @@
         "notCollected": "未采集",
         "unreadable": "无法读取",
         "noName": "没有名称",
-        "semicolon": "；"
+        "semicolon": "；",
+        "acting": {
+            "start": "正在启动",
+            "stop": "正在停止",
+            "restart": "正在重启",
+            "enable": "正在设为开机启动",
+            "disable": "正在取消开机启动",
+            "since": "{{when}} 开始"
+        }
     },
     "autostart": {
         "notListed": {

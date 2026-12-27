@@ -151,7 +151,8 @@
             "deleteTitle": "Stop and delete {{name}}?",
             "deleteText": "This container was made with --rm: when it stops, it is deleted with what was written in it. It cannot be started again.",
             "deleteLabel": "Stop and delete",
-            "title": "Actions"
+            "title": "Actions",
+            "wouldDelete": "The container was made with --rm, so stopping it deletes it. It still runs."
         },
         "logs": {
             "lines_one": "Last {{count}} line",

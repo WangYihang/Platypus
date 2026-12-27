@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
-import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import GatedButton from "@/components/GatedButton";
@@ -11,14 +10,14 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { humanizeError } from "@/lib/humanizeError";
+import type { Acting } from "@/lib/api";
 import { useHostContext } from "@/pages/host/HostContext";
 import { OthersAtWork } from "@/pages/host/work/later";
 import { useT } from "@/i18n";
 
 /** Something a plugin can do to a row of its list. */
 export interface RowAction<Row> {
-    id: string;
+    id: Acting["action"];
     label: string;
     /** The RPC of the plugin to call. */
     method: string;
@@ -34,7 +33,9 @@ interface Props<Row> {
     actions: readonly RowAction<Row>[];
     /** Why the caller may not do any of it. */
     why?: string;
-    run: (action: RowAction<Row>, row: Row) => Promise<void>;
+    /** Something is being done to it. */
+    busy: boolean;
+    run: (action: RowAction<Row>, row: Row) => void;
 }
 
 function OthersHere() {
@@ -43,19 +44,9 @@ function OthersHere() {
 }
 
 // RowActions is the menu at the end of a row.
-export default function RowActions<Row>({ row, name, actions, why, run }: Props<Row>) {
+export default function RowActions<Row>({ row, name, actions, why, busy, run }: Props<Row>) {
     const t = useT();
     const [asking, setAsking] = useState<RowAction<Row> | null>(null);
-    const [busy, setBusy] = useState(false);
-    const start = async (action: RowAction<Row>) => {
-        setBusy(true);
-        try {
-            await run(action, row);
-        } finally {
-            setBusy(false);
-        }
-        toast.success(t("system:shared.actions.done", { action: action.label, name }));
-    };
     if (why) {
         return (
             <GatedButton why={why} variant="ghost" size="icon-sm" aria-label={t("system:shared.actions.for", { name })}>
@@ -77,7 +68,7 @@ export default function RowActions<Row>({ row, name, actions, why, run }: Props<
                             key={a.id}
                             onSelect={() => {
                                 if (a.confirm) setAsking(a);
-                                else start(a).catch((e) => toast.error(`${name}: ${humanizeError(e)}`));
+                                else run(a, row);
                             }}
                             variant={a.danger ? "destructive" : "default"}
                         >
@@ -94,7 +85,7 @@ export default function RowActions<Row>({ row, name, actions, why, run }: Props<
                     description={asking.confirm?.(row)}
                     confirmLabel={asking.label}
                     destructive={asking.danger}
-                    onConfirm={() => start(asking)}
+                    onConfirm={() => run(asking, row)}
                 >
                     <OthersHere />
                 </ConfirmDialog>

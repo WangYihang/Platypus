@@ -148,7 +148,8 @@
             "deleteTitle": "停止并删除 {{name}}？",
             "deleteText": "这个容器创建时使用了 --rm：停止后，容器和写在容器中的内容都会被删除，无法再次启动。",
             "deleteLabel": "停止并删除",
-            "title": "操作"
+            "title": "操作",
+            "wouldDelete": "这个容器创建时使用了 --rm，停止后会被删除，因此没有停止。"
         },
         "logs": {
             "lines_other": "最后 {{count}} 行",

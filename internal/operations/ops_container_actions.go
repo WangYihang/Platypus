@@ -67,29 +67,39 @@ func (s *Service) containerAction(verb string) *Op[ContainerActionRequest, Conta
 			return nil, err
 		}
 		if verb == "stop" && !req.Delete {
-			// The inventory does not say it.
-			out, err := s.runContainer(ctx, c, ct, "inspect", "--type", "container", "--format", "{{.HostConfig.AutoRemove}}")
-			if err != nil {
+			if err := s.keptWhenStopped(ctx, c, ct); err != nil {
 				return nil, err
 			}
-			if strings.TrimSpace(out) == "true" {
-				return nil, Errorf(apierror.CodeWouldDelete, "the container was made with --rm: stopping it deletes it")
+		}
+		res := &ContainerActionResult{}
+		err = s.act(ctx, c, []*storage.Host{c.Host}, actOnContainer, ct.ID, verb, func(ctx context.Context) error {
+			var told toldWorkers
+			if act := containerAct(verb, req.Delete); act != "" {
+				told = s.tellWorkers(ctx, c, act, ct.Name)
 			}
-		}
-		var told toldWorkers
-		if act := containerAct(verb, req.Delete); act != "" {
-			told = s.tellWorkers(ctx, c, act, ct.Name)
-		}
-		_, err = s.runContainer(ctx, c, ct, verb)
-		told.ended(c.Host.ID, endOf(err))
-		// Collected also after a failure, which may have changed the state,
-		// and when who asked has left.
-		state := s.collectContainerState(context.WithoutCancel(ctx), c, ct.ID)
+			_, err := s.runContainer(ctx, c, ct, verb)
+			told.ended(c.Host.ID, endOf(err))
+			// Collected also after a failure, which may have changed the state.
+			res.State = s.collectContainerState(ctx, c, ct.ID)
+			return err
+		})
 		if err != nil {
 			return nil, err
 		}
-		return &ContainerActionResult{State: state}, nil
+		return res, nil
 	})
+}
+
+// keptWhenStopped asks the runtime, as the inventory does not say it.
+func (s *Service) keptWhenStopped(ctx context.Context, c *Call, ct *storage.Container) error {
+	out, err := s.runContainer(ctx, c, ct, "inspect", "--type", "container", "--format", "{{.HostConfig.AutoRemove}}")
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(out) == "true" {
+		return Errorf(apierror.CodeWouldDelete, "the container was made with --rm: stopping it deletes it")
+	}
+	return nil
 }
 
 // runContainer runs a command for ct on the host and returns its output.

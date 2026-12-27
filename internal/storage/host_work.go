@@ -26,6 +26,10 @@ const (
 	WorkTask          = "task"
 	// workRead is not listed: it is what the server does for somebody.
 	workRead = "read"
+	// workAct and the action, such as "act:stop": what the server does to a
+	// container or a service of the host. Not listed either.
+	workAct   = "act:"
+	notListed = `kind <> '` + workRead + `' AND kind NOT LIKE '` + workAct + `%'`
 )
 
 // HostWork is something a user does on a host now.
@@ -72,12 +76,23 @@ func readID(hostID, read string) string { return workRead + ":" + hostID + ":" +
 // BeginRead stores that the server reads something from a host, until End of
 // the returned ID. The ID is empty when it does so already, since then.
 func (r *HostWorkRepo) BeginRead(ctx context.Context, host *Host, userID, read string, now time.Time) (id string, since time.Time, err error) {
-	id = readID(host.ID, read)
+	return r.beginOnce(ctx, host, userID, readID(host.ID, read), workRead, now)
+}
+
+func actID(hostID, target string) string { return workAct + hostID + ":" + target }
+
+// BeginAct is BeginRead for what is done to a target on a host, whatever is
+// done to it.
+func (r *HostWorkRepo) BeginAct(ctx context.Context, host *Host, userID, target, action string, now time.Time) (id string, since time.Time, err error) {
+	return r.beginOnce(ctx, host, userID, actID(host.ID, target), workAct+action, now)
+}
+
+func (r *HostWorkRepo) beginOnce(ctx context.Context, host *Host, userID, id, kind string, now time.Time) (string, time.Time, error) {
 	for range 3 { // the other may end between the two
 		res, err := r.db.ExecContext(ctx, `
 			INSERT INTO host_work (id, project_id, host_id, user_id, kind, replica_id, started_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
-			id, host.ProjectID, host.ID, userID, workRead, r.replicaID, now.UnixMilli())
+			id, host.ProjectID, host.ID, userID, kind, r.replicaID, now.UnixMilli())
 		if err != nil {
 			return "", time.Time{}, err
 		}
@@ -93,23 +108,36 @@ func (r *HostWorkRepo) BeginRead(ctx context.Context, host *Host, userID, read s
 	return "", now, nil
 }
 
-// Reads returns what is being read from a host and since when.
-func (r *HostWorkRepo) Reads(ctx context.Context, hostID string) (map[string]time.Time, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT id, started_at FROM host_work WHERE host_id = ? AND kind = '`+workRead+`'`, hostID)
+// HostAct is what the server does to a target on a host now.
+type HostAct struct {
+	Target, Action string
+	Since          time.Time
+}
+
+// OnHost returns what is being read from a host and since when, and what is
+// being done to its containers and services, the oldest first.
+func (r *HostWorkRepo) OnHost(ctx context.Context, hostID string) (map[string]time.Time, []HostAct, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id, kind, started_at FROM host_work
+		 WHERE host_id = ? AND NOT (`+notListed+`) ORDER BY started_at, id`, hostID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	out := map[string]time.Time{}
+	reads, acts := map[string]time.Time{}, []HostAct(nil)
 	for rows.Next() {
-		var id string
+		var id, kind string
 		var ms int64
-		if err := rows.Scan(&id, &ms); err != nil {
-			return nil, err
+		if err := rows.Scan(&id, &kind, &ms); err != nil {
+			return nil, nil, err
 		}
-		out[strings.TrimPrefix(id, readID(hostID, ""))] = time.UnixMilli(ms)
+		if kind == workRead {
+			reads[strings.TrimPrefix(id, readID(hostID, ""))] = time.UnixMilli(ms)
+			continue
+		}
+		acts = append(acts, HostAct{Target: strings.TrimPrefix(id, actID(hostID, "")), Action: strings.TrimPrefix(kind, workAct), Since: time.UnixMilli(ms)})
 	}
-	return out, rows.Err()
+	return reads, acts, rows.Err()
 }
 
 // Get returns the work of this ID on a host in reach, or ErrNotFound.
@@ -161,7 +189,7 @@ func (r *HostWorkRepo) List(ctx context.Context, reach HostReach, projectID, hos
 		SELECT w.id, w.kind, w.task_id, w.task_kind, w.automatic, w.host_user, w.host_id, w.user_id, COALESCE(u.username, ''), w.started_at
 		  FROM (
 			SELECT id, kind, '' AS task_id, '' AS task_kind, 0 AS automatic, host_user, project_id, host_id, user_id, started_at
-			  FROM host_work WHERE kind <> '`+workRead+`'
+			  FROM host_work WHERE `+notListed+`
 			UNION ALL
 			SELECT id, '`+WorkTunnel+`', '', '', 0, '', project_id, host_id, user_id, connected_at
 			  FROM tunnels WHERE connected_at > 0

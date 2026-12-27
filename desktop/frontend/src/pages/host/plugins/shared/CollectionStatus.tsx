@@ -75,14 +75,15 @@ export function statusParts(
 
 const LOOK_EVERY_MS = 2000;
 
-const isReading = (status?: InventoryStatus) => !!status && [...status.kinds, ...status.reads].some((r) => r.reading_since_unix);
+const isBusy = (status?: InventoryStatus) =>
+    !!status && (status.actions.length > 0 || [...status.kinds, ...status.reads].some((r) => r.reading_since_unix));
 
 export function useInventoryStatus(projectID: string, hostID: string, active: boolean) {
     const queryKey = qk.inventoryStatus(projectID, hostID);
     const asked = useIsMutating({ mutationKey: queryKey }) > 0;
     return useQuery({
         queryKey,
-        refetchInterval: ({ state: { data } }) => (asked || isReading(data) ? LOOK_EVERY_MS : false),
+        refetchInterval: ({ state: { data } }) => (asked || isBusy(data) ? LOOK_EVERY_MS : false),
         queryFn: () => getInventoryStatus(projectID, hostID),
         enabled: active,
         refetchOnWindowFocus: false,

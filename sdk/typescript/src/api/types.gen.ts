@@ -170,6 +170,14 @@ export interface AcknowledgedAlerts {
     acknowledged: number;
 }
 
+export interface Acting {
+    action: "start" | "stop" | "restart" | "enable" | "disable" | (string & {});
+    kind: "container" | "service" | (string & {});
+    since_unix: number;
+    /** Target is the full ID of a container, or the name of a service. */
+    target: string;
+}
+
 export interface ActiveJobJSON {
     active_job_id?: string;
     /** Code says it for programs, and is stable. */
@@ -5109,6 +5117,8 @@ export interface InventoryPolicyView {
 }
 
 export interface InventoryStatusResult {
+    /** Actions are what is being done to containers and services now. */
+    actions: Acting[];
     host_id: string;
     kinds: InventoryKindStatus[];
     online: boolean;

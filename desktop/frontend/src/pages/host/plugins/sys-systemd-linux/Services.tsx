@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { CompleteColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import type { Tone } from "@/layout/theme";
+import type { Acting } from "@/lib/api";
 
 import type { PluginUIProps } from "../registry";
 import { field } from "@/components/tableField";
@@ -44,25 +45,23 @@ const columns = (t: T): readonly CompleteColumn<Unit>[] => [
     field("description", t("system:columns.description"), { cut: true }),
 ];
 
-const act = (action: string) => ({ method: "unit_action", args: (u: Unit) => ({ name: u.name, action }) });
+const act = (action: Acting["action"]) => ({ id: action, method: "unit_action", args: (u: Unit) => ({ name: u.name, action }) });
 
 const actions = (t: T): readonly RowAction<Unit>[] => [
     {
-        id: "restart",
         label: t("system:services.restart"),
         ...act("restart"),
         confirm: (u) => t("system:services.confirmRestartUnit", { name: u.name }),
     },
-    { id: "start", label: t("system:services.start"), ...act("start") },
+    { label: t("system:services.start"), ...act("start") },
     {
-        id: "stop",
         label: t("system:services.stop"),
         ...act("stop"),
         confirm: (u) => t("system:services.confirmStop", { name: u.name }),
         danger: true,
     },
-    { id: "enable", label: t("system:services.enable"), ...act("enable") },
-    { id: "disable", label: t("system:services.disable"), ...act("disable"), danger: true },
+    { label: t("system:services.enable"), ...act("enable") },
+    { label: t("system:services.disable"), ...act("disable"), danger: true },
 ];
 
 const BY_NAME = { id: "name", desc: false };
@@ -83,6 +82,7 @@ export function SystemdServices(plugin: PluginUIProps) {
             rowsFrom={(r) => r.units}
             rowID={name}
             {...texts}
+            stateColumn="active"
             defaultSort={BY_NAME}
             search={t("system:services.search")}
             refreshMs={30_000}

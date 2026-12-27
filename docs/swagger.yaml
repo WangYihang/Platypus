@@ -2574,6 +2574,32 @@ definitions:
     required:
     - acknowledged
     type: object
+  github_com_WangYihang_Platypus_internal_operations.Acting:
+    properties:
+      action:
+        enum:
+        - start
+        - stop
+        - restart
+        - enable
+        - disable
+        type: string
+      kind:
+        enum:
+        - container
+        - service
+        type: string
+      since_unix:
+        type: integer
+      target:
+        description: Target is the full ID of a container, or the name of a service.
+        type: string
+    required:
+    - action
+    - kind
+    - since_unix
+    - target
+    type: object
   github_com_WangYihang_Platypus_internal_operations.ActivityView:
     properties:
       action:
@@ -8623,6 +8649,11 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.InventoryStatusResult:
     properties:
+      actions:
+        description: Actions are what is being done to containers and services now.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.Acting'
+        type: array
       host_id:
         type: string
       kinds:
@@ -8650,6 +8681,7 @@ definitions:
           is off. IntervalSeconds of a kind is that kind's own.
         type: integer
     required:
+    - actions
     - host_id
     - kinds
     - online
@@ -25709,6 +25741,7 @@ paths:
         Needs rpc:invoke, and for a method of a system plugin the permission of
         the matching operation too (docs/permissions.md). A method whose result
         the inventory policy masks, or that only the server calls, is a 403.
+        What is done to a service goes on when the client leaves; get_inventory_status shows it.
       operationId: bulk_plugin_call
       parameters:
       - description: Project ID
@@ -25741,6 +25774,10 @@ paths:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: something is being done to this service on one of the hosts
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
@@ -30155,7 +30192,7 @@ paths:
     post:
       description: |-
         Starts a container of Docker or Podman and collects the host's containers again. Needs
-        hosts:exec. Rate limited.
+        hosts:exec. Rate limited. Goes on when the client leaves; get_inventory_status shows it.
       operationId: start_container
       parameters:
       - description: Project ID
@@ -30196,7 +30233,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: a container of Kubernetes
+          description: a container of Kubernetes, or something is being done to it
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "429":
@@ -30268,7 +30305,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: it would be deleted (would_delete), or a container of Kubernetes
+          description: it would be deleted (would_delete), a container of Kubernetes,
+            or something is being done to it
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "429":

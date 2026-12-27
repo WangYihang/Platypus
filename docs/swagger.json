@@ -5331,7 +5331,7 @@
         },
         "/api/v1/projects/{pid}/agents/bulk/plugin_call": {
             "post": {
-                "description": "Dispatches the same plugin_call to every agent_id in parallel.\nPer-agent failures (offline / app error) appear in the corresponding\nresult row's `error` field; the HTTP status is 200 unless the request\nbody itself was malformed (400) or one of the listed agents is not in\nthe project (403).\nNeeds rpc:invoke, and for a method of a system plugin the permission of\nthe matching operation too (docs/permissions.md). A method whose result\nthe inventory policy masks, or that only the server calls, is a 403.",
+                "description": "Dispatches the same plugin_call to every agent_id in parallel.\nPer-agent failures (offline / app error) appear in the corresponding\nresult row's `error` field; the HTTP status is 200 unless the request\nbody itself was malformed (400) or one of the listed agents is not in\nthe project (403).\nNeeds rpc:invoke, and for a method of a system plugin the permission of\nthe matching operation too (docs/permissions.md). A method whose result\nthe inventory policy masks, or that only the server calls, is a 403.\nWhat is done to a service goes on when the client leaves; get_inventory_status shows it.",
                 "consumes": [
                     "application/json"
                 ],
@@ -5383,6 +5383,12 @@
                     },
                     "404": {
                         "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "something is being done to this service on one of the hosts",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -16235,7 +16241,7 @@
         },
         "/api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/start": {
             "post": {
-                "description": "Starts a container of Docker or Podman and collects the host's containers again. Needs\nhosts:exec. Rate limited.",
+                "description": "Starts a container of Docker or Podman and collects the host's containers again. Needs\nhosts:exec. Rate limited. Goes on when the client leaves; get_inventory_status shows it.",
                 "produces": [
                     "application/json"
                 ],
@@ -16296,7 +16302,7 @@
                         }
                     },
                     "409": {
-                        "description": "a container of Kubernetes",
+                        "description": "a container of Kubernetes, or something is being done to it",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -16399,7 +16405,7 @@
                         }
                     },
                     "409": {
-                        "description": "it would be deleted (would_delete), or a container of Kubernetes",
+                        "description": "it would be deleted (would_delete), a container of Kubernetes, or something is being done to it",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -35409,6 +35415,41 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.Acting": {
+            "type": "object",
+            "required": [
+                "action",
+                "kind",
+                "since_unix",
+                "target"
+            ],
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "start",
+                        "stop",
+                        "restart",
+                        "enable",
+                        "disable"
+                    ]
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "container",
+                        "service"
+                    ]
+                },
+                "since_unix": {
+                    "type": "integer"
+                },
+                "target": {
+                    "description": "Target is the full ID of a container, or the name of a service.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.ActivityView": {
             "type": "object",
             "required": [
@@ -43307,6 +43348,7 @@
         "github_com_WangYihang_Platypus_internal_operations.InventoryStatusResult": {
             "type": "object",
             "required": [
+                "actions",
                 "host_id",
                 "kinds",
                 "online",
@@ -43315,6 +43357,13 @@
                 "schedule_interval_seconds"
             ],
             "properties": {
+                "actions": {
+                    "description": "Actions are what is being done to containers and services now.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Acting"
+                    }
+                },
                 "host_id": {
                     "type": "string"
                 },

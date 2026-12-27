@@ -25,7 +25,7 @@ function show() {
         Promise.resolve(
             init?.method === "POST"
                 ? { reading: { read: "package_audit", reading_since_unix: 100 } }
-                : { online: true, schedule_interval_seconds: 0, kinds: [{ ...KIND, ...status }], reads: [] },
+                : { online: true, schedule_interval_seconds: 0, kinds: [{ ...KIND, ...status }], reads: [], actions: [] },
         ),
     );
     const host = { host: {}, access: accessAs("operator"), live: true, installed: null } as unknown as HostContextValue;

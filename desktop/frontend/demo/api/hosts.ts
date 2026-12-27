@@ -141,7 +141,7 @@ function inventoryStatus(h: Host): api.InventoryStatusResult {
         kind: name, plugin_id: `com.platypus.sys-${plugin}-${h.os}`, auto_collect: true, consecutive_failures: 0, interval_seconds: 3600, last_trigger: "schedule",
         last_attempt_unix: collectedAt(h), last_success_unix: collectedAt(h), next_run_unix: collectedAt(h) + 3600,
     });
-    return { host_id: h.id, online: h.online, policy_mode: "full", schedule_interval_seconds: 3600, reads: [], kinds: KINDS.filter(([name]) => h.linux || ELSEWHERE[h.os].includes(name)).map(([name, plugin]) => kind(name, plugin)) };
+    return { host_id: h.id, online: h.online, policy_mode: "full", schedule_interval_seconds: 3600, reads: [], actions: [], kinds: KINDS.filter(([name]) => h.linux || ELSEWHERE[h.os].includes(name)).map(([name, plugin]) => kind(name, plugin)) };
 }
 
 const proof = (h: Host): api.HostControlProofResponse => ({ host_id: h.id, project_id: h.project.id, issued_at: "", last_error: "", path: "", token: "", updated_at_unix: 0, written_at: "" });

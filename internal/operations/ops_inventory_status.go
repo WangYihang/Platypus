@@ -36,6 +36,8 @@ type InventoryStatusResult struct {
 	Kinds                   []InventoryKindStatus `json:"kinds"`
 	// Reads are the readings that only a person starts and that were made here.
 	Reads []ReadStatus `json:"reads"`
+	// Actions are what is being done to containers and services now.
+	Actions []Acting `json:"actions" jsonschema:"What is being done to containers and services of the host now."`
 }
 
 // InventoryKindStatus is the collection status of one inventory kind.
@@ -107,9 +109,9 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory status", Err: err}
 	}
-	reading, err := s.db.HostWork().Reads(ctx, c.Host.ID)
+	reading, acts, err := s.db.HostWork().OnHost(ctx, c.Host.ID)
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load what is being read", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load what is being done", Err: err}
 	}
 	held, err := inventory.HeldBack(ctx, s.db, c.Host.AgentID)
 	if err != nil {
@@ -128,7 +130,7 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 	out := &InventoryStatusResult{
 		HostID: c.Host.ID, Online: HostOnline(c.Host, now),
 		ScheduleIntervalSeconds: int64(schedule.InventoryScheduleInterval().Seconds()), PolicyMode: policyMode(pol),
-		Kinds: make([]InventoryKindStatus, 0, len(inventory.Kinds)), Reads: readStatuses(statuses, reading),
+		Kinds: make([]InventoryKindStatus, 0, len(inventory.Kinds)), Reads: readStatuses(statuses, reading), Actions: actings(acts),
 	}
 	for _, kind := range inventory.Kinds {
 		ks := kindStatus(c.Host, kind, pol, statuses[kind], inventory.Interval(schedule, kind), sooner, now.Unix())

@@ -150,7 +150,15 @@
         "notCollected": "Not collected",
         "unreadable": "Could not be read",
         "noName": "No name",
-        "semicolon": "; "
+        "semicolon": "; ",
+        "acting": {
+            "start": "starting",
+            "stop": "stopping",
+            "restart": "restarting",
+            "enable": "being enabled",
+            "disable": "being disabled",
+            "since": "since {{when}}"
+        }
     },
     "autostart": {
         "notListed": {

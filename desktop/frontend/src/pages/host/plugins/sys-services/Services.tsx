@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { CompleteColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import type { Tone } from "@/layout/theme";
+import type { Acting } from "@/lib/api";
 
 import type { PluginUIProps } from "../registry";
 import { field } from "@/components/tableField";
@@ -51,19 +52,17 @@ const columns = (t: T): readonly CompleteColumn<Unit>[] => [
     }),
 ];
 
-const act = (action: string) => ({ method: "unit_action", args: (u: Unit) => ({ name: name(u), action }) });
+const act = (action: Acting["action"]) => ({ id: action, method: "unit_action", args: (u: Unit) => ({ name: name(u), action }) });
 
 const actions = (t: T): readonly RowAction<Unit>[] => [
-    { id: "start", label: t("system:services.start"), ...act("start") },
+    { label: t("system:services.start"), ...act("start") },
     {
-        id: "stop",
         label: t("system:services.stop"),
         ...act("stop"),
         confirm: (u) => t("system:services.confirmStop", { name: name(u) }),
         danger: true,
     },
     {
-        id: "restart",
         label: t("system:services.restart"),
         ...act("restart"),
         confirm: (u) => t("system:services.confirmRestart", { name: name(u) }),
@@ -87,6 +86,7 @@ export function Services(plugin: PluginUIProps) {
             rowsFrom={(r) => r.units}
             rowID={name}
             {...texts}
+            stateColumn="status"
             defaultSort={BY_NAME}
             search={t("system:services.searchName")}
             refreshMs={30_000}

@@ -169,8 +169,8 @@ function Containers({ projectID, hostID, active, audit, state }: ViewProps & { a
     // The container whose log is open.
     const [shown, setShown] = useState<Container | null>(null);
     // A filter by state may take it off the list.
-    const actions = useContainerActions(projectID, hostID, (done, now) => setShown((c) => (c?.id === done.id ? { ...c, state: now || "unknown" } : c)));
-    const columns = containerColumns(t, Object.keys(audit.states).sort(), (c) => (
+    const actions = useContainerActions(projectID, hostID, active, (done, now) => setShown((c) => (c?.id === done.id ? { ...c, state: now || "unknown" } : c)));
+    const columns = containerColumns(t, Object.keys(audit.states).sort(), actions.acting, (c) => (
         <ContainerButtons
             container={c}
             actions={actions}

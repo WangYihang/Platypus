@@ -49,7 +49,7 @@ export default function ContainerButtons({ container: c, actions, showLogs, open
                         size="icon-sm"
                         variant="ghost"
                         disabled={possible.length === 0}
-                        loading={actions.starting === c.id}
+                        loading={!!actions.acting(c.id)}
                         aria-label={t("collected:containers.actions.more", { name })}
                     >
                         <MoreHorizontal />

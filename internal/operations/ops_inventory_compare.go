@@ -288,7 +288,7 @@ func (s *Service) comparedSides(ctx context.Context, section compareSection, rea
 		if read == "" {
 			continue
 		}
-		reading, err := s.db.HostWork().Reads(ctx, h.ID)
+		reading, _, err := s.db.HostWork().OnHost(ctx, h.ID)
 		if err != nil {
 			return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "load what is being read", Err: err}
 		}

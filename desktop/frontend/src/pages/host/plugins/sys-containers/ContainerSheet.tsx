@@ -19,6 +19,7 @@ interface Props {
 // at it may lead to.
 export default function ContainerSheet({ projectID, hostID, container: c, actions, close }: Props) {
     const t = useT();
+    const acting = actions.acting(c.id);
     return (
         <Sheet open onOpenChange={(open) => !open && close()}>
             <SheetContent side="right" className="w-full gap-3 p-4 sm:max-w-3xl md:p-6">
@@ -29,7 +30,7 @@ export default function ContainerSheet({ projectID, hostID, container: c, action
                     </SheetDescription>
                 </SheetHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <ContainerState container={c} />
+                    <ContainerState container={c} acting={acting} />
                     <div className="flex gap-2">
                         {actionsFor(c).map((action) => (
                             <HostActionButton
@@ -37,7 +38,7 @@ export default function ContainerSheet({ projectID, hostID, container: c, action
                                 needs="hosts:exec"
                                 size="sm"
                                 variant={action === "start" ? "default" : "outline"}
-                                loading={actions.starting === c.id}
+                                loading={!!acting}
                                 onClick={() => actions.run(c, action)}
                             >
                                 {t(`collected:containers.actions.${action}`)}

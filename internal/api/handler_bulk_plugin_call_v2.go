@@ -89,6 +89,7 @@ func bulkTargets(c *gin.Context, agentIDs []string, maxConcurrency int, selector
 // @Description Needs rpc:invoke, and for a method of a system plugin the permission of
 // @Description the matching operation too (docs/permissions.md). A method whose result
 // @Description the inventory policy masks, or that only the server calls, is a 403.
+// @Description What is done to a service goes on when the client leaves; get_inventory_status shows it.
 // @ID          bulk_plugin_call
 // @Tags        bulk-rpc
 // @Accept      json
@@ -99,6 +100,7 @@ func bulkTargets(c *gin.Context, agentIDs []string, maxConcurrency int, selector
 // @Failure     400 {object} errorJSON "invalid body / agent_ids / plugin_id / method"
 // @Failure     403 {object} deniedJSON "agent not in project, a missing permission, or a method that cannot be called generically"
 // @Failure     404 {object} errorJSON "no such project"
+// @Failure     409 {object} errorJSON "something is being done to this service on one of the hosts"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/bulk/plugin_call [post]
 func v2BulkPluginCall(ops *operations.Service) gin.HandlerFunc {

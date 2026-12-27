@@ -40,7 +40,7 @@ function show({ items = [container()], access = ["files:read", "hosts:exec"], ag
         if (call === "GET /containers") {
             return { collected: true, collected_at_unix: Date.now() / 1000 - age, runtimes: [{ runtime: "docker", status: "ok" }], states: { running: 1 }, findings: [], warnings: [], containers_total: 1, images_total: 0, policy_mode: "full" };
         }
-        return call.includes("inventory/status") ? { online: true, schedule_interval_seconds: 0, kinds: [], reads: [] } : {};
+        return call.includes("inventory/status") ? { online: true, schedule_interval_seconds: 0, kinds: [], reads: [], actions: [] } : {};
     });
     const host = { host: { id: "h1", hostname: "web-1" }, access: accessAs(access), live, installed: null } as unknown as HostContextValue;
     return renderWithQueryClient(
@@ -88,6 +88,20 @@ describe("a container's buttons", () => {
         fireEvent.click(within(second).getByRole("button", { name: "Stop and delete" }));
         await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
         expect(asked).toEqual(["POST /containers/ID/stop", "POST /containers/ID/stop?delete=true"]);
+    });
+
+    it("closes the question at once, and the row says what goes on", async () => {
+        const { promise, resolve } = Promise.withResolvers<unknown>();
+        answers["POST /containers/ID/restart"] = () => promise;
+        show();
+        await choose("Restart");
+        fireEvent.click(within(await screen.findByRole("alertdialog", { name: "Restart web?" })).getByRole("button", { name: "Restart" }));
+        await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+        expect(await screen.findByText("restarting")).toBeInTheDocument();
+        expect(await button("Actions for web")).toBeDisabled();
+        resolve({ state: "running" });
+        await waitFor(() => expect(screen.queryByText("restarting")).toBeNull());
+        expect(asked).toEqual(["POST /containers/ID/restart"]);
     });
 
     it("starts one at once", async () => {

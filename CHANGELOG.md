@@ -19,6 +19,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- (web, server) **Start, stop and restart of a container or service go on when you leave the page.** The dialog closes at once, the row says what is being done and since when, also to
+  others, and a second action on the same one waits for the end of the first. An end that failed stays on the screen until you close it. **API**: `actions` in the inventory status has
+  what is being done; a second action on the same container or service is refused with 409.
 - (web, server) **Installing, updating and rolling back a plugin on one host is a [bulk task](docs/hosts.md#bulk-tasks).** The dialog asks for the permissions as before, then closes
   and opens the task. A host that already gets the same version gets no second task. **API**: `POST …/agents/{id}/plugins`, `…/install_marketplace`, `…/install_system` and
   `…/plugins/{plugin}/upgrade` take `async`: what the host or the approval does not allow is refused, else the answer is 202 with the task. Without it, an install whose end is not
