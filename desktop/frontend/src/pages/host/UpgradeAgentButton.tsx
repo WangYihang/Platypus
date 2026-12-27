@@ -1,11 +1,13 @@
 import { useState } from "react";
 
-import { useAgentUpgradeMutation } from "./useAgentUpgrade";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { HostActionButton } from "./HostContext";
 import { OthersAtWork } from "./work/later";
 import { compareVersions } from "./plugins/pluginVersions";
 import { useT } from "@/i18n";
+import { startBulkAgentUpgrade } from "@/lib/api";
+import type { StillHere } from "@/components/useAction";
+import { useOpenTask } from "@/pages/tasks/useOpenTask";
 
 // offered reports whether the agent would take latest: it refuses its own
 // version and older ones, so that nobody can walk it back to a release with
@@ -17,8 +19,8 @@ function offered(current: string | undefined, latest: string): boolean {
     return c > 0 || (c === 0 && /-.*dev/.test(current));
 }
 
-// Upgrades the agent of this host, after a question, as it restarts. Hidden when there is
-// no release for it.
+// Upgrades the agent of this host, after a question, as it restarts: a bulk task of one
+// host, whose page it opens. Hidden when there is no release for it.
 export function UpgradeAgentButton({
     projectID,
     hostID,
@@ -28,16 +30,25 @@ export function UpgradeAgentButton({
 }: {
     projectID: string;
     hostID: string;
-    /** The host's agent id; the upgrade endpoint is keyed by it. */
+    /** The host's agent id; an upgrade names hosts by it. */
     agentID?: string;
     currentVersion: string | undefined;
     latestVersion: string | undefined;
 }) {
     const t = useT();
     const [open, setOpen] = useState(false);
-    const upgradeMu = useAgentUpgradeMutation(projectID, hostID, agentID ?? hostID);
+    const openTask = useOpenTask();
 
     if (!latestVersion || !offered(currentVersion, latestVersion)) return null;
+
+    async function start(here: StillHere) {
+        const task = await startBulkAgentUpgrade(projectID, {
+            agent_ids: [agentID ?? hostID],
+            target_version: latestVersion,
+            channel: "stable",
+        });
+        if (here()) openTask(task);
+    }
 
     return (
         <>
@@ -45,7 +56,6 @@ export function UpgradeAgentButton({
                 needs="hosts:upgrade"
                 size="sm"
                 onClick={() => setOpen(true)}
-                loading={upgradeMu.isPending}
                 data-testid="host-upgrade-button"
             >
                 {t("host:upgrade.do")}
@@ -63,9 +73,7 @@ export function UpgradeAgentButton({
                     </>
                 }
                 confirmLabel={t("host:upgrade.do")}
-                onConfirm={() =>
-                    upgradeMu.mutateAsync({ target_version: latestVersion, channel: "stable" })
-                }
+                onConfirm={start}
             >
                 <OthersAtWork projectID={projectID} hostIDs={[hostID]} />
             </ConfirmDialog>

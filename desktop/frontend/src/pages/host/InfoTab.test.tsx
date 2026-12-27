@@ -11,6 +11,7 @@ vi.mock("@/lib/api", async (original) => ({
     ...(await original<typeof import("@/lib/api")>()),
     listInstallPlatforms: () => Promise.resolve({ version: "v2.0.1", platforms: [{ os: "linux", arch: "amd64" }] }),
 }));
+vi.mock("@/pages/tasks/useOpenTask", () => ({ useOpenTask: () => vi.fn() }));
 vi.mock("@/pages/alerts/mutes/later", () => ({ HostMuted: () => null }));
 vi.mock("./HostProblems", () => ({ default: () => null }));
 vi.mock("./NewHostScripts", () => ({ default: () => null }));

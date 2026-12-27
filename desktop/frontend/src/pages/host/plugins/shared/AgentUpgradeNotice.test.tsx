@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("../../../../lib/api", () => ({
     listInstallPlatforms: vi.fn().mockResolvedValue({ version: "v2.5.0", platforms: [{ os: "linux", arch: "amd64" }] }),
-    triggerAgentUpgrade: vi.fn(),
 }));
+vi.mock("@/pages/tasks/useOpenTask", () => ({ useOpenTask: () => vi.fn() }));
 
 import AgentUpgradeNotice from "./AgentUpgradeNotice";
 

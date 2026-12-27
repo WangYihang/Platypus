@@ -10,21 +10,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-const toastMocks = vi.hoisted(() => ({
-    success: vi.fn(),
-    error: vi.fn(),
-    info: vi.fn(),
-    warning: vi.fn(),
-}));
-vi.mock("sonner", () => ({
-    toast: toastMocks,
+const openTask = vi.hoisted(() => vi.fn());
+vi.mock("@/pages/tasks/useOpenTask", () => ({ useOpenTask: () => openTask }));
+
+vi.mock("@/lib/api", () => ({
+    startBulkAgentUpgrade: vi.fn(),
 }));
 
-vi.mock("../../lib/api", () => ({
-    triggerAgentUpgrade: vi.fn(),
-}));
-
-import { triggerAgentUpgrade } from "../../lib/api";
+import { startBulkAgentUpgrade } from "@/lib/api";
 import { UpgradeAgentButton } from "./UpgradeAgentButton";
 import { BuildVersionValue } from "./pills";
 import { confirmWith } from "@/testing/dialogs";
@@ -152,36 +145,9 @@ describe("<UpgradeAgentButton>", () => {
         expect(dialog.textContent).toMatch(/Upgrade agent to/i);
     });
 
-    it("fires triggerAgentUpgrade with target_version=latest on confirm", async () => {
-        const trigger = vi.mocked(triggerAgentUpgrade);
-        trigger.mockResolvedValueOnce({
-            status: "exited",
-            phase: "PHASE_EXITING",
-            resolved_version: "1.6.0",
-        });
-        renderInClient(
-            <UpgradeAgentButton
-                projectID="p1"
-                hostID="h1"
-                currentVersion="1.5.0"
-                latestVersion="1.6.0"
-            />,
-        );
-        fireEvent.click(screen.getByTestId("host-upgrade-button"));
-        await confirmWith("Upgrade");
-        await waitFor(() => {
-            expect(trigger).toHaveBeenCalledWith("p1", "h1", {
-                target_version: "1.6.0",
-                channel: "stable",
-            });
-        });
-    });
-
-    // The endpoint is /agents/:agent_id/upgrade; a host row id there
-    // finds no connected agent.
-    it("targets the host's agent id, not its row id", async () => {
-        const trigger = vi.mocked(triggerAgentUpgrade);
-        trigger.mockResolvedValueOnce({ status: "exited", phase: "PHASE_EXITING" });
+    // By its agent id, not its row id: the server looks for a connected agent.
+    it("starts a bulk upgrade of this host and opens its task", async () => {
+        vi.mocked(startBulkAgentUpgrade).mockResolvedValueOnce({ id: "task-1" });
         renderInClient(
             <UpgradeAgentButton
                 projectID="p1"
@@ -193,11 +159,11 @@ describe("<UpgradeAgentButton>", () => {
         );
         fireEvent.click(screen.getByTestId("host-upgrade-button"));
         await confirmWith("Upgrade");
-        await waitFor(() => {
-            expect(trigger).toHaveBeenCalledWith("p1", "agent-1", {
-                target_version: "1.6.0",
-                channel: "stable",
-            });
+        await waitFor(() => expect(openTask).toHaveBeenCalledWith({ id: "task-1" }));
+        expect(startBulkAgentUpgrade).toHaveBeenCalledWith("p1", {
+            agent_ids: ["agent-1"],
+            target_version: "1.6.0",
+            channel: "stable",
         });
     });
 });

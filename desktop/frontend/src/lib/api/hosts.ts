@@ -513,39 +513,6 @@ export async function getSessionStats(pid: string): Promise<SessionStats> {
     return authJSON<SessionStats>(`/api/v1/projects/${pid}/sessions/stats`);
 }
 
-// AgentUpgradeRequest is the body the trigger endpoint accepts. Both
-// fields are optional: target_version="" defers to the channel head,
-// channel="" defaults to "stable" server-side.
-export type AgentUpgradeRequest = api.UpgradeRequest;
-
-// The answer to an upgrade, once the agent has ended it or the server stopped waiting:
-//
-//   "exited"       the agent restarts as the new binary
-//   "failed"       see error_code and error_message
-//   "in_progress"  the server stopped waiting; it may still work
-//   "unknown"      the progress ended with a phase that is no end
-export type AgentUpgradeResponse = api.UpgradeResponse;
-
-// triggerAgentUpgrade kicks off a server-driven upgrade against a
-// specific agent. Request is admin-only; the server records both an
-// "agent.upgrade.start" and an "agent.upgrade.end" activity row, so
-// closing the browser tab mid-flight still leaves a forensic trail.
-export async function triggerAgentUpgrade(
-    pid: string,
-    agentID: string,
-    body: AgentUpgradeRequest,
-): Promise<AgentUpgradeResponse> {
-    return authJSON<AgentUpgradeResponse>(
-        `/api/v1/projects/${pid}/agents/${agentID}/upgrade`,
-        {
-            method: "POST",
-            waitMs: WAIT.long,
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-        },
-    );
-}
-
 // --- Security scan -------------------------------------------------
 
 export type SecurityFinding = api.FindingResponse;

@@ -117,13 +117,6 @@
         "openFindings_other": "{{count}} open findings"
     },
     "upgrade": {
-        "installed": "Agent installed {{version}} and is restarting",
-        "installedNew": "Agent installed the new version and is restarting",
-        "slow": "Upgrade is taking longer than expected; check the activity log for the final outcome",
-        "unknownError": "unknown",
-        "failed": "Upgrade failed: {{code}}",
-        "failedWhy": "Upgrade failed: {{code}} — {{why}}",
-        "unexpected": "Upgrade ended in unexpected state: {{status}}",
         "do": "Upgrade",
         "title": "Upgrade agent to {{version}}?",
         "what": "The agent downloads the new version, checks its signature, replaces itself and restarts. The host is offline for a few seconds.",

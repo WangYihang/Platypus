@@ -114,13 +114,6 @@
         "openFindings_other": "{{count}} 个安全问题"
     },
     "upgrade": {
-        "installed": "agent 已安装 {{version}}，正在重启",
-        "installedNew": "agent 已安装新版本，正在重启",
-        "slow": "升级耗时超出预期，最终结果请查看活动日志",
-        "unknownError": "未知错误",
-        "failed": "升级失败：{{code}}",
-        "failedWhy": "升级失败：{{code}}，{{why}}",
-        "unexpected": "升级结束时的状态不正常：{{status}}",
         "do": "升级",
         "title": "把 agent 升级到 {{version}}？",
         "what": "agent 会下载新版本，校验签名，替换自己并重启。主机会离线几秒钟。",

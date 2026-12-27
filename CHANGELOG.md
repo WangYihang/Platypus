@@ -19,6 +19,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- (web) **Upgrading the agent of one host is a bulk task of one host.** The page no longer waits up to 5 minutes: it opens the task, which goes on when the
+  browser is closed.
 - (web) **A dialog no longer holds the page while the server works.** After about 2 seconds it offers *Continue in the background*: the dialog closes, the
   page can be used, and a message says how it ended. Dialogs whose answer is shown only once, such as a new token, still wait.
 - (web) **The topology shows why it changes.** The connection that failed is red with a cross before any host moves; then the hosts go one after another to
