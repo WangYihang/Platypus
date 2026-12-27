@@ -59,6 +59,14 @@
         "high_one": "{{n}} with high usage",
         "high_other": "{{n}} with high usage"
     },
+    "legend": {
+        "title": "Legend",
+        "latency": "Latency",
+        "traffic": "Traffic",
+        "little": "little",
+        "state": "State",
+        "broken": "connection lost"
+    },
     "link": {
         "up": "connected",
         "down": "disconnected",

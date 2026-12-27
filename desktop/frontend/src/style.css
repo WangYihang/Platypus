@@ -66,6 +66,12 @@
     --color-chart-2: #e76624;
     --color-chart-3: #00a888;
     --color-chart-4: #d28e05;
+    /* A line of the topology, from quick to very slow: apart in brightness for the
+       colour-blind, too. The first one is what is seen while all is well. */
+    --color-latency-1: #2a7d62;
+    --color-latency-2: #f0cf5a;
+    --color-latency-3: #f28c28;
+    --color-latency-4: #e83a3a;
     --color-hue-blue: #3b82f6;
     --color-hue-violet: #8b5cf6;
     --color-hue-pink: #ec4899;

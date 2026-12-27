@@ -17,7 +17,7 @@ import { isHighUsage } from "@/lib/usage";
 import { LOW, SMALL_WIDTH } from "./arrange";
 import type { News } from "./follow";
 import type { TreeHost } from "./hostTree";
-import { isSlow, rttText, type Traffic, trafficText } from "./quality";
+import { rttText, type Traffic, trafficText } from "./quality";
 
 export type HostNode = Node<{ host: TreeHost; through?: string; news?: News; faint?: boolean; traffic?: Traffic; slug: string; onOpen: (id: string) => void }, "host">;
 export type ServerNode = Node<{ hosts: number; online: number; waiting: number }, "server">;
@@ -49,11 +49,10 @@ function Name({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 interface ConnectionProps extends ReturnType<typeof hostState> {
     /** The latency, or since when it is offline. */
     more?: string;
-    slow: boolean;
     rate?: string;
 }
 
-function Connection({ tone, label, more, slow, rate }: ConnectionProps) {
+function Connection({ tone, label, more, rate }: ConnectionProps) {
     return (
         <span className="flex items-center gap-2">
             <span className="flex size-3.5 shrink-0 items-center justify-center">
@@ -61,7 +60,7 @@ function Connection({ tone, label, more, slow, rate }: ConnectionProps) {
             </span>
             {/* What has a latency is online: there is no room for all three. */}
             {!(rate && more) && <span className={more && "shrink-0"}>{label}</span>}
-            <span className={cn("truncate tabular-nums", !rate && "ml-auto", slow && "text-warning")}>{more}</span>
+            <span className={cn("truncate tabular-nums", !rate && "ml-auto")}>{more}</span>
             {rate && <span className="ml-auto shrink-0 text-text-primary tabular-nums">{rate}</span>}
         </span>
     );
@@ -152,7 +151,7 @@ export const HostCard = memo(function HostCard({ data: { host, through, news, fa
                 <Name icon={<OsIcon host={os} className="text-text-secondary" />}>
                     <span className={cn(offline && "text-text-secondary")}>{name}</span>
                 </Name>
-                <Connection tone={tone} label={label} more={more} slow={isSlow(rtt)} rate={rate} />
+                <Connection tone={tone} label={label} more={more} rate={rate} />
                 {roomy && <Usage used={usage} narrow={width === SMALL_WIDTH} />}
             </Link>
             {/* Its key: once for each. */}

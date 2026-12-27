@@ -17,21 +17,24 @@ import { useGlide } from "./glide";
 import { LIT_MS, type News } from "./follow";
 import { HostCard, type HostNode, LeftCard, type LeftNode, MoreCard, type MoreNode, ServerCard, type ServerNode } from "./HostCard";
 import { type HostTree, SERVER } from "./hostTree";
-import { type HostEdge, HostLine, type SharedEdge, SharedLine } from "./lines";
+import { isQuick } from "./latency";
+import Legend from "./Legend";
+import { type HostEdge, HostLine, LineWords, type SharedEdge, SharedLine, type WordsEdge } from "./lines";
 import { MORE, type Picture } from "./picture";
 import type { Places } from "./places";
 import { type Hop, hopText } from "./hops";
-import { busyOf, isSlow, rttText, type Traffic, trafficText } from "./quality";
+import { busyOf, isSlow, rttText, type Traffic, trafficOver, trafficText } from "./quality";
 import { scrollPast } from "./scrollPast";
 import { GLIDE_MS, parentsOf } from "./stage";
 import { useHigh } from "./useHigh";
+import { usePointed } from "./usePointed";
 import { usePicture } from "./usePicture";
 
 type GraphNode = HostNode | LeftNode | ServerNode | MoreNode;
-type GraphEdge = HostEdge | SharedEdge;
+type GraphEdge = HostEdge | SharedEdge | WordsEdge;
 
 const NODES = { host: HostCard, left: LeftCard, server: ServerCard, more: MoreCard } as NodeTypes;
-const EDGES = { host: HostLine, shared: SharedLine } as EdgeTypes;
+const EDGES = { host: HostLine, shared: SharedLine, words: LineWords } as EdgeTypes;
 /** The library wants two nodes for a line, but ours know their way. */
 const ANY_ENDS = { source: "server", target: "server" };
 
@@ -43,6 +46,8 @@ const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 2;
 /** So many hosts have the time at each line. */
 const FEW = 12;
+/** From this width on there is room for the legend beside the server. */
+const ROOMY = 1000;
 
 interface Props {
     /** What the picture shows, for who cannot see it. */
@@ -62,6 +67,8 @@ interface Props {
     chosen?: string;
     /** By host, of those whose connection is not quiet. */
     traffic: Traffics;
+    /** Whether the server knows what goes over the lines. */
+    trafficKnown?: boolean;
     /** The project's slug. */
     slug: string;
     /** It is what it was: places are those of a whole span of time. */
@@ -101,7 +108,7 @@ export default function HostGraph(props: Props) {
     );
 }
 
-function Graph({ label, tree, places, news, failed = NOBODY, hops = NONE, left = NONE, chosen, traffic, slug, onOpenHost, onOpenLink, pageScrolls, past = false, way, size }: Props & { size: Size }) {
+function Graph({ label, tree, places, news, failed = NOBODY, hops = NONE, left = NONE, chosen, traffic, trafficKnown = false, slug, onOpenHost, onOpenLink, pageScrolls, past = false, way: wayTold, size }: Props & { size: Size }) {
     const t = useT();
     const still = useMediaQuery("(prefers-reduced-motion: reduce)");
     const flow = useRef<ReactFlowInstance<GraphNode, GraphEdge>>(null);
@@ -117,10 +124,15 @@ function Graph({ label, tree, places, news, failed = NOBODY, hops = NONE, left =
     const broken = useMemo(() => brokenOf({ tree, news, failed, held }), [tree, news, failed, held]);
     // At its old place a host has the latency of the old way, if that is known: it is why it goes.
     const seen = useMemo(() => ({ ...tree, hosts: tree.hosts.map((h) => (held.has(h.id) && h.link ? { ...h, link: { ...h.link, rtt_ns: left.get(h.id) } } : h)) }), [tree, held, left]);
-    const timed = useMemo(() => timesOf(seen, { hops, news, held, chosen }), [seen, hops, news, held, chosen]);
-    const cards = useMemo(() => cardsOf(shown, seen, { news, going, traffic, slug, way, onOpenHost }), [shown, seen, news, going, traffic, slug, way, onOpenHost]);
+    const [pointed, point] = usePointed();
+    // While hosts are on their way, all is to be seen.
+    const way = useMemo(() => wayTold ?? (pointed && going.size === 0 ? wayTo(tree, pointed) : undefined), [wayTold, pointed, going, tree]);
+    const told = useMemo(() => way ?? (chosen ? wayTo(tree, chosen) : undefined), [way, tree, chosen]);
+    const timed = useMemo(() => timesOf(seen, { hops, news, held, way: told }), [seen, hops, news, held, told]);
+    const over = useMemo(() => trafficOver(tree, traffic), [tree, traffic]);
+    const cards = useMemo(() => cardsOf(shown, seen, { news, going, traffic: over, slug, way, onOpenHost }), [shown, seen, news, going, over, slug, way, onOpenHost]);
     const nodes = useMemo(() => nodesAt(at, cards, going), [at, cards, going]);
-    const edges = useMemo(() => edgesOf(t, { ...shown, arranged: at }, seen, { traffic, broken, way, timed }), [t, shown, at, seen, traffic, broken, way, timed]);
+    const edges = useMemo(() => edgesOf(t, { ...shown, arranged: at }, seen, { traffic: over, broken, way, timed }), [t, shown, at, seen, over, broken, way, timed]);
     const all = useMemo(() => middle(view, size), [view, size]);
     // Where it is, or where it is on the way to: what is asked for next starts
     // from there, not from a place on the way.
@@ -176,6 +188,10 @@ function Graph({ label, tree, places, news, failed = NOBODY, hops = NONE, left =
                     const link = tree.hosts.find((h) => h.id === edge.id)?.link;
                     if (link) onOpenLink(link);
                 }}
+                onNodeMouseEnter={(_, node) => parents.has(node.id) && point(node.id)}
+                onNodeMouseLeave={() => point()}
+                onEdgeMouseEnter={(_, edge) => parents.has(edge.id) && point(edge.id)}
+                onEdgeMouseLeave={() => point()}
                 onFocus={show}
                 minZoom={MIN_ZOOM}
                 maxZoom={MAX_ZOOM}
@@ -188,6 +204,7 @@ function Graph({ label, tree, places, news, failed = NOBODY, hops = NONE, left =
                 deleteKeyCode={null}
                 selectionKeyCode={null}
             />
+            <Legend roomy={size.width >= ROOMY} traffic={trafficKnown} />
             <ZoomButtons
                 all={t("topology:graph.showAll")}
                 onZoom={(factor) => {
@@ -270,25 +287,30 @@ function nodesAt({ cards, left, card }: Arranged, on: ReadonlyMap<string, CardDa
 
 type Traffics = ReadonlyMap<string, Traffic>;
 
+/** A host and those between it and the server. */
+function wayTo({ hosts }: HostTree, host: string): Set<string> {
+    const parents = new Map(hosts.map((h) => [h.id, h.parent]));
+    const way = new Set<string>();
+    for (let at: string | undefined = host; at && !way.has(at); at = parents.get(at)) way.add(at);
+    return way;
+}
+
 /** The time of a line, and whether it is written there. */
 interface Timed {
     ns: number;
     text?: string;
 }
 
-/** On a small picture all lines have their time; else those that are slow, that
- *  have just changed, or that are on the way to the host chosen. */
-function timesOf({ hosts }: HostTree, { hops, news, held, chosen }: Pick<Props, "news" | "chosen"> & { hops: ReadonlyMap<string, Hop>; held: ReadonlyMap<string, string> }): Map<string, Timed> {
-    const byId = new Map(hosts.map((h) => [h.id, h]));
-    const way = new Set<string>();
-    for (let at = chosen; at && !way.has(at); at = byId.get(at)?.parent) way.add(at);
+/** On a small picture all lines have their time; else those that are not quick, that
+ *  have just changed, or that are on the way to the host looked at. */
+function timesOf({ hosts }: HostTree, { hops, news, held, way }: Pick<Props, "news" | "way"> & { hops: ReadonlyMap<string, Hop>; held: ReadonlyMap<string, string> }): Map<string, Timed> {
     return new Map(hosts.flatMap(({ id, link }): [string, Timed][] => {
         const from = held.get(id);
         // Of the line it is leaving, only the whole way was measured.
         const ns = from === undefined ? hops.get(id)?.ns : from === SERVER ? link?.rtt_ns : undefined;
         if (!ns) return [];
         const isDifference = (from ?? hops.get(id)!.parent) !== SERVER;
-        const isTold = hosts.length <= FEW || isSlow(ns) || news.has(id) || way.has(id);
+        const isTold = hosts.length <= FEW || !isQuick(ns) || news.has(id) || !!way?.has(id);
         return [[id, { ns, text: isTold ? hopText(ns, isDifference) : undefined }]];
     }));
 }
@@ -300,22 +322,29 @@ function edgesOf(t: T, { arranged, rest }: Picture, { hosts }: HostTree, { traff
     const edge = (id: string, from: string, to: string, data: Omit<HostEdge["data"] & object, "title">, more: (string | undefined)[]): HostEdge => {
         const title = [`${nameOf(from)} – ${to}`, ...more].filter(Boolean).join(" · ");
         // Without a label of ours the library reads out the ids of both ends.
-        return { id, type: "host", ...ANY_ENDS, ariaLabel: title, data: { ...data, title } };
+        // What is slow is above what is not, and what is broken above all.
+        const zIndex = data.faint ? 0 : data.broken ? 500 : 1 + Math.min(400, Math.round((data.ns ?? 0) / 1e6));
+        return { id, type: "host", ...ANY_ENDS, zIndex, ariaLabel: title, data: { ...data, title } };
     };
     const ways = arranged.lines.map((l) => l.shared).filter((way) => way.length > 0);
     return [
         ...(ways.length > 0 ? [{ id: "shared", type: "shared" as const, ...ANY_ENDS, ariaLabel: nameOf(SERVER), domAttributes: { "aria-hidden": true }, data: { ways } }] : []),
-        ...arranged.lines.map(({ to, own: way, shared }): GraphEdge => {
+        ...arranged.lines.flatMap(({ to, own: way, shared }): GraphEdge[] => {
             const host = byId.get(to);
             if (!host) {
                 const more = t("topology:graph.more", { count: rest.length, n: written(rest.length) });
-                return edge(to, SERVER, more, { way, whole: way, state: "online", slow: false, busy: "quiet" }, []);
+                return [edge(to, SERVER, more, { way, whole: [...shared, ...way], state: "online", busy: "quiet", faint: !!chosen }, [])];
             }
             const { state, link, parent } = host;
             const moved = traffic.get(to);
             const time = timed.get(to);
-            const look = { way, whole: [...shared, ...way.slice(shared.length > 0 ? 1 : 0)], broken: broken.get(to), state, slow: isSlow(time?.ns ?? link?.rtt_ns), time: time?.text, busy: chosen?.has(to) ? ("some" as const) : busyOf(moved), faint: chosen && !chosen.has(to) };
-            return edge(to, parent, host.name, look, [t(`common:host.${state}`), rttText(link?.rtt_ns), trafficText(moved)]);
+            // Where only the way from the server is known, a line is quick if all of that is.
+            const ns = time?.ns ?? (parent === SERVER || isQuick(link?.rtt_ns) ? link?.rtt_ns : undefined);
+            const look = { way, whole: [...shared, ...way], broken: broken.get(to), state, ns, busy: busyOf(moved), faint: chosen && !chosen.has(to) };
+            const line = edge(to, parent, host.name, look, [t(`common:host.${state}`), rttText(link?.rtt_ns), trafficText(moved)]);
+            if (state !== "online" || look.broken || !time?.text) return [line];
+            const words = { way, ns: time.ns, busy: look.busy, text: time.text, faint: look.faint };
+            return [line, { id: `words ${to}`, type: "words", ...ANY_ENDS, zIndex: 1000, ariaLabel: words.text, domAttributes: { "aria-hidden": true }, data: words }];
         }),
     ];
 }

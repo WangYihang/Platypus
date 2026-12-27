@@ -16,7 +16,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web) **The topology shows why it changes.** The connection that failed is red with a cross before any host moves; then the hosts go one after another to
   their new places, and the others stay where they are. A line below the picture says what happened last, why, and where the hosts went, and the
   details of a host say why it is connected as it is.
-- (web, server, agent) **The topology has a latency at its lines**, amber from 200 ms: at the slow line itself, no longer at all behind it. A host that leaves a slow way
+- (web, server, agent) **The topology has a latency at its lines**: at the slow line itself, no longer at all behind it. Its colour goes from green over yellow and orange
+  to red at 400 ms, and glides when the latency changes. The width of a line, now in four steps, is what goes over it, also for the hosts behind it. There is a legend, and
+  the way of the host below the pointer is shown with the others dim. A host that leaves a slow way
   first shows how slow it was, and the reason of a change for a better way has the latency before and after, or the connections that the hosts carry. Agents
   send this from this version on: `better` in `GET /topology/history`. Migration 000159 adds four columns.
 - Platypus has a new logo, in the web UI, the desktop app, the PDF reports, the mails and on the website. The drawings are in [docs/brand](docs/brand/README.md).

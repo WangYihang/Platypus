@@ -6,33 +6,36 @@ import { palette } from "@/layout/theme";
 import type { Point } from "./arrange";
 import type { Broken } from "./broken";
 import type { HostState } from "./hostTree";
-import type { Busy } from "./quality";
+import { isQuick, latencyColor } from "./latency";
+import { type Busy, FROM, rateText } from "./quality";
 
 // Not an interface: the library wants data that any key may be read of.
 type Look = {
-    /** From end to end. */
+    /** The part of this one alone. */
     way: Point[];
+    /** All of it from the host in front. */
+    whole: Point[];
     state: HostState;
-    slow: boolean;
+    /** How long this line takes, if that is known. */
+    ns?: number;
     busy: Busy;
-    /** How long this line takes, if that is to be read here. */
-    time?: string;
     faint?: boolean;
     broken?: Broken;
-    /** All of it from the host in front, for one that is broken. */
-    whole: Point[];
     /** What it is, for the mouse. */
     title: string;
 };
+type Words = { way: Point[]; ns: number; busy: Busy; text: string; faint?: boolean };
 export type SharedEdge = Edge<{ ways: Point[][] }, "shared">;
 export type HostEdge = Edge<Look, "host">;
+export type WordsEdge = Edge<Words, "words">;
 
 /** How round the corners are. */
 const CORNER = 8;
-const WIDTH: Record<Busy, number> = { quiet: 2, some: 4, much: 7 };
+const WIDTH: Record<Busy, number> = { quiet: 1.5, some: 3, much: 4.5, most: 6 };
+/** The widths with the rate that each begins at, for the legend. */
+export const WIDTHS = [{ width: WIDTH.quiet, from: undefined }, ...(["some", "much", "most"] as const).map((busy) => ({ width: WIDTH[busy], from: rateText(FROM[busy]) }))];
 
-const colorOf = ({ state, slow }: Look) =>
-    state === "pending" || (state === "online" && slow) ? palette.warning : state === "online" ? palette.success : palette.textMuted;
+const colorOf = ({ state, ns }: Look) => (state === "pending" ? palette.warning : state === "online" && ns !== undefined ? latencyColor(ns) : palette.textMuted);
 
 /** The path through points, which are above or beside each other, with round
  *  corners. */
@@ -61,30 +64,52 @@ export const SharedLine = memo(function SharedLine({ data }: EdgeProps<SharedEdg
     return <path d={data!.ways.map(roundPath).join("")} fill="none" stroke={palette.borderStrong} strokeWidth={1.5} pointerEvents="none" />;
 });
 
-/** The connection of one host: in the colour of its state, dashed if there
- *  is none, and the thicker the more goes over it. */
+/** The connection of one host: in the colour of its latency, if that is known,
+ *  dashed if there is none, and the thicker the more goes over it. */
 export const HostLine = memo(function HostLine({ data }: EdgeProps<HostEdge>) {
-    const { way, state, busy, faint, title, broken, whole, slow, time } = data!;
+    const { way, state, busy, faint, title, broken, whole } = data!;
+    const online = state === "online";
     // It has left this line, but is still drawn there.
     const left = broken && broken.at === undefined;
-    const d = roundPath(way);
     return (
         <>
             {!left && <path
-                d={d}
+                // Those that are dim would add up where they lie on each other.
+                d={roundPath(online && !faint ? whole : way)}
+                className="line"
                 fill="none"
-                stroke={colorOf(data!)}
-                strokeWidth={WIDTH[busy]}
-                strokeDasharray={state === "online" ? undefined : "4 4"}
-                opacity={faint ? 0.25 : undefined}
+                style={{ stroke: colorOf(data!), strokeWidth: WIDTH[busy], opacity: faint ? 0.25 : 1 }}
+                strokeDasharray={online ? undefined : "4 4"}
                 pointerEvents="none"
             />}
             {broken && <Break key={broken.at} way={broken.first ? whole : way} {...broken} />}
-            {time && !broken && <Time way={way} slow={slow} busy={busy}>{time}</Time>}
-            <path d={d} fill="none" stroke="transparent" strokeWidth={20}>
+            <path d={roundPath(way)} fill="none" stroke="transparent" strokeWidth={20}>
                 <title>{title}</title>
             </path>
         </>
+    );
+});
+
+/** How long a line takes, over all lines: above its end, or beside one that
+ *  comes from above. */
+export const LineWords = memo(function LineWords({ data }: EdgeProps<WordsEdge>) {
+    const { way, ns, busy, text, faint } = data!;
+    const [a, b] = [way.at(-2)!, way.at(-1)!];
+    const off = WIDTH[busy] / 2;
+    const at = a.x === b.x ? { x: b.x + 6 + off, y: b.y - 8 } : { x: b.x - 4, y: b.y - 4 - off, textAnchor: "end" as const };
+    return (
+        <text
+            {...at}
+            className="line text-[11px] tabular-nums"
+            style={{ fill: isQuick(ns) ? palette.textSecondary : latencyColor(ns), opacity: faint ? 0.25 : 1 }}
+            // The lines behind it are cut out.
+            stroke={palette.main}
+            strokeWidth={4}
+            paintOrder="stroke"
+            pointerEvents="none"
+        >
+            {text}
+        </text>
     );
 });
 
@@ -93,26 +118,6 @@ function middleOf(way: readonly Point[]): Point {
     const parts = way.slice(1).map((b, i) => ({ a: way[i]!, b, long: Math.hypot(b.x - way[i]!.x, b.y - way[i]!.y) }));
     const { a, b } = parts.reduce((x, y) => (y.long > x.long ? y : x));
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-}
-
-/** Above the end of a line, or beside one that comes from above. */
-function Time({ way, slow, busy, children }: { way: Point[]; slow: boolean; busy: Busy; children: string }) {
-    const [a, b] = [way.at(-2)!, way.at(-1)!];
-    const down = a.x === b.x;
-    return (
-        <text
-            {...(down ? { x: b.x + 8, y: b.y - 8 } : { x: b.x - 4, y: b.y - 4 - WIDTH[busy] / 2, textAnchor: "end" })}
-            className="text-[11px] tabular-nums"
-            fill={slow ? palette.warning : palette.textSecondary}
-            // The lines behind it are cut out.
-            stroke={palette.main}
-            strokeWidth={4}
-            paintOrder="stroke"
-            pointerEvents="none"
-        >
-            {children}
-        </text>
-    );
 }
 
 /** A connection that has just failed, with a cross on the one that failed first. */

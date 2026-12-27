@@ -104,6 +104,23 @@ it("says how much goes over a connection, unless it is quiet", async () => {
     expect(host).toHaveTextContent("From the host1 KiB/s");
 });
 
+it("adds to a line what goes on to the hosts behind it, and says what lines look like", async () => {
+    vi.mocked(fetchTopologyTraffic).mockResolvedValue({ known: true, links: [{ node_id: "gw", to_host: 1024 ** 2, from_host: 0 }, { node_id: "db", to_host: 2 * 1024 ** 2, from_host: 0 }] });
+    show([machine("gw"), machine("db")], [link("s", "gw", 6), link("gw", "db", 300)]);
+    await card(/^gw, Linux, Online, 6 ms, 3 MiB\/s/);
+    expect(document.body).toHaveTextContent(/Latency<50.*Traffic.*1 MiB\/s.*Offline/);
+});
+
+it("shows the way of the host below the pointer, with the others dim", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({ matches: query.includes("hover"), addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList);
+    const user = show([machine("gw"), machine("db"), machine("web")], [link("s", "gw", 6), link("gw", "db", 2), link("s", "web", 2)]);
+    await user.hover(await card(/^db/));
+    await waitFor(async () => expect(await card(/^web/)).toHaveClass("opacity-40"));
+    expect(await card(/^gw/)).not.toHaveClass("opacity-40");
+    await user.unhover(await card(/^db/));
+    expect(await card(/^web/)).not.toHaveClass("opacity-40");
+});
+
 const usage = (cpu?: number, memory?: number, disk?: number) => ({ usage: { at: 0, cpu, memory, disk, disk_mount: "/data" } });
 
 it("says what a host uses, and of its disks only that one is nearly full", async () => {

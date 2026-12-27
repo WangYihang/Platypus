@@ -86,6 +86,7 @@ function Graph({ project, pageScrolls, was, failed, left, whyOf, snapshot }: Pro
                     left={left}
                     chosen={openHost ?? undefined}
                     traffic={traffic}
+                    trafficKnown={links?.known}
                     slug={project.slug}
                     pageScrolls={pageScrolls}
                     onOpenHost={setOpenHost}

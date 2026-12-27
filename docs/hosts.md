@@ -307,10 +307,16 @@ The topology has a card for each host with a line to the server.
 
 | Line | Meaning |
 |---|---|
-| green | connected |
-| amber | connected, and this line takes 200 ms or more |
+| green | connected, and this line takes less than 50 ms |
+| yellow, orange, red | it takes about 150, 300, 400 ms or more; in between, the colours blend |
+| grey | connected, but its latency is not known |
 | dashed | offline, or waits for approval |
-| thick, thickest | more than 16, more than 128 KiB a second go over it, as when a file is copied |
+| dashed and red, with a cross | the connection was just lost |
+| thicker, in three steps | more than 16 KiB, 128 KiB, 1 MiB a second go over it, as when a file is copied |
+
+A legend in the corner says the same; on a narrow screen it is behind a button. What goes over a line is also for the hosts connected through it: the
+card at its end has all of that, the details only what is for the host itself. Hold the pointer on a card or line to see
+its way to the server, with the others dim.
 
 Click a card or its line for details, or a card with Ctrl or Cmd to open the host in a new tab. If not all hosts
 fit, those with a problem come first and the last card counts the others. Under *Hosts → Topology* the cards also have CPU
@@ -318,11 +324,11 @@ and memory, amber from 80 %. With several replicas of the server, how much goes 
 
 When a connection fails, its line is red with a cross, and the hosts that were connected through it have red lines, too. The hosts
 stay where they are for a moment, and then go one after another to where they are connected now. For an hour a dashed outline
-shows where each was. A host that only found a better way goes there without any red. If the old way had become slow, that is amber
-with its latency until the host goes.
+shows where each was. A host that only found a better way goes there without a cross. If the old way had become slow, that keeps its colour
+and latency until the host goes.
 
-The number at a line is its own latency, on a card that of the whole way to the server. With more than 12 hosts only the lines that are amber,
-that have just changed, or that lead to the host whose details are open have one. Only whole ways are measured: a line behind a host is the difference of two, marked "≈",
+The number at a line is its own latency, on a card that of the whole way to the server. With more than 12 hosts only the lines that take 50 ms
+or more, that have just changed, or that lead to the host below the pointer or whose details are open have one. Only whole ways are measured: a line behind a host is the difference of two, marked "≈",
 or "<5 ms", which is all that can be told. When it gets slower, it shows only once two measurements agree.
 
 Below the picture under *Hosts → Topology* is the last change, with its reason: "mes-01 lost its connection to the server, and with it 5 hosts

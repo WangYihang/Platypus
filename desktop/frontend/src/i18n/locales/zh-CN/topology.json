@@ -51,6 +51,14 @@
         "more_other": "另外 {{n}} 台主机",
         "high_other": "{{n}} 台用量高"
     },
+    "legend": {
+        "title": "图例",
+        "latency": "延迟",
+        "traffic": "流量",
+        "little": "很少",
+        "state": "状态",
+        "broken": "连接中断"
+    },
     "link": {
         "up": "已连接",
         "down": "已断开",

@@ -44,6 +44,9 @@ export const palette = {
         "var(--color-chart-4)",
     ],
 
+    // How long a line of the topology takes: see topology/latency.ts.
+    latency: ["var(--color-latency-1)", "var(--color-latency-2)", "var(--color-latency-3)", "var(--color-latency-4)"],
+
     // Tell servers apart (lib/servers.ts); accentFg goes on top.
     avatarBgs: [
         "var(--color-hue-blue)",
