@@ -2801,20 +2801,19 @@ type EnrollmentPresetItem struct {
 	CreatedByUser string `json:"created_by_user,omitzero"`
 	Description   string `json:"description,omitzero"`
 	// One of the presets that a new project starts with.
-	IsSeed              bool         `json:"is_seed"`
-	MaxUses             int64        `json:"max_uses,omitzero"`
-	Name                string       `json:"name"`
-	PATDescription      string       `json:"pat_description,omitzero"`
-	PATMaxUses          int64        `json:"pat_max_uses,omitzero"`
-	PluginSpecs         []PluginSpec `json:"plugin_specs,omitzero"`
-	PresetID            string       `json:"preset_id"`
-	ProjectID           string       `json:"project_id"`
-	ServerEndpoint      string       `json:"server_endpoint,omitzero"`
-	SkipTLSVerification bool         `json:"skip_tls_verification"`
-	TargetArch          string       `json:"target_arch,omitzero"`
-	TargetOS            string       `json:"target_os,omitzero"`
-	TTLSeconds          int64        `json:"ttl_seconds,omitzero"`
-	UpdatedAt           string       `json:"updated_at"`
+	IsSeed         bool         `json:"is_seed"`
+	MaxUses        int64        `json:"max_uses,omitzero"`
+	Name           string       `json:"name"`
+	PATDescription string       `json:"pat_description,omitzero"`
+	PATMaxUses     int64        `json:"pat_max_uses,omitzero"`
+	PluginSpecs    []PluginSpec `json:"plugin_specs,omitzero"`
+	PresetID       string       `json:"preset_id"`
+	ProjectID      string       `json:"project_id"`
+	ServerEndpoint string       `json:"server_endpoint,omitzero"`
+	TargetArch     string       `json:"target_arch,omitzero"`
+	TargetOS       string       `json:"target_os,omitzero"`
+	TTLSeconds     int64        `json:"ttl_seconds,omitzero"`
+	UpdatedAt      string       `json:"updated_at"`
 }
 
 type EnrollmentTokenListItem struct {
@@ -4914,33 +4913,33 @@ type IssueInstallResponse struct {
 	// wants to inspect the bundle before running it. Same install
 	// token underneath — choosing the script path or the bundle
 	// path consumes it identically.
-	BundleURL  string `json:"bundle_url"`
-	DownloadID string `json:"download_id"`
+	BundleURL string `json:"bundle_url"`
+	// Certificate is how the server saw the certificate at the address in the
+	// commands. "unknown": it does not reach that address itself, or it is
+	// none of its own.
+	// One of: trusted, untrusted, wrong_name, expired, unknown
+	Certificate string `json:"certificate"`
+	DownloadID  string `json:"download_id"`
 	// dl_<id>.<secret>
 	DownloadToken string `json:"download_token"`
 	ExpiresAt     string `json:"expires_at"`
-	// InstallCommand is the OS-default downloader's one-liner in the
-	// "skip TLS verification" flavour — kept for older FE / API
-	// consumers that don't know about the per-flavour maps below.
+	// InstallCommand is the command of the system's default downloader, with
+	// or without the check as SkipTLSVerify says.
 	InstallCommand string `json:"install_command"`
 	// InstallCommands is keyed by downloader name (curl / wget /
 	// python3 / php / ruby on unix; powershell / pwsh on windows) and
-	// renders the skip-TLS-verification flavour. Default for the
-	// wizard's "Skip TLS verification" toggle when ON. The toggle is
-	// ON by default because the install endpoint is most commonly
-	// reached through a self-signed cert on first-boot deployments.
+	// does not check the certificate.
 	InstallCommands map[string]string `json:"install_commands"`
-	// InstallCommandsStrict is the same per-downloader map but
-	// renders WITHOUT skip-cert flags — for prod deployments where
-	// the install endpoint serves a system-trusted cert and the
-	// admin wants a clean, MITM-resistant one-liner. The wizard
-	// switches to this map when the operator turns off the "Skip
-	// TLS verification" toggle.
+	// InstallCommandsStrict is the same map with the check of the
+	// certificate.
 	InstallCommandsStrict map[string]string `json:"install_commands_strict"`
 	MaxUses               int64             `json:"max_uses"`
 	ServerEndpoint        string            `json:"server_endpoint"`
-	TargetArch            string            `json:"target_arch,omitzero"`
-	TargetOS              string            `json:"target_os,omitzero"`
+	// SkipTLSVerify is whether to use the commands that do not check the
+	// certificate: only where the check would fail.
+	SkipTLSVerify bool   `json:"skip_tls_verify"`
+	TargetArch    string `json:"target_arch,omitzero"`
+	TargetOS      string `json:"target_os,omitzero"`
 	// ThroughExpiresAt is when the link expires, an hour after it was made at
 	// the latest.
 	ThroughExpiresAt string `json:"through_expires_at,omitzero"`
@@ -8495,18 +8494,17 @@ type UploadTarget struct {
 }
 
 type UpsertEnrollmentPresetRequest struct {
-	AutoApprove         *bool        `json:"auto_approve,omitzero"`
-	Description         *string      `json:"description,omitzero"`
-	MaxUses             *int64       `json:"max_uses,omitzero"`
-	Name                string       `json:"name"`
-	PATDescription      *string      `json:"pat_description,omitzero"`
-	PATMaxUses          *int64       `json:"pat_max_uses,omitzero"`
-	PluginSpecs         []PluginSpec `json:"plugin_specs,omitzero"`
-	ServerEndpoint      *string      `json:"server_endpoint,omitzero"`
-	SkipTLSVerification *bool        `json:"skip_tls_verification,omitzero"`
-	TargetArch          *string      `json:"target_arch,omitzero"`
-	TargetOS            *string      `json:"target_os,omitzero"`
-	TTLSeconds          *int64       `json:"ttl_seconds,omitzero"`
+	AutoApprove    *bool        `json:"auto_approve,omitzero"`
+	Description    *string      `json:"description,omitzero"`
+	MaxUses        *int64       `json:"max_uses,omitzero"`
+	Name           string       `json:"name"`
+	PATDescription *string      `json:"pat_description,omitzero"`
+	PATMaxUses     *int64       `json:"pat_max_uses,omitzero"`
+	PluginSpecs    []PluginSpec `json:"plugin_specs,omitzero"`
+	ServerEndpoint *string      `json:"server_endpoint,omitzero"`
+	TargetArch     *string      `json:"target_arch,omitzero"`
+	TargetOS       *string      `json:"target_os,omitzero"`
+	TTLSeconds     *int64       `json:"ttl_seconds,omitzero"`
 }
 
 type UserBody struct {

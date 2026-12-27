@@ -109,6 +109,8 @@ describe("<EnrollAgentWizard>", () => {
             download_token: "dl_x.secret",
             expires_at: new Date(Date.now() + 60_000).toISOString(),
             server_endpoint: "203.0.113.5:13337",
+            certificate: "untrusted",
+            skip_tls_verify: true,
             install_command: "curl -fsSL https://example.test/install/dl_x | sh",
             bundle_url: "https://example.test/install/dl_x",
         });
@@ -126,9 +128,7 @@ describe("<EnrollAgentWizard>", () => {
         ) as HTMLInputElement;
         expect(endpoint.value).toBe("203.0.113.5:13337");
 
-        await user.click(screen.getByTestId("enroll-wizard-next")); // server -> tls
-        await screen.findByTestId("enroll-wizard-download-tls");
-        await user.click(screen.getByTestId("enroll-wizard-next")); // tls -> os
+        await user.click(screen.getByTestId("enroll-wizard-next")); // server -> os
         await screen.findByTestId("enroll-wizard-os");
         await user.click(screen.getByTestId("enroll-wizard-next")); // os -> arch
         await user.click(screen.getByTestId("enroll-wizard-next")); // arch -> ttl
@@ -179,6 +179,8 @@ describe("<EnrollAgentWizard>", () => {
             download_token: "dl_y.secret",
             expires_at: new Date(Date.now() + 60_000).toISOString(),
             server_endpoint: "203.0.113.5:13337",
+            certificate: "untrusted",
+            skip_tls_verify: true,
             install_command: "curl-cmd",
             install_commands: {
                 curl: "curl-cmd",
@@ -193,7 +195,7 @@ describe("<EnrollAgentWizard>", () => {
         await screen.findByTestId("enroll-wizard-pick-preset");
         await user.click(await screen.findByTestId("enroll-wizard-start-blank"));
         await screen.findByTestId("enroll-wizard-server");
-        for (let i = 0; i < 9; i++) await user.click(screen.getByTestId("enroll-wizard-next"));
+        for (let i = 0; i < 8; i++) await user.click(screen.getByTestId("enroll-wizard-next"));
         await screen.findByTestId("enroll-wizard-review");
         await user.click(screen.getByTestId("enroll-wizard-generate"));
 
@@ -218,17 +220,16 @@ describe("<EnrollAgentWizard>", () => {
         expect(screen.queryByText("curl-cmd")).not.toBeInTheDocument();
     });
 
-    // Skip-TLS-verification toggle: defaults ON so the wizard shows
-    // the insecure flavour (matches first-boot self-signed servers),
-    // and toggling it OFF swaps the rendered command to the strict
-    // map the server returned. Both maps survive the same install
-    // token so no re-issue happens.
+    // The toggle starts as the server advises, and swaps between the two
+    // maps of the same install token.
     it("toggles between insecure and strict install commands", async () => {
         issueInstallArtifact.mockResolvedValue({
             download_id: "dl_z",
             download_token: "dl_z.secret",
             expires_at: new Date(Date.now() + 60_000).toISOString(),
             server_endpoint: "203.0.113.5:13337",
+            certificate: "untrusted",
+            skip_tls_verify: true,
             install_command: "curl-insecure",
             install_commands: {
                 curl: "curl-insecure",
@@ -246,7 +247,7 @@ describe("<EnrollAgentWizard>", () => {
         await screen.findByTestId("enroll-wizard-pick-preset");
         await user.click(await screen.findByTestId("enroll-wizard-start-blank"));
         await screen.findByTestId("enroll-wizard-server");
-        for (let i = 0; i < 9; i++) await user.click(screen.getByTestId("enroll-wizard-next"));
+        for (let i = 0; i < 8; i++) await user.click(screen.getByTestId("enroll-wizard-next"));
         await screen.findByTestId("enroll-wizard-review");
         await user.click(screen.getByTestId("enroll-wizard-generate"));
 
@@ -254,7 +255,7 @@ describe("<EnrollAgentWizard>", () => {
             expect(screen.getByTestId("enroll-wizard-run")).toBeInTheDocument(),
         );
 
-        // Default: toggle is on, insecure command is rendered.
+        // Self-signed: the toggle is on.
         expect(screen.getByText("curl-insecure")).toBeInTheDocument();
         expect(screen.queryByText("curl-strict")).not.toBeInTheDocument();
 
@@ -277,6 +278,8 @@ describe("<EnrollAgentWizard>", () => {
             download_token: "dl_b.secret",
             expires_at: new Date(Date.now() + 60_000).toISOString(),
             server_endpoint: "203.0.113.5:13337",
+            certificate: "untrusted",
+            skip_tls_verify: true,
             install_command: "curl-script-insecure",
             install_commands: {
                 curl: "curl-script-insecure",
@@ -302,7 +305,7 @@ describe("<EnrollAgentWizard>", () => {
         await screen.findByTestId("enroll-wizard-pick-preset");
         await user.click(await screen.findByTestId("enroll-wizard-start-blank"));
         await screen.findByTestId("enroll-wizard-server");
-        for (let i = 0; i < 9; i++) await user.click(screen.getByTestId("enroll-wizard-next"));
+        for (let i = 0; i < 8; i++) await user.click(screen.getByTestId("enroll-wizard-next"));
         await screen.findByTestId("enroll-wizard-review");
         await user.click(screen.getByTestId("enroll-wizard-generate"));
 
@@ -340,7 +343,6 @@ describe("<EnrollAgentWizard>", () => {
             max_uses: 10,
             pat_max_uses: 1,
             auto_approve: false,
-            skip_tls_verification: true,
             plugin_specs: [{ plugin_id: "sys-info" }],
             pat_description: "Linux fleet",
             is_seed: false,
@@ -353,6 +355,8 @@ describe("<EnrollAgentWizard>", () => {
             download_token: "dl_p.secret",
             expires_at: new Date(Date.now() + 60_000).toISOString(),
             server_endpoint: "203.0.113.5:13337",
+            certificate: "untrusted",
+            skip_tls_verify: true,
             install_command: "curl-from-preset",
             bundle_url: "https://example.test/install/dl_p",
         });
@@ -405,7 +409,6 @@ describe("<EnrollAgentWizard>", () => {
                 target_os: "linux",
                 target_arch: "amd64",
                 auto_approve: false,
-                skip_tls_verification: true,
                 is_seed: true,
                 created_at: "2026-05-01T00:00:00Z",
                 updated_at: "2026-05-01T00:00:00Z",
@@ -431,7 +434,6 @@ describe("<EnrollAgentWizard>", () => {
             project_id: "p1",
             name: "blank-default",
             auto_approve: false,
-            skip_tls_verification: true,
             is_seed: false,
             created_at: "2026-05-01T00:00:00Z",
             updated_at: "2026-05-01T00:00:00Z",
@@ -443,7 +445,7 @@ describe("<EnrollAgentWizard>", () => {
         await screen.findByTestId("enroll-wizard-pick-preset");
         await user.click(screen.getByTestId("enroll-wizard-start-blank"));
         await screen.findByTestId("enroll-wizard-server");
-        for (let i = 0; i < 9; i++)
+        for (let i = 0; i < 8; i++)
             await user.click(screen.getByTestId("enroll-wizard-next"));
         await screen.findByTestId("enroll-wizard-review");
 
@@ -462,7 +464,6 @@ describe("<EnrollAgentWizard>", () => {
         const [pid, body] = nth(createEnrollmentPreset.mock.calls, 0);
         expect(pid).toBe("p1");
         expect(body.name).toBe("blank-default");
-        expect(body.skip_tls_verification).toBe(true);
         // The wizard left the defaults blank (server endpoint
         // pre-fills from getServerInfo, so it's the only non-blank
         // field that round-trips).

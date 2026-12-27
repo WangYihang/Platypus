@@ -2981,7 +2981,6 @@ export interface EnrollmentPresetItem {
     preset_id: string;
     project_id: string;
     server_endpoint?: string;
-    skip_tls_verification: boolean;
     target_arch?: string;
     target_os?: string;
     ttl_seconds?: number;
@@ -5207,36 +5206,39 @@ export interface IssueInstallResponse {
      * path consumes it identically.
      */
     bundle_url: string;
+    /**
+     * Certificate is how the server saw the certificate at the address in the
+     * commands. "unknown": it does not reach that address itself, or it is
+     * none of its own.
+     */
+    certificate: "trusted" | "untrusted" | "wrong_name" | "expired" | "unknown";
     download_id: string;
     /** dl_<id>.<secret> */
     download_token: string;
     expires_at: string;
     /**
-     * InstallCommand is the OS-default downloader's one-liner in the
-     * "skip TLS verification" flavour — kept for older FE / API
-     * consumers that don't know about the per-flavour maps below.
+     * InstallCommand is the command of the system's default downloader, with
+     * or without the check as SkipTLSVerify says.
      */
     install_command: string;
     /**
      * InstallCommands is keyed by downloader name (curl / wget /
      * python3 / php / ruby on unix; powershell / pwsh on windows) and
-     * renders the skip-TLS-verification flavour. Default for the
-     * wizard's "Skip TLS verification" toggle when ON. The toggle is
-     * ON by default because the install endpoint is most commonly
-     * reached through a self-signed cert on first-boot deployments.
+     * does not check the certificate.
      */
     install_commands: Record<string, string>;
     /**
-     * InstallCommandsStrict is the same per-downloader map but
-     * renders WITHOUT skip-cert flags — for prod deployments where
-     * the install endpoint serves a system-trusted cert and the
-     * admin wants a clean, MITM-resistant one-liner. The wizard
-     * switches to this map when the operator turns off the "Skip
-     * TLS verification" toggle.
+     * InstallCommandsStrict is the same map with the check of the
+     * certificate.
      */
     install_commands_strict: Record<string, string>;
     max_uses: number;
     server_endpoint: string;
+    /**
+     * SkipTLSVerify is whether to use the commands that do not check the
+     * certificate: only where the check would fail.
+     */
+    skip_tls_verify: boolean;
     target_arch?: string;
     target_os?: string;
     /**
@@ -8995,7 +8997,6 @@ export interface UpsertEnrollmentPresetRequest {
     pat_max_uses?: number;
     plugin_specs?: PluginSpec[];
     server_endpoint?: string;
-    skip_tls_verification?: boolean;
     target_arch?: string;
     target_os?: string;
     ttl_seconds?: number;

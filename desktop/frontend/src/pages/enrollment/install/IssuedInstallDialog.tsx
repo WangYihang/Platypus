@@ -4,7 +4,6 @@ import { toast } from "sonner";
 
 import Mono from "../../../components/Mono";
 import { IssueInstallResponse } from "../../../lib/api";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DownloaderPicker, {
     defaultDownloader,
@@ -15,6 +14,7 @@ import { projectHref } from "@/layout/nav";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
 
+import SkipTLSSwitch from "./SkipTLSSwitch";
 import ThroughHosts from "./ThroughHosts";
 
 interface Props {
@@ -37,11 +37,7 @@ export default function IssuedInstallDialog({
     const [downloader, setDownloader] = useState<string>(
         defaultDownloader(result?.target_os),
     );
-    // Default ON: Platypus servers most commonly first-boot with a
-    // self-signed cert, so the rendered command needs to skip
-    // verification to actually run. Operators with a real cert turn
-    // it off to copy a stricter, MITM-resistant one-liner.
-    const [skipTLS, setSkipTLS] = useState<boolean>(true);
+    const [skipTLS, setSkipTLS] = useState(result?.skip_tls_verify ?? false);
 
     function done() {
         onClose();
@@ -116,13 +112,7 @@ export default function IssuedInstallDialog({
                         targetOS={result?.target_os}
                     />
                 </div>
-                <label
-                    className="flex cursor-pointer items-center gap-2"
-                    title={t("enrollment:issued.skipTlsWhy")}
-                >
-                    <Switch checked={skipTLS} onCheckedChange={setSkipTLS} data-testid="skip-tls-toggle" />
-                    {t("enrollment:issued.skipTls")}
-                </label>
+                {result && <SkipTLSSwitch result={result} checked={skipTLS} onChange={setSkipTLS} />}
             </div>
             <CopyBlock text={tab === "script" ? scriptOneLiner : bundleOneLiner} />
             {result && <ThroughHosts result={result} />}

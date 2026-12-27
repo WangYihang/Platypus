@@ -15072,8 +15072,6 @@ definitions:
         type: string
       server_endpoint:
         type: string
-      skip_tls_verification:
-        type: boolean
       target_arch:
         type: string
       target_os:
@@ -15089,7 +15087,6 @@ definitions:
     - name
     - preset_id
     - project_id
-    - skip_tls_verification
     - updated_at
     type: object
   internal_api.enrollmentTokenListItem:
@@ -16232,6 +16229,18 @@ definitions:
           token underneath — choosing the script path or the bundle
           path consumes it identically.
         type: string
+      certificate:
+        description: |-
+          Certificate is how the server saw the certificate at the address in the
+          commands. "unknown": it does not reach that address itself, or it is
+          none of its own.
+        enum:
+        - trusted
+        - untrusted
+        - wrong_name
+        - expired
+        - unknown
+        type: string
       download_id:
         type: string
       download_token:
@@ -16241,9 +16250,8 @@ definitions:
         type: string
       install_command:
         description: |-
-          InstallCommand is the OS-default downloader's one-liner in the
-          "skip TLS verification" flavour — kept for older FE / API
-          consumers that don't know about the per-flavour maps below.
+          InstallCommand is the command of the system's default downloader, with
+          or without the check as SkipTLSVerify says.
         type: string
       install_commands:
         additionalProperties:
@@ -16251,26 +16259,24 @@ definitions:
         description: |-
           InstallCommands is keyed by downloader name (curl / wget /
           python3 / php / ruby on unix; powershell / pwsh on windows) and
-          renders the skip-TLS-verification flavour. Default for the
-          wizard's "Skip TLS verification" toggle when ON. The toggle is
-          ON by default because the install endpoint is most commonly
-          reached through a self-signed cert on first-boot deployments.
+          does not check the certificate.
         type: object
       install_commands_strict:
         additionalProperties:
           type: string
         description: |-
-          InstallCommandsStrict is the same per-downloader map but
-          renders WITHOUT skip-cert flags — for prod deployments where
-          the install endpoint serves a system-trusted cert and the
-          admin wants a clean, MITM-resistant one-liner. The wizard
-          switches to this map when the operator turns off the "Skip
-          TLS verification" toggle.
+          InstallCommandsStrict is the same map with the check of the
+          certificate.
         type: object
       max_uses:
         type: integer
       server_endpoint:
         type: string
+      skip_tls_verify:
+        description: |-
+          SkipTLSVerify is whether to use the commands that do not check the
+          certificate: only where the check would fail.
+        type: boolean
       target_arch:
         type: string
       target_os:
@@ -16294,6 +16300,7 @@ definitions:
     - bundle_commands
     - bundle_commands_strict
     - bundle_url
+    - certificate
     - download_id
     - download_token
     - expires_at
@@ -16302,6 +16309,7 @@ definitions:
     - install_commands_strict
     - max_uses
     - server_endpoint
+    - skip_tls_verify
     - uses
     type: object
   internal_api.issuedCertItem:
@@ -18675,8 +18683,6 @@ definitions:
         type: array
       server_endpoint:
         type: string
-      skip_tls_verification:
-        type: boolean
       target_arch:
         type: string
       target_os:

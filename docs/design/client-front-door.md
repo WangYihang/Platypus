@@ -65,7 +65,7 @@ The CLI uses `API` for signing in, installing plugins and the details of an aler
   would mean something else there.
 - `ProjectID` is new, since most operations of `API` need the ID.
 - `InstallCommand` checks the server's certificate, as the [hardening guide](../hardening.md) wants. For a server with its own
-  authority, `SkipTLSVerify()` must be asked for. The web UI skips the check at first and says so beside the switch: a new
+  authority, `SkipTLSVerify()` must be asked for. The web UI skips the check where it would fail and says so beside the switch: a new
   server has a certificate of its own, which no new host knows, and somebody reads the command before running it. A program
   puts it into cloud-init, where nobody looks.
 - A tag without its value (`role=`) is an error. The server takes it as `role`, any value: with an empty variable a

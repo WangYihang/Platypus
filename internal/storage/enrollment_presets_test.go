@@ -25,18 +25,17 @@ func TestEnrollmentPresets_CreateGetList(t *testing.T) {
 
 	now := time.Now().UTC()
 	p := &storage.EnrollmentPreset{
-		PresetID:            newPresetID(t),
-		ProjectID:           proj.ID,
-		Name:                "linux-prod",
-		Description:         "5min TTL, single use",
-		ServerEndpoint:      "203.0.113.5:13337",
-		TargetOS:            "linux",
-		TargetArch:          "amd64",
-		TTLSeconds:          new(300),
-		MaxUses:             new(20),
-		PATMaxUses:          new(1),
-		AutoApprove:         false,
-		SkipTLSVerification: true,
+		PresetID:       newPresetID(t),
+		ProjectID:      proj.ID,
+		Name:           "linux-prod",
+		Description:    "5min TTL, single use",
+		ServerEndpoint: "203.0.113.5:13337",
+		TargetOS:       "linux",
+		TargetArch:     "amd64",
+		TTLSeconds:     new(300),
+		MaxUses:        new(20),
+		PATMaxUses:     new(1),
+		AutoApprove:    false,
 		PluginSpecs: []storage.PluginSpec{
 			{PluginID: "sys-info"},
 			{PluginID: "shell"},
@@ -63,8 +62,8 @@ func TestEnrollmentPresets_CreateGetList(t *testing.T) {
 	if got.MaxUses == nil || *got.MaxUses != 20 {
 		t.Fatalf("MaxUses = %v; want *20", got.MaxUses)
 	}
-	if !got.SkipTLSVerification || got.AutoApprove {
-		t.Fatalf("flags: skipTLS=%v autoApprove=%v", got.SkipTLSVerification, got.AutoApprove)
+	if got.AutoApprove {
+		t.Fatal("AutoApprove = true, want false")
 	}
 	if len(got.PluginSpecs) != 2 || got.PluginSpecs[0].PluginID != "sys-info" {
 		t.Fatalf("plugins = %v", got.PluginSpecs)
@@ -94,18 +93,17 @@ func TestEnrollmentPresets_Update(t *testing.T) {
 
 	now := time.Now().UTC()
 	p := &storage.EnrollmentPreset{
-		PresetID:            newPresetID(t),
-		ProjectID:           proj.ID,
-		Name:                "win",
-		TargetOS:            "windows",
-		TargetArch:          "amd64",
-		TTLSeconds:          new(60),
-		PATMaxUses:          new(1),
-		AutoApprove:         false,
-		SkipTLSVerification: true,
-		CreatedByUser:       admin.ID,
-		CreatedAt:           now,
-		UpdatedAt:           now,
+		PresetID:      newPresetID(t),
+		ProjectID:     proj.ID,
+		Name:          "win",
+		TargetOS:      "windows",
+		TargetArch:    "amd64",
+		TTLSeconds:    new(60),
+		PATMaxUses:    new(1),
+		AutoApprove:   false,
+		CreatedByUser: admin.ID,
+		CreatedAt:     now,
+		UpdatedAt:     now,
 	}
 	if err := db.EnrollmentPresets().Create(context.Background(), p); err != nil {
 		t.Fatalf("Create: %v", err)
@@ -194,9 +192,6 @@ func TestEnrollmentPresets_SeedSystemPresets_Idempotent(t *testing.T) {
 	for _, p := range first {
 		if !p.IsSeed {
 			t.Fatalf("preset %q not flagged as seed", p.Name)
-		}
-		if !p.SkipTLSVerification {
-			t.Fatalf("preset %q SkipTLSVerification=false; want true", p.Name)
 		}
 		if p.AutoApprove {
 			t.Fatalf("preset %q AutoApprove=true; want conservative false", p.Name)

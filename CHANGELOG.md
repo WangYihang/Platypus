@@ -207,6 +207,12 @@ This release follows v2.2.0. The versions 2.3 to 2.7 were not released: what was
 
 ### Changed (v2.8.0)
 
+- (ui) Platypus has a new logo, in the web UI and on the website.
+- (enrollment) **Install commands check the server's certificate where hosts trust it** (#685). *Skip TLS verification* was on for every server. Now the
+  server looks at the certificate at the address in the command when you make one: the switch is on only if the certificate is self-signed, expired or for
+  another name, and the page says why. You can still change it. The wizard no longer asks for it in a step of its own, and a preset no longer has it. API:
+  `certificate` and `skip_tls_verify` are new in the answer of `POST /projects/{pid}/install-artifacts`, and its `install_command` follows them;
+  `skip_tls_verification` of the enrollment presets is gone. See [the guide](docs/agent-link.md#when-the-certificate-is-not-checked).
 - (hosts) Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is the address of the host as the proxy names it, no longer that of the proxy (#679).
 - (hosts) The server installs the plugins in groups: terminal and commands, files, system,
   services, security.

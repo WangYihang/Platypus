@@ -200,7 +200,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 
 	ownHost := ownHostnames(cfg)
 	allowAgentHost := agentHostAllowlist(ownHost, settingsReg.Addresses)
-	installH := api.NewInstallTokensHandler(db, enrollSvc, dist).WithOwnHosts(ownHost).WithSettings(settingsReg)
+	installH := api.NewInstallTokensHandler(db, enrollSvc, dist).WithOwnHosts(ownHost).WithSettings(settingsReg).WithCertificateCheck(settingsReg.HasAddress)
 	enrollV2H := api.NewEnrollV2Handler(enrollSvc, pkiSvc, linkKeys.Resolve).
 		WithAllowedHosts(allowAgentHost).
 		WithDB(db).

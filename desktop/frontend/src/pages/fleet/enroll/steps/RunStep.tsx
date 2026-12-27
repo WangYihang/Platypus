@@ -4,17 +4,16 @@ import Mono from "../../../../components/Mono";
 import { font, palette } from "../../../../layout/theme";
 import { IssueInstallResponse } from "../../../../lib/api";
 import StateSign from "@/components/StateSign";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DownloaderPicker, { defaultDownloader } from "../DownloaderPicker";
 import CopyBlock from "@/components/CopyBlock";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
+import SkipTLSSwitch from "@/pages/enrollment/install/SkipTLSSwitch";
 import ThroughHosts from "@/pages/enrollment/install/ThroughHosts";
 
 interface Props {
     result: IssueInstallResponse;
-    initialSkipTLS?: boolean;
 }
 
 // The install command, as a script and as a bundle. Both use the same token, so only one of
@@ -22,17 +21,13 @@ interface Props {
 // not work, such as macOS's curl with the server's certificate. Once the
 // host is online its progress comes in the place of this; "Done" before that starts the
 // EnrollmentWaitBanner.
-export default function RunStep({ result, initialSkipTLS = true }: Props) {
+export default function RunStep({ result }: Props) {
     const t = useT();
     const [tab, setTab] = useState<"script" | "bundle">("script");
     const [downloader, setDownloader] = useState<string>(
         defaultDownloader(result.target_os),
     );
-    // Default ON: most Platypus deployments first-boot with a
-    // self-signed cert, so the rendered command needs to skip
-    // verification to actually run. Operators with a real cert turn
-    // it off to copy a stricter, MITM-resistant one-liner.
-    const [skipTLS, setSkipTLS] = useState<boolean>(initialSkipTLS);
+    const [skipTLS, setSkipTLS] = useState(result.skip_tls_verify);
     const isWindows = (result.target_os ?? "").toLowerCase() === "windows";
     // i18n-ignore: shell commands
     const scriptTabLabel = isWindows ? "iwr | iex" : "curl | sh";
@@ -95,7 +90,7 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
                         downloader={downloader}
                         onDownloaderChange={setDownloader}
                         available={Object.keys(scriptCommands)}
-                        targetOS={result.target_os}
+                        result={result}
                         skipTLS={skipTLS}
                         onSkipTLSChange={setSkipTLS}
                     />
@@ -109,7 +104,7 @@ export default function RunStep({ result, initialSkipTLS = true }: Props) {
                         downloader={downloader}
                         onDownloaderChange={setDownloader}
                         available={Object.keys(scriptCommands)}
-                        targetOS={result.target_os}
+                        result={result}
                         skipTLS={skipTLS}
                         onSkipTLSChange={setSkipTLS}
                     />
@@ -129,14 +124,14 @@ function OptionsRow({
     downloader,
     onDownloaderChange,
     available,
-    targetOS,
+    result,
     skipTLS,
     onSkipTLSChange,
 }: {
     downloader: string;
     onDownloaderChange: (next: string) => void;
     available: string[];
-    targetOS?: string;
+    result: IssueInstallResponse;
     skipTLS: boolean;
     onSkipTLSChange: (next: boolean) => void;
 }) {
@@ -151,21 +146,10 @@ function OptionsRow({
                     value={downloader}
                     onChange={onDownloaderChange}
                     available={available}
-                    targetOS={targetOS}
+                    targetOS={result.target_os}
                 />
             </div>
-            <label
-                className="flex items-center gap-2"
-                style={{ fontSize: font.size.xs, color: palette.textMuted, cursor: "pointer" }}
-                title={t("enrollment:issued.skipTlsWhy")}
-            >
-                <Switch
-                    checked={skipTLS}
-                    onCheckedChange={onSkipTLSChange}
-                    data-testid="skip-tls-toggle"
-                />
-                {t("enrollment:issued.skipTls")}
-            </label>
+            <SkipTLSSwitch result={result} checked={skipTLS} onChange={onSkipTLSChange} />
         </div>
     );
 }

@@ -1,0 +1,43 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { expect, it } from "vitest";
+
+import type { IssueInstallResponse } from "@/lib/api";
+
+import IssuedInstallDialog from "./IssuedInstallDialog";
+
+const issued = (certificate: IssueInstallResponse["certificate"], skip: boolean): IssueInstallResponse => ({
+    download_id: "d", download_token: "dl_d.s", expires_at: "2026-12-27T00:00:00Z", max_uses: 1, uses: 0,
+    server_endpoint: "srv.example:443", certificate, skip_tls_verify: skip, bundle_url: "https://srv.example/d",
+    install_command: "", install_commands: { curl: "loose" }, install_commands_strict: { curl: "strict" },
+    bundle_commands: { curl: "bundle-loose" }, bundle_commands_strict: { curl: "bundle-strict" },
+});
+const dialog = (result: IssueInstallResponse) => (
+    <MemoryRouter>
+        <IssuedInstallDialog result={result} projectSlug="p" onClose={() => {}} />
+    </MemoryRouter>
+);
+
+it.each([
+    ["trusted", false, "strict", /is trusted/],
+    ["untrusted", true, "loose", /not from a public authority/],
+    ["wrong_name", true, "loose", /does not name the address/],
+    ["expired", true, "loose", /has expired/],
+    ["unknown", false, "strict", /turn this on/],
+    ["unknown", true, "loose", /turn this off/],
+] as const)("%s certificate, skip advised: %s", (certificate, skip, command, why) => {
+    render(dialog(issued(certificate, skip)));
+    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", String(skip));
+    expect(screen.getByText(command)).toBeInTheDocument();
+    expect(screen.getByTestId("server-certificate")).toHaveTextContent(why);
+});
+
+it("keeps the choice made by hand", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(dialog(issued("trusted", false)));
+    await user.click(screen.getByRole("switch"));
+    rerender(dialog(issued("trusted", false)));
+    await user.click(screen.getByRole("tab", { name: "offline bundle" }));
+    expect(screen.getByText("bundle-loose")).toBeInTheDocument();
+});

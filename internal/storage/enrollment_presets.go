@@ -12,18 +12,17 @@ import (
 // EnrollmentPreset is a saved set of choices for enrolling an agent. It is no
 // credential: each use creates a new install token.
 type EnrollmentPreset struct {
-	PresetID            string
-	ProjectID           string
-	Name                string
-	Description         string
-	ServerEndpoint      string
-	TargetOS            string
-	TargetArch          string
-	TTLSeconds          *int
-	MaxUses             *int
-	PATMaxUses          *int
-	AutoApprove         bool
-	SkipTLSVerification bool
+	PresetID       string
+	ProjectID      string
+	Name           string
+	Description    string
+	ServerEndpoint string
+	TargetOS       string
+	TargetArch     string
+	TTLSeconds     *int
+	MaxUses        *int
+	PATMaxUses     *int
+	AutoApprove    bool
 	// PluginSpecs replaces the old []string baseline_plugin_ids. Each
 	// entry carries plugin_id + version + granted_capabilities +
 	// config_overrides + schema_version, the same atom used at every
@@ -99,14 +98,14 @@ func (r *EnrollmentPresetRepo) Create(ctx context.Context, p *EnrollmentPreset) 
 			preset_id, project_id, name, description,
 			server_endpoint, target_os, target_arch,
 			ttl_seconds, max_uses, pat_max_uses,
-			auto_approve, skip_tls_verification,
+			auto_approve,
 			plugin_specs, pat_description,
 			is_seed, created_by_user, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.PresetID, p.ProjectID, p.Name, nullableString(p.Description),
 		nullableString(p.ServerEndpoint), nullableString(p.TargetOS), nullableString(p.TargetArch),
 		nullableIntPtr(p.TTLSeconds), nullableIntPtr(p.MaxUses), nullableIntPtr(p.PATMaxUses),
-		boolToInt(p.AutoApprove), boolToInt(p.SkipTLSVerification),
+		boolToInt(p.AutoApprove),
 		specsJSON, nullableString(p.PATDescription),
 		boolToInt(p.IsSeed), nullableString(p.CreatedByUser),
 		p.CreatedAt.UTC(), p.UpdatedAt.UTC(),
@@ -120,7 +119,7 @@ func (r *EnrollmentPresetRepo) Get(ctx context.Context, presetID string) (*Enrol
 		SELECT preset_id, project_id, name, description,
 		       server_endpoint, target_os, target_arch,
 		       ttl_seconds, max_uses, pat_max_uses,
-		       auto_approve, skip_tls_verification,
+		       auto_approve,
 		       plugin_specs, pat_description,
 		       is_seed, created_by_user, created_at, updated_at
 		  FROM enrollment_presets WHERE preset_id = ?`, presetID)
@@ -137,7 +136,7 @@ func (r *EnrollmentPresetRepo) ListByProject(ctx context.Context, projectID stri
 		SELECT preset_id, project_id, name, description,
 		       server_endpoint, target_os, target_arch,
 		       ttl_seconds, max_uses, pat_max_uses,
-		       auto_approve, skip_tls_verification,
+		       auto_approve,
 		       plugin_specs, pat_description,
 		       is_seed, created_by_user, created_at, updated_at
 		  FROM enrollment_presets
@@ -172,14 +171,14 @@ func (r *EnrollmentPresetRepo) Update(ctx context.Context, p *EnrollmentPreset) 
 		   SET name = ?, description = ?,
 		       server_endpoint = ?, target_os = ?, target_arch = ?,
 		       ttl_seconds = ?, max_uses = ?, pat_max_uses = ?,
-		       auto_approve = ?, skip_tls_verification = ?,
+		       auto_approve = ?,
 		       plugin_specs = ?, pat_description = ?,
 		       updated_at = ?
 		 WHERE preset_id = ?`,
 		p.Name, nullableString(p.Description),
 		nullableString(p.ServerEndpoint), nullableString(p.TargetOS), nullableString(p.TargetArch),
 		nullableIntPtr(p.TTLSeconds), nullableIntPtr(p.MaxUses), nullableIntPtr(p.PATMaxUses),
-		boolToInt(p.AutoApprove), boolToInt(p.SkipTLSVerification),
+		boolToInt(p.AutoApprove),
 		specsJSON, nullableString(p.PATDescription),
 		p.UpdatedAt.UTC(),
 		p.PresetID,
@@ -250,10 +249,10 @@ func (r *EnrollmentPresetRepo) SeedSystemPresets(
 				preset_id, project_id, name, description,
 				server_endpoint, target_os, target_arch,
 				ttl_seconds, max_uses, pat_max_uses,
-				auto_approve, skip_tls_verification,
+				auto_approve,
 				plugin_specs, pat_description,
 				is_seed, created_by_user, created_at, updated_at
-			) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, NULL, ?, 0, 1, NULL, NULL, 1, ?, ?, ?)
+			) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, NULL, ?, 0, NULL, NULL, 1, ?, ?, ?)
 			ON CONFLICT DO NOTHING`,
 			id, projectID, spec.Name, nullableString(spec.Comment),
 			spec.OS, spec.Arch,
@@ -281,7 +280,6 @@ func scanEnrollmentPreset(row rowScanner) (*EnrollmentPreset, error) {
 		maxUses     sql.NullInt64
 		patMaxUses  sql.NullInt64
 		autoApprove int
-		skipTLS     int
 		specs       sql.NullString
 		patDesc     sql.NullString
 		isSeed      int
@@ -291,7 +289,7 @@ func scanEnrollmentPreset(row rowScanner) (*EnrollmentPreset, error) {
 		&p.PresetID, &p.ProjectID, &p.Name, &desc,
 		&serverEp, &os, &arch,
 		&ttl, &maxUses, &patMaxUses,
-		&autoApprove, &skipTLS,
+		&autoApprove,
 		&specs, &patDesc,
 		&isSeed, &byUser, &p.CreatedAt, &p.UpdatedAt,
 	)
@@ -315,7 +313,6 @@ func scanEnrollmentPreset(row rowScanner) (*EnrollmentPreset, error) {
 		p.PATMaxUses = &v
 	}
 	p.AutoApprove = autoApprove == 1
-	p.SkipTLSVerification = skipTLS == 1
 	if specs.Valid && specs.String != "" {
 		decoded, err := DecodePluginSpecs(specs.String)
 		if err != nil {
