@@ -18,6 +18,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.8.0)
 
+- (ui) Platypus has a new logo, in the web UI and on the website.
 - (enrollment) **Install commands check the server's certificate where hosts trust it** (#685). *Skip TLS verification* was on for every server. Now the
   server looks at the certificate at the address in the command when you make one: the switch is on only if the certificate is self-signed, expired or for
   another name, and the page says why. You can still change it. The wizard no longer asks for it in a step of its own, and a preset no longer has it. API:
