@@ -151,7 +151,7 @@ test("A container shows its log, and starts and stops", async ({ page }) => {
     await sheet.getByRole("switch", { name: "Live" }).click();
     await expect(sheet.getByRole("log")).toContainText("GET /cart 200");
     await sheet.getByRole("button", { name: "Start", exact: true }).click();
-    await expect(page.getByText("migrate was started")).toBeVisible();
+    await expect(page.getByText("Start migrate: succeeded")).toBeVisible();
     await page.keyboard.press("Escape");
 
     // Made with --rm: the server refuses, and the page asks once more.
@@ -159,7 +159,7 @@ test("A container shows its log, and starts and stops", async ({ page }) => {
     await page.getByRole("menuitem", { name: "Stop" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Stop", exact: true }).click();
     await page.getByRole("button", { name: "Stop and delete" }).click();
-    await expect(page.getByText("traefik was stopped")).toBeVisible();
+    await expect(page.getByText("Stop traefik: succeeded")).toBeVisible();
     const [migrate, traefik] = ["d", "b"].map((c) => `/hosts/host-web/containers/${c.repeat(64)}`);
     expect(fleet.calls).toEqual(["POST /hosts/host-web/containers/refresh", `POST ${migrate}/start`, `POST ${traefik}/stop`, `POST ${traefik}/stop`]);
 });

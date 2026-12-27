@@ -36,7 +36,7 @@ test.describe("scripts", () => {
         await page.getByRole("button", { name: "Run now…" }).click();
         const dialog = page.getByRole("dialog");
         await dialog.getByRole("button", { name: "Run on 1 host" }).click();
-        await expect(page.getByTestId("task-counts")).toHaveText("1 succeeded");
+        await expect(page.getByTestId("task-counts")).toHaveText(`${host!.hostname}: Succeeded`);
         await page.getByTestId("task-hosts-table").getByRole("link", { name: host!.hostname! }).click();
         await expect(page.getByTestId("host-result")).toContainText("Nothing was deleted.");
     });
