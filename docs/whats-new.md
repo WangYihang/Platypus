@@ -3,7 +3,7 @@
 What the next release has for you, if you come from v2.8.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
-- **From v2.2.0**: read [what v2.8.0 brought](#before-you-upgrade-to-280) as well. The versions 2.3 to 2.7 were not released.
+- **From v2.2.0**: read [what v2.8.0 brought](whats-new.md#before-you-upgrade-to-280) as well. The versions 2.3 to 2.7 were not released.
 - **From v2.1.0 or older**: read
   [what v2.2.0 brought](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/whats-new.md#before-you-upgrade)
   too.

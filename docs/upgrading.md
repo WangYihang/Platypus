@@ -192,6 +192,8 @@ go on working as they are. Upgrade them [after the server](#the-agents-after-the
 000157 [removes a table that v2.8.0 uses](#the-two-release-rule). Once the first new replica has started, those of v2.8.0 answer `/readyz` with 503 and
 `schema needs a server that knows version 157`, get no more requests, cannot delete a project, and do not start again.
 
+**From v2.2.0** you can upgrade straight to v2.9.0: do what both sections say, this one and [the one on v2.8.0](#from-v220-to-v280). The way back is the backup.
+
 ### Work that runs during the upgrade
 
 The stop of the old server takes up to about 22 seconds while work runs: it [waits for what can still end](#what-the-server-does-on-sigterm). What becomes of the rest, measured with an upgrade in the middle of it:
@@ -386,15 +388,16 @@ with several thousand hosts on SQLite, raise `startupProbe.failureThreshold`
 or `start_period` first.
 
 **Migration 000158** exchanges some indexes. With 1,000 hosts and a year of data the server was ready after 13 seconds on
-PostgreSQL and 43 to 52 on SQLite, most of them for the check of all foreign keys. On PostgreSQL other servers went on: reads
-waited at most 0.8 seconds, but new commands of the shell history were stored only when it had ended. With the history of
+PostgreSQL and 43 to 52 on SQLite, most of them for the check of all foreign keys. With the history of
 5,000 hosts PostgreSQL needs 45 seconds for the largest index alone. With 1.5 million commands and 2 GB on PostgreSQL
 the server was ready after 20 seconds.
 
 If the server is killed in the middle, PostgreSQL goes on with the statement that runs, for up to about 45 seconds. A server that is started
 again waits for that: it was ready after 39 seconds, and nothing was lost.
 
-With several replicas on PostgreSQL the others go on meanwhile: pages load,
+With several replicas, all of them are stopped before the upgrade to v2.8.0 or v2.9.0, so the
+service is away until the migrations are done. Only in a [rolling upgrade](#the-two-release-rule), which
+a release without a contract migration allows, do the other replicas go on meanwhile: pages load,
 terminals and `/readyz` work and usage is stored. Most other changes, such as
 new login events, wait until the migration is done; nothing fails.
 
