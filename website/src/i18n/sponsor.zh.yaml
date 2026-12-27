@@ -41,6 +41,6 @@ other:
     - h: 报告问题
       p: '请写明操作步骤、实际结果和所用版本。<a href="{repository}/issues/new/choose">在 GitHub 上提交问题</a>。安全漏洞请<a href="{repository}/blob/main/SECURITY.md">私下报告</a>。'
     - h: 在 Windows 和 macOS 上测试
-      p: 'agent 提供 Windows 版和 macOS 版，但这两个系统上均尚无测试记录。需要测试的内容见 <a href="{repository}/issues/489">issue 489</a>，测试结果也可在其中提交。已有的测试结果见<a href="/platforms/">兼容性</a>。'
+      p: 'agent 和远程桌面已在 Windows Server 2022 上测试，尚未在 Windows 10 和 11 上测试；macOS 上尚无测试记录。需要测试的内容见 <a href="{repository}/issues/489">issue 489</a>，测试结果也可在其中提交。已有的测试结果见<a href="/platforms/">兼容性</a>。'
     - h: 翻译
       p: '网页界面提供中文和英文，本站的大部分页面也有中文版。文本位于代码仓库中：<a href="{repository}/tree/main/desktop/frontend/src/i18n/locales">网页界面</a>、<a href="{repository}/tree/main/website/src/i18n">网站</a>和<a href="{repository}/tree/main/docs/zh">文档</a>。欢迎通过 <a href="{repository}/blob/main/CONTRIBUTING.md">pull request</a> 提交修改或新的翻译。'

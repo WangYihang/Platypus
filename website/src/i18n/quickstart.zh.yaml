@@ -25,7 +25,7 @@ start:
   windows:
     get: 下载 {amd64}。ARM 处理器的电脑请下载 {arm64}，并相应修改下面命令中的文件名。
     run: 在文件所在的文件夹中打开 PowerShell，启动服务端。数据保存在该处新建的 <code>data</code> 文件夹中。
-    untested: 目前尚无 Windows 上的测试记录。
+    untested: 目前尚无服务端在 Windows 上的测试记录。
   docker:
     see: Docker 输出新容器的 ID，几秒后即可访问服务端。
   compose:
