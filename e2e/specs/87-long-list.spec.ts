@@ -28,12 +28,14 @@ async function loadAll(page: Page, loaded: number) {
 const table = (page: Page) => page.getByTestId("hosts-table");
 const rows = (page: Page) => table(page).locator("tbody tr:not([aria-hidden])");
 // What scrolls the list: the nearest element around it that can.
-const scroll = (page: Page, to: number) =>
-    table(page).evaluate((e, y) => {
+const scroller = (page: Page) =>
+    table(page).evaluateHandle((e) => {
         let at: Element | null = e;
         while (at && getComputedStyle(at).overflowY !== "auto") at = at.parentElement;
-        at!.scrollTo(0, y);
-    }, to);
+        return at!;
+    });
+const scroll = async (page: Page, to: number) => (await scroller(page)).evaluate((e, y) => e.scrollTo(0, y), to);
+const scrollTop = async (page: Page) => (await scroller(page)).evaluate((e) => e.scrollTop);
 /** Where a row is in the window. */
 const topOf = async (page: Page, name: string) => Math.round((await table(page).getByRole("link", { name, exact: true }).boundingBox())!.y);
 
@@ -80,8 +82,16 @@ for (const shown of [100, 300]) {
         await openHosts(page, shown);
         const button = page.getByRole("button", { name: /^Load more/ });
         await button.scrollIntoViewIfNeeded();
+        // Two hosts are not called node, and 099 or 299 is the first new one.
+        const last = rows(page).filter({ has: page.getByRole("link", { name: `node-${String(shown - 2).padStart(3, "0")}`, exact: true }) });
+        await expect(last).toBeInViewport();
+        const [before, row] = [await scrollTop(page), (await last.boundingBox())!.height];
         await button.click();
-        await expect(table(page).getByRole("link", { name: `node-${shown}`, exact: true })).toBeInViewport();
+        await expect(table(page).getByRole("link", { name: `node-${shown}`, exact: true })).toBeAttached();
+        await expect(page.locator("[data-testid=load-more][aria-busy=true]")).toHaveCount(0);
+        // The place is kept, but for rows that get their real height.
+        await expect(last).toBeInViewport();
+        expect(Math.abs((await scrollTop(page)) - before)).toBeLessThan(row);
     });
 }
 
