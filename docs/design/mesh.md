@@ -49,6 +49,10 @@ link for each agent and ends the old one.
 they last answered, and 8 in turn, so that all are asked within 32 looks whatever some
 claim. An answer names the hosts on its way. Those are nearer to the server and are
 asked early too, so a gateway that one host has found is soon known to its neighbours.
+Up to 2 of the first 8 places are for hosts that had a way within the hour and then none,
+in turn, if it was no longer than the present one. In a simulation with 232 addresses a
+gateway that was off for 10 minutes has a host again within a minute, and 10 of 30 within
+3 minutes; before, that took 35 to 41 and 41 to 45. Who was away for longer waits its turn.
 A host whose way is too long for one that waits looks again after 15 s.
 
 **Spreading.** An answer also has the number of connections on the busiest host of the
@@ -62,7 +66,7 @@ all on the way: hosts went on leaving a gateway when enough had left, and then c
 **A bad neighbour.** A way through which the link fails, ends within the hour, or
 takes three times as long as promised gives that neighbour a strike: it is asked last,
 for 10 s, then twice that, up to an hour, and for ten times as long nobody leaves a
-working way for it. A gateway that was restarted is used again after two minutes. A
+working way for it. A gateway that was restarted may be used again after two minutes. A
 host judges only by its own link, never by what others say.
 
 ## What was tried

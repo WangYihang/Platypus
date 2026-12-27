@@ -14,6 +14,7 @@ import (
 // hosts, and nobody who lies can keep a host from asking the rest.
 const (
 	askShort  = mostAsked / 2
+	askAgain  = 2                // of the short ones: had a way within the hour, but none when last asked
 	askFound  = mostAsked / 8    // at least, of those that only a search found
 	heardOnce = 10 * time.Minute // a host that never answered is asked early once in this time
 )
@@ -41,7 +42,11 @@ func (r *Relay) known() []string {
 	}
 	// Equal ones by chance, or all hosts would ask the same ones.
 	rand.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] }) //nolint:gosec // G404: spreads load
-	short, rest := shortest(all)
+	most := mostHops - 1
+	if r.now != nil {
+		most = len(r.now.Path) // a longer way is hardly worth a change
+	}
+	short, rest := shortest(all, most)
 	slices.SortFunc(rest, func(p, q candidate) int { return p.asked.Compare(q.asked) })
 	// A host that was moved knows only hosts that are far away, and those that
 	// the search found; but anybody in the network can answer a search.
@@ -62,8 +67,9 @@ func (r *Relay) known() []string {
 }
 
 // shortest divides all: those with the shortest ways, one address of each host,
-// and the rest. Who had no way of late comes after those that had.
-func shortest(all []candidate) (short, rest []candidate) {
+// and the rest. Who had no way of late comes after those that had, but for the
+// few that are asked again.
+func shortest(all []candidate, most int) (short, rest []candidate) {
 	var answered []candidate
 	for _, c := range all {
 		if c.hops > 0 {
@@ -71,6 +77,11 @@ func shortest(all []candidate) (short, rest []candidate) {
 		} else {
 			rest = append(rest, c)
 		}
+	}
+	short = again(answered, most)
+	names := map[string]bool{}
+	for _, c := range short {
+		names[c.name] = true
 	}
 	slices.SortFunc(answered, func(p, q candidate) int {
 		if p.failed != q.failed {
@@ -81,7 +92,6 @@ func shortest(all []candidate) (short, rest []candidate) {
 		}
 		return cmp.Compare(p.hops, q.hops)
 	})
-	names := map[string]bool{}
 	for _, c := range answered {
 		if len(short) == askShort || names[c.name] {
 			rest = append(rest, c)
@@ -91,6 +101,30 @@ func shortest(all []candidate) (short, rest []candidate) {
 		short = append(short, c)
 	}
 	return short, rest
+}
+
+// again returns a few hosts that had a way of at most so many hosts and lost
+// it, the one not asked for longest first. A gateway that is back would else
+// wait until all others had their turn. However many failed, or lie, they get
+// no more places than these. heard forgets the way of who is gone for an hour.
+func again(answered []candidate, most int) (ask []candidate) {
+	works := map[string]bool{}
+	var lost []candidate
+	for _, c := range answered {
+		if !c.failed {
+			works[c.name] = true
+		} else if c.listed && c.hops <= most {
+			lost = append(lost, c)
+		}
+	}
+	slices.SortFunc(lost, func(p, q candidate) int { return p.asked.Compare(q.asked) })
+	for _, c := range lost {
+		if len(ask) < askAgain && !works[c.name] {
+			works[c.name] = true // one address of each host
+			ask = append(ask, c)
+		}
+	}
+	return ask
 }
 
 // asking notes that addr had its turn, also if nobody waits for the answer.
@@ -136,7 +170,8 @@ func (r *Relay) heard(addr string, path []string, err error) {
 	for _, p := range r.peers {
 		if n := hops[p.name]; n > 0 && p.listed && (p.hops == 0 || p.failed) &&
 			(time.Since(p.seen) < longHeld || time.Since(p.asked) > heardOnce) {
-			p.hops, p.failed = n, false
+			// Not farther than it was, or a lie could hide a gateway that is back.
+			p.hops, p.failed = min(n, cmp.Or(p.hops, n)), false
 		}
 	}
 }
