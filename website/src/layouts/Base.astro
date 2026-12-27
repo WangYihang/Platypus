@@ -96,7 +96,7 @@ const current = (href: string) => (href === "/" ? page === "/" : page.startsWith
     <meta name="description" content={description} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={`${SITE}/social.png`} />
+    <meta property="og:image" content={`${SITE}/social${lang === ZH ? "-zh" : ""}.png`} />
     <meta name="twitter:card" content="summary_large_image" />
     {index ? <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} /> : <meta name="robots" content="noindex" />}
     {index && languages && languages.map(([l]) => <link rel="alternate" hreflang={l} href={SITE + inLang(l, page)} />)}

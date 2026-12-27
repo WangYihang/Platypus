@@ -3,6 +3,7 @@
 title: Platypus：开源主机管理系统
 description: Platypus 由服务端和安装在各主机上的 agent 组成，可在浏览器中使用终端、传输文件、查看主机信息并接收告警。
 h1: Platypus
+slogan: 每台主机，触手可及
 sub: 开源主机管理系统
 lead: Platypus 由服务端和安装在各主机上的 agent 组成。部署后，可在浏览器中使用终端、传输文件、查看主机信息并接收告警。
 start: 快速开始

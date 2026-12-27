@@ -5,6 +5,8 @@
   </picture>
 </h1>
 
+Every host within reach.
+
 [![GitHub stars](https://img.shields.io/github/stars/WangYihang/Platypus.svg)](https://github.com/WangYihang/Platypus/stargazers)
 [![GitHub license](https://img.shields.io/github/license/WangYihang/Platypus.svg)](./LICENSE)
 [![GitHub Release Downloads](https://img.shields.io/github/downloads/wangyihang/platypus/total)](https://github.com/WangYihang/Platypus/releases)

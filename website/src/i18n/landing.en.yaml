@@ -4,6 +4,7 @@
 title: "Platypus: open-source host management"
 description: "Platypus is a server and an agent for each host. In the browser you can open terminals, transfer files, look up host information and receive alerts."
 h1: Platypus
+slogan: Every host within reach.
 sub: Open-source host management
 lead: Platypus is a server and an agent for each host. Once they are installed, you can open terminals, transfer files, look up host information and receive alerts in the browser.
 start: Quick start
