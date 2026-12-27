@@ -1,6 +1,6 @@
 # What is new in 2.8.0
 
-What the next release has for you, if you come from v2.2.0. Every change, with its routes and
+What v2.8.0 has for you, if you come from v2.2.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
 - **v2.8.0 follows v2.2.0.** The versions 2.3 to 2.7 were not released; what was made for them is on this page.
