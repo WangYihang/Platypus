@@ -79,8 +79,15 @@ type bulkKind struct {
 	// stored: it works on what the server has and asks no agent, so an
 	// archived or rejected host is as good as any.
 	stored bool
+	// retry starts the task again on agents. Nil: it is not to be repeated as
+	// it was, as the host may have changed since.
+	retry func(s *Service, ctx context.Context, caller *Caller, t *storage.BulkTask, agents []string) (*BulkTaskView, error)
+	// cancel stops what runs, for the user by; without it, that goes on to its
+	// end.
+	cancel func(s *Service, ctx context.Context, t *storage.BulkTask, by string) error
 	// prepare turns a stored task into the work to do on each host. An
-	// error other than errNotNow says that it never will.
+	// error other than errNotNow says that it never will. Nil for a followed
+	// task: other code does the work.
 	prepare func(ctx context.Context, t *storage.BulkTask, secrets string) (*bulkWork, error)
 }
 
@@ -142,6 +149,8 @@ type BulkTasks struct {
 	// it signs plugins under the built-in ids as the system key does
 	// (pluginbundle.MaySignID). Nil: the system key alone.
 	SystemKey []byte
+	// Jobs runs the scans and audits that tasks follow.
+	Jobs ResumableRunner
 	// Upgrades runs the agent upgrades.
 	Upgrades *AgentUpgrades
 
@@ -175,6 +184,9 @@ type BulkTasks struct {
 	// probe, in tests, is called at each point the server could stop
 	// at; an error at bulkPointClaimed is a commit in doubt.
 	probe func(point string) error
+	// stopLook and recheck are how often a long work looks whether it was
+	// cancelled, and whether who started it still may.
+	stopLook, recheck time.Duration
 }
 
 // Points BulkTasks.probe is called at.
@@ -193,6 +205,7 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 		Upgrades: NewAgentUpgrades(db, links, dist), hosts: &Service{db: db, links: links, authz: authz.New(db), now: time.Now},
 		pumps: map[string]chan struct{}{}, notices: map[string]bool{}, arriving: map[string]int64{}, updatePoll: 3 * time.Second, updateBack: 10 * time.Minute,
 		probe: func(string) error { return nil }, installs: BulkInstallConcurrency,
+		stopLook: time.Second, recheck: 15 * time.Second,
 	}
 	b.hosts.bulk = b
 	b.hosts.chain = b.hosts.defaultChain()
@@ -215,6 +228,24 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 		bulkKindFileDelete:     b.removeKind(bulkKindFileDelete),
 		bulkKindFileTrash:      b.removeKind(bulkKindFileTrash),
 		bulkKindHostReport:     b.reportKind(),
+
+		taskKindSecurityScan:    scanTaskKind(),
+		taskKindConfigAudit:     scanTaskKind(),
+		taskKindInventoryRead:   {action: authz.InventoryRefresh, retry: (*Service).retryRead},
+		taskKindServiceAction:   {action: authz.HostsExec},
+		taskKindContainerAction: {action: authz.HostsExec},
+	}
+	for name, retry := range map[string]func(*Service, context.Context, *Caller, *storage.BulkTask, []string) (*BulkTaskView, error){
+		bulkKindExec: (*Service).retryBulkExec, bulkKindConnect: (*Service).retryBulkConnect, bulkKindAgentUpgrade: (*Service).retryUpgradeBatch,
+		bulkKindPackageCheck: (*Service).retryPackageTask, bulkKindPackageInstall: (*Service).retryPackageTask,
+		bulkKindSSHKeyAdd: (*Service).retrySSHKeyTask, bulkKindSSHKeyRemove: (*Service).retrySSHKeyTask, bulkKindSSHKeyRestore: (*Service).retrySSHKeyTask,
+		bulkKindFileSend: (*Service).retryFileTask, bulkKindFileRestore: (*Service).retryFileTask,
+		bulkKindFileDelete: (*Service).retryRemoval, bulkKindFileTrash: (*Service).retryRemoval, bulkKindHostReport: (*Service).retryHostReport,
+		bulkKindPluginInstall: (*Service).retryPluginAsBefore, bulkKindPluginUpgrade: (*Service).retryPluginAsBefore,
+	} {
+		kind := b.kinds[name]
+		kind.retry = retry
+		b.kinds[name] = kind
 	}
 	return b
 }
@@ -354,7 +385,7 @@ func (b *BulkTasks) load(ctx context.Context, id string) (*storage.BulkTask, *bu
 		return nil, nil, err
 	}
 	kind, ok := b.kinds[t.Kind]
-	if !ok {
+	if !ok || kind.prepare == nil {
 		return nil, nil, fmt.Errorf("unknown kind %q", t.Kind)
 	}
 	var (
@@ -591,7 +622,8 @@ func (b *BulkTasks) closeQueued(ctx context.Context, reach storage.HostReach, t 
 // after follows a stored change of t: listeners are told, and the one
 // change that ended the task writes its activity row.
 func (b *BulkTasks) after(ctx context.Context, t *storage.BulkTask, finished bool) {
-	if finished {
+	// What is followed has a row of its own: that of the operation.
+	if finished && b.kinds[t.Kind].prepare != nil {
 		if full, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), t.ID); full != nil {
 			activity.Record(b.endRow(full))
 		} else {
@@ -684,6 +716,16 @@ func (b *BulkTasks) sweep(ctx context.Context) {
 		}
 		return
 	}
+	ended, err := b.db.BulkTasks().FollowEndedJobs(ctx)
+	if err != nil && ctx.Err() == nil {
+		log.L.WarnContext(ctx, "bulk_task.jobs_failed", "error", err.Error())
+	}
+	for _, id := range ended {
+		if lost == nil {
+			lost = map[string]bool{}
+		}
+		lost[id] = true
+	}
 	for id, finished := range lost {
 		if t, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), id); t != nil {
 			b.after(ctx, t, finished)
@@ -708,7 +750,10 @@ func (b *BulkTasks) adopt(ctx context.Context, waiting map[string]time.Time) map
 		return still
 	}
 	kinds := make([]string, 0, len(b.kinds))
-	for k := range b.kinds {
+	for k, kind := range b.kinds {
+		if kind.prepare == nil {
+			continue
+		}
 		kinds = append(kinds, k)
 	}
 	ids, err := b.db.BulkTasks().Claimable(ctx, kinds)

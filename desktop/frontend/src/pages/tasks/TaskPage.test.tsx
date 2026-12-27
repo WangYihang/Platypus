@@ -55,6 +55,7 @@ const exec: BulkTask = {
     kind: "exec",
     title: "sh -c uptime",
     state: "finished",
+    can_retry: true,
     hosts: 4,
     counts: { succeeded: 1, failed: 1, offline: 1, unknown: 1 },
     max_concurrency: 8,
@@ -185,6 +186,7 @@ it("cancels what has not started, and says that the rest goes on", async () => {
     vi.mocked(getBulkTask).mockResolvedValue({
         ...exec,
         state: "running",
+        can_cancel: true,
         finished_at_ms: undefined,
         counts: { queued: 2, running: 1, succeeded: 1 },
     });
@@ -270,7 +272,7 @@ describe("the list and the status bar", () => {
         show("/projects/shop/activity/tasks?state=running");
         await screen.findByRole("link", { name: "uptime" });
         await userEvent.click(screen.getByRole("button", { name: /Kind/ }));
-        expect(screen.getAllByRole("menuitemcheckbox").map((o) => o.textContent)).toEqual(["Command", "Connection check", "Check for updates", "Install updates", "Add SSH keys", "Remove SSH keys", "Restore SSH keys", "Send file", "Restore file", "Delete files", "Move files to Trash"]);
+        expect(screen.getAllByRole("menuitemcheckbox").map((o) => o.textContent)).toEqual(["Command", "Connection check", "Check for updates", "Install updates", "Add SSH keys", "Remove SSH keys", "Restore SSH keys", "Send file", "Restore file", "Delete files", "Move files to Trash", "Security scan", "Configuration audit", "Collect from the host", "Service", "Container"]);
         expect(listBulkTasks).toHaveBeenCalledWith("p1", { kinds: [], active: true }, undefined);
     });
 
@@ -279,6 +281,13 @@ describe("the list and the status bar", () => {
         show();
         expect(await screen.findByTestId("running-tasks")).toHaveTextContent("1 taskrunning, 1 of 4");
         expect(screen.getByTestId("running-tasks")).toHaveAttribute("href", "/projects/shop/activity/tasks/t9");
+    });
+
+    it("names the host of one that runs on a single host", async () => {
+        vi.mocked(listBulkTasks).mockResolvedValue({ items: [{ ...running, kind: "security_scan", title: "", hosts: 1, counts: { running: 1 }, hostname: "db-1" }] });
+        show("/projects/shop/activity/tasks");
+        expect(await screen.findByRole("link", { name: "Security scan" })).toBeVisible();
+        expect(screen.getByTestId("running-tasks")).toHaveTextContent("1 taskrunning on db-1");
     });
 
     it("shows and asks nothing when nothing runs, or for a viewer", async () => {

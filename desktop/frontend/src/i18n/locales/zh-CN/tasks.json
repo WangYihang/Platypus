@@ -40,7 +40,12 @@
         "file_restore": "恢复文件",
         "file_delete": "删除文件",
         "file_trash": "移到回收站",
-        "host_report": "主机报告"
+        "host_report": "主机报告",
+        "security_scan": "安全扫描",
+        "config_audit": "配置审计",
+        "inventory_read": "采集主机信息",
+        "service_action": "服务操作",
+        "container_action": "容器操作"
     },
     "title": {
         "unreadable": "服务端无法读取的命令",
@@ -59,7 +64,9 @@
         "file_restore": "恢复 {{path}}",
         "file_delete": "删除 {{path}}",
         "file_trash": "移到回收站：{{path}}",
-        "host_report": "生成主机报告"
+        "host_report": "生成主机报告",
+        "inventory_read": "采集：{{what}}",
+        "package_files": "检查已安装的文件"
     },
     "unknown": {
         "report": "报告可能没有生成，可以重新生成。",
@@ -151,7 +158,10 @@
         "descriptionRunning_other": "还没开始的主机（目前 {{waiting}} 台）不再执行。正在运行的 {{count}} 台无法停止，会继续到结束。",
         "description": "还没开始的主机（目前 {{waiting}} 台）不再执行。正在运行的无法停止。",
         "confirm": "停止等待中的主机",
-        "stillRunning_other": "已取消。有 {{count}} 台主机已经开始，无法停止。"
+        "stillRunning_other": "已取消。有 {{count}} 台主机已经开始，无法停止。",
+        "scan": "任务会在下一步停止，本次结果不会保留，之前的结果不受影响。",
+        "confirmStop": "停止任务",
+        "removal": "任务会在处理下一个文件或文件夹之前停止，已处理的不会恢复。"
     },
     "request": {
         "includes": "包含",
@@ -431,6 +441,26 @@
         "trashed": "已把 {{done}}/{{total}} 项移到回收站",
         "stayed": "未能处理",
         "trash": "回收站",
-        "unknown": "部分文件可能已不在原处。重试只处理剩余的文件。"
+        "unknown": "部分文件可能已不在原处。重试只处理剩余的文件。",
+        "stopped": "{{gone}}，随后停止：{{why}}",
+        "why": {
+            "cancelled": "任务已被取消",
+            "forbidden": "发起任务的人已没有相应权限"
+        }
+    },
+    "action": {
+        "start": "启动",
+        "stop": "停止",
+        "restart": "重启",
+        "reload": "重新加载",
+        "enable": "启用",
+        "disable": "禁用"
+    },
+    "onHost": {
+        "actionUnknown": "操作可能已经完成，也可能稍后才完成。当前状态见主机页面。",
+        "readUnknown": "可以重新执行，不会更改主机上的任何内容。",
+        "stored": "结果见主机页面。",
+        "waiting": "agent 已离线，恢复连接后会继续执行。",
+        "progress": "已完成 {{percent}}%"
     }
 }

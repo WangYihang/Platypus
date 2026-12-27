@@ -118,6 +118,19 @@ func (s *Service) JobMayRun(ctx context.Context, job *storage.ResumableJob) erro
 }
 
 func (s *Service) jobMayRun(ctx context.Context, job *storage.ResumableJob) error {
+	// With its task: also the token that it was started with, and the user of
+	// the hosts.
+	t, err := s.db.BulkTasks().Get(ctx, storage.AllHosts(), job.ID)
+	switch {
+	case t != nil:
+		may, err := s.bulk.creatorAs(ctx, t)
+		if err != nil {
+			return err
+		}
+		return s.mustReach(ctx, may.Hosts, job.HostID)
+	case !errors.Is(err, storage.ErrNotFound):
+		return err
+	}
 	caller, err := storedCaller(ctx, s.db, job.CreatedBy, "", OriginSchedule)
 	if err != nil {
 		return err
@@ -134,13 +147,17 @@ func (s *Service) jobMayRun(ctx context.Context, job *storage.ResumableJob) erro
 		if err != nil {
 			return err
 		}
-		seen, err := s.db.Hosts().Reached(ctx, may.Hosts, job.HostID)
-		if err != nil {
+		if err := s.mustReach(ctx, may.Hosts, job.HostID); err != nil {
 			return err
-		}
-		if !seen[job.HostID] {
-			return &authz.Denied{Kind: authz.ErrForbidden, Msg: "the host is not one of theirs"}
 		}
 	}
 	return nil
+}
+
+func (s *Service) mustReach(ctx context.Context, reach storage.HostReach, hostID string) error {
+	seen, err := s.db.Hosts().Reached(ctx, reach, hostID)
+	if err == nil && !seen[hostID] {
+		err = &authz.Denied{Kind: authz.ErrForbidden, Msg: "the host is not one of theirs"}
+	}
+	return err
 }

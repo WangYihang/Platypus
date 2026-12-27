@@ -522,7 +522,7 @@ func (s *Service) readHostList(ctx context.Context, c *Call, h *storage.Host, ki
 	if policyMode(pol) == storage.InventoryModeDisabled {
 		return errCollectionDisabled
 	}
-	err = s.readNow(ctx, c, h, inventory.ListRead(kind), inventory.Timeout, func(ctx context.Context) error {
+	err = s.readAs(ctx, c, h, inventory.ListRead(kind), inventory.Timeout, false, func(ctx context.Context) error {
 		return inventory.RefreshHostList(ctx, s.links, s.db, h, kind)
 	})
 	if err != nil {

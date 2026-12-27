@@ -48,7 +48,12 @@
         "file_restore": "Restore file",
         "file_delete": "Delete files",
         "file_trash": "Move files to Trash",
-        "host_report": "Host report"
+        "host_report": "Host report",
+        "security_scan": "Security scan",
+        "config_audit": "Configuration audit",
+        "inventory_read": "Collect from the host",
+        "service_action": "Service",
+        "container_action": "Container"
     },
     "title": {
         "unreadable": "A command this server cannot read",
@@ -67,7 +72,9 @@
         "file_restore": "Restore {{path}}",
         "file_delete": "Delete {{path}}",
         "file_trash": "Move to Trash: {{path}}",
-        "host_report": "Make a host report"
+        "host_report": "Make a host report",
+        "inventory_read": "Collect: {{what}}",
+        "package_files": "Check of the installed files"
     },
     "unknown": {
         "report": "The report may not be there: make it again.",
@@ -169,7 +176,10 @@
         "description": "This stops the hosts that have not started: {{waiting}} at the moment. What is running cannot be stopped.",
         "confirm": "Stop the waiting hosts",
         "stillRunning_one": "Cancelled. {{count}} host had started already and cannot be stopped.",
-        "stillRunning_other": "Cancelled. {{count}} hosts had started already and cannot be stopped."
+        "stillRunning_other": "Cancelled. {{count}} hosts had started already and cannot be stopped.",
+        "scan": "It stops at the next step, and nothing of its result is kept. An earlier result stays.",
+        "confirmStop": "Stop it",
+        "removal": "It stops before the next file or folder. What is gone stays gone."
     },
     "request": {
         "includes": "Includes",
@@ -471,6 +481,26 @@
         "trashed": "Moved {{done}} of {{total}} items to Trash",
         "stayed": "Left as they were",
         "trash": "Trash",
-        "unknown": "Some of the files may be gone already. A retry is for those that are left."
+        "unknown": "Some of the files may be gone already. A retry is for those that are left.",
+        "stopped": "{{gone}}, then it stopped: {{why}}",
+        "why": {
+            "cancelled": "somebody cancelled the task",
+            "forbidden": "who started it may no longer do this"
+        }
+    },
+    "action": {
+        "start": "Start",
+        "stop": "Stop",
+        "restart": "Restart",
+        "reload": "Reload",
+        "enable": "Enable",
+        "disable": "Disable"
+    },
+    "onHost": {
+        "actionUnknown": "It may have been done, or may still finish. The page of the host shows the present state.",
+        "readUnknown": "Start it again; it changes nothing on the host.",
+        "stored": "The result is on the page of the host.",
+        "waiting": "The agent is offline. It goes on when the agent is back.",
+        "progress": "{{percent}}% done"
     }
 }

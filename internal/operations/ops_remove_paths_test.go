@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
+	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -171,6 +172,52 @@ func TestDeletePaths_ServerRestarts(t *testing.T) {
 	}
 	if h := f.end(t, next.ID); h.State != storage.BulkSucceeded || pathsRemovedOf(h).Done != 2 || len(f.files) != 0 {
 		t.Errorf("the retry: %+v, still there %v", h, f.files)
+	}
+}
+
+// Between two paths it looks whether it was cancelled, and whether who started
+// it still may. What is left can be retried.
+func TestDeletePaths_StopsInBetween(t *testing.T) {
+	for code, stop := range map[string]func(*aHostWithFiles, string) error{
+		bulkCodeCancelled: func(f *aHostWithFiles, id string) error {
+			v, err := f.svc.CancelBulkTask.Do(context.Background(), f.callers["admin"], &BulkTaskRequest{Project: "A", ID: id})
+			if err == nil && (v.CanCancel || v.CancelledAtMs == 0) {
+				t.Errorf("after the cancel: %+v", v)
+			}
+			return err
+		},
+		bulkCodeForbidden: func(f *aHostWithFiles, _ string) error {
+			return f.db.Projects().AddMember(context.Background(), "A", f.callers["admin"].UserID, user.RoleViewer)
+		},
+	} {
+		t.Run(code, func(t *testing.T) {
+			f := newHostWithFiles(t, "/srv/a", "/srv/b", "/srv/c")
+			f.svc.bulk.stopLook, f.svc.bulk.recheck = 0, 0
+			second, goOn := make(chan struct{}), make(chan struct{})
+			f.ask = func(path string) {
+				if path == "/srv/b" {
+					close(second)
+					<-goOn
+				}
+			}
+			task, err := f.svc.DeletePaths.Do(t.Context(), f.callers["admin"], f.remove("/srv/a", "/srv/b", "/srv/c"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			<-second
+			err = stop(f, task.ID)
+			close(goOn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			h := f.end(t, task.ID)
+			if did := pathsRemovedOf(h); h.State != storage.BulkCancelled || h.Code != code || did == nil || did.Done != 2 || did.Total != 3 {
+				t.Errorf("%+v, did %+v", h, did)
+			}
+			if !slices.Equal(f.files, []string{"/srv/c"}) {
+				t.Errorf("still there: %v", f.files)
+			}
+		})
 	}
 }
 

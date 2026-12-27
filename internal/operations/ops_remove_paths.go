@@ -124,7 +124,7 @@ func (s *Service) removePaths(ctx context.Context, c *Call, kind string, req *Re
 }
 
 func (b *BulkTasks) removeKind(kind string) bulkKind {
-	k := bulkKind{action: authz.FilesDelete, hostUser: HostUserRuns, category: storage.CategoryFile}
+	k := bulkKind{action: authz.FilesDelete, hostUser: HostUserRuns, category: storage.CategoryFile, cancel: (*Service).stopTask}
 	if kind == bulkKindFileTrash {
 		k.action = authz.FilesWrite
 	}
@@ -156,8 +156,12 @@ type pathRemoval struct {
 
 func (r *pathRemoval) run(ctx context.Context, progress func(string)) bulkOutcome {
 	r.did.Total = len(r.req.Paths)
-	told := time.Now()
+	told, asked, allowed := time.Now(), time.Now(), time.Now()
 	for i := range r.req.Paths {
+		if stop := r.stop(ctx, &asked, &allowed); i > 0 && stop != nil {
+			stop.result = r.result()
+			return *stop
+		}
 		if err := r.takeAway(ctx, i); err != nil {
 			return r.broken(err)
 		}
@@ -172,6 +176,30 @@ func (r *pathRemoval) run(ctx context.Context, progress func(string)) bulkOutcom
 		out.err = fmt.Sprintf("%d of %d stayed: %s: %s", r.did.Left, r.did.Total, r.did.Failures[0].Path, r.did.Failures[0].Error)
 	}
 	return out
+}
+
+// stop is why the rest stays, or nil: somebody cancelled, or who started it may
+// no longer do it. asked and allowed are when it last looked.
+func (r *pathRemoval) stop(ctx context.Context, asked, allowed *time.Time) *bulkOutcome {
+	if time.Since(*asked) >= r.b.stopLook {
+		*asked = time.Now()
+		if yes, err := r.b.db.BulkTasks().AskedToStop(ctx, r.task.ID); err == nil && yes {
+			return bulkCancelled(bulkCodeCancelled, "cancelled")
+		}
+	}
+	if time.Since(*allowed) >= r.b.recheck {
+		*allowed = time.Now()
+		// What could not be looked up is asked again the next time.
+		if _, _, no := r.b.admit(ctx, r.task, &storage.BulkTaskHost{HostID: r.host.ID, AgentID: r.host.AgentID}); no != nil && no.state == storage.BulkCancelled {
+			return no
+		}
+	}
+	return nil
+}
+
+// stopTask has the work of t stop at its next step.
+func (s *Service) stopTask(ctx context.Context, t *storage.BulkTask, by string) error {
+	return s.db.BulkTasks().AskToStop(ctx, t.ID, by, time.Now())
 }
 
 // takeAway asks the host to take the i-th path away and notes what became of

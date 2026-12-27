@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -104,6 +105,21 @@ func endOfService(r *BulkReply) string {
 		return ActUnknown // the service may still do it
 	}
 	return ActFailed
+}
+
+// whyServiceFailed is why an action on a service did not end well, or nil.
+func whyServiceFailed(r *BulkReply) error {
+	var said struct{ Error string }
+	answer := r.Resp.GetPluginCall()
+	_ = json.Unmarshal(answer.GetPayload(), &said)
+	why := cmp.Or(r.Err, answer.GetError(), said.Error, "the service manager refused it")
+	switch endOfService(r) {
+	case ActDone:
+		return nil
+	case ActUnknown:
+		return Errorf(apierror.CodeTimeout, "%s", why)
+	}
+	return errors.New(why)
 }
 
 // tellWorkers says that call c is about to do it, where somebody else has a

@@ -72,7 +72,7 @@ func (s *Service) containerAction(verb string) *Op[ContainerActionRequest, Conta
 			}
 		}
 		res := &ContainerActionResult{}
-		err = s.act(ctx, c, []*storage.Host{c.Host}, actOnContainer, ct.ID, verb, func(ctx context.Context) error {
+		err = s.act(ctx, c, []*storage.Host{c.Host}, acted{actOnContainer, ct.ID, ct.Name, verb, containerActionTimeout + execReplyGrace + inventory.Timeout}, func(ctx context.Context) (map[string]error, error) {
 			var told toldWorkers
 			if act := containerAct(verb, req.Delete); act != "" {
 				told = s.tellWorkers(ctx, c, act, ct.Name)
@@ -81,7 +81,7 @@ func (s *Service) containerAction(verb string) *Op[ContainerActionRequest, Conta
 			told.ended(c.Host.ID, endOf(err))
 			// Collected also after a failure, which may have changed the state.
 			res.State = s.collectContainerState(ctx, c, ct.ID)
-			return err
+			return nil, err
 		})
 		if err != nil {
 			return nil, err

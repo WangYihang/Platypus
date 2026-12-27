@@ -100,6 +100,8 @@ type StartRequest struct {
 	Pause      time.Duration // 0 = Config.DefaultPause
 	ScheduleID string
 	CreatedBy  string
+	// Task, if set, follows the job in the list of tasks.
+	Task *storage.BulkTask
 }
 
 // Runner drives resumable jobs. Construct with New, then call Run in a
@@ -132,6 +134,18 @@ type Runner struct {
 
 	// mayRun is asked before each segment; nil allows all.
 	mayRun func(ctx context.Context, job *storage.ResumableJob) error
+
+	onChange func(projectID, jobID, method string)
+}
+
+// SetOnChange has fn called after each change of a job that no schedule
+// started. Call it at startup, before Run.
+func (r *Runner) SetOnChange(fn func(projectID, jobID, method string)) { r.onChange = fn }
+
+func (r *Runner) changed(job *storage.ResumableJob) {
+	if r.onChange != nil && job.ScheduleID == "" {
+		r.onChange(job.ProjectID, job.ID, job.Method)
+	}
 }
 
 // ErrNotAllowed marks a job whose creator may no longer run it: it fails.
@@ -265,11 +279,12 @@ func (r *Runner) Start(ctx context.Context, req StartRequest) (*storage.Resumabl
 		UpdatedAt:   now,
 		NextRunAt:   now,
 	}
-	if err := r.db.ResumableJobs().Create(ctx, job); err != nil {
+	if err := r.db.ResumableJobs().CreateFollowed(ctx, job, req.Task); err != nil {
 		return nil, err
 	}
 	r.logger.Info("job.start", "job_id", job.ID, "agent_id", job.AgentID,
 		"plugin_id", job.PluginID, "method", job.Method, "schedule_id", job.ScheduleID)
+	r.changed(job)
 	r.poke()
 	return job, nil
 }
@@ -587,6 +602,7 @@ func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
 		return
 	}
 	metrics.ResumableSegment(segmentOutcome(invErr), job.State == storage.ResumableStateFailed)
+	r.changed(job)
 	endSegmentSpan(trace.SpanFromContext(parent), segmentOutcome(invErr), job.State)
 	r.logger.Info("job.segment", "job_id", job.ID, "agent_id", job.AgentID,
 		"plugin_id", job.PluginID, "method", job.Method, "state", job.State,
@@ -616,6 +632,7 @@ func (r *Runner) allowed(ctx context.Context, job *storage.ResumableJob) bool {
 	if _, uerr := r.db.ResumableJobs().UpdateActive(ctx, job, false); uerr != nil {
 		r.logger.Warn("save segment", "job_id", job.ID, "error", uerr.Error())
 	}
+	r.changed(job)
 	r.logger.Info("job.refused", "job_id", job.ID, "agent_id", job.AgentID, "reason", err.Error())
 	metrics.ResumableSegment("refused", true)
 	return false

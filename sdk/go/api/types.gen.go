@@ -1653,7 +1653,9 @@ type BulkTaskHostResponse struct {
 	FinishedAtMs int64       `json:"finished_at_ms,omitzero"`
 	HostID       string      `json:"host_id"`
 	Hostname     string      `json:"hostname"`
-	Output       string      `json:"output,omitzero"`
+	// Job is how far a scan or an audit is.
+	Job    *FollowedJob `json:"job,omitzero"`
+	Output string       `json:"output,omitzero"`
 	// Packages is what a check for package updates found on the host, or an
 	// install did. The packages themselves and the log are on a single host only.
 	Packages *PackageUpdates `json:"packages,omitzero"`
@@ -1701,7 +1703,9 @@ type BulkTaskHostView struct {
 	FinishedAtMs int64       `json:"finished_at_ms,omitzero"`
 	HostID       string      `json:"host_id"`
 	Hostname     string      `json:"hostname"`
-	Output       string      `json:"output,omitzero"`
+	// Job is how far a scan or an audit is.
+	Job    *FollowedJob `json:"job,omitzero"`
+	Output string       `json:"output,omitzero"`
 	// Packages is what a check for package updates found on the host, or an
 	// install did. The packages themselves and the log are on a single host only.
 	Packages *PackageUpdates `json:"packages,omitzero"`
@@ -1749,6 +1753,10 @@ type BulkTaskRetryRequest struct {
 }
 
 type BulkTaskView struct {
+	// CanCancel: something of it can still be stopped. CanRetry: it ended, and
+	// it can be started again.
+	CanCancel     bool   `json:"can_cancel,omitzero"`
+	CanRetry      bool   `json:"can_retry,omitzero"`
 	CancelledAtMs int64  `json:"cancelled_at_ms,omitzero"`
 	CancelledBy   string `json:"cancelled_by,omitzero"`
 	// Codes is how many hosts have each code (BulkTaskHostView.code),
@@ -1766,10 +1774,12 @@ type BulkTaskView struct {
 	// HostUser is the user of the hosts that it runs as, because of the role of
 	// who started it; absent for that of the agent.
 	HostUser string `json:"host_user,omitzero"`
+	// Hostname is that of the host, if it is only one.
+	Hostname string `json:"hostname,omitzero"`
 	// Hosts is the number of hosts, Counts how many are in each state.
 	Hosts int64  `json:"hosts"`
 	ID    string `json:"id"`
-	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash, host_report
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash, host_report, security_scan, config_audit, inventory_read, service_action, container_action
 	Kind           string `json:"kind"`
 	MaxConcurrency int64  `json:"max_concurrency"`
 	// NewHosts: it runs the script on hosts because they are new.
@@ -1803,7 +1813,9 @@ type BulkTaskView struct {
 	// StopAfter: once that many hosts failed or are unknown, the queued ones
 	// are cancelled with the code stopped. Absent: never.
 	StopAfter int64 `json:"stop_after,omitzero"`
-	// Title says in one line what the task does.
+	// Title says in one line what the task does. Of an inventory_read it is
+	// what is read, as get_inventory_status names it; of an action the action
+	// and its target, such as restart nginx.service.
 	Title string `json:"title"`
 }
 
@@ -3200,6 +3212,13 @@ type Firewall struct {
 	State string `json:"state"`
 }
 
+type FollowedJob struct {
+	Done  int64 `json:"done"`
+	Total int64 `json:"total"`
+	// Waiting: the agent is offline, and the job goes on when it is back.
+	Waiting bool `json:"waiting,omitzero"`
+}
+
 type GPUInfo struct {
 	// PCI bus id where applicable
 	BusID string `json:"bus_id,omitzero"`
@@ -4239,7 +4258,7 @@ type HostWorkItem struct {
 	// TaskID is there only for who may open the task.
 	TaskID string `json:"task_id,omitzero"`
 	// TaskKind is what a task does.
-	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash, host_report
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash, host_report, security_scan, config_audit, inventory_read, service_action, container_action
 	TaskKind string `json:"task_kind,omitzero"`
 	UserID   string `json:"user_id"`
 	// Username is empty for a user that was deleted.

@@ -68,7 +68,7 @@ function taskColumns(t: T, kinds: Kinds): ServerColumn<BulkTask>[] {
             cell: (task) => (
                 <span className="flex items-center gap-3">
                     <TaskProgress task={task} className="w-20" />
-                    <span className="tabular-nums">{progressText(task)}</span>
+                    <span className="max-w-40 truncate tabular-nums" title={task.hostname}>{progressText(task)}</span>
                 </span>
             ),
         },
@@ -90,7 +90,7 @@ function taskColumns(t: T, kinds: Kinds): ServerColumn<BulkTask>[] {
     ];
 }
 
-// TasksPage lists what was done to many hosts at once, newest first. The
+// TasksPage lists what goes on, or went on, on the hosts, newest first. The
 // server leaves out the kinds the caller may not see.
 export default function TasksPage() {
     const t = useT();

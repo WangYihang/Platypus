@@ -179,9 +179,7 @@ func (s *Service) storeLink(ctx context.Context, c *Call, l *storage.AccountLink
 		return "", &Error{Kind: apierror.CodeInternal, Msg: "generate link", Err: err}
 	}
 	l.ID, l.SecretHash, l.MadeBy = id, hash, c.Caller.UserID
-	if c.Caller.Token {
-		l.TokenID = c.Caller.TokenID
-	}
+	l.TokenID = c.Caller.accessToken()
 	l.CreatedAt = s.now().UTC()
 	l.ExpiresAt = l.CreatedAt.Add(ttl)
 	switch err := s.db.AccountLinks().Create(ctx, l, check); {

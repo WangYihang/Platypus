@@ -58,7 +58,9 @@ async function run(task: Task, row: OnHost) {
     // It may have been cancelled in between.
     if (row.state !== "queued") return;
     Object.assign(row, { state: "running", started_at_ms: Date.now() });
+    changed();
     const result = await task.work(h, task.request ?? {}, row);
+    if ((row as OnHost).state !== "running") return; // cancelled
     Object.assign(row, result, { finished_at_ms: Date.now() + latency(h) });
     changed();
 }
@@ -85,6 +87,9 @@ for (const project of world.projects) {
     }
 }
 
+const NO_RETRY = ["service_action", "container_action"];
+const SCANS = ["security_scan", "config_audit"];
+
 const isDone = (row: OnHost) => row.state !== "queued" && row.state !== "running";
 const countBy = (rows: OnHost[], of: (r: OnHost) => string) => Object.fromEntries([...Map.groupBy(rows, of)].map(([k, all]) => [k, all.length]));
 
@@ -92,6 +97,8 @@ export function viewOf({ who, hosts, work: _work, ...task }: Task): api.BulkTask
     const finished = hosts.every(isDone);
     return {
         ...task, created_by: who.id, created_by_name: who.name, hosts: hosts.length, max_concurrency: 16, state: finished ? "finished" : "running",
+        hostname: hosts.length === 1 ? hosts[0]!.hostname : undefined, can_retry: finished && !NO_RETRY.includes(task.kind),
+        can_cancel: !finished && (SCANS.includes(task.kind) || hosts.some((r) => r.state === "queued")),
         counts: countBy(hosts, (r) => r.state), codes: countBy(hosts.filter((r) => r.code), (r) => `${r.state}:${r.code}`), ...(finished && { finished_at_ms: Math.max(task.created_at_ms, ...hosts.map((r) => r.finished_at_ms ?? 0)) }),
     };
 }
@@ -141,7 +148,7 @@ export const bulkTaskRoutes: Routes = {
     },
     [`POST ${P}/bulk_tasks/:task/cancel`]: ({ at }) => {
         const task = taskOf(at.task);
-        for (const row of task.hosts) if (row.state === "queued") row.state = "cancelled";
+        for (const row of task.hosts) if (row.state === "queued" || (SCANS.includes(task.kind) && row.state === "running")) row.state = "cancelled";
         task.cancelled_at_ms = Date.now();
         return viewOf(task);
     },

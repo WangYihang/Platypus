@@ -286,7 +286,7 @@ func (s *Service) refreshHostContainers(ctx context.Context, c *Call, req *Conta
 		audit    *containers.Audit
 		warnings []string
 	)
-	err := s.collect(ctx, c, storage.InventoryKindContainers, func(ctx context.Context) (err error) {
+	err := s.readAs(ctx, c, c.Host, storage.InventoryKindContainers, inventory.Timeout, !req.Opened, func(ctx context.Context) (err error) {
 		audit, warnings, err = inventory.RefreshContainers(ctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
 		return err
 	})

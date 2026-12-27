@@ -41,8 +41,9 @@ export default function TaskProgress({ task, part = 0, className }: { task: Bulk
     );
 }
 
-/** How far the task is, in words. */
+/** How far the task is, in words; on one host, which one. */
 export function progressText(task: BulkTask): string {
+    if (task.hostname) return task.hostname;
     return task.state === "running"
         ? t("tasks:progress", { done: hostsDone(task), count: task.hosts })
         : counted(t, "host", task.hosts, task.hosts);

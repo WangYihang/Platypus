@@ -26,6 +26,7 @@ const task = (counts: BulkTask["counts"], over: Partial<BulkTask> = {}): BulkTas
     kind: "exec",
     title: "sh -c uptime",
     state: "finished",
+    can_retry: true,
     hosts: Object.values(counts).reduce((n, c) => n + c, 0),
     counts,
     max_concurrency: 8,
@@ -158,7 +159,7 @@ describe("retrying", () => {
     });
 
     it("has nothing to offer while it runs or when all succeeded", () => {
-        expect(retryChoices(task({ failed: 1, running: 1 }, { state: "running" }))).toEqual([]);
+        expect(retryChoices(task({ failed: 1, running: 1 }, { state: "running", can_retry: false }))).toEqual([]);
         expect(retryChoices(task({ succeeded: 2 }))).toEqual([]);
     });
 

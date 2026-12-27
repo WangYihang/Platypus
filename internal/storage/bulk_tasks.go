@@ -99,9 +99,11 @@ type BulkTask struct {
 	CancelledBy string
 	FinishedAt  int64
 	// Counts is the number of hosts in each state, Codes that of each
-	// code (absent: none). Get and List fill them.
-	Counts map[string]int
-	Codes  map[string]int
+	// code (absent: none). Get and List fill them. Hostname is that of the
+	// only host in reach, "" if there are more.
+	Hostname string
+	Counts   map[string]int
+	Codes    map[string]int
 }
 
 // Hosts is the number of hosts of the task.
@@ -417,7 +419,7 @@ func (r *BulkTasksRepo) count(ctx context.Context, reach HostReach, tasks []*Bul
 	in, args := inList(ids)
 	seen, seenArgs := bulkHostsIn(reach, "bulk_task_hosts")
 	//nolint:gosec // G202: constant fragments, values bound
-	rows, err := r.db.QueryContext(ctx, `SELECT task_id, state, code, COUNT(*), MAX(COALESCE(finished_at, 0)) FROM bulk_task_hosts
+	rows, err := r.db.QueryContext(ctx, `SELECT task_id, state, code, COUNT(*), MAX(COALESCE(finished_at, 0)), MIN(hostname) FROM bulk_task_hosts
 		WHERE task_id IN (`+in+`)`+seen+` GROUP BY task_id, state, code`, append(args, seenArgs...)...)
 	if err != nil {
 		return fmt.Errorf("bulk_tasks: count: %w", err)
@@ -427,14 +429,18 @@ func (r *BulkTasksRepo) count(ctx context.Context, reach HostReach, tasks []*Bul
 	for rows.Next() {
 		var (
 			id, state, code string
+			hostname        string
 			n               int
 			ended           int64
 		)
-		if err := rows.Scan(&id, &state, &code, &n, &ended); err != nil {
+		if err := rows.Scan(&id, &state, &code, &n, &ended, &hostname); err != nil {
 			return err
 		}
 		last[id] = max(last[id], ended)
 		byID[id].Counts[state] += n
+		if byID[id].Hostname = hostname; byID[id].Hosts() > 1 {
+			byID[id].Hostname = ""
+		}
 		if code != "" {
 			byID[id].Codes[code] += n
 		}
@@ -759,13 +765,28 @@ func (r *BulkTasksRepo) CloseQueued(ctx context.Context, reach HostReach, taskID
 	return closed, finished, nil
 }
 
+// AskToStop marks a task that goes on as cancelled by by: its work sees that
+// (AskedToStop) and stops at its next step.
+func (r *BulkTasksRepo) AskToStop(ctx context.Context, taskID, by string, now time.Time) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE bulk_tasks SET cancelled_at = ?, cancelled_by = ?
+		WHERE id = ? AND cancelled_at IS NULL AND finished_at IS NULL`, now.UnixMilli(), by, taskID)
+	return err
+}
+
+// AskedToStop is whether somebody cancelled the task.
+func (r *BulkTasksRepo) AskedToStop(ctx context.Context, taskID string) (bool, error) {
+	var asked bool
+	err := r.db.QueryRowContext(ctx, `SELECT cancelled_at IS NOT NULL FROM bulk_tasks WHERE id = ?`, taskID).Scan(&asked)
+	return asked, err
+}
+
 // SettleLost gives up on running hosts whose deadline passed or whose process
-// is gone. The request may have reached the agent, so they become unknown,
+// is gone. One of a job (RunnerJob) is never lost. The request may have reached the agent, so they become unknown,
 // never queued. A process lives while server_replicas has its heartbeat newer
 // than liveSince; with a zero liveSince only self does. It returns the changed
 // tasks, true for those that ended.
 func (r *BulkTasksRepo) SettleLost(ctx context.Context, self string, liveSince, now time.Time) (map[string]bool, error) {
-	lost := `state = 'running' AND state IN (` + activeBulkStates + `) AND (deadline_at < ? OR (runner <> ?`
+	lost := `state = 'running' AND state IN (` + activeBulkStates + `) AND runner <> '` + RunnerJob + `' AND (deadline_at < ? OR (runner <> ?`
 	args := []any{now.UnixMilli(), self}
 	if !liveSince.IsZero() {
 		lost += ` AND runner NOT IN (SELECT id || '/' || boot_id FROM server_replicas WHERE heartbeat_at > ?)`

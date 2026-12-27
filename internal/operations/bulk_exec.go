@@ -297,9 +297,7 @@ func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest,
 	t.ProjectID, t.Selector = c.Resource.ProjectID, req.Selector
 	t.HostUser = s.bulk.kinds[t.Kind].hostUser.on(c.As).Name()
 	t.CreatedBy, t.CreatedAt = c.Caller.UserID, time.Now().UnixMilli()
-	if c.Caller.Token {
-		t.TokenID = c.Caller.TokenID
-	}
+	t.TokenID = c.Caller.accessToken()
 	t.MaxConcurrency = min(req.MaxConcurrency, MaxBulkAgents)
 	if t.MaxConcurrency <= 0 {
 		t.MaxConcurrency = defaultBulkConcurrency

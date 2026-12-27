@@ -402,7 +402,8 @@
     },
     "tasks": {
         "running": "正在运行",
-        "runningOn": "正在运行，{{done}}/{{of}}"
+        "runningOn": "正在运行，{{done}}/{{of}}",
+        "runningAt": "正在 {{host}} 上运行"
     },
     "comma": "，",
     "colon": "：",

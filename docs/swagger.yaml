@@ -4603,6 +4603,10 @@ definitions:
         type: string
       hostname:
         type: string
+      job:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.FollowedJob'
+        description: Job is how far a scan or an audit is.
       output:
         type: string
       packages:
@@ -4659,6 +4663,13 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.BulkTaskView:
     properties:
+      can_cancel:
+        description: |-
+          CanCancel: something of it can still be stopped. CanRetry: it ended, and
+          it can be started again.
+        type: boolean
+      can_retry:
+        type: boolean
       cancelled_at_ms:
         type: integer
       cancelled_by:
@@ -4693,6 +4704,9 @@ definitions:
           HostUser is the user of the hosts that it runs as, because of the role of
           who started it; absent for that of the agent.
         type: string
+      hostname:
+        description: Hostname is that of the host, if it is only one.
+        type: string
       hosts:
         description: Hosts is the number of hosts, Counts how many are in each state.
         type: integer
@@ -4715,6 +4729,11 @@ definitions:
         - file_delete
         - file_trash
         - host_report
+        - security_scan
+        - config_audit
+        - inventory_read
+        - service_action
+        - container_action
         type: string
       max_concurrency:
         type: integer
@@ -4764,7 +4783,10 @@ definitions:
           are cancelled with the code stopped. Absent: never.
         type: integer
       title:
-        description: Title says in one line what the task does.
+        description: |-
+          Title says in one line what the task does. Of an inventory_read it is
+          what is read, as get_inventory_status names it; of an action the action
+          and its target, such as restart nginx.service.
         type: string
     required:
     - counts
@@ -7823,6 +7845,11 @@ definitions:
         - file_delete
         - file_trash
         - host_report
+        - security_scan
+        - config_audit
+        - inventory_read
+        - service_action
+        - container_action
         type: string
       user_id:
         type: string
@@ -12788,6 +12815,20 @@ definitions:
     - hosts
     - scanned_hosts
     type: object
+  github_com_WangYihang_Platypus_internal_storage.FollowedJob:
+    properties:
+      done:
+        type: integer
+      total:
+        type: integer
+      waiting:
+        description: 'Waiting: the agent is offline, and the job goes on when it is
+          back.'
+        type: boolean
+    required:
+    - done
+    - total
+    type: object
   github_com_WangYihang_Platypus_internal_storage.HostFacet:
     properties:
       count:
@@ -13555,6 +13596,10 @@ definitions:
         type: string
       hostname:
         type: string
+      job:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.FollowedJob'
+        description: Job is how far a scan or an audit is.
       output:
         type: string
       packages:

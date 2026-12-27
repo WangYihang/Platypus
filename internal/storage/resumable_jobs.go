@@ -165,7 +165,35 @@ func clampUint64(v uint64) int64 {
 // Create inserts j. Returns ErrActiveJobExists when j is active and
 // another active job exists for the same (agent, plugin, method).
 func (r *ResumableJobsRepo) Create(ctx context.Context, j *ResumableJob) error {
-	_, err := checkedExec(ctx, r.db, `
+	return r.CreateFollowed(ctx, j, nil)
+}
+
+// CreateFollowed is Create with the task that follows the job on its host, if
+// it is not nil: it gets the job's ID.
+func (r *ResumableJobsRepo) CreateFollowed(ctx context.Context, j *ResumableJob, t *BulkTask) error {
+	tx, err := checkedTx(ctx, r.db)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := insertJob(ctx, tx, j); err != nil {
+		return err
+	}
+	if t != nil {
+		t.ID, t.ProjectID, t.CreatedAt, t.CreatedBy, t.MaxConcurrency = j.ID, j.ProjectID, j.CreatedAt, j.CreatedBy, 1
+		h := &BulkTaskHost{HostID: j.HostID, AgentID: j.AgentID, Runner: RunnerJob}
+		if err := tx.QueryRowContext(ctx, `SELECT hostname FROM hosts WHERE id = ?`, j.HostID).Scan(&h.Hostname); err != nil {
+			return fmt.Errorf("resumable_jobs: host: %w", err)
+		}
+		if err := insertFollowed(ctx, tx, t, []*BulkTaskHost{h}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func insertJob(ctx context.Context, tx *sql.Tx, j *ResumableJob) error {
+	_, err := tx.ExecContext(ctx, `
 		INSERT INTO resumable_jobs (`+resumableJobMetaCols+`, result)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		j.ID, j.ProjectID, j.HostID, j.AgentID, j.PluginID, j.Method, j.RequestJSON, j.State, j.Token,
@@ -279,18 +307,10 @@ func (r *ResumableJobsRepo) ListDue(ctx context.Context, now int64, limit int) (
 // when the row is no longer active. Only the state/error/timing columns
 // are touched, so no full row load is needed.
 func (r *ResumableJobsRepo) MarkWaiting(ctx context.Context, id, reason string, nextRunAt, updatedAt int64) (bool, error) {
-	res, err := r.db.ExecContext(ctx, `
+	return r.change(ctx, id, `
 		UPDATE resumable_jobs SET state = 'waiting', error = ?, updated_at = ?, next_run_at = ?
 		 WHERE id = ? AND state IN (`+activeResumableStates+`)`,
 		reason, updatedAt, nextRunAt, id)
-	if err != nil {
-		return false, fmt.Errorf("resumable_jobs: mark waiting: %w", err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, err
-	}
-	return n == 1, nil
 }
 
 // WakeAgentJobs makes every parked `waiting` job of agentID due now, so
@@ -359,33 +379,18 @@ func (r *ResumableJobsRepo) UpdateActive(ctx context.Context, j *ResumableJob, w
 	}
 	q += ` WHERE id = ? AND state IN (` + activeResumableStates + `)`
 	args = append(args, j.ID)
-	res, err := r.db.ExecContext(ctx, q, args...)
-	if err != nil {
-		return false, fmt.Errorf("resumable_jobs: update: %w", err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, err
-	}
-	return n == 1, nil
+	return r.change(ctx, j.ID, q, args...)
 }
 
 // Cancel moves an active job to cancelled. Returns ErrNotFound when
 // the id is unknown and (false, nil) when it is already terminal.
 func (r *ResumableJobsRepo) Cancel(ctx context.Context, id string, at time.Time) (bool, error) {
 	ms := at.UnixMilli()
-	res, err := r.db.ExecContext(ctx, `
+	done, err := r.change(ctx, id, `
 		UPDATE resumable_jobs SET state = 'cancelled', updated_at = ?, finished_at = ?
 		 WHERE id = ? AND state IN (`+activeResumableStates+`)`, ms, ms, id)
-	if err != nil {
-		return false, fmt.Errorf("resumable_jobs: cancel: %w", err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return false, err
-	}
-	if n == 1 {
-		return true, nil
+	if err != nil || done {
+		return done, err
 	}
 	if _, err := r.Get(ctx, id); err != nil {
 		return false, err
@@ -402,23 +407,24 @@ func (r *ResumableJobsRepo) CancelActiveForHost(ctx context.Context, hostID, rea
 		return nil, nil
 	}
 	ms := at.UnixMilli()
-	rows, err := r.db.QueryContext(ctx, `
-		UPDATE resumable_jobs SET state = 'cancelled', error = ?, updated_at = ?, finished_at = ?
-		 WHERE host_id = ? AND state IN (`+activeResumableStates+`)
-		RETURNING id`, reason, ms, ms, hostID)
+	active, err := r.queryJobs(ctx, `SELECT `+resumableJobMetaCols+` FROM resumable_jobs
+		WHERE host_id = ? AND state IN (`+activeResumableStates+`)`, hostID)
 	if err != nil {
 		return nil, fmt.Errorf("resumable_jobs: cancel for host: %w", err)
 	}
-	defer func() { _ = rows.Close() }()
 	ids := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
+	for _, j := range active {
+		done, err := r.change(ctx, j.ID, `
+			UPDATE resumable_jobs SET state = 'cancelled', error = ?, updated_at = ?, finished_at = ?
+			 WHERE id = ? AND state IN (`+activeResumableStates+`)`, reason, ms, ms, j.ID)
+		if err != nil {
+			return ids, err
 		}
-		ids = append(ids, id)
+		if done {
+			ids = append(ids, j.ID)
+		}
 	}
-	return ids, rows.Err()
+	return ids, nil
 }
 
 // --- schedules ---

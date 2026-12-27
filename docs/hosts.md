@@ -502,6 +502,16 @@ A command, a connection check, an upgrade and an installation of a plugin on man
 goes on when you close the page or the server restarts. *Activity → Tasks* lists all of them. [Deleting many files](transfers.md#deleting-many-files)
 of one host and making a [host report](host-report.md#while-it-is-made) are such tasks too, for their one host.
 
+What goes on in the background on the page of a host is in the same list, with the name of the host:
+
+- a security scan or a configuration audit, from its start. *Cancel task…* stops it at its next step;
+- *Collect now*, and starting, stopping or restarting a service or container, once it takes longer than two seconds
+  or you leave the page.
+
+What a schedule reads or scans is not listed. The result of these tasks is on the page of the host. If the server restarts, a
+scan goes on. An action is then `unknown`: the page of the host shows the present state, and there is no *Retry…*, as the host may
+have changed since.
+
 ![Page of a finished bulk command: how many hosts succeeded, failed, were offline or are unknown, and each host's exit code and output](screenshots/bulk-task.webp)
 
 **No host gets the request twice** in one task, whatever stops or restarts.
@@ -530,14 +540,14 @@ of one host and making a [host report](host-report.md#while-it-is-made) are such
 | `no_folder`, `no_owner`, `target_changed`, `file_gone` and others of a sent file | See [one file to many hosts](transfers.md#one-file-to-many-hosts). |
 | `request_unreadable` | Start a new task. The [KEK](configuration.md#the-ca-key-encryption-key) changed, or the plugin is gone. |
 
-- **Cancel task…** leaves out the hosts that have not started. A command that runs cannot be stopped.
+- **Cancel task…** leaves out the hosts that have not started. A command that runs cannot be stopped; a scan, and the deletion of many files, stop at their next step.
 - **Retry…** starts a new task for hosts that failed or were offline. Hosts with an **Unknown** result are not
   ticked, because the command may have run there. A command with environment values cannot be retried:
   the server deleted them.
 - Before each host the server checks again that who started the task still has the permission.
 - **Do not print secrets.** The output is kept as it came, not masked and not encrypted. Everybody
   who may run commands can read it. The command itself is encrypted with the [KEK](configuration.md#the-ca-key-encryption-key); without a KEK
-  there are no bulk tasks.
+  there are no bulk tasks, and readings and actions are not listed here.
 - Tasks are kept for ever. To delete them some days after they ended, set
   `bulk_tasks.retention_days` under *Admin → Server settings*.
 - AI agents cannot start or see bulk tasks ([MCP](mcp.md)).

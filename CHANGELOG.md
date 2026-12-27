@@ -19,6 +19,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- (web, server) **Scans, audits, readings and actions on services and containers are in [*Activity → Tasks*](docs/hosts.md#bulk-tasks)** and in the status bar, with the name of
+  the host: a scan or an audit from its start, the others once they take longer than two seconds or nobody waits for them. So one that fails after you left the page
+  is found again. A scan can be cancelled there; a scan and a reading can be retried. After a restart of the server a scan goes on, and the end of an action is unknown.
+  What a schedule starts is not listed. **API**: new kinds `security_scan`, `config_audit`, `inventory_read`, `service_action` and `container_action`; a task has `can_cancel`,
+  `can_retry` and, for a single host, `hostname`; a scan's host has `job`. The task of a scan has the id of its job.
+- (web, server) **A task that deletes many files can be cancelled**: it stops before the next one, as it does when who started it loses the permission meanwhile. What is left can be retried.
+- (server) A scan or an audit also stops when the access token that started it is revoked, or when it may no longer reach the host. At most 500 readings and actions go on at a time;
+  a server that stops waits for them as for other work.
 - (web) A scan or an audit on an agent that is too old to run it in the background says so, with the button to upgrade the agent.
 - (web) **Messages of an action in the background name what it is done to**, such as “Restart nginx.service”. On a phone they are above the status bar, and the title of a task has two
   lines. The bar of a running task shows how much is done, and no longer looks finished.

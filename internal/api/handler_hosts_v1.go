@@ -56,7 +56,10 @@ func (h *HostsHandler) buildOps() {
 	if h.rbac != nil {
 		deps = h.rbac.deps(h.svc)
 	}
-	deps.HostJobs, deps.Resumable, deps.Settings, deps.Distributor, deps.BulkTasks = h.hostJobs, h.hostJobs, h.settings, h.dist, h.tasks
+	deps.HostJobs, deps.Resumable, deps.Settings, deps.Distributor = h.hostJobs, h.hostJobs, h.settings, h.dist
+	if h.tasks != nil {
+		deps.BulkTasks = h.tasks
+	}
 	h.ops = operations.New(deps)
 }
 

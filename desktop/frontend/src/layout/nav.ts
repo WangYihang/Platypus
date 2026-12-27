@@ -38,8 +38,9 @@ const named = (pages: readonly Page[]): readonly NavPage[] =>
         },
     }));
 
-// What starts a task: a report, a command, an upgrade, a plugin or a file.
-export const TASKS = ["hosts:read", "hosts:exec", "hosts:upgrade", "plugins:manage", "files:write", "files:delete"] as const satisfies readonly Permission[];
+// What starts a task: a report, a command, an upgrade, a plugin, a file, a
+// scan or a reading.
+export const TASKS = ["hosts:read", "hosts:exec", "hosts:upgrade", "plugins:manage", "files:write", "files:delete", "hosts:scan", "inventory:refresh"] as const satisfies readonly Permission[];
 
 // mayOpen is whether a page is one for the caller.
 export const mayOpen = ({ can }: Access, page: NavPage | undefined) => !page?.needs || can(...page.needs);

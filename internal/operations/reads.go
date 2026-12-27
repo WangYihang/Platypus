@@ -33,28 +33,51 @@ func (r *StillReading) Error() string {
 // readNow runs do, which stores what it reads and records how it went, once at
 // a time for a host and what is read. do does not touch c: it may outlive it.
 func (s *Service) readNow(ctx context.Context, c *Call, host *storage.Host, read string, limit time.Duration, do func(context.Context) error) error {
+	return s.readAs(ctx, c, host, read, limit, true, do)
+}
+
+// readAs is readNow that never becomes a task if task is false.
+func (s *Service) readAs(ctx context.Context, c *Call, host *storage.Host, read string, limit time.Duration, task bool, do func(context.Context) error) error {
 	now := time.Now()
+	done, err := s.detached.take(ctx)
+	if err != nil {
+		return err
+	}
 	id, since, err := s.db.HostWork().BeginRead(ctx, host, c.Caller.UserID, read, now)
+	if err != nil || id == "" {
+		done()
+	}
 	switch {
 	case err != nil:
 		return &Error{Kind: apierror.CodeInternal, Msg: "note the reading", Err: err}
 	case id == "":
 		return s.stillReading(c, &StillReading{Read: read, SinceUnix: since.Unix()})
 	}
+	end := func(followedEnd) {}
+	if task {
+		end, err = s.follow(ctx, c, followed{kind: taskKindInventoryRead, title: read, hosts: []*storage.Host{host}, limit: limit})
+		if err != nil {
+			s.endWork(context.WithoutCancel(ctx), id)
+			done()
+			return &Error{Kind: apierror.CodeInternal, Msg: "store the task", Err: err}
+		}
+	}
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), limit)
-	done := make(chan error, 1)
+	ended := make(chan error, 1)
 	go func() {
 		defer cancel()
+		defer done()
 		err := log.Guard("reading "+read, func() error { return do(bg) })
 		s.endWork(context.WithoutCancel(ctx), id)
-		done <- err
+		end(followedEnd{err: err})
+		ended <- err
 	}()
 	wait := s.readWait
 	if c.Caller.Origin.bounded() {
 		wait = limit + workDBTimeout // no page is locked, and a model wants the result
 	}
 	select {
-	case err := <-done:
+	case err := <-ended:
 		return err
 	case <-ctx.Done():
 	case <-time.After(wait):

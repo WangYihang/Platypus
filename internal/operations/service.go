@@ -215,6 +215,13 @@ type Service struct {
 	included    func(pluginID string) string
 	// comparing limits comparisons, reporting host reports.
 	comparing places
+	// detached limits readings and actions, which go on when nobody waits.
+	detached places
+	// follows: bulk is the runner that the server started. Another one would
+	// take the followed tasks of this service for lost.
+	follows bool
+	// readAgain starts a reading of a kind again.
+	readAgain map[string]func(context.Context, *Caller, HostTarget) error
 	reporting reportMaker
 	// refreshing, firstPluginTurns, pluginTurns and collecting limit what
 	// connecting agents start.
@@ -780,7 +787,7 @@ func New(d Deps) *Service {
 		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter, readWait: readShownAfter,
 		enrollment: d.Enrollment, pki: d.PKI, ownHost: d.OwnHost,
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, checks: d.Checks, restores: d.Restores, now: time.Now, started: time.Now(),
-		comparing: newPlaces(maxComparisons, "comparisons"),
+		comparing: newPlaces(maxComparisons, "comparisons"), detached: newPlaces(maxDetached, "readings and actions"), follows: d.BulkTasks != nil,
 	}
 	// Half of a line of hosts waits: one or two always do on a busy server.
 	crowded := func() bool { return s.db.PoolStats().Waiting() >= maxConnectWork/2 }
@@ -876,6 +883,7 @@ func New(d Deps) *Service {
 	s.registerSettings()
 	s.registerAgents()
 	s.registerCertRenew()
+	s.registerReadAgain()
 	return s
 }
 

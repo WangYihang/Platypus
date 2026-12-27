@@ -327,6 +327,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// Bulk commands, agent upgrades and bulk plugin installs share one
 	// runner.
 	bulkTasks := cl.wireBulkTasks(api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac, dist), notifyHub, objects)
+	bulkTasks.Jobs = resumableRunner
+	resumableRunner.SetOnChange(bulkTasks.JobChanged)
 	hostsH.WithBulkTasks(bulkTasks)
 	cl.elector.Add("scripts", api.RegisterV1ScriptRoutes(rest, agentLinkSvc, rbac, bulkTasks).RunScriptSchedules)
 	api.RegisterV1FleetUpgradeRoutes(rest, api.NewFleetUpgradesHandler(db, agentLinkSvc).WithBulkTasks(bulkTasks), rbac)

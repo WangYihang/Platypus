@@ -40,13 +40,21 @@ func (r *ListBulkTasksRequest) scope() Scope { return Scope{Project: r.Project} 
 type BulkTaskView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore,file_send,file_restore,file_delete,file_trash,host_report"`
-	// Title says in one line what the task does.
+	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore,file_send,file_restore,file_delete,file_trash,host_report,security_scan,config_audit,inventory_read,service_action,container_action"`
+	// Title says in one line what the task does. Of an inventory_read it is
+	// what is read, as get_inventory_status names it; of an action the action
+	// and its target, such as restart nginx.service.
 	Title string `json:"title"`
 	// State is running until every host has an outcome, then finished.
 	State string `json:"state" enums:"running,finished"`
 	// Hosts is the number of hosts, Counts how many are in each state.
 	Hosts int `json:"hosts"`
+	// Hostname is that of the host, if it is only one.
+	Hostname string `json:"hostname,omitempty"`
+	// CanCancel: something of it can still be stopped. CanRetry: it ended, and
+	// it can be started again.
+	CanCancel bool `json:"can_cancel,omitempty"`
+	CanRetry  bool `json:"can_retry,omitempty"`
 	// Hosts per state.
 	Counts map[string]int `json:"counts"`
 	// Codes is how many hosts have each code (BulkTaskHostView.code),
@@ -176,6 +184,8 @@ type BulkTaskHostView struct {
 	// Removed is how far deleting files, or moving them to the trash, got. The
 	// failures are on a single host only.
 	Removed *PathsRemoved `json:"removed,omitempty"`
+	// Job is how far a scan or an audit is.
+	Job *storage.FollowedJob `json:"job,omitempty"`
 }
 
 // BulkTaskHostsPage is one page of a bulk task's hosts.
@@ -279,6 +289,10 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 		StopAfter: t.StopAfter, ScriptID: t.ScriptID, Scheduled: t.Scheduled, NewHosts: t.NewHosts, RetryOf: t.RetryOf, HostUser: t.HostUser, CreatedBy: t.CreatedBy, CreatedAtMs: t.CreatedAt,
 		CancelledAtMs: t.CancelledAt, CancelledBy: t.CancelledBy, FinishedAtMs: t.FinishedAt,
 	}
+	kind := s.bulk.kinds[t.Kind]
+	v.Hostname = t.Hostname
+	v.CanCancel = t.FinishedAt == 0 && (kind.cancel != nil && t.CancelledAt == 0 || t.Counts[storage.BulkQueued] > 0)
+	v.CanRetry = t.FinishedAt != 0 && kind.retry != nil
 	for _, state := range storage.BulkStates {
 		v.Counts[state] = t.Counts[state]
 	}
@@ -406,6 +420,8 @@ func bulkTaskHostView(kind string, h *storage.BulkTaskHost) BulkTaskHostView {
 		v.File = fileChangeOf(h)
 	case bulkKindFileDelete, bulkKindFileTrash:
 		v.Removed = pathsRemovedOf(h)
+	case taskKindSecurityScan, taskKindConfigAudit:
+		v.Job = jobOf(h)
 	}
 	return v
 }
@@ -448,6 +464,14 @@ func (s *Service) getBulkTaskHost(ctx context.Context, c *Call, req *BulkTaskHos
 func (s *Service) cancelBulkTask(ctx context.Context, c *Call, _ *BulkTaskRequest) (*BulkTaskView, error) {
 	t := c.Object.(*storage.BulkTask)
 	c.setTarget("bulk_task", t.ID, t.Kind)
+	if cancel := s.bulk.kinds[t.Kind].cancel; cancel != nil && t.FinishedAt == 0 && t.Counts[storage.BulkQueued] == 0 {
+		if err := cancel(s, ctx, t, c.Caller.UserID); err != nil {
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "cancel task", Err: err}
+		}
+		s.bulk.changed(t)
+		c.setMeta("kind", t.Kind)
+		return s.bulkTaskNow(ctx, c.visible(), t.ID)
+	}
 	n, err := s.bulk.closeQueued(ctx, c.visible(), t, storage.BulkCancelled, bulkCodeCancelled, "cancelled before it started", c.Caller.UserID)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "cancel bulk task", Err: err}
@@ -460,128 +484,3 @@ func (s *Service) cancelBulkTask(ctx context.Context, c *Call, _ *BulkTaskReques
 // retryableBulkStates are the outcomes a retry may repeat. unknown is
 // one the caller has to ask for: the operation may have run.
 var retryableBulkStates = []string{storage.BulkFailed, storage.BulkOffline, storage.BulkUnknown, storage.BulkCancelled}
-
-// retryBulkTask repeats a finished task on some of its hosts, as a new
-// task through the operation that made it, so the caller is authorized
-// for every host, charged and recorded again.
-func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTaskRequest) (*BulkTaskView, error) {
-	t := c.Object.(*storage.BulkTask)
-	c.setTarget("bulk_task", t.ID, t.Kind)
-	states := req.States
-	if len(states) == 0 {
-		states = []string{storage.BulkFailed, storage.BulkOffline}
-	}
-	if err := checkBulkStates(states, retryableBulkStates); err != nil {
-		return nil, err
-	}
-	plugin := t.Kind == bulkKindPluginInstall || t.Kind == bulkKindPluginUpgrade
-	if req.Confirm && (!plugin || req.Digest == "") {
-		return nil, Errorf(apierror.CodeInvalidArgument, "confirm_scope_change is for plugin tasks and needs scope_digest")
-	}
-	if t.FinishedAt == 0 {
-		return nil, Errorf(apierror.CodeConflict, "the task is still running")
-	}
-	c.setMeta("kind", t.Kind)
-	c.setMeta("states", states)
-	if len(req.Codes) > 0 {
-		c.setMeta("codes", req.Codes)
-	}
-	if req.Confirm {
-		c.setMeta("scope_digest", req.Digest)
-	}
-	agents, err := s.bulkAgents(ctx, c.visible(), t, storage.BulkHostFilter{States: states, Codes: req.Codes}, req.ScopeApproval)
-	if err != nil {
-		return nil, err
-	}
-	c.setMeta("agents", len(agents))
-	next, err := s.retryOnAgents(ctx, c.Caller, t, agents, req.ScopeApproval)
-	if err != nil {
-		return nil, err
-	}
-	c.setMeta("task_id", next.ID)
-	return next, nil
-}
-
-func (s *Service) retryOnAgents(ctx context.Context, caller *Caller, t *storage.BulkTask, agents []string, approval ScopeApproval) (*BulkTaskView, error) {
-	switch t.Kind {
-	case bulkKindPluginInstall, bulkKindPluginUpgrade:
-		return s.retryPluginTask(ctx, caller, t, agents, approval)
-	case bulkKindPackageCheck, bulkKindPackageInstall:
-		return s.retryPackageTask(ctx, caller, t, agents)
-	case bulkKindSSHKeyAdd, bulkKindSSHKeyRemove, bulkKindSSHKeyRestore:
-		return s.retrySSHKeyTask(ctx, caller, t, agents)
-	case bulkKindFileSend, bulkKindFileRestore:
-		return s.retryFileTask(ctx, caller, t, agents)
-	case bulkKindFileDelete, bulkKindFileTrash:
-		return s.retryRemoval(ctx, caller, t, agents)
-	case bulkKindAgentUpgrade:
-		return s.retryUpgradeBatch(ctx, caller, t, agents)
-	case bulkKindHostReport:
-		return s.retryHostReport(ctx, caller, t, agents)
-	case bulkKindConnect:
-		return s.retryBulkConnect(ctx, caller, t, agents)
-	default:
-		return s.retryBulkExec(ctx, caller, t, agents)
-	}
-}
-
-// bulkAgents lists the agents of f's hosts of t in reach that are still in its
-// project; with an approval, only of those that wait for it.
-func (s *Service) bulkAgents(ctx context.Context, reach storage.HostReach, t *storage.BulkTask, f storage.BulkHostFilter, a ScopeApproval) ([]string, error) {
-	hosts, err := s.db.BulkTasks().Hosts(ctx, reach, t.ID, f)
-	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
-	}
-	var agents []string
-	for _, h := range hosts {
-		if a.Confirm && !waitsForApproval(h, a.Digest) {
-			continue
-		}
-		now, err := s.db.Hosts().GetByAgentID(ctx, h.AgentID)
-		switch {
-		case err != nil && !errors.Is(err, storage.ErrNotFound):
-			return nil, &Error{Kind: apierror.CodeInternal, Msg: "agent lookup", Err: err}
-		case err == nil && now.ProjectID == t.ProjectID:
-			agents = append(agents, h.AgentID)
-		}
-	}
-	if len(agents) == 0 {
-		return nil, Errorf(apierror.CodeConflict, "no host of this task in the project is one to retry")
-	}
-	return agents, nil
-}
-
-func (s *Service) retryBulkExec(ctx context.Context, caller *Caller, t *storage.BulkTask, agents []string) (*BulkTaskView, error) {
-	var cmd execTask
-	if t.Request == "" || json.Unmarshal([]byte(t.Request), &cmd) != nil {
-		return nil, Errorf(apierror.CodeConflict, "the stored command cannot be read; send it again")
-	}
-	if len(cmd.EnvNames) > 0 {
-		return nil, Errorf(apierror.CodeConflict, "the command had environment values, which are not kept; send it again")
-	}
-	res, err := s.BulkExec.Do(ctx, caller, &BulkExecRequest{
-		Project: t.ProjectID, Agents: agents, MaxConcurrency: t.MaxConcurrency, Selector: t.Selector,
-		Command: cmd.Command, Args: cmd.Args, Shell: cmd.Shell, Cwd: cmd.Cwd, TimeoutMs: cmd.TimeoutMs,
-		BulkTaskOptions: BulkTaskOptions{Async: true, RetryOf: t.ID}, script: cmd.again(t),
-	})
-	if err != nil {
-		return nil, err
-	}
-	return res.Task, nil
-}
-
-func (s *Service) retryUpgradeBatch(ctx context.Context, caller *Caller, t *storage.BulkTask, agents []string) (*BulkTaskView, error) {
-	var target UpgradeTarget
-	if t.Request == "" || json.Unmarshal([]byte(t.Request), &target) != nil {
-		return nil, Errorf(apierror.CodeConflict, "the stored request cannot be read; send it again")
-	}
-	b, err := s.StartUpgradeBatch.Do(ctx, caller, &StartUpgradeBatchRequest{
-		Project: t.ProjectID, AgentIDs: agents, TargetVersion: target.TargetVersion, Channel: target.Channel,
-		MaxConcurrency: t.MaxConcurrency, Selector: t.Selector, RetryOf: t.ID,
-	})
-	if err != nil {
-		return nil, err
-	}
-	// Its hosts are those that caller named.
-	return s.bulkTaskNow(ctx, storage.AllHosts(), b.ID)
-}

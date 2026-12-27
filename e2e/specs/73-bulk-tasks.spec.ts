@@ -21,6 +21,8 @@ test.describe("on a real host", () => {
     let agent: AgentHandle;
     let slug: string;
     let host: string;
+    let hostID: string;
+    let projectID: string;
 
     test.beforeEach(async ({ page }) => {
         const token = process.env.PLATYPUS_E2E_ADMIN_TOKEN!;
@@ -32,6 +34,7 @@ test.describe("on a real host", () => {
             .toBe(true);
         const [found] = await listProjectHosts(backendURL, token, project.id);
         host = found!.hostname!;
+        [hostID, projectID] = [found!.id, project.id];
         await waitForCommands(backendURL, token, project.id, found!.id);
         await loginAsAdmin(page);
         await page.goto(`/projects/${slug}/hosts`);
@@ -94,7 +97,7 @@ test.describe("on a real host", () => {
         // Another page: the status bar says that something runs, and leads back.
         await page.goto(`/projects/${slug}/overview`);
         const running = page.getByTestId("running-tasks");
-        await expect(running).toHaveAccessibleName("1 task running, 0 of 1");
+        await expect(running).toHaveAccessibleName(`1 task running on ${host}`);
         await running.click();
         await expect(page).toHaveURL(url);
 
@@ -109,6 +112,25 @@ test.describe("on a real host", () => {
         await expect(dialog.getByRole("checkbox", { name: /unknown outcome/ })).not.toBeChecked();
         await expect(dialog).toContainText("can run it a second time");
         await expect(dialog.getByRole("button", { name: "Retry on 0 hosts" })).toBeDisabled();
+    });
+
+    test("a scan is a task with the name of its host, and its result is on the page of the host", async ({ page }) => {
+        const token = process.env.PLATYPUS_E2E_ADMIN_TOKEN!;
+        await waitForCommands(backendURL, token, projectID, hostID, "sys-security");
+        const post = await fetch(`${backendURL}/api/v1/projects/${projectID}/hosts/${hostID}/security-scan`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+            body: "{}",
+        });
+        expect(post.status).toBe(202);
+        await page.goto(`/projects/${slug}/activity/tasks`);
+        const row = page.getByTestId("tasks-table").getByRole("row").filter({ hasText: "Security scan" });
+        await expect(row).toContainText(host);
+        await row.getByRole("link").first().click();
+        await expect(page.getByRole("heading", { level: 1, name: "Security scan" })).toBeVisible();
+        await expect(counts(page)).toHaveText("1 succeeded", { timeout: 60_000 });
+        await hostRows(page).getByRole("link").first().click();
+        await expect(page).toHaveURL(new RegExp(`/hosts/${hostID}/security$`));
     });
 });
 

@@ -45,7 +45,7 @@ func (f *scanFixture) restart() {
 	inv := resumable.NewRPCInvoker(f.links)
 	f.runner = resumable.New(f.db, inv, inv, resumable.WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))))
 	StoreFinishedScans(f.runner, f.db)
-	f.svc = New(Deps{DB: f.db, Links: f.links, Resumable: f.runner})
+	f.svc = New(Deps{DB: f.db, Links: f.links, Resumable: f.runner, BulkTasks: NewBulkTasks(f.db, f.links, nil)})
 	f.runner.SetMayRun(f.svc.JobMayRun)
 }
 

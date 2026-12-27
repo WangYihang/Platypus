@@ -42,6 +42,7 @@ import RetryDialog from "./RetryDialog";
 import ScopeApprovalGroups from "./ScopeApprovalGroups";
 import { checkIsOld, isPackageKind } from "./packageUpdates";
 import { canRestore, restoreLabel } from "./restore";
+import { isOnePlace, placeOf } from "./onePlace";
 import { isRemovalKind } from "./removed";
 import { isFileKind } from "./sentFile";
 import { isKeyKind, keyNames } from "./sshKeys";
@@ -132,9 +133,11 @@ function Task({ project, task }: { project: Project; task: BulkTask }) {
                 ) : (
                     <ScopeApprovalGroups projectID={project.id} task={task} onRetried={openTask} />
                 ))}
-            <Disclosure summary={t("tasks:request.title")}>
-                <DataList items={requestFacts(task)} />
-            </Disclosure>
+            {!isOnePlace(task.kind) && (
+                <Disclosure summary={t("tasks:request.title")}>
+                    <DataList items={requestFacts(task)} />
+                </Disclosure>
+            )}
             <TaskHosts project={project} task={task} state={state} states={states} page={page} />
         </PageShell>
     );
@@ -148,7 +151,7 @@ function About({ project, task }: { project: Project; task: BulkTask }) {
                     {t("tasks:script")}
                 </Link>
             ) : (
-                <span>{kindLabel(task.kind)}</span>
+                kindLabel(task.kind) !== taskTitle(task) && <span>{kindLabel(task.kind)}</span>
             )}
             {task.scheduled && <span>{t("tasks:scheduled")}</span>}
             {task.new_hosts && <span>{t("tasks:newHosts")}</span>}
@@ -177,9 +180,7 @@ function About({ project, task }: { project: Project; task: BulkTask }) {
 }
 
 function Actions({ project, task, onRetried }: { project: Project; task: BulkTask; onRetried: (next: BulkTask) => void }) {
-    const qc = useQueryClient();
     const [open, setOpen] = useState<"cancel" | "retry" | "install" | "restore" | null>(null);
-    const { queued: waiting = 0, running = 0 } = task.counts;
     const checked = task.kind === "package_check" && task.state === "finished" && !!task.counts.succeeded;
     return (
         <>
@@ -193,7 +194,7 @@ function Actions({ project, task, onRetried }: { project: Project; task: BulkTas
                     {restoreLabel(task.kind)}
                 </Button>
             )}
-            {waiting > 0 && (
+            {task.can_cancel && (
                 <Button size="sm" variant="outline" onClick={() => setOpen("cancel")}>
                     {t("tasks:cancel.open")}
                 </Button>
@@ -203,23 +204,7 @@ function Actions({ project, task, onRetried }: { project: Project; task: BulkTas
                     {t("tasks:retry.open")}
                 </Button>
             )}
-            <ConfirmDialog
-                open={open === "cancel"}
-                onOpenChange={(o) => !o && setOpen(null)}
-                title={t("tasks:cancel.title")}
-                description={
-                    running > 0
-                        ? t("tasks:cancel.descriptionRunning", { waiting, count: running })
-                        : t("tasks:cancel.description", { waiting })
-                }
-                confirmLabel={t("tasks:cancel.confirm")}
-                destructive
-                onConfirm={async () => {
-                    await cancelBulkTask(project.id, task.id);
-                    void qc.invalidateQueries({ queryKey: qk.bulkTasks(project.id) });
-                    await qc.invalidateQueries({ queryKey: qk.bulkTask(project.id, task.id) });
-                }}
-            />
+            <CancelDialog project={project} task={task} open={open === "cancel"} onClose={() => setOpen(null)} />
             {open === "install" && (
                 <InstallUpdatesDialog projectID={project.id} check={task} onClose={() => setOpen(null)} onStarted={onRetried} />
             )}
@@ -233,12 +218,36 @@ function Actions({ project, task, onRetried }: { project: Project; task: BulkTas
     );
 }
 
+function CancelDialog({ project, task, open, onClose }: { project: Project; task: BulkTask; open: boolean; onClose: () => void }) {
+    const qc = useQueryClient();
+    const { queued: waiting = 0, running = 0 } = task.counts;
+    // Such a task stops at its next step; the others leave out the hosts that wait.
+    const removal = isRemovalKind(task.kind);
+    const stops = removal || isOnePlace(task.kind);
+    const rest = running > 0 ? t("tasks:cancel.descriptionRunning", { waiting, count: running }) : t("tasks:cancel.description", { waiting });
+    return (
+        <ConfirmDialog
+            open={open}
+            onOpenChange={(o) => !o && onClose()}
+            title={t("tasks:cancel.title")}
+            description={stops ? t(removal ? "tasks:cancel.removal" : "tasks:cancel.scan") : rest}
+            confirmLabel={t(stops ? "tasks:cancel.confirmStop" : "tasks:cancel.confirm")}
+            destructive
+            onConfirm={async () => {
+                await cancelBulkTask(project.id, task.id);
+                void qc.invalidateQueries({ queryKey: qk.bulkTasks(project.id) });
+                await qc.invalidateQueries({ queryKey: qk.bulkTask(project.id, task.id) });
+            }}
+        />
+    );
+}
+
 function Notices({ task }: { task: BulkTask }) {
     const waiting = outcomeCount(task, "needs_approval");
     const noRetry = retryChoices(task).length > 0 && noRetryReason(task);
     return (
         <>
-            {task.cancelled_at_ms && task.state === "running" && (
+            {task.cancelled_at_ms && task.state === "running" && !isRemovalKind(task.kind) && (
                 <Alert>{t("tasks:cancel.stillRunning", { count: task.counts.running ?? 0 })}</Alert>
             )}
             <Warnings task={task} />
@@ -413,11 +422,12 @@ function TaskHosts({ project, task, state, states, page }: TaskHostsProps) {
                 totalUnfiltered={task.hosts}
                 rowID={hostID}
                 // A report has the id of its task.
-                rowHref={(h) =>
-                    task.kind === "host_report" && h.state === "succeeded"
-                        ? `${hostHref(project.slug, h.host_id, "reports")}?report=${task.id}`
-                        : `?${hostParam(h.seq)}`
-                }
+                rowHref={(h) => {
+                    if (h.state !== "succeeded") return `?${hostParam(h.seq)}`;
+                    if (task.kind === "host_report") return `${hostHref(project.slug, h.host_id, "reports")}?report=${task.id}`;
+                    const place = placeOf(task);
+                    return place ? hostHref(project.slug, h.host_id, place) : `?${hostParam(h.seq)}`;
+                }}
                 toolbar={<CopyHosts projectID={project.id} task={task} states={states} count={total} />}
                 empty={<StateView state="empty" title={t("tasks:noHosts")} />}
             />
@@ -427,6 +437,7 @@ function TaskHosts({ project, task, state, states, page }: TaskHostsProps) {
                     project={project}
                     taskID={task.id}
                     kind={task.kind}
+                    view={placeOf(task)}
                     seq={Number(open)}
                     state={page.items?.find((h) => String(h.seq) === open)?.state ?? ""}
                     onClose={() => setParams(hostParam(), { replace: true })}
@@ -457,7 +468,7 @@ function CopyHosts({
             await copyText(hosts.map((h) => h.hostname || h.agent_id).join("\n"), t("tasks:copy.done", { count: hosts.length }));
         },
     });
-    if (n === 0) return null;
+    if (n === 0 || task.hosts === 1) return null;
     return (
         <>
             <Button size="sm" variant="outline" loading={copy.isPending} onClick={() => copy.mutate()}>

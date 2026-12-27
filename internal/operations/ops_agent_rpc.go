@@ -218,7 +218,7 @@ func (s *Service) callPlugins(ctx context.Context, c *Call, req *BulkPluginCallR
 		return res, err
 	}
 	limit := max(serviceActionTimeout, time.Duration(req.TimeoutMs)*time.Millisecond+execReplyGrace)
-	err = s.act(ctx, c, c.Hosts, actOnService, a.Name, a.Action, func(ctx context.Context) error {
+	err = s.act(ctx, c, c.Hosts, acted{actOnService, a.Name, a.Name, a.Action, limit}, func(ctx context.Context) (map[string]error, error) {
 		ctx, cancel := context.WithTimeout(ctx, limit)
 		defer cancel()
 		var told toldWorkers
@@ -226,16 +226,18 @@ func (s *Service) callPlugins(ctx context.Context, c *Call, req *BulkPluginCallR
 			told = s.tellWorkers(ctx, c, act, a.Name)
 		}
 		if err := call(ctx); err != nil {
-			return err
+			return nil, err
 		}
+		failed := map[string]error{}
 		for _, h := range c.Hosts {
 			for i := range res.Replies {
 				if res.Replies[i].AgentID == h.AgentID {
 					told.ended(h.ID, endOfService(&res.Replies[i]))
+					failed[h.ID] = whyServiceFailed(&res.Replies[i])
 				}
 			}
 		}
-		return nil
+		return failed, nil
 	})
 	return res, err
 }

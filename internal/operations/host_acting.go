@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -38,21 +39,45 @@ func actings(acts []storage.HostAct) []Acting {
 }
 
 // act runs do to its end, also when who asked leaves. It is refused while
-// something is done to the same target on one of the hosts.
-func (s *Service) act(ctx context.Context, c *Call, hosts []*storage.Host, kind, target, action string, do func(context.Context) error) error {
+// something is done to the same target on one of the hosts. name is that of the
+// target for people. do returns why it failed, on single hosts by their id.
+func (s *Service) act(ctx context.Context, c *Call, hosts []*storage.Host, a acted, do func(context.Context) (map[string]error, error)) error {
+	done, err := s.detached.take(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
+	asked := ctx
 	ctx = context.WithoutCancel(ctx)
 	for _, h := range hosts {
-		id, since, err := s.beginAct(ctx, c, h, kind+":"+target, action)
+		id, since, err := s.beginAct(ctx, c, h, a.kind+":"+a.target, a.action)
 		if err != nil {
 			return &Error{Kind: apierror.CodeInternal, Msg: "note the action", Err: err}
 		}
 		if id == "" {
 			return Errorf(apierror.CodeConflict, "something is being done to this %s on %s since %s; wait for its end",
-				kind, h.Hostname, since.UTC().Format(time.RFC3339))
+				a.kind, h.Hostname, since.UTC().Format(time.RFC3339))
 		}
 		defer s.endWork(ctx, id)
 	}
-	return do(ctx)
+	task := taskKindServiceAction
+	if a.kind == actOnContainer {
+		task = taskKindContainerAction
+	}
+	end, err := s.follow(asked, c, followed{kind: task, title: a.action + " " + a.name, hosts: hosts, limit: a.limit})
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "store the task", Err: err}
+	}
+	how := followedEnd{err: errors.New("it broke off")} // should do panic
+	defer func() { end(how) }()
+	how.hosts, how.err = do(ctx)
+	return how.err
+}
+
+// acted is what act does to what, for limit at most.
+type acted struct {
+	kind, target, name, action string
+	limit                      time.Duration
 }
 
 func (s *Service) beginAct(ctx context.Context, c *Call, h *storage.Host, target, action string) (string, time.Time, error) {

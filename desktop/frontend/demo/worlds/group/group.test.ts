@@ -75,7 +75,7 @@ it("ends the finding of the automatic logon", async () => {
     await run('Remove-ItemProperty "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon" -Name DefaultPassword');
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     await serve(scanRoutes)(`${SERVER}/api/v1/projects/plant/hosts/${host.id}/security-scan`, { method: "POST" });
-    vi.runAllTimers();
+    await vi.runAllTimersAsync();
     vi.useRealTimers();
     expect(latestFindings(host)).toEqual([]);
 });

@@ -179,14 +179,18 @@ const count = (values: (string | undefined)[]) => {
 
 // view is the task as the server sends it.
 function view({ rows, ...t }: FakeTask) {
+    const left = rows.some((h) => h.state === "queued" || h.state === "running");
     return {
         project_id: "default",
         created_by: "u1",
         created_by_name: "admin",
         max_concurrency: 4,
         ...t,
-        state: rows.some((h) => h.state === "queued" || h.state === "running") ? "running" : "finished",
+        state: left ? "running" : "finished",
         hosts: rows.length,
+        hostname: rows.length === 1 ? rows[0]!.hostname : undefined,
+        can_cancel: rows.some((h) => h.state === "queued"),
+        can_retry: !left,
         counts: count(rows.map((h) => h.state)),
         codes: count(rows.map((h) => h.code)),
     };

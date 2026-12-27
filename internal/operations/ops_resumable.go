@@ -194,6 +194,9 @@ func (s *Service) getResumableJob(ctx context.Context, c *Call, _ *ResumableJobR
 
 // needRunner returns the configured runner.
 func (s *Service) needRunner() (ResumableRunner, error) {
+	if s.resumable == nil && s.bulk.Jobs != nil {
+		return s.bulk.Jobs, nil
+	}
 	if s.resumable == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "resumable jobs not configured")
 	}
@@ -229,6 +232,7 @@ func (s *Service) startJob(ctx context.Context, c *Call, req resumable.StartRequ
 		return nil, err
 	}
 	req.ProjectID, req.HostID, req.CreatedBy = c.Resource.ProjectID, c.Host.ID, c.Caller.UserID
+	req.Task = scanTask(ctx, c, &req)
 	job, err := runner.Start(ctx, req)
 	switch {
 	case errors.Is(err, storage.ErrActiveJobExists):

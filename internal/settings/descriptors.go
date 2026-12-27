@@ -99,8 +99,8 @@ var allDescriptors = []descriptorMeta{
 		Key:         KeyBulkTaskRetentionDays,
 		Type:        typeInt,
 		Section:     "bulk_tasks",
-		Label:       "Finished bulk task retention (days)",
-		Description: "Delete finished bulk tasks, with the output of their commands, older than this many days. 0 = keep forever.",
+		Label:       "Finished task retention (days)",
+		Description: "Delete finished tasks, with the output of their commands, older than this many days. 0 = keep forever.",
 	},
 	{
 		Key:         KeyAlertRetentionDays,

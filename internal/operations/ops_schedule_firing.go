@@ -107,6 +107,15 @@ func storedCaller(ctx context.Context, db *storage.DB, userID, tokenID string, o
 	return c, nil
 }
 
+// accessToken is the ID of the access token that c uses, for storedCaller later;
+// "" for somebody who is signed in, as what they start outlives the sign-in.
+func (c *Caller) accessToken() string {
+	if c.Token {
+		return c.TokenID
+	}
+	return ""
+}
+
 // nextRun checks a schedule that a user chose and returns it with when it is
 // due next, 0 for never.
 func nextRun(wanted storage.Schedule, now time.Time) (storage.Schedule, int64, error) {

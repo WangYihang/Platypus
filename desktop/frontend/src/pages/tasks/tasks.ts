@@ -2,6 +2,7 @@ import type { TASKS } from "@/layout/nav";
 import type { Tone } from "@/layout/theme";
 import type { BulkHostState, BulkTask, BulkTaskHost, BulkTaskKind } from "@/lib/api";
 import type { ScopeChange } from "@/lib/api/agents/plugins";
+import { isOnePlace, onePlaceSentence, onePlaceTitle, onePlaceUnknown } from "./onePlace";
 import { isRemovalKind, removedSentence } from "./removed";
 import { fileGone, fileSentence, fileTitle, isFileKind } from "./sentFile";
 import { isKeyKind, keySentence } from "./sshKeys";
@@ -100,6 +101,11 @@ export const TASK_NEEDS: Record<BulkTaskKind, (typeof TASKS)[number]> = {
     file_delete: "files:delete",
     file_trash: "files:write",
     host_report: "hosts:read",
+    security_scan: "hosts:scan",
+    config_audit: "hosts:scan",
+    inventory_read: "inventory:refresh",
+    service_action: "hosts:exec",
+    container_action: "hosts:exec",
 };
 
 /** Whether its title is a line that was typed, and not the name of a script. */
@@ -129,9 +135,14 @@ export function taskTitle(task: BulkTask): string {
         case "host_report":
             return t("tasks:title.host_report");
         default:
-            if (isPackageKind(task.kind)) return packageTaskTitle(task);
-            return t("tasks:title.pluginUpgrade", { plugin: task.title });
+            return otherTitle(task);
     }
+}
+
+function otherTitle(task: BulkTask): string {
+    if (isPackageKind(task.kind)) return packageTaskTitle(task);
+    if (isOnePlace(task.kind)) return onePlaceTitle(task.kind, task.title);
+    return t("tasks:title.pluginUpgrade", { plugin: task.title });
 }
 
 /** Why nobody knows how it ended, and what that means. */
@@ -142,6 +153,7 @@ export function unknownMeaning(kind: BulkTaskKind): string {
     if (isKeyKind(kind)) return t("tasks:keys.unknown");
     if (isFileKind(kind)) return t("tasks:file.unknown");
     if (isRemovalKind(kind)) return t("tasks:removed.unknown");
+    if (isOnePlace(kind)) return onePlaceUnknown(kind);
     return kind === "exec" ? t("tasks:unknown.command") : t("tasks:unknown.other");
 }
 
@@ -161,7 +173,7 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
         case "queued":
             return "";
         case "running":
-            return h.upgrade ? upgradePhase(h.upgrade) : removedSentence(kind, h) || packageSentence(kind, h);
+            return h.upgrade ? upgradePhase(h.upgrade) : removedSentence(kind, h) || packageSentence(kind, h) || onePlaceSentence(kind, h);
         case "offline":
             return t("tasks:offline");
         case "unknown":
@@ -170,7 +182,7 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
                 unknownMeaning(kind),
             ].join(t("common:space"));
         case "cancelled":
-            return outcome(h);
+            return removedSentence(kind, h) || outcome(h);
         default:
             return endSentence(kind, h);
     }
@@ -180,6 +192,7 @@ function endSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
     if (kind === "host_report" && h.state === "succeeded") return t("tasks:reportReady");
     if (isPackageKind(kind)) return packageSentence(kind, h) || answer(h);
     if (isKeyKind(kind)) return keySentence(kind, h);
+    if (isOnePlace(kind)) return onePlaceSentence(kind, h);
     return isFileKind(kind) ? fileSentence(h) : removedSentence(kind, h) || outcome(h);
 }
 
@@ -205,8 +218,9 @@ function installedFrom(version?: string): string {
 /** How much of the running hosts is done, 0 to 1, as far as they say. */
 export function runningPart(hosts: readonly BulkTaskHost[]): number {
     const running = hosts.filter((h) => h.state === "running");
-    const parts = running.map(({ upgrade: u, removed: r }) => {
+    const parts = running.map(({ upgrade: u, removed: r, job }) => {
         if (u?.bytes_total) return (u.bytes_done ?? 0) / u.bytes_total;
+        if (job?.total) return job.done / job.total;
         return r?.total ? (r.done + r.left) / r.total : 0;
     });
     return parts.reduce((sum, p) => sum + Math.min(p, 1), 0) / (running.length || 1);
@@ -241,7 +255,7 @@ export function waitsForApproval(task: BulkTask): boolean {
  * that wait for an approval are repeated by giving it.
  */
 export function retryChoices(task: BulkTask): RetryChoice[] {
-    if (task.state !== "finished") return [];
+    if (!task.can_retry) return [];
     const all: Omit<RetryChoice, "count">[] = [
         { outcome: "failed", label: t("tasks:retry.failed"), ticked: true },
         { outcome: "offline", label: t("tasks:retry.offline"), ticked: true },
@@ -257,7 +271,7 @@ export function retryChoices(task: BulkTask): RetryChoice[] {
 }
 
 /** Whether doing it once more does no harm. */
-export const harmless = (kind: BulkTaskKind) => kind === "connect_check" || kind === "host_report" || isKeyKind(kind) || isFileKind(kind);
+export const harmless = (kind: BulkTaskKind) => kind === "connect_check" || kind === "host_report" || isOnePlace(kind) || isKeyKind(kind) || isFileKind(kind);
 
 function retryWarning(kind: BulkTaskKind): string | undefined {
     if (harmless(kind) || isPackageKind(kind)) return undefined;

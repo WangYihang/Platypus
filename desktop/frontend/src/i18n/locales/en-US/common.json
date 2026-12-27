@@ -546,7 +546,8 @@
     },
     "tasks": {
         "running": "running",
-        "runningOn": "running, {{done}} of {{of}}"
+        "runningOn": "running, {{done}} of {{of}}",
+        "runningAt": "running on {{host}}"
     },
     "comma": ", ",
     "colon": ": ",

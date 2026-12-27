@@ -41,6 +41,8 @@ type RBAC struct {
 	hostActs func(operations.HostAct)
 	// tunnels is operations.Deps.Tunnels.
 	tunnels *operations.Tunnels
+	// tasks is the runner that all share; RegisterV2BulkRPCRoutes sets it.
+	tasks *operations.BulkTasks
 }
 
 // NewRBAC wires the middleware: the opaque-token verifier for
@@ -76,7 +78,7 @@ func (r *RBAC) WithNotify(hub NotifyPublisher) *RBAC {
 func (r *RBAC) deps(links *core.AgentLinkService) operations.Deps {
 	return operations.Deps{
 		DB: r.storage, Links: links, Limiter: r.RPCThrottle(), Settings: r.settings,
-		Marketplace: marketplaceCache(r.storage), Included: r.included, HostActs: r.hostActs, Tunnels: r.tunnels,
+		Marketplace: marketplaceCache(r.storage), Included: r.included, HostActs: r.hostActs, Tunnels: r.tunnels, BulkTasks: r.tasks,
 		Refresh: refreshPrincipal(r.verifier), KeepSignedIn: keepSignedIn(r.verifier), AccessRecheck: r.accessRecheck,
 	}
 }

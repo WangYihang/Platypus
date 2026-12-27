@@ -37,7 +37,7 @@ it("closes the finding of the story", async () => {
     await run("Set-SmbServerConfiguration -EnableSMB1Protocol $false");
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     await fetch(`${url}/hosts/${host.id}/security-scan`, { method: "POST" });
-    vi.runAllTimers();
+    await vi.runAllTimersAsync();
     vi.useRealTimers();
     expect(latestFindings(host)).toEqual([]);
     const { entries } = (await (await fetch(`${url}/agents/${host.agentID}/fs/list?path=${encodeURIComponent("C:\\Accounting\\")}`)).json()) as { entries: { name: string }[] };

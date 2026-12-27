@@ -1834,6 +1834,8 @@ export interface BulkTaskHostResponse {
     finished_at_ms?: number;
     host_id: string;
     hostname: string;
+    /** Job is how far a scan or an audit is. */
+    job?: FollowedJob;
     output?: string;
     /**
      * Packages is what a check for package updates found on the host, or an
@@ -1895,6 +1897,8 @@ export interface BulkTaskHostView {
     finished_at_ms?: number;
     host_id: string;
     hostname: string;
+    /** Job is how far a scan or an audit is. */
+    job?: FollowedJob;
     output?: string;
     /**
      * Packages is what a check for package updates found on the host, or an
@@ -1954,6 +1958,12 @@ export interface BulkTaskRetryRequest {
 }
 
 export interface BulkTaskView {
+    /**
+     * CanCancel: something of it can still be stopped. CanRetry: it ended, and
+     * it can be started again.
+     */
+    can_cancel?: boolean;
+    can_retry?: boolean;
     cancelled_at_ms?: number;
     cancelled_by?: string;
     /**
@@ -1977,10 +1987,12 @@ export interface BulkTaskView {
      * who started it; absent for that of the agent.
      */
     host_user?: string;
+    /** Hostname is that of the host, if it is only one. */
+    hostname?: string;
     /** Hosts is the number of hosts, Counts how many are in each state. */
     hosts: number;
     id: string;
-    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | "file_delete" | "file_trash" | "host_report";
+    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | "file_delete" | "file_trash" | "host_report" | "security_scan" | "config_audit" | "inventory_read" | "service_action" | "container_action";
     max_concurrency: number;
     /** NewHosts: it runs the script on hosts because they are new. */
     new_hosts?: boolean;
@@ -2016,7 +2028,11 @@ export interface BulkTaskView {
      * are cancelled with the code stopped. Absent: never.
      */
     stop_after?: number;
-    /** Title says in one line what the task does. */
+    /**
+     * Title says in one line what the task does. Of an inventory_read it is
+     * what is read, as get_inventory_status names it; of an action the action
+     * and its target, such as restart nginx.service.
+     */
     title: string;
 }
 
@@ -3372,6 +3388,13 @@ export interface Firewall {
     state: "default_deny" | "partial" | "open" | "no_tool" | "unknown";
 }
 
+export interface FollowedJob {
+    done: number;
+    total: number;
+    /** Waiting: the agent is offline, and the job goes on when it is back. */
+    waiting?: boolean;
+}
+
 export interface GPUInfo {
     /** PCI bus id where applicable */
     bus_id?: string;
@@ -4496,7 +4519,7 @@ export interface HostWorkItem {
     /** TaskID is there only for who may open the task. */
     task_id?: string;
     /** TaskKind is what a task does. */
-    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | "file_delete" | "file_trash" | "host_report";
+    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | "file_delete" | "file_trash" | "host_report" | "security_scan" | "config_audit" | "inventory_read" | "service_action" | "container_action";
     user_id: string;
     /** Username is empty for a user that was deleted. */
     username: string;

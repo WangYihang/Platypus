@@ -32,7 +32,9 @@ function Running({ project }: { project: Project }) {
                 <StatusDot size={6} tone="info" />
                 {counted(t, "task", tasks.length, `${tasks.length}${hasMore ? "+" : ""}`)}
                 <span className="max-md:hidden [&:lang(zh)]:-ml-1">
-                    {one
+                    {one && task.hostname
+                        ? t("common:tasks.runningAt", { host: task.hostname })
+                        : one
                         ? t("common:tasks.runningOn", { done: hostsDone(task), of: task.hosts })
                         : t("common:tasks.running")}
                 </span>

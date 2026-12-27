@@ -6,10 +6,13 @@ import type { Severity } from "@/lib/api";
 
 import { textOf } from "../world/files";
 import type { Host } from "../world/host";
+import { changed } from "../world/changes";
+import { world } from "../world/current";
 import { hash } from "../world/random";
 import { DAY, HOUR, OPENED, now } from "../world/time";
 import { PASSWORD, SMB1 } from "../world/systems/windows";
 import { fleet, hostsIn } from "../world/world";
+import { addTask } from "./bulk_tasks";
 import { type Found, bySeverity, countSeverities, textsOf } from "./findings";
 import { MDS, openToMDS } from "./hardware";
 import { has, lets, page } from "./pages";
@@ -163,10 +166,23 @@ function startScan(plugin: string, method: string, again: (h: Host) => unknown) 
             progress: { done: 0, total: 0 }, segments: 0, pause_ms: 5000, created_at_ms: at, updated_at_ms: at, next_run_at_ms: at,
         };
         jobs.unshift(job);
-        setTimeout(() => {
-            again(h);
-            Object.assign(job, { state: "done", segments: 1, finished_at_ms: now() * 1000 });
-        }, TAKES * 1000);
+        addTask(world.visitor, [h], {
+            id: job.id, kind: method as "security_scan" | "config_audit", title: "", request,
+            work: async (_h, _request, row) => {
+                for (let done = 0; done < TAKES; done++) {
+                    row.job = { done, total: TAKES };
+                    changed();
+                    await new Promise((r) => setTimeout(r, 1000));
+                    if (row.state !== "running") {
+                        Object.assign(job, { state: "cancelled", finished_at_ms: now() * 1000 });
+                        return {};
+                    }
+                }
+                again(h);
+                Object.assign(job, { state: "done", segments: 1, finished_at_ms: now() * 1000 });
+                return { state: "succeeded" };
+            },
+        });
         return job;
     };
 }

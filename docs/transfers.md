@@ -163,7 +163,8 @@ on working or leave the page: a message says how it ended, and *Activity → Tas
 - One file that cannot be deleted does not stop the others. The result names it, with the reason.
 - **Retry…** is for what is left, not for files that came later under the same name as a deleted one.
 - When the host disconnects or the server restarts meanwhile, the task ends there and says how far it came. Retry it then.
-- A task takes up to an hour and 1000 files and folders, whatever is in the folders. What it has begun cannot be cancelled.
+- A task takes up to an hour and 1000 files and folders, whatever is in the folders. **Cancel task…** stops it before the next one.
+- It also stops, within about 15 seconds, when who started it may no longer do this.
 - Each file has its own entry in the activity log.
 
 ## On a phone
