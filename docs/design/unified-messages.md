@@ -1,6 +1,6 @@
 # One way out for messages (#673)
 
-**Status: built for v2.3.0.** Before, a bot for the whole server (`--feishu-webhook`) and the channels of projects tell of the
+**Status: built for v2.8.0.** Before, a bot for the whole server (`--feishu-webhook`) and the channels of projects tell of the
 same hosts, with separate code. The bot has three things that channels lack: it covers all projects, its card says a lot about a host, and
 its text can be changed. Channels get these three, then the bot goes.
 
@@ -153,6 +153,6 @@ By the owner, or by the coordinator for the owner:
 
 - The structure stands; the message gets richer data, and its times are not in UTC.
 - A channel for the server begins with hosts going online and offline only, without alerts. The picture shows "high and above" chosen.
-- Templates only for hosts online and offline in v2.3.0.
+- Templates only for hosts online and offline in v2.8.0.
 - A warning for the old bot, no import.
 - The message as in section 2. Addresses, names of people and the note have a switch each, **off** at first.

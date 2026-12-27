@@ -128,7 +128,7 @@ func exampleHost(now time.Time, online bool) *hostFacts {
 		host: &storage.Host{
 			ID: "example", Hostname: "web-01", OS: "linux", Platform: "ubuntu", PlatformVersion: "24.04", Arch: "x86_64", KernelVersion: "6.8.0-51-generic",
 			MachineType: "vm", ProductVendor: "Amazon EC2", ProductName: "c5.xlarge", CPUModel: "Intel Xeon Platinum 8275CL", NumCPU: 4, MemTotalBytes: 8 << 30,
-			BuildVersion: "v2.3.0", BootTimeUnix: gone.Add(-41 * 24 * time.Hour).Unix(), PrimaryIP: "10.0.3.21", PublicIPv4: "203.0.113.8",
+			BuildVersion: "v2.8.0", BootTimeUnix: gone.Add(-41 * 24 * time.Hour).Unix(), PrimaryIP: "10.0.3.21", PublicIPv4: "203.0.113.8",
 		},
 		usage: &hostUsage{
 			at: gone, cpu: 23, load: 1.8, memory: 97, swap: math.NaN(), disks: map[string]float64{"/": 41, "/var": 96}, memoryUsed: 97 * (8 << 30) / 100, memoryInstalled: 8 << 30,
@@ -142,7 +142,7 @@ func exampleHost(now time.Time, online bool) *hostFacts {
 		f.host.BootTimeUnix = now.Add(-time.Minute).Unix()
 		f.before = &storage.HostBefore{
 			LastSeenAt: gone, BootTimeUnix: gone.Add(-41 * 24 * time.Hour).Unix(), OS: "linux", Platform: "ubuntu", PlatformVersion: "24.04",
-			KernelVersion: "6.8.0-49-generic", BuildVersion: "v2.3.0", NumCPU: 4, MemTotalBytes: 8 << 30,
+			KernelVersion: "6.8.0-49-generic", BuildVersion: "v2.8.0", NumCPU: 4, MemTotalBytes: 8 << 30,
 		}
 	}
 	return f

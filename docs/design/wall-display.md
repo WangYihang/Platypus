@@ -1,6 +1,6 @@
 # A display on the wall (#676)
 
-**Status: accepted** for v2.3.0, with the [decisions](#decisions) below. The guide is [The big screen](../big-screen.md).
+**Status: accepted** for v2.8.0, with the [decisions](#decisions) below. The guide is [The big screen](../big-screen.md).
 
 **In one sentence: the big screen takes turns between map, alerts and usage, and a display on a wall opens it with a link of its own,
 which can read these numbers of one project and nothing else.**

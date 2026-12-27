@@ -257,7 +257,7 @@ Who gets to know what:
 | `api.ipify.org`, `v4.ident.me` and the same for IPv6 | the address of the host, and that a Platypus agent asks | *Admin → Server settings → Public address of hosts → Ask websites* |
 
 Agents ask when they connect, and while somebody looks at the host at most every 5 minutes.
-Agents from before v2.5 always ask the websites.
+Agents from before v2.8 always ask the websites.
 
 ## The host map
 
@@ -341,7 +341,7 @@ To zoom the map or topology in the overview, use the buttons, Ctrl or Cmd with t
 
 ### The network in the past
 
-From v2.4.0, a bar under *Hosts → Topology* shows when hosts went offline (down), came back or
+From v2.8.0, a bar under *Hosts → Topology* shows when hosts went offline (down), came back or
 took another way (up); on a phone it is above the picture. Click or drag on it to see the network at that time, and *Back to now*
 to return. ▷ plays what happened and skips the time in which nothing did. *Changes* lists it in
 words, such as "gw-01 went offline, and with it 20 hosts connected through it". Click an
@@ -363,7 +363,7 @@ Home and End go to the start and to now, Space plays, Esc goes back to now.
 - A stop of the server, as for an upgrade, is a grey line on the bar and one entry with how long the
   hosts were without a connection. They are not shown as offline but as *Reconnecting*, and as offline only if they are not back
   a minute after the first one. The topology of now, the host list and the overview do the same. In the list, the filter *Offline* still finds these hosts, and alerts
-  go as before by when a host was last seen. Stops from before the upgrade to v2.4.0 look as if all hosts had gone offline.
+  go as before by when a host was last seen. Stops from before the upgrade to v2.8.0 look as if all hosts had gone offline.
 - With more than 60 hosts there is one box for each network, and one square for each host.
 - Who may see only [some hosts](permissions.md#only-some-hosts-of-a-project) sees the
   changes of these. Any other host between is "another host". The tags of now decide.

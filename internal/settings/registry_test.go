@@ -313,7 +313,7 @@ func TestRegistry_StoredKeyThatIsGone(t *testing.T) {
 	}
 }
 
-// A server of v2.3.0 may have stored values for settings that are gone.
+// A server of v2.2.0 may have stored values for settings that are gone.
 func TestRegistry_RemoveOld(t *testing.T) {
 	ctx, db := context.Background(), storagetest.OpenDB(t)
 	seedAdminUser(t, db, "admin")

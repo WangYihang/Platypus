@@ -343,7 +343,7 @@ func ConfigureKEK(cfg *config.Options) error {
 func removeOldSettings(ctx context.Context, reg *settings.Registry) {
 	keys, err := reg.RemoveOld(ctx)
 	if len(keys) > 0 {
-		log.L.Warn("old_settings_removed", "settings", keys, "hint", "they had no effect and are gone since v2.4.0")
+		log.L.Warn("old_settings_removed", "settings", keys, "hint", "they had no effect and are gone since v2.8.0")
 	}
 	if err != nil {
 		log.L.Warn("old_settings_remove_failed", "error", err.Error())

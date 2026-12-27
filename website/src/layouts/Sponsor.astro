@@ -29,6 +29,7 @@ const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s)
     </section>
     <section>
       <h2>{t.levels.h}</h2>
+      <p>{t.levels.note}</p>
       <dl>{t.levels.items.map((x, i) => <div><dt>{x.h}{i < 2 && <span class:list={["mark", { crown: i === 0 }]}><Emblem metal={i === 0 ? "gold" : "silver"} /></span>}</dt><dd>{x.p}</dd></div>)}</dl>
       {t.levels.rules.map((rule) => <p class="soft rule" set:html={rule} />)}
     </section>

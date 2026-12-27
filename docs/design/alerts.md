@@ -67,7 +67,7 @@ are.
 | `login_failures` | At least N logins fail on a host within W minutes, over all addresses | N (50), W (10) | medium | no |
 | `host_offline` | An approved host has not been seen for T minutes | T (15) | medium | no |
 | `host_indirect` (#595, later) | A host has not reached the server directly for 10 minutes, but through another one | none | low | no |
-| `usage_high` (#553, later) | A disk, the memory or the CPU of a host is at P % or more for T minutes | metric (disk), P (90), T (15) | medium | **yes**, in projects made with v2.4.0 or later (#670) |
+| `usage_high` (#553, later) | A disk, the memory or the CPU of a host is at P % or more for T minutes | metric (disk), P (90), T (15) | medium | **yes**, in projects made with v2.8.0 or later (#670) |
 | `disk_filling` (#670, later) | At the rate of the last 17 days a disk will be full within D days ([design](disk-forecast.md)) | D (7) | medium | **yes** |
 | `host_health` | A thing on a host gets a problem of at least severity S that the collection of `hardware` finds, one alert for each thing (#581) | S (high) | the problem's | **yes** |
 | `service_failed` (#583) | A service or timed job fails, or restarts by itself 3 times within 15 minutes, of at least severity S, one alert for each | S (medium) | the problem's | **yes** |
@@ -282,7 +282,7 @@ events, or both.
   state. After two notices within 10 minutes the next waits for 10 minutes.
 - *Failures.* Host events have no alert to show them on, so the channel gets
   a list of its messages with state, reason and *Send again*.
-- *The server-wide Feishu bot* (gone since v2.3.0, see [One way out for messages](unified-messages.md); `--feishu-webhook`) stays the code it is, with
+- *The server-wide Feishu bot* (gone since v2.8.0, see [One way out for messages](unified-messages.md); `--feishu-webhook`) stays the code it is, with
   its templates, its leader job and `HTTPS_PROXY`. It reports all projects
   and is not a channel. **Nothing is sent twice after an upgrade, because no
   channel has the switch on.** Later, a project that turns it on for a

@@ -46,7 +46,7 @@ func TestTicketOfLimitedToken(t *testing.T) {
 	}
 }
 
-// A server of v2.3.0 beside this one stored tickets that name no user, for the
+// A server of v2.2.0 beside this one stored tickets that name no user, for the
 // secret of the first start. They open nothing.
 func TestTicketWithoutAUser(t *testing.T) {
 	db := storagetest.OpenDB(t)

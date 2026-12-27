@@ -351,12 +351,12 @@ server, nothing is changed.
 | as a systemd service | run the command. An agent of v2.2.0 or older says what to change instead |
 | as the Windows service | run the command for Windows as administrator |
 | in a container | set `PLATYPUS_SERVER` of the container to the new address and create it again |
-| behind [another host](hosts-behind-hosts.md) | nothing, once that host is back, if both have v2.3.0 or later |
+| behind [another host](hosts-behind-hosts.md) | nothing, once that host is back, if both have v2.8.0 or later |
 
 **With two addresses** nothing has to be done when one is lost. Under *Admin →
 Server settings → Addresses of the server*, enter one per line, for example that of a
 tunnel and that in your own network. The server tells them to every connected
-agent of v2.3.0 or later, and an agent that cannot reach one tries the next. New
+agent of v2.8.0 or later, and an agent that cannot reach one tries the next. New
 install commands use the first. **Remove an address that is no longer yours**: the
 hosts would go on trying it.
 

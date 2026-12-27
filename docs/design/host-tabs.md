@@ -1,6 +1,6 @@
 # Several hosts at once (#681)
 
-**Status: accepted for v2.7.0; the owner may still ask for changes to the look.** The decisions are at the end.
+**Status: accepted for v2.8.0; the owner may still ask for changes to the look.** The decisions are at the end.
 A tab for each host, and two hosts side by side. Who works on one host at a time sees no difference.
 
 | Picture | 1440 | 1920 | 390 |

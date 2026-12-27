@@ -1,6 +1,6 @@
 # Files dropped on a desktop or a terminal (#674)
 
-**Status: accepted, for v2.5.0.** The [decisions](#decisions) are at the end. "Tried" means on Ubuntu 24.04 as root, on a real Windows Server 2022 and in Chromium; what was only read says so.
+**Status: accepted, for v2.8.0.** The [decisions](#decisions) are at the end. "Tried" means on Ubuntu 24.04 as root, on a real Windows Server 2022 and in Chromium; what was only read says so.
 
 **In one sentence: the file goes through the upload of *Files*, into the folder that the agent found, as the user who sits there; where the agent is not sure, the page asks first.**
 

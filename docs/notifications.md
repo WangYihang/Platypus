@@ -1,7 +1,7 @@
 # The Feishu bot of earlier versions
 
 Up to v2.2.0 the server could tell one Feishu/Lark group of all hosts that go online or offline, with
-`--feishu-webhook`. **Since v2.3.0 that bot is gone.** [Channels for all projects](alerts.md#for-all-projects) do the same for
+`--feishu-webhook`. **Since v2.8.0 that bot is gone.** [Channels for all projects](alerts.md#for-all-projects) do the same for
 every service, with more in the message, and are set up in the web UI.
 
 The old settings do nothing. The server still starts with them; its log (`feishu_bot_removed`) and the page

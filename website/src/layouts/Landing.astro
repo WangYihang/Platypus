@@ -9,25 +9,34 @@ import { withCommits } from "../lib/contributors.ts";
 import { shownAs } from "../lib/sponsors.ts";
 import { landing, words } from "../lib/words.ts";
 import { BASE, RELEASE, REPOSITORY } from "../../site.config.ts";
+import Figure from "../components/Figure.astro";
 import Figures from "../components/Figures.astro";
 import Voices from "../components/Voices.astro";
 import People from "../components/People.astro";
 import Sponsors from "../components/Sponsors.astro";
 import Screens from "../components/Screens.astro";
+import Film from "../components/Film.astro";
+import { Image } from "astro:assets";
+import { filmsOn } from "../lib/films.ts";
+import { titlesOf } from "../lib/paths.ts";
+import { main, urlOf } from "../lib/docs.ts";
 
 // Each with how near to go up to it, and what then shows of it: from x on, in %
 // of the way to the right (`narrow` on a phone, where less of it fits), and
-// below the topmost `top` %. So the edges are between the lines of text.
+// below the topmost `top` % (`narrowTop` on a phone). So the edges are between the lines of text.
 const screens = [
   { name: "project-overview", x: 0, top: 13, zoom: 1.25 },
   { name: "hosts-globe", x: 100, narrow: 54, top: 12.6, zoom: 1.22 },
   { name: "host-terminal", x: 0, top: 27, zoom: 1.37 },
-  { name: "host-ssh", x: 97, narrow: 49, top: 12.6, zoom: 1.2 },
+  { name: "desktop-recording", x: 50, narrow: 100, top: 1.5, narrowTop: 4.6, zoom: 1.02 },
   { name: "host-usage", x: 98, narrow: 49, top: 12.6, zoom: 1.2 },
   { name: "bulk-task", x: 0, top: 12.6, zoom: 1.2 },
 ];
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const newest = readRelease();
+const films = filmsOn("/", lang);
+const film = films.find((f) => !f.heading), agentFilm = films.find((f) => f.heading === "cloud-agent");
+const titles = await titlesOf(main.id, lang);
 const { contributors, sponsors } = readPeople();
 const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s) => s.level === null);
 const sponsor = words("sponsor", lang, { repository: REPOSITORY });
@@ -36,7 +45,7 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
 <Base title={t.title} description={t.description}>
   <div class="wrap hero">
     <div class="pitch">
-      <div><h1>{t.h1}</h1><p class="sub">{t.sub}</p></div>
+      <div><div class="name"><Figure /><h1>{t.h1}</h1></div><p class="slogan">{t.slogan}</p><p class="sub">{t.sub}</p></div>
       <p class="lead">{t.lead}</p>
       <div class="go">
         <div class="ways">
@@ -52,7 +61,31 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
     <Stage t={t.stage} />
   </div>
 
-  <Screens t={t.screens} pictures={screens.map((s) => ({ ...s, src: picture(s.name, lang) }))} all={inLang(lang, "/features/")} />
+  <Screens t={t.screens} pictures={screens.map((s) => ({ ...s, src: picture(s.name, lang) }))} all={inLang(lang, "/features/")} next="#cloud-agent" />
+
+  <section class="wrap film" aria-labelledby="cloud-agent">
+    <div>
+      <h2 id="cloud-agent" tabindex="-1">{t.agent.h}</h2>
+      <p>{t.agent.p}</p>
+      <ul>{t.agent.points.map((x) => <li>{x}</li>)}</ul>
+      <p class="small soft" set:html={t.agent.note} />
+      {agentFilm?.note && <p class="small soft">{agentFilm.note}</p>}
+      <p class="small"><a href={`${inLang(lang, urlOf(main, "mcp.md"))}#cloud-agents`}>{t.agent.guide}</a></p>
+    </div>
+    {agentFilm ? <Film film={agentFilm} lang={lang} caption={false} /> : <div class="shot"><Image src={picture("ai-agents", lang)} alt={t.agent.alt} widths={[700, 1200, 1600, 2240]} sizes="(max-width: 900px) 100vw, 770px" /></div>}
+  </section>
+
+  {film && (
+    <section class="wrap film" aria-labelledby="film">
+      <div>
+        <h2 id="film" tabindex="-1">{film.title}</h2>
+        <p>{film.text}</p>
+        {film.note && <p class="small soft">{film.note}</p>}
+        {film.more && <p class="small"><a href={inLang(lang, urlOf(main, film.more))}>{ui(lang).docs}{lang === "en" ? ": " : "："}{titles[film.more]}</a></p>}
+      </div>
+      <Film film={film} lang={lang} caption={false} />
+    </section>
+  )}
 
   <Voices t={t.comments} lang={lang} pause={t.stage.pause} play={t.stage.play} />
 
@@ -75,16 +108,28 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
   .go { gap: 12px; }
   .ways { display: flex; flex-wrap: wrap; gap: 12px; }
   .ways .btn { min-height: 46px; padding: 10px 22px; font-size: 16px; }
-  h1 { font-size: clamp(52px, 6.6vw, 88px); line-height: 1.05; }
-  .sub { margin-top: 10px; font-size: clamp(22px, 2.4vw, 30px); line-height: 1.3; }
+  .name { display: flex; align-items: center; gap: 0.318em; font-size: clamp(52px, 6.6vw, 88px); }
+  h1 { position: relative; font-size: inherit; line-height: 1.05; }
+  .slogan { margin-top: 14px; font-size: clamp(26px, 2.8vw, 36px); line-height: 1.25; }
+  .sub { margin-top: 10px; color: var(--color-text-secondary); font-size: clamp(21px, 1.9vw, 24px); line-height: 1.4; }
+  .film { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px 56px; align-items: center; margin-top: 112px; }
+  .film > div { display: grid; gap: 14px; }
+  .film p { margin-top: 0; text-wrap: pretty; }
+  .film ul { display: grid; gap: 6px; padding-left: 20px; color: var(--color-text-secondary); }
+  .shot { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .shot img { display: block; width: 100%; height: auto; }
+  .film p:not(.small) { color: var(--color-text-secondary); }
   .people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 112px; }
   h2 + p { margin-top: -16px; }
   .sponsors { margin-top: 72px; }
   h3 { margin: 8px 0 -8px; font-size: 16px; font-weight: 500; }
   .people:last-child { margin-bottom: 112px; }
   .people :global(p a) { color: var(--color-text-primary); }
+  /* On a phone its left part, where the names and the access are. */
+  @media (max-width: 540px) { .shot img { aspect-ratio: 4 / 3; object-fit: cover; object-position: 0 0; transform: scale(1.35); transform-origin: 0 90%; } }
   @media (max-width: 900px) {
     .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 40px; }
+    .film { grid-template-columns: minmax(0, 1fr); margin-top: 64px; }
     .people { margin-top: 64px; }
     .sponsors { margin-top: 48px; }
     .people:last-child { margin-bottom: 72px; }

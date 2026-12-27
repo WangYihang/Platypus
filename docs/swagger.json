@@ -35814,7 +35814,7 @@
                     "type": "string"
                 },
                 "old_bot_settings": {
-                    "description": "OldBotSettings, in the list of the server's: these settings of the Feishu\nbot that v2.3.0 removed are still there. They do nothing.",
+                    "description": "OldBotSettings, in the list of the server's: these settings of the Feishu\nbot that v2.8.0 removed are still there. They do nothing.",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -52358,7 +52358,7 @@
                     "type": "integer"
                 },
                 "public_addresses": {
-                    "description": "All public addresses with how they were found; the first of a family is\nthe one above. Absent for agents from before v2.3.",
+                    "description": "All public addresses with how they were found; the first of a family is\nthe one above. Absent for agents from before v2.8.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/internal_api.hostPublicAddress"
@@ -54244,7 +54244,7 @@
                     "type": "string"
                 },
                 "way": {
-                    "description": "Way is how the host reached the server: directly, through the host via,\nthrough another one that you do not see or that is gone, or unknown, for\nlinks from before v2.4.0.",
+                    "description": "Way is how the host reached the server: directly, through the host via,\nthrough another one that you do not see or that is gone, or unknown, for\nlinks from before v2.8.0.",
                     "type": "string",
                     "enum": [
                         "direct",

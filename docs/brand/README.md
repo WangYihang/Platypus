@@ -15,8 +15,10 @@ makes the copies and the pictures that have to be elsewhere; run it after a chan
 | `favicon.svg` | the small mark on the tile, for any ground, at 16 px |
 | `wordmark-on-dark.svg` | tile and word, on dark grounds |
 
-Never put the black mark on a dark ground without its tile. All is flat: no
-gradient, shadow or outline. The colours are black, white, `#3ecf8e` for the
+Never put the black mark on a dark ground without its tile. The one exception is
+the large mark on the first page of the website, with a weak glow behind the hood
+(`website/src/components/Figure.astro`). All else is flat: no gradient, shadow or
+outline. The colours are black, white, `#3ecf8e` for the
 glasses and `#ededed` for the tile.
 
 The letters are outlines of [Geist](https://github.com/vercel/geist-font) 600, by

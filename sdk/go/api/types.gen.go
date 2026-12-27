@@ -445,7 +445,7 @@ type AlertChannelsPage struct {
 	Channels   []AlertChannelView `json:"channels"`
 	NextCursor string             `json:"next_cursor,omitzero"`
 	// OldBotSettings, in the list of the server's: these settings of the Feishu
-	// bot that v2.3.0 removed are still there. They do nothing.
+	// bot that v2.8.0 removed are still there. They do nothing.
 	OldBotSettings []string `json:"old_bot_settings,omitzero"`
 	// ServerChannels are those of the server that also tell of the project;
 	// absent in the list of the server's.
@@ -4039,7 +4039,7 @@ type HostResponse struct {
 	ProjectID       string         `json:"project_id"`
 	ProtocolVersion int64          `json:"protocol_version,omitzero"`
 	// All public addresses with how they were found; the first of a family is
-	// the one above. Absent for agents from before v2.3.
+	// the one above. Absent for agents from before v2.8.
 	PublicAddresses []HostPublicAddress `json:"public_addresses,omitzero"`
 	// legacy single-family field
 	PublicIP              string `json:"public_ip,omitzero"`
@@ -5826,7 +5826,7 @@ type PastLink struct {
 	Via   string `json:"via,omitzero"`
 	// Way is how the host reached the server: directly, through the host via,
 	// through another one that you do not see or that is gone, or unknown, for
-	// links from before v2.4.0.
+	// links from before v2.8.0.
 	// One of: direct, host, another, unknown
 	Way string `json:"way"`
 	// Why the agent made this link: it had started, the old link had ended or was

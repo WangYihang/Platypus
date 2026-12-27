@@ -193,7 +193,7 @@ type hostResponse struct {
 	PublicIPv6     string       `json:"public_ipv6,omitempty"`
 	PublicIPv6Info *ipinfo.Info `json:"public_ipv6_info,omitempty"`
 	// All public addresses with how they were found; the first of a family is
-	// the one above. Absent for agents from before v2.3.
+	// the one above. Absent for agents from before v2.8.
 	PublicAddresses []hostPublicAddress `json:"public_addresses,omitempty"`
 
 	BuildVersion    string `json:"build_version,omitempty"`

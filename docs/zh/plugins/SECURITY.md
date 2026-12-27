@@ -195,7 +195,7 @@ CLI、服务端、agent 和网站的检查使用同一个函数，即 `internal/
 不加载这个插件，agent 在日志中写明原因，文件留在原处。
 
 **签名必须包含 `plugin.yaml`。** 如果签名只包含 wasm，CLI、服务端和 agent 都会拒绝这个插件（`manifest_not_signed`），
-需要作者重新签名。从 v2.4.0 开始，agent 也不再运行此前已安装的此类插件：启动时会写入日志（`plugin.load.failed`），
+需要作者重新签名。从 v2.8.0 开始，agent 也不再运行此前已安装的此类插件：启动时会写入日志（`plugin.load.failed`），
 主机的插件列表中也不再显示它。
 
 ## 固定发布者的公钥

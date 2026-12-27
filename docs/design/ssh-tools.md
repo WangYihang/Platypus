@@ -1,6 +1,6 @@
 # Your own SSH tools for a host (#669)
 
-**Status: built**, for v2.5.0, see the [guide](../ssh-tools.md); the answers of the owner are at the end. "Tried" means: a real server and agent on Linux, OpenSSH 9.6 and VS Code 1.151.
+**Status: built**, for v2.8.0, see the [guide](../ssh-tools.md); the answers of the owner are at the end. "Tried" means: a real server and agent on Linux, OpenSSH 9.6 and VS Code 1.151.
 
 **In one sentence: `platypus-cli ssh setup` once, then `ssh web-01`, `scp`, `rsync`, `git` and VS Code work, as the user that your role names, on a host without an SSH server, an open port or a key.**
 
@@ -111,7 +111,7 @@ and it cannot stand before `param`. Broken letters can be seen and a broken pipe
 | CLI: `ssh setup`, `ssh setup --remove`, `ssh proxy` | 220 |
 | Web UI: the page above, the switch | 250 |
 
-**No plugin changes.** One migration, 149, for the switch. Server and agent need v2.5.0. A direct connection (#646) would carry it without a change here.
+**No plugin changes.** One migration, 149, for the switch. Server and agent need v2.8.0. A direct connection (#646) would carry it without a change here.
 
 **Out**: an SSH port on the server, `ssh -R`, your SSH agent on the host (`ssh -A`), X11, containers, choosing the user.
 
@@ -126,4 +126,4 @@ and it cannot stand before `param`. Broken letters can be seen and a broken pipe
 
 1. **Shells of SSH are recorded where terminals are**, by the same rules; the page and the guide say what is not in a recording.
 2. **A switch for each project**, on by default, that an admin of the project can turn off.
-3. **Windows hosts too, in v2.5.0**: `ssh`, `scp` and VS Code, with the shell that a terminal of Platypus opens there. A role that names a user stays refused there (#618).
+3. **Windows hosts too, in v2.8.0**: `ssh`, `scp` and VS Code, with the shell that a terminal of Platypus opens there. A role that names a user stays refused there (#618).

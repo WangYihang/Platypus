@@ -1,0 +1,17 @@
+---
+// The mark without its tile, large and on the dark ground: a glow behind the
+// hood, which fades to nothing at the shoulders. Its size follows the font size.
+import mark from "../../../docs/brand/mark.svg?raw";
+
+const [, box, drawing] = mark.match(/viewBox="([^"]+)".*?<\/title>(.*)<\/svg>/s)!;
+---
+<span class="figure" aria-hidden="true">
+  <span class="glow"><svg viewBox={box}><use href="#figure" /></svg></span>
+  <svg viewBox={box}><g id="figure" set:html={drawing} /></svg>
+</span>
+<style>
+  .figure { position: relative; isolation: isolate; flex: none; }
+  svg { display: block; height: 1.273em; aspect-ratio: 248 / 254; }
+  .glow { --fade: linear-gradient(#000 0.455em, rgb(0 0 0 / 0.55) 1.023em, transparent 1.705em); position: absolute; z-index: -1; inset: -0.455em; padding: 0.455em; -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+  .glow svg { filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.35)) drop-shadow(0 -0.023em 0.148em rgb(255 255 255 / 0.24)); }
+</style>

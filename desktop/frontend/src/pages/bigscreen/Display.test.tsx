@@ -17,7 +17,7 @@ import { viewsOf } from "./Wall";
 const NOON = Date.parse("2026-03-02T12:00:00Z");
 const NONE = { average: 0, hosts: 0, over_80: 0, over_90: 0, top: [] };
 const numbers = (more: Partial<Numbers> = {}): Numbers => ({
-    project: "Shop", names: false, at_ms: Date.now(), version: "v2.3.0", hosts: 4, online: 3, places: [], elsewhere: { hosts: 4, offline: 1, alerts: 0 },
+    project: "Shop", names: false, at_ms: Date.now(), version: "v2.8.0", hosts: 4, online: 3, places: [], elsewhere: { hosts: 4, offline: 1, alerts: 0 },
     alerts: { open: 0, by_severity: {}, worst: [] }, usage: { cpu: NONE, memory: NONE, disk: NONE, hour: [] },
     ...more,
 }) as Numbers;

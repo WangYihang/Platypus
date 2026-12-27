@@ -1,6 +1,6 @@
 package config
 
-// OldBot has the settings of the Feishu bot that v2.3.0 removed. They do
+// OldBot has the settings of the Feishu bot that v2.8.0 removed. They do
 // nothing; without them a server that still has one would not start.
 type OldBot struct {
 	OldWebhook       string `name:"feishu-webhook" env:"PLATYPUS_FEISHU_WEBHOOK" secret:"true" hidden:""`

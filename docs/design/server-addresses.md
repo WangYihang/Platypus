@@ -1,6 +1,6 @@
 # The server gets a new address
 
-**Status: built for v2.3.0.** The guide is [The server gets a new address](../agent-link.md#the-server-gets-a-new-address).
+**Status: built for v2.8.0.** The guide is [The server gets a new address](../agent-link.md#the-server-gets-a-new-address).
 
 A server behind a quick tunnel, or on a line without a fixed address, gets a new address now and then. Until v2.2.0 the
 names that agents may use were flags read at the start, each agent knew one address, and the install command did nothing

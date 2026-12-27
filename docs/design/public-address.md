@@ -1,6 +1,6 @@
 # The public address of a host
 
-Issue #679, for v2.5.0. Today the agent asks two websites, api.ipify.org and
+Issue #679, for v2.8.0. Today the agent asks two websites, api.ipify.org and
 then ident.me, at most every 5 minutes. Both are outside of anybody's control
 here, and one address per family is all the host page can show.
 

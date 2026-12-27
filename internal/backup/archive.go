@@ -34,7 +34,7 @@ const (
 	kekName = "ca.kek"
 
 	// The format changes when an older server could not restore the result: 2
-	// is the backup of an edition, which v2.7.0 would put in place and then
+	// is the backup of an edition, which v2.2.0 would put in place and then
 	// not start with.
 	formatOpen, formatEdition = 1, 2
 

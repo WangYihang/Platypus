@@ -10,140 +10,98 @@ versions:
     slug: next
     en:
       new:
-        - "[Several hosts open in tabs](docs/hosts.md#several-hosts-at-once), and two of them side by side: the same page of both, with charts that have the same scale."
-        - "[Settings for plugins](docs/plugins/USERS.md#settings-and-secrets), with secrets of the project: a password or a token is chosen by its name, and the agent keeps the value in memory only."
-        - "[Large files directly](docs/command-line.md#large-files-directly) between your computer and a host: `platypus-cli cp` does it if that is faster than through the server. An admin turns it on."
-        - "[Restarts of the server](docs/upgrading.md#what-the-server-does-on-sigterm) are shorter: open terminals end at once and their tabs stay, and downloads in the browser go on."
-        - "[Everybody can be deleted](docs/permissions.md#delete-a-user), also who has made a project or sent a file. All access ends at once, and the history keeps the name."
+        - "[The topology](docs/hosts.md#the-network-in-the-past) shows why it changes: the connection that failed first, then where each host goes, and in words what happened. Each line has its latency, from green to red."
+        - "[PostgreSQL beside the server with Docker Compose](docs/deploy-compose.md#postgresql), and [which database fits](docs/performance.md#sqlite-or-postgresql) by the number of hosts."
+        - "Thousands of hosts: new ones are ready about three times sooner, and pages wait less after a restart and while hosts connect."
+        - "With PostgreSQL the search in the command history finds a rare text in milliseconds."
       upgrade:
-        - "Upgrade the agents after the server. The ones you have go on working, but settings for plugins and direct copies need new ones. For direct copies `platypus-cli` has to be new too."
-        - "Direct copies need the port of the server [open for UDP](docs/upgrading.md#from-v260-to-v270), 9443 by default, or STUN servers in the server settings."
-      breaking:
-        - "`plugin_specs` that name a secret are refused in presets and install links."
+        - "Back up first: v2.8.0 cannot use the database afterwards. [One command](docs/upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself."
+        - "With several replicas, [stop them all first](docs/upgrading.md#from-v280-to-v290): this release cannot run beside v2.8.0."
+        - "With PostgreSQL, look at the log once after the upgrade: `database.search_index_missing` says what to run if the server may not create the extension `pg_trgm`."
+        - "Upgrade the agents after the server. The ones you have go on working."
     zh:
       new:
-        - "[在标签页中同时打开多台主机](docs/hosts.md#several-hosts-at-once)，也可以并排显示两台：两边显示同一个页面，图表使用相同的刻度。"
-        - "[插件的设置](docs/plugins/USERS.md#settings-and-secrets)可以使用项目的密钥：密码和令牌按名称选择，agent 只把值保存在内存里。"
-        - "[直接复制大文件](docs/command-line.md#large-files-directly)：如果直连比经过服务端更快，`platypus-cli cp` 会在你的电脑和主机之间直接传输。需要管理员开启。"
-        - "[服务端重启](docs/upgrading.md#what-the-server-does-on-sigterm)用时更短：打开着的终端会立刻结束，标签页会保留，浏览器里的下载会继续。"
-        - "[所有用户都可以删除](docs/permissions.md#delete-a-user)，包括创建过项目或传输过文件的用户。所有访问会立刻结束，历史记录会保留名称。"
+        - "[拓扑图](docs/hosts.md#the-network-in-the-past)会显示变化的原因：先显示中断的连接，再显示每台主机转到何处，并用文字说明经过。每条连线显示延迟，颜色从绿色到红色。"
+        - "[使用 Docker Compose 在服务端旁运行 PostgreSQL](docs/deploy-compose.md#postgresql)，并可按主机数量[选择数据库](docs/performance.md#sqlite-or-postgresql)。"
+        - "管理数千台主机时：新主机的准备时间约为原来的三分之一；服务端重启后和主机连接期间，页面的等待时间更短。"
+        - "使用 PostgreSQL 时，在命令历史中搜索少见的文字只需几毫秒。"
       upgrade:
-        - "服务端升级后，再升级 agent。已有的 agent 可以继续使用，但插件的设置和直连复制需要新版 agent。直连复制还需要新版 `platypus-cli`。"
-        - "直连复制需要[服务端端口开放 UDP](docs/upgrading.md#from-v260-to-v270)（默认 9443），或者在服务端设置里填写 STUN 服务器。"
-      breaking:
-        - "预设和安装链接的 `plugin_specs` 不能再引用密钥，服务端会拒绝。"
-  - heading: v2.6.0
-    slug: v2.6.0
-    en:
-      new:
-        - "[Hosts join by themselves with a join key](docs/join-key.md): `platypus-agent join <key>`, or the key in a file of an image. A new host finds a host of the project in its network and enrolls through it, or uses the server's address. It is off by default."
-      upgrade:
-        - "Upgrade the agents before you use join keys: only an agent of v2.6.0 answers new hosts."
-        - "Before you go back to v2.5.0, [revoke all join keys](docs/upgrading.md#from-v250-to-v260)."
-    zh:
-      new:
-        - "[主机可以凭加入密钥自动加入](docs/join-key.md)：运行 `platypus-agent join <key>`，或者把密钥放在镜像的文件中。新主机会在所在网络中查找项目的主机并通过它注册，也可以直接使用服务端地址。默认关闭。"
-      upgrade:
-        - "使用加入密钥之前，请先升级 agent：只有 v2.6.0 的 agent 会应答新主机。"
-        - "退回 v2.5.0 之前，请先[吊销所有加入密钥](docs/upgrading.md#from-v250-to-v260)。"
-  - heading: v2.5.0
-    slug: v2.5.0
+        - "请先备份：升级后 v2.8.0 无法再使用该数据库。[用一条命令升级](docs/upgrading.md#with-one-command)时会自动备份；使用 PostgreSQL 时，请先自行导出数据库。"
+        - "有多个副本时，请[先全部停止](docs/upgrading.md#from-v280-to-v290)：此版本不能与 v2.8.0 同时运行。"
+        - "使用 PostgreSQL 时，升级后请查看一次日志：如果服务端无权创建扩展 `pg_trgm`，`database.search_index_missing` 会列出需要执行的命令。"
+        - "服务端升级后，再升级 agent。已有的 agent 可以继续使用。"
+  - heading: v2.8.0
+    slug: v2.8.0
     en:
       new:
         - "[Your own SSH tools](docs/ssh-tools.md): `ssh`, `scp`, `rsync`, `git` and VS Code work with every host of a project, Windows hosts too. The host needs no SSH server and no open port, and you need no key."
-        - "[Drag files and folders](docs/transfers.md#drag-files-in) onto a terminal, a remote desktop or *Files*. They go to the folder that the shell is in, or to the downloads folder, and belong to the user who works there."
-        - "[The public address of a host](docs/hosts.md#the-public-address) comes from the connection of its agent or from your own server where possible, and the page says how it was found. You can turn off that agents ask websites."
+        - "[Drag files and folders](docs/transfers.md#drag-files-in) onto a terminal, a remote desktop or *Files*. [Large files](docs/command-line.md#large-files-directly) can go directly between your computer and a host, once an admin turns it on."
+        - "New hosts: [see how each is prepared](docs/hosts.md#a-new-host), or let them [join by themselves with a join key](docs/join-key.md)."
+        - "[Several hosts open in tabs](docs/hosts.md#several-hosts-at-once), and two of them side by side."
+        - "[How the network changed](docs/hosts.md#the-network-in-the-past): go back in the topology to when hosts went offline, and read in words what happened and why."
+        - "[When a disk will be full](docs/hosts.md#when-a-disk-will-be-full): a new rule alerts 7 days before, and the weekly summary lists these disks."
+        - "[The big screen](docs/big-screen.md) shows a project in large numbers. A [display on a wall](docs/big-screen.md#a-display-on-a-wall) opens it with a link and does not sign in."
+        - "[Messages about a host](docs/alerts.md#hosts-online-and-offline) say what is known of it, with [a template of your own](docs/alerts.md#a-template-of-your-own) if you like. [Channels for all projects](docs/alerts.md#for-all-projects) cover the whole server."
+        - "[Settings for plugins](docs/plugins/USERS.md#settings-and-secrets), with secrets of the project."
+        - "[*Admin → Server status*](docs/observability.md#server-status-in-the-web-ui) says at a glance whether the server is well, and what to do if not."
+        - "[Restarts of the server](docs/upgrading.md#what-the-server-does-on-sigterm) are shorter, also with hundreds of hosts: tabs of terminals stay, and downloads in the browser go on."
       upgrade:
+        - "The versions 2.3 to 2.7 were not released: v2.8.0 follows v2.2.0. [The steps](docs/upgrading.md#from-v220-to-v280)."
+        - "Back up first: v2.2.0 cannot use the database afterwards. [One command](docs/upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself."
+        - "With several replicas, [stop them all first](docs/upgrading.md#several-replicas-to-v280): this release cannot run beside v2.2.0."
+        - "If you use `--feishu-webhook`: that bot is gone, and its group gets no messages until you add a channel once under Admin → Server channels. [The steps](docs/notifications.md#move-to-a-channel)."
         - "SSH tools are on in every project. A shell is recorded like a terminal, but `scp`, VS Code and commands without a terminal [are not](docs/ssh-tools.md#what-is-recorded-and-what-is-not). *Settings → SSH tools* turns them off."
-        - "[Open the port of the server for UDP too](docs/upgrading.md#from-v240-to-v250), 9443 by default. If it stays closed, hosts work as before."
-        - "Upgrade the agents after the server. The ones you have go on working, but the new features need new ones."
-      breaking:
-        - "Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is its own address, no longer that of the proxy."
-    zh:
-      new:
-        - "[用自己的 SSH 工具](docs/ssh-tools.md)：`ssh`、`scp`、`rsync`、`git` 和 VS Code 可以用于项目里的所有主机，包括 Windows 主机。主机不需要 SSH 服务，也不需要开放端口；你也不需要密钥。"
-        - "[把文件和文件夹拖到](docs/transfers.md#drag-files-in)终端、远程桌面或*文件*页面上即可上传。文件传到 shell 当前所在的文件夹，或桌面用户的下载文件夹，并属于正在那里操作的用户。"
-        - "[主机的公网地址](docs/hosts.md#the-public-address)优先从 agent 的连接或你自己的服务端得到，页面会说明是怎样得到的。可以禁止 agent 询问网站。"
-      upgrade:
-        - "所有项目都会开启 SSH 工具。shell 会像终端一样录像，`scp`、VS Code 和不带终端的命令[不会录像](docs/ssh-tools.md#what-is-recorded-and-what-is-not)。可以在*设置 → SSH 工具*里关闭。"
-        - "[服务端端口还需要开放 UDP](docs/upgrading.md#from-v240-to-v250)，默认 9443。不开放时，主机仍和以前一样工作。"
-        - "服务端升级后，再升级 agent。已有的 agent 可以继续使用，但新功能需要新版 agent。"
-      breaking:
-        - "服务端前面有 `--trusted-proxy` 里的代理时，主机的 `egress_ip` 是主机自己的地址，不再是代理的地址。"
-  - heading: v2.4.0
-    slug: v2.4.0
-    en:
-      new:
-        - "[How the network changed](docs/hosts.md#the-network-in-the-past): go back in the topology to when hosts went offline, play it, and read in words what happened and why."
-        - "[When a disk will be full](docs/hosts.md#when-a-disk-will-be-full): a host says it for a disk that has grown steadily. A new rule alerts 7 days before, and the weekly summary lists these disks."
-        - "After a stop of the server, the topology, the host list and the overview show hosts as reconnecting and not as offline."
-      upgrade:
         - "Look at Account → Tokens before the upgrade: a few tokens from before v2.0.0 could do more than their permissions say, and now cannot. Add what they need, or revoke them."
-        - "The new rule for disks that fill up is on in all projects and can alert at once. No channel sends it until you choose the rule there. High usage is on in new projects only."
-        - "The hosts stay enrolled, and their agents reconnect by themselves. The past of the network is kept from the upgrade on."
-        - "With several replicas this is a rolling update from v2.3.0. [The steps](docs/upgrading.md#from-v230-to-v240)."
+        - "Open the port of the server for UDP too, 9443 by default. If it stays closed, hosts work as before."
+        - "Upgrade the agents after the server. The ones you have go on working, but many new features need new ones. SSH tools and direct copies also need a new `platypus-cli`."
+        - "The new rule for disks that fill up is on in all projects and can alert at once. No channel sends it until you choose the rule there."
       breaking:
+        - "`--feishu-webhook` with its file and secret, `--notify-language`, `--notify-title-template` and `--notify-body-template` do nothing any more. The server starts with them and warns."
         - "`POST /api/v1/auth/token`, which signed in with the secret of the first start, is gone. Use an [access token](docs/api.md#tokens)."
         - "A token can do only what its permissions say, on every surface. `scopes_enforced` and the warning `scopes_bind` are gone."
-        - "An agent of v2.4.0 does not run plugins whose signature does not cover `plugin.yaml`."
+        - "The log of a plugin needs the permission `hosts:logs`. `plugins:read` no longer gives it."
+        - "In the API, the time zone of a weekly summary is `time_zone` of the channel. `weekly_summary.time_zone` is refused."
+        - "To switch on messages about hosts online and offline in a channel also needs `hosts:read` and `inventory:read`."
+        - "`plugin_specs` that name a secret are refused in presets and install links."
+        - "`GET /api/v1/info` has the numbers of hosts and sessions only for global administrators."
+        - "Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is its own address, no longer that of the proxy."
+        - "An agent of v2.8.0 does not run plugins whose signature does not cover `plugin.yaml`."
         - "The settings `auth.access_token_ttl` and `auth.refresh_token_ttl`, which had no effect, are gone."
     zh:
       new:
-        - "[过去的网络](docs/hosts.md#the-network-in-the-past)：在拓扑图中回到主机离线的时间，播放当时的变化，并用文字查看发生了什么、原因是什么。"
-        - "[磁盘什么时候写满](docs/hosts.md#when-a-disk-will-be-full)：磁盘用量稳定增长时，主机页面会显示预计写满的时间。新规则提前 7 天告警，每周摘要也会列出这些磁盘。"
-        - "服务端停止运行后，拓扑图、主机列表和概览将主机显示为“等待重连”，而不是离线。"
-      upgrade:
-        - "请在升级之前查看“账户 → 令牌”：少数在 v2.0.0 之前创建的令牌，实际权限曾超出它们列出的权限，现在不再如此。请加上所需的权限，或者吊销它们。"
-        - "磁盘即将写满的新规则在所有项目中开启，可能立即出现告警。在渠道里选择这条规则之前，任何渠道都不会发送。“用量过高”只在新建的项目中开启。"
-        - "主机不需要重新注册，agent 会自己重新连接。过去的网络从升级时开始记录。"
-        - "有多个副本时，可以从 v2.3.0 滚动升级。见[操作步骤](docs/upgrading.md#from-v230-to-v240)。"
-      breaking:
-        - "用首次启动的密钥登录的接口 `POST /api/v1/auth/token` 已移除，请改用[访问令牌](docs/api.md#tokens)。"
-        - "在所有接口中，令牌只能进行它列出的操作。`scopes_enforced` 字段和 `scopes_bind` 警告已移除。"
-        - "v2.4.0 的 agent 不再运行签名不包含 `plugin.yaml` 的插件。"
-        - "不起作用的设置 `auth.access_token_ttl` 和 `auth.refresh_token_ttl` 已移除。"
-  - heading: v2.3.0
-    slug: v2.3.0
-    en:
-      new:
-        - "[See how a new host is prepared](docs/hosts.md#a-new-host): which parts are ready, the current step and the time left. A terminal that you open too early waits and goes on by itself."
-        - "[The big screen](docs/big-screen.md) shows a project in large numbers. A [display on a wall](docs/big-screen.md#a-display-on-a-wall) opens it with a link and does not sign in."
-        - "[Channels for all projects](docs/alerts.md#for-all-projects): one place for the hosts, events and alerts of the whole server, with every kind of service."
-        - "[Messages about a host](docs/alerts.md#hosts-online-and-offline) that goes offline or comes back say what is known of it: a full disk, failed services, open alerts, what was done before. You can write [a template of your own](docs/alerts.md#a-template-of-your-own)."
-        - "Each [channel](docs/alerts.md#channels) has a time zone."
-        - "The [project overview](docs/hosts.md#the-project-overview) lists each place beside the map, those with a problem first."
-        - "The [log of the agent and of each plugin](docs/observability.md#agent-log-forwarding) is in the panel at the bottom, beside the terminals."
-        - "A server with hundreds of hosts [stops within its grace period](docs/upgrading.md#what-the-server-does-on-sigterm)."
-      upgrade:
-        - "If you use `--feishu-webhook`: that bot is gone, and its group gets no messages until you add a channel once under Admin → Server channels. [The steps](docs/notifications.md#move-to-a-channel)."
-        - "Back up first: v2.2.0 cannot use the database afterwards. [One command](docs/upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself."
-        - "With several replicas, [stop them all first](docs/upgrading.md#from-v220-to-v230): this release cannot run beside v2.2.0."
-        - "The agents go on working as they are."
-      breaking:
-        - "`--feishu-webhook` with its file and secret, `--notify-language`, `--notify-title-template` and `--notify-body-template` do nothing any more. The server starts with them and warns."
-        - "In the API, the time zone of a weekly summary is `time_zone` of the channel. `weekly_summary.time_zone` is refused."
-        - "The log of a plugin needs the permission `hosts:logs`. `plugins:read` no longer gives it."
-        - "To switch on messages about hosts online and offline in a channel also needs `hosts:read` and `inventory:read`."
-    zh:
-      new:
-        - "[查看新主机的准备过程](docs/hosts.md#a-new-host)：哪些部分已经就绪、当前步骤和剩余时间。提前打开的终端会等待，就绪后自动继续。"
+        - "[使用自己的 SSH 工具](docs/ssh-tools.md)：`ssh`、`scp`、`rsync`、`git` 和 VS Code 可以用于项目中的所有主机，包括 Windows 主机。主机不需要 SSH 服务，也不需要开放端口；你也不需要密钥。"
+        - "[把文件和文件夹拖到](docs/transfers.md#drag-files-in)终端、远程桌面或*文件*页面上即可上传。管理员开启后，[大文件](docs/command-line.md#large-files-directly)可以在你的电脑和主机之间直接传输。"
+        - "新主机：[查看每台主机的准备过程](docs/hosts.md#a-new-host)，也可以让主机[凭加入密钥自动加入](docs/join-key.md)。"
+        - "[在标签页中同时打开多台主机](docs/hosts.md#several-hosts-at-once)，也可以并排显示两台。"
+        - "[过去的网络](docs/hosts.md#the-network-in-the-past)：在拓扑图中回到主机离线的时间，并用文字查看发生了什么、原因是什么。"
+        - "[预计磁盘写满时间](docs/hosts.md#when-a-disk-will-be-full)：新规则提前 7 天告警，每周摘要也会列出这些磁盘。"
         - "[大屏](docs/big-screen.md)用大号数字显示一个项目。[墙上的大屏](docs/big-screen.md#a-display-on-a-wall)通过链接打开，不需要登录。"
-        - "[用于所有项目的渠道](docs/alerts.md#for-all-projects)：在一个地方接收整个服务端的主机、事件和告警消息，支持所有种类的服务。"
-        - "[主机离线或恢复时的消息](docs/alerts.md#hosts-online-and-offline)会说明已知的情况：磁盘已满、失败的服务、未结束的告警，以及此前的操作。也可以编写[自己的模板](docs/alerts.md#a-template-of-your-own)。"
-        - "每个[渠道](docs/alerts.md#channels)都有自己的时区。"
-        - "[项目概览](docs/hosts.md#the-project-overview)在地图旁列出每个地点，有问题的排在前面。"
-        - "[agent 和每个插件的日志](docs/observability.md#agent-log-forwarding)移到了底部面板，与终端并列。"
-        - "连接数百台主机的服务端，[能在规定时间内停止](docs/upgrading.md#what-the-server-does-on-sigterm)。"
+        - "[主机离线或恢复时的消息](docs/alerts.md#hosts-online-and-offline)会说明已知的情况，也可以编写[自己的模板](docs/alerts.md#a-template-of-your-own)。[用于所有项目的渠道](docs/alerts.md#for-all-projects)覆盖整个服务端。"
+        - "[插件的设置](docs/plugins/USERS.md#settings-and-secrets)可以使用项目的密钥。"
+        - "[*管理 → 服务端状态*](docs/observability.md#server-status-in-the-web-ui)说明服务端是否正常，以及不正常时的处理方法。"
+        - "[服务端重启](docs/upgrading.md#what-the-server-does-on-sigterm)用时更短，连接数百台主机时同样如此：终端的标签页会保留，浏览器中的下载会继续。"
       upgrade:
-        - "如果设置了 `--feishu-webhook`：这个机器人已移除，在“管理 → 服务端渠道”里添加一次渠道之前，那个群收不到消息。见[操作步骤](docs/notifications.md#move-to-a-channel)。"
-        - "请先备份：升级后 v2.2.0 不能再使用这个数据库。[用一条命令升级](docs/upgrading.md#with-one-command)时会自动备份；使用 PostgreSQL 时，请先自己导出数据库。"
-        - "有多个副本时，请[先全部停止](docs/upgrading.md#from-v220-to-v230)：此版本不能和 v2.2.0 同时运行。"
-        - "已有的 agent 可以继续使用。"
+        - "2.3 到 2.7 没有发布：v2.8.0 是 v2.2.0 之后的下一个版本。见[操作步骤](docs/upgrading.md#from-v220-to-v280)。"
+        - "请先备份：升级后 v2.2.0 无法再使用该数据库。[用一条命令升级](docs/upgrading.md#with-one-command)时会自动备份；使用 PostgreSQL 时，请先自行导出数据库。"
+        - "有多个副本时，请[先全部停止](docs/upgrading.md#several-replicas-to-v280)：此版本不能与 v2.2.0 同时运行。"
+        - "如果设置了 `--feishu-webhook`：该机器人已移除，在“管理 → 服务端渠道”中添加渠道之前，该群不会收到消息。见[操作步骤](docs/notifications.md#move-to-a-channel)。"
+        - "所有项目都会开启 SSH 工具。shell 按终端的规则录制，`scp`、VS Code 和不带终端的命令[不会录制](docs/ssh-tools.md#what-is-recorded-and-what-is-not)。可以在*设置 → SSH 工具*中关闭。"
+        - "请在升级之前查看“账号 → 令牌”：少数在 v2.0.0 之前创建的令牌，实际权限曾超出它们列出的权限，现在不再如此。请加上所需的权限，或者吊销它们。"
+        - "服务端端口还需要开放 UDP，默认 9443。不开放时，不影响主机的使用。"
+        - "服务端升级后，再升级 agent。已有的 agent 可以继续使用，但许多新功能需要新版 agent。SSH 工具和直连复制还需要新版 `platypus-cli`。"
+        - "磁盘即将写满的新规则在所有项目中启用，可能立即出现告警。在渠道中选择这条规则之前，任何渠道都不会发送。"
       breaking:
         - "`--feishu-webhook` 及其文件和密钥设置、`--notify-language`、`--notify-title-template` 和 `--notify-body-template` 不再起作用。保留它们时服务端仍能启动，并会给出警告。"
-        - "在 API 里，每周摘要的时区改为渠道的 `time_zone`，`weekly_summary.time_zone` 会被拒绝。"
+        - "用首次启动的密钥登录的接口 `POST /api/v1/auth/token` 已移除，请改用[访问令牌](docs/api.md#tokens)。"
+        - "在所有接口中，令牌只能执行所列权限允许的操作。`scopes_enforced` 字段和 `scopes_bind` 警告已移除。"
         - "读取插件日志需要 `hosts:logs` 权限，只有 `plugins:read` 不再够用。"
-        - "在渠道里开启主机上线和离线的通知，还需要 `hosts:read` 和 `inventory:read` 权限。"
+        - "在 API 中，每周摘要的时区改为渠道的 `time_zone`，`weekly_summary.time_zone` 会被拒绝。"
+        - "在渠道中开启主机上线和离线的通知，还需要 `hosts:read` 和 `inventory:read` 权限。"
+        - "预设和安装链接的 `plugin_specs` 不能再引用密钥，服务端会拒绝。"
+        - "`GET /api/v1/info` 只向全局管理员返回主机和会话的数量。"
+        - "服务端前面有 `--trusted-proxy` 中的代理时，主机的 `egress_ip` 是主机自己的地址，不再是代理的地址。"
+        - "v2.8.0 的 agent 不再运行签名不包含 `plugin.yaml` 的插件。"
+        - "不起作用的设置 `auth.access_token_ttl` 和 `auth.refresh_token_ttl` 已移除。"
   - heading: v2.2.0
     slug: v2.2.0
     en:
@@ -161,6 +119,7 @@ versions:
         - "[Keyboard shortcuts](docs/keyboard.md) for every page: `?` shows those that work there."
       upgrade:
         - "Upgrade soon if roles or access tokens of your own manage alert channels: this release repairs a security problem with them."
+        - "Upgrade soon too if many hosts connect at once: the server could stop answering for up to two minutes. It no longer does."
         - "Back up first. [One command](docs/upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself."
         - "The agents go on working as they are. Only a file to many hosts, a role that names a user of the hosts, and shorter ways between hosts behind other hosts need upgraded ones."
         - "With several replicas, upgrade all of them before you use shared terminals or the new limits of access: [older ones do not know them](docs/upgrading.md#from-v210-to-v220)."
@@ -185,6 +144,7 @@ versions:
         - "每个页面都有[键盘快捷键](docs/keyboard.md)：按 `?` 查看当前页面可用的快捷键。"
       upgrade:
         - "如果你自定义的角色或访问令牌可以管理告警渠道，请尽快升级：此版本修复了与之相关的一个安全问题。"
+        - "如果会有许多主机同时连接，也请尽快升级：旧版本的服务端可能停止响应，最长约两分钟。此版本已修复。"
         - "请先备份。[用一条命令升级](docs/upgrading.md#with-one-command)时会自动备份；使用 PostgreSQL 时，请先自己导出数据库。"
         - "已有的 agent 可以继续使用。只有向多台主机发送文件、指定了主机用户的角色，以及经由其他主机连接时选择较短的路径，需要升级 agent。"
         - "有多个副本时，请先升级所有副本，再使用共享终端和新的访问限制：[旧副本不认识它们](docs/upgrading.md#from-v210-to-v220)。"

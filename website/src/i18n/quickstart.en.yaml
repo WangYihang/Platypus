@@ -26,7 +26,7 @@ start:
   windows:
     get: Download {amd64}. For a computer with an ARM processor take {arm64}, and use that name in the command below.
     run: Open PowerShell in the folder with the file and start the server. It keeps its data in <code>data</code>, a new folder there.
-    untested: There is no recorded test of Platypus on Windows yet.
+    untested: There is no recorded test of the server on Windows yet.
   docker:
     see: Docker prints the ID of the new container. The server is ready a few seconds later.
   compose:

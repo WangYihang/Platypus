@@ -52,7 +52,7 @@ export default function PlacesBeside({ project, data, places, pollMs, shown, onS
     );
 }
 
-/** A server before v2.3, which the desktop app may be connected to, does not count them. */
+/** A server before v2.8, which the desktop app may be connected to, does not count them. */
 const saysAlerts = ({ no_address }: HostPlaces) => "alerts" in no_address;
 
 /** What the server lists the hosts of a line under. */

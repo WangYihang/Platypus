@@ -5,6 +5,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Upgrading (v2.9.0)
+
+- **Not a rolling upgrade from v2.8.0**: migration 000157 is a contract migration. With several replicas, stop those of v2.8.0 first. To go back, restore the
+  backup. See [the guide](docs/upgrading.md#from-v280-to-v290).
+- Migrations 000156 to 000159. With a year of data 000158 takes up to about a minute: see [how long it takes](docs/upgrading.md#migrations-that-take-long).
+
 ### Added (v2.9.0)
 
 - (deploy) **PostgreSQL beside the server with Docker Compose**: one line in `.env` and one secret file. Its settings follow from its memory, 2 GB unless you
@@ -23,7 +29,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   send this from this version on: `better` in `GET /topology/history`. Migration 000159 adds four columns.
 - (server) The latency of a host is the median of the last three measurements, not the lowest of five: a line that got slower shows after 20 to 40 s, before 100. The topology is
   read again every 20 s, with more than 200 hosts every minute as before.
-- Platypus has a new logo, in the web UI, the desktop app, the PDF reports, the mails and on the website. The drawings are in [docs/brand](docs/brand/README.md).
+- (ui, docs) The Chinese texts of the web UI, the messages, the reports and the guides are in one formal style, with one word for each thing: an alert that ended is
+  已结束, no longer 已恢复. Some headings of the Chinese guides changed, and the links to them with them.
+- The new logo is also the icon of the desktop app, and in the PDF reports and the mails. The drawings are in [docs/brand](docs/brand/README.md).
 - (server) PostgreSQL gets the extension `pg_trgm`, which comes with it. If the user of the server may not create it, all works, but the search in the
   command history stays slow, and the log says at each start what to run: `database.search_index_missing`.
 - (server) Faster with much data. With PostgreSQL the search in the command history finds a rare text in milliseconds, in the history of 5,000 hosts
@@ -33,8 +41,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server) `platypus-server db migrate-to-postgres` takes less than half the time: 28 s for 1 GB, before 68.
 - (server) A sign-in answers when its session is stored. The time of the last sign-in and, with `--cluster`, the end of the count of wrong passwords are stored
   right after the answer, so it waits less while another server writes. A server that stops stores them first. A wrong password is still counted before the answer.
-- (server) Migration 000157 drops the table of the agent upgrades from before v2.2.0. v2.8.0 no longer starts on the database: with several replicas see the
-  [upgrade guide](docs/upgrading.md#from-v280-to-v290), and to go back you need the backup.
+- (server) Migration 000157 drops the table of the agent upgrades from before v2.2.0, which nothing has written since. v2.8.0 no longer starts on the database.
 
 ### Fixed (v2.9.0)
 
@@ -57,110 +64,34 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   limit, `--database-max-connections`, is still the sum. New metric `platypus_db_writers_waiting`, and the metrics `go_sql_*` count that connection as `db_name="platypus_writer"`. The
   log has `database.write_waited` when a server waited 2 seconds or longer for another. The guide to the [database](docs/database.md#postgresql) says what to set for PgBouncer and
   for a database that allows few connections.
-
-### Added (v2.8.0)
-
-- (ui) The status bar offers to load the page again when the server was updated since. It asks first if that would close a terminal, stop a transfer or
-  lose changes. Until now a page stayed as it was until it needed code that is gone.
-- (ui) The status bar shows the version of the server at its right end. For administrators it leads to Admin → Server status. Phones do not show it.
-- (server) **Admin → Server status says at a glance whether the server is well** (#682): one sentence, and a row each for the database, the file storage, the
-  disks, the backup, the alert channels, the TLS certificate, security updates and, with `--cluster`, the replicas, whose own disks are included. A row that is not well says since when,
-  why, and what to do. What the server cannot know, such as whether PostgreSQL is backed up, is *not known*, never good. The status bar of every page has
-  one notice, *2 server problems*, in place of those for the disk and the backup; one cause counts once. The reasons why a message to a channel failed are now
-  in Chinese too. API: `GET /api/v1/admin/checks`, with `admin:settings`. Migration 000155. See [the guide](docs/observability.md#server-status-in-the-web-ui).
-
-### Changed (v2.8.0)
-
-- (api) `GET /api/v1/info` has the numbers of hosts and sessions over all projects (`session_count`, `live_session_count`, `total_session_count`,
-  `host_count`, `live_host_count`) only for global administrators. For others the fields are absent, as they were for a token for chosen projects.
-  The CLI and the clients do not read them. *Admin → Server status* has no cards for them then.
-
-### Fixed (v2.8.0)
-
-- (server) **The server no longer stops answering when many hosts connect at once.** Storing a check of file integrity could need a second connection
-  to the database while all others (30 by default) waited for it to end; nothing went on until it was given up, after up to two minutes.
-  The same could happen when a user who is not an administrator changed their password, or used some other permission of the server. Both now need one connection.
-  PostgreSQL and SQLite were affected: file integrity since v2.0.0, the permissions since v2.2.0.
-- (server) **With PostgreSQL, new hosts no longer slow the server down for everybody.** Storing the login events of a host read those of all hosts while
-  nothing else could be written. When 1,000 hosts enrolled within 3 minutes, a sign-in took up to 15 s; now 2 s. SQLite was not affected.
 - (server) **After a restart with thousands of hosts, people wait much less.** The hosts that connect no longer take all connections to the database. With 5,000 hosts
   on PostgreSQL all are online after 12 s in place of 29 s, and the host list opens within 3 s in place of 17 s. Every read of a host
   read the open links of all hosts as well; migration 000156 adds an index for it.
 - (server) **Signing in, commands and tags no longer wait behind the inventories** of thousands of hosts. While 5,000 hosts enrolled within 5 minutes on
   PostgreSQL a tag took up to 7 s, now under 0.5 s, and a command on 500 hosts up to 17 s, now 3 s.
 - (agents) An upgrade of all hosts takes less of the server's CPU: it compresses the new agent once, not for every host.
-- (hosts) An enrolment that the server cannot check at the moment, as its database is too busy, is refused with 503 *the server could not read its key*. It
-  said 421 *the install command pins another server's key*, which was wrong.
 
-### Added (v2.7.0)
+## v2.8.0 (Unreleased)
+
+This release follows v2.2.0. The versions 2.3 to 2.7 were not released: what was made for them is here.
+
+### Upgrading (v2.8.0)
+
+- **Not a rolling upgrade**: migrations 000142 and 000144 are contract migrations. With several replicas, stop those of v2.2.0 first. To go back, restore the
+  backup. See [the guide](docs/upgrading.md#from-v220-to-v280).
+- Migrations 000141 to 000155.
+
+### Added (v2.8.0)
 
 - (hosts) **Several hosts open in tabs, and two of them side by side** (#681). There are no tabs until somebody asks for them: select hosts in
   the list and click *Open*, choose *Open in a tab* in `Ctrl+K`, or *Keep … in a tab* in the menu beside the name of the host. From then on every host
   that is opened gets a tab. A tab keeps its page, its filters and its remote desktop, and shows whether the host is offline and its open alerts.
   *Show side by side* needs a window of 1280 pixels; both hosts show the same page, and charts have the same scale and mark the same moment.
   `Alt+PageUp`, `Alt+PageDown` and `Alt+W` go to other tabs and close one. The tabs belong to one browser window. Only the web UI changed. See [the guide](docs/hosts.md#several-hosts-at-once).
-- (plugins) **Settings for plugins on a host, with secrets of the project** (#602). *Settings…* in the menu of a plugin, on the page *Plugins* of a host, asks for what its schema describes;
-  a setting that the plugin calls secret takes a secret of the project by its name, and never a typed value. The server sends the value to that plugin
-  on that host, and the agent keeps it in memory only. Saving needs `plugins:manage`, and `projects:secrets` if a secret is named. A revoked secret is
-  taken from the plugins at once, and one created with the same name goes to them. A plugin that gets another publisher or may do more than before
-  gets no secrets until somebody saves the settings again. **A plugin with a secret can send it to every address it may reach, and whoever controls the host can read it.**
-  Needs a new agent. The activity log has `plugin.settings`. API: `GET` and `PUT /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/settings`,
-  and `takes_settings` and `settings_need` of a plugin. Migration 000152. See [the guide](docs/plugins/USERS.md#settings-and-secrets) and,
-  for authors, [configuration](docs/plugins/CONFIG_AUTHORING.md).
-- (files) **Copy large files directly between your computer and a host** (#646): `platypus-cli cp` of a single file, both
-  ways, connects the two without the server between if that is at least a quarter faster, and goes back to the server when it
-  breaks or gets slow. Off by default: turn it on under *Admin → Server settings → Direct copies* and in the settings of the
-  project. The server still checks rights and logs each copy. It needs a new `platypus-cli`, a new agent, and
-  the server's UDP port, or STUN servers in the settings. `cp --no-direct`, and
-  `--no-direct` (`PLATYPUS_AGENT_NO_DIRECT`) of an agent, refuse it. See [the guide](docs/command-line.md#large-files-directly).
-  API: `GET`/`PUT .../projects/{pid}/direct_policy`, `POST .../fs/read/direct`, `POST .../fs/uploads/{id}/direct`. Migration 000153.
-
-### Changed (v2.7.0)
-
-- (plugins) `plugin_specs` that name a secret are refused in presets and install links (#602): whoever has the link would get the secret. Until now
-  such a reference was sent to the agent as text and never replaced.
-
-### Fixed (v2.7.0)
-
-- (server, terminal) **An open terminal no longer holds up a restart of the server.** It took all of `PLATYPUS_SHUTDOWN_GRACE` (20 s), as
-  a terminal never ends by itself. Terminals, remote desktops, SSH connections and tunnels now end at once, also on the other replicas;
-  only requests, commands and transfers use the time. The tab of the terminal **stays and says why it ended**, and opens a new one once
-  the server and the host are back. It closed without a word before.
-- (files) **A download in the browser goes on after a restart of the server** or a broken connection, from the byte it had, and an archive of
-  a folder starts again, as does a file that changed meanwhile. A direct copy of `platypus-cli` goes on as well. It failed before, with an English message about an "agent link", also in Chinese pages.
-- (files, sdk) **An upload of `platypus-cli cp` and of the Go, Python and TypeScript clients goes on after a restart of the server**, also when a part
-  was on its way as the server stopped: that ended it with `502 upstream`, or with a `canceled` or `400`
-  that blamed the client, and the transfer stayed *running*. Clients try again after `upstream`, at most
-  six times in a row. The server answers `503 unavailable` for such a part now, as it is not the host that failed.
-- (files) **While the server or the host is away, a download says what it waits for**, as an upload does, with *Try now*. It showed *stalled*, and *failed* for a moment.
-- (files) A large text file that is open in the viewer no longer adds an entry of 64 KB to the transfers for each page that is read: it looked like
-  a second download of the file. Nor does a request of `fs/read` with `offset` or `length`. The activity log still has them, as it has ranges. So it was since v2.0.0.
-- (activity) Reads of parts of a file, which share an entry for 5 minutes, get a second one when those after the first add up to more than 1 MiB or half of the file. An `offset` or `length` of `fs/read` that is no number, or too large, is refused with 400; it counted as 0 or as another number. Reads as different users of the host no longer share an entry. See [the guide](docs/transfers.md).
-- (files) On a host with drives, *Files* returns to the folder that was open in this tab of the browser, also after the page was
-  loaded again. It went back to the list of drives.
-- (users) **Everybody can be deleted**, also who has made a project, sent a file or changed a setting: that was refused before.
-  All access ends at once and for good, with terminals, remote desktops, tunnels, SSH and transfers that are open. The user name is free for somebody
-  else, who gets nothing of the one before. **The name stays in the history**, as *ada (deleted)*, and in the API as
-  `ada (deleted 1f3a9c2b)`; new users cannot take a name of this form. Tokens and join keys that they made keep their
-  name. See [the guide](docs/permissions.md#delete-a-user). Migration 000154.
-- (hosts) A terminal or transfer ends at once when its user loses the right, no longer within 15 seconds.
-
-## v2.6.0 (Unreleased)
-
-### Added (v2.6.0)
-
 - (hosts) **New hosts join by themselves with a join key** (#680): `platypus-agent join <key>`, or `--join-key-file` in an image. No server address and no
   approval: the new host finds a host of the project in its network and enrolls through it, or uses the server's address if the key has one. A key has an end and
   a number of hosts (30 days and 100 if nothing else is chosen; either can be without limit), and optionally networks and tags; it is made, listed and revoked under *Hosts → Enrollment → Join keys*, and shown once. Off by default, a switch for each
   project. Routes `/projects/{pid}/join_policy` and `/projects/{pid}/join-keys`. See [the guide](docs/join-key.md). Migration 000151.
-- (agent) `platypus-agent join` on a host that already has an agent of the server adds no second host, also when it runs as root or administrator and that agent
-  has another data directory, as the Windows service does: the agent takes the address in the key. If its certificate has expired, or its own key has ended, it takes
-  the key and joins. The same goes for an install command that names no data directory; an agent of another server is left alone, and the command refused (#680).
-
-## v2.5.0 (Unreleased)
-
-### Added (v2.5.0)
-
 - (hosts) **The public address of a host without asking websites first** (#679): it is the address that the agent
   connects from if nothing is between, else what the server tells the agent over STUN, else what `api.ipify.org` or `ident.me`
   say, for IPv4 and IPv6 separately. *Info* shows how each address was found, and all of them when they differ.
@@ -168,6 +99,31 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   of the server, 9443, **for UDP too**: add `"9443:9443/udp"` to `ports` of your Compose file, or set `service.stun` in the
   Helm chart. Without it hosts keep working as before. `--stun-listen` (`PLATYPUS_STUN_LISTEN`) chooses another
   address or `off`. API: `public_addresses` of a host. See [the guide](docs/hosts.md#the-public-address). Migration 000148.
+- (hosts) **How the network changed** (#678): under *Hosts → Topology* a bar shows when hosts went offline, came
+  back or took another way. Drag it to see the network at that time, play it, or read the changes in words, with their
+  reason. In the topology of now, a host that takes another way moves there and is lit for a moment, and an offline host stays
+  behind the one it was last connected through. The past is kept as long as closed sessions (`sessions.retention_days`). Through whom hosts were connected is
+  known from the upgrade of the server on, and why they changed from that of their agents on. After a stop of the
+  server the topology, the host list and the overview say *Reconnecting* and not offline, until a minute after the first host is back. See
+  [the guide](docs/hosts.md#the-network-in-the-past). API: `GET /projects/{pid}/topology/history`; hosts have `waiting`, and `hosts/summary` counts them there and no longer in `offline`. Migration 000147.
+- (hosts, alerts) **When a disk will be full** (#670): *Usage* and *Disk space* of a host say it for a disk that has grown
+  steadily for 17 days and will be full within 14. The new built-in rule *Disk filling up* (`disk_filling`) is **on** in all projects: it
+  looks once a day and alerts 7 days before (`within_days`, 1 to 14). After the upgrade such disks can alert at once; no channel gets it until you choose one in the rule.
+  The weekly summary, its mail and its PDF have the disks and the dates. API: `disk_forecasts` in the usage of a host, `forecast` of a file system in its
+  disk space, `disks_filling` and `full_on` in the webhook of the summary. No migration. See [the guide](docs/hosts.md#when-a-disk-will-be-full).
+- (hosts) **See how a new host is prepared** (#677): while the server installs the plugins of a
+  new host, its page has a bar with the parts that are ready, the current step and the time
+  left, the list of hosts says *Preparing*, and the add-host dialog stays open and goes on to
+  the host. Terminals and pages that need a missing plugin wait and go on by themselves. A
+  plugin that fails is tried twice; then the page says why and has *Retry*. The timeline has
+  one entry for each round and one for each failure. The rounds that upgrade plugins after an
+  upgrade of the server are shown too. Routes `GET .../hosts/{id}/preparation` and
+  `GET .../preparations`; the last 5 rounds of a host are kept. See
+  [the guide](docs/hosts.md#a-new-host). Migration 000146.
+- (hosts) **The log of a host is in the panel at the bottom** (#677), next to the terminals: how
+  its plugins were installed, and what the agent and each plugin wrote. It replaces *Agent and
+  plugins* on the page *Logs* and the drawer of a plugin. `GET .../hosts/{id}/logs` also has
+  `counts` and `since`.
 - (ssh) **Your own SSH tools** (#669): after `platypus-cli ssh setup`, `ssh web-01`, `scp`, `sftp`, `rsync`, `git` and
   VS Code Remote-SSH work with every host of the project, also Windows hosts, as the user that the role names. The host needs no SSH
   server and no open port, and nobody a key: the agent answers the connection. `ssh -L` and `-D` reach the ports of the host itself only,
@@ -182,133 +138,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   belong to that user; the page shows both before you let go. Where the place is not sure, it asks: another program than a shell, a container, a
   terminal on Windows, macOS. Up to 1,000 files at once. Needs `files:write`; guests of a shared terminal or desktop cannot drop.
   `upload.file` in the activity log has `host_user` and `origin`. API: `POST /api/v1/projects/{pid}/shared/{id}/drop`, and `folder`, `name`,
-  `drop_ticket` and `again` in `POST …/fs/uploads`. Upgrade all servers, then the agents: with an older agent the page asks for
+  `drop_ticket` and `again` in `POST …/fs/uploads`. Upgrade the server, then the agents: with an older agent the page asks for
   the folder. If a typed folder does not exist, the page says so before the upload creates it. Migration 000150. See [the guide](docs/transfers.md#drag-files-in).
-
-### Changed (v2.5.0)
-
-- (hosts) Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is the address of the host as the proxy names it, no longer that of the proxy (#679).
-- (agent) An agent looks for its public address once it is connected, no longer while it enrolls (#679).
-
-### Fixed (v2.5.0)
-
-- (hosts) *Hardware ID* no longer says that a newer agent is needed when the firmware only gives a value that counts for nothing, such as
-  `Default string` or the serial number of a virtual machine. It says that there is none, once the agent has connected again.
-- (agent) On Windows, the install command without administrator rights no longer says that the agent runs in the window when it refuses
-  to start. If a new address does not work, the command says that the service was started again and which address it uses.
-- (server) With several replicas, a connection between two of them that ends **takes no processor time while it closes**, as
-  the links of agents since v2.4.0.
-- (server) A host whose preparation ended while the database was busy is **no longer shown as interrupted** until it connects
-  again, and its log has the entry: the end is written again for about a minute.
-
-## v2.4.0 (Unreleased)
-
-### Removed (v2.4.0)
-
-Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agents of v2.1.0 or later come back by themselves.
-
-- (api) **The promise about the API is shorter.** As long as version 2 is young, a minor version may remove parts of it; this
-  changelog names each under *Removed*. See [What stays stable](docs/api.md#what-stays-stable).
-- (auth) **Signing in with the secret of the first start**, `POST /api/v1/auth/token` (operation `exchange_token`). It worked
-  only while the server had no user. The secret still makes the first administrator: `POST /api/v1/auth/bootstrap`, or the page that
-  the server names when it starts. A program signs in with an [access token](docs/api.md). Whoever calls the API is now always a user.
-- (tokens) **Tokens that can do more than they say.** The permissions of a few tokens made before v2.0.0 counted only over MCP: in the REST API they
-  could do all that their owner can, and one without permissions could do so everywhere. Now a token can do what it says, on every
-  surface; one without permissions reads only what every signed-in user may, and gets no new end. **If you still use such a token, add the
-  permissions it needs under *Account → Tokens*; if not, revoke it.** Up to v2.3.0 that page calls it an older token. With several replicas,
-  such tokens keep their old rights until the last replica of v2.3.0 has stopped. In the API the field `scopes_enforced` of a token and the warning `scopes_bind` are gone.
-- (plugins) **Plugins whose signature does not cover `plugin.yaml`** do not run any more on an agent of v2.4.0. They could not be installed since
-  v2.0.0; only what an agent of v2.0.0-rc.1 had installed went on running. The server sends the plugins that belong to it again by itself, within the
-  first minutes after the upgrade of the agent. A plugin of somebody else has to be signed again by its author, and installed again;
-  the log of the agent names it.
-- (settings) **The settings *Access token TTL* and *Refresh token TTL*** (`auth.access_token_ttl`, `auth.refresh_token_ttl`) had no
-  effect since v2.0.0: a sign-in ends after 24 hours without use, and after 30 days at the latest. A stored value is deleted at the first start, with one
-  line in the log of the server.
-- (docs) **The guides for v2.0.0 and its release candidates**: the ways from them, backing up v2.0.0 by hand, and agents of v2.0.0-rc.1, with
-  the note about these in the upgrade dialogs. From such a version, upgrade to v2.2.0 first, with
-  [the guide of that version](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/upgrading.md).
-
-### Added (v2.4.0)
-
-- (hosts) **How the network changed** (#678): under *Hosts → Topology* a bar shows when hosts went offline, came
-  back or took another way. Drag it to see the network at that time, play it, or read the changes in words, with their
-  reason. In the topology of now, a host that takes another way moves there and is lit for a moment, and an offline host stays
-  behind the one it was last connected through. The past is kept as long as closed sessions (`sessions.retention_days`). Through whom hosts were connected is
-  known from the upgrade of the server on, and why they changed from that of their agents on. After a stop of the
-  server the topology, the host list and the overview say *Reconnecting* and not offline, until a minute after the first host is back. See
-  [the guide](docs/hosts.md#the-network-in-the-past). API: `GET /projects/{pid}/topology/history`; hosts have `waiting`, and `hosts/summary` counts them there and no longer in `offline`. Migration 000147.
-- (hosts, alerts) **When a disk will be full** (#670): *Usage* and *Disk space* of a host say it for a disk that has grown
-  steadily for 17 days and will be full within 14. The new built-in rule *Disk filling up* (`disk_filling`) is **on** in all projects: it
-  looks once a day and alerts 7 days before (`within_days`, 1 to 14). After the upgrade such disks can alert at once; no channel gets it until you choose one in the rule.
-  The weekly summary, its mail and its PDF have the disks and the dates. API: `disk_forecasts` in the usage of a host, `forecast` of a file system in its
-  disk space, `disks_filling` and `full_on` in the webhook of the summary. No migration. See [the guide](docs/hosts.md#when-a-disk-will-be-full).
-
-### Changed (v2.4.0)
-
-- (alerts) **Hosts that go offline together are one message**, such as a site that loses its connection; it was one every 30 seconds
-  while the server noticed them. The message waits while more hosts are silent, for up to 90 seconds. A host that goes alone is told as
-  soon as before. The rule *Host offline* opens the alerts of such hosts in one round too, one or two minutes later.
-- (alerts) The built-in rule *High usage*, a disk at 90 % for 15 minutes, is **on in new projects** (#670). Existing projects keep what they have.
-
-### Fixed (v2.4.0)
-
-- (server) **A stop always ends in time**: within `PLATYPUS_SHUTDOWN_GRACE` and 17 seconds, before Docker Compose and Kubernetes kill the
-  server, even if the database or a connection hangs. On a very busy machine it could take over 100 s, and all sessions stayed open.
-  The reads and writes on a link that ended ran in circles until its connection had closed, and took all processor time.
-  Each step has its share of the time now. What a server that was killed left open, the next start closes, and it writes the ends
-  of these sessions to the activity log, where they were missing.
-- (server) **The activity log keeps up with hundreds of new hosts.** It fell behind by hundreds of rows, for which a stop had no time.
-  Rows that wait are written together now, as are the plugins of a host, which held up all other writes to PostgreSQL. A host that
-  connects during the stop is sent away at once.
-- (files) **After an upload that the host refused, or a client that was silent for a minute, the next request could fail** with 500
-  "context canceled", if it came on the same HTTP/1.1 connection. A proxy could pass that connection on to other users. The server
-  closes it now after the answer.
-
-## v2.3.0 (Unreleased)
-
-### Upgrading (v2.3.0)
-
-- **Not a rolling upgrade**: migrations 000142 and 000144 are contract migrations. With several replicas, stop those of v2.2.0 first. To go back, restore the
-  backup. See [the guide](docs/upgrading.md#from-v220-to-v230).
-
-### Added (v2.3.0)
-
-- (server) **The server can get a new address**, for example behind a tunnel whose name changes. The web UI, opened at an address the server does
-  not know, asks an administrator whether to use it from now on, and *Hosts* says when all hosts are offline because they know only the old one.
-  The install command, run on a host that has an agent of this server, gives it the new address; the host keeps its record and the token is not used.
-  The server tells its agents every address in the new setting `server.addresses`, and an agent that cannot reach one tries the next. A host that
-  connects through another learns the address from it. An install command for an unknown address adds it, with `admin:settings`. The agents
-  need v2.3.0 for this; an older one in the background is replaced by the install command. API: `last_address` of `hosts/filters`. See
-  [the guide](docs/agent-link.md#the-server-gets-a-new-address).
-- (server) **The server warns before its own disk is full**: below a tenth free (1 to 10 GB), and again below 200 MB. Administrators see it in the
-  status bar, and server-wide channels are told with the new event `server.disk_low`, which is on in a new channel. *Server status* and
-  `GET /api/v1/admin/storage` show the free space and what takes the space in the data directory: database, recordings, backups and more.
-  A recording can be deleted while the disk is full. See [the guide](docs/database.md#when-the-disk-of-the-server-is-full).
-- (hosts) **See how a new host is prepared** (#677): while the server installs the plugins of a
-  new host, its page has a bar with the parts that are ready, the current step and the time
-  left, the list of hosts says *Preparing*, and the add-host dialog stays open and goes on to
-  the host. Terminals and pages that need a missing plugin wait and go on by themselves. A
-  plugin that fails is tried twice; then the page says why and has *Retry*. The timeline has
-  one entry for each round and one for each failure. The rounds that upgrade plugins after an
-  upgrade of the server are shown too. Routes `GET .../hosts/{id}/preparation` and
-  `GET .../preparations`; the last 5 rounds of a host are kept. See
-  [the guide](docs/hosts.md#a-new-host). Migration 000146.
-- (hosts) **The log of a host is in the panel at the bottom** (#677), next to the terminals: how
-  its plugins were installed, and what the agent and each plugin wrote. It replaces *Agent and
-  plugins* on the page *Logs* and the drawer of a plugin. `GET .../hosts/{id}/logs` also has
-  `counts` and `since`.
-- (ui) **Big screen** (#676): a project in large numbers, which takes turns between the map, the open alerts and the usage. *Big screen* on
-  the overview opens it. A display on a wall opens it without a sign-in, with a link from *Settings → Displays* that reads only this. It has no
-  addresses, no people and no texts of alerts, and names of hosts only if the link says so. The link ends for good when it is removed, when its maker may no
-  longer change the project, or after 90 days without use. The display says when the server does not answer any more. API:
-  `/projects/{pid}/display`, `/projects/{pid}/displays` and `/display`, the error `display_ended`. Upgrade all servers before you make a
-  link. See [the guide](docs/big-screen.md). Migration 000145.
-- (ui) **The hosts on the project overview** (#675): the map is of the area where the hosts are, and beside it is each place with its hosts,
-  how many are offline and their open alerts, those with a problem first. A click on a place moves the map there and lists its hosts. The first view is
-  the flat map, or the topology if all hosts are in one place or more than half of them are connected through others; what is chosen instead stays. With up to
-  6 hosts the card is lower. The markers show open alerts and near places apart, and the flat map has names of large cities, on *Hosts → Map* too. API:
-  `hosts/places` has `alerts` and `worst_alert` of each place, of the alerts the caller may read, and `through_others`. See
-  [the guide](docs/hosts.md#the-project-overview).
+- (files) **Copy large files directly between your computer and a host** (#646): `platypus-cli cp` of a single file, both
+  ways, connects the two without the server between if that is at least a quarter faster, and goes back to the server when it
+  breaks or gets slow. Off by default: turn it on under *Admin → Server settings → Direct copies* and in the settings of the
+  project. The server still checks rights and logs each copy. It needs a new `platypus-cli`, a new agent, and
+  the server's UDP port, or STUN servers in the settings. `cp --no-direct`, and
+  `--no-direct` (`PLATYPUS_AGENT_NO_DIRECT`) of an agent, refuse it. See [the guide](docs/command-line.md#large-files-directly).
+  API: `GET`/`PUT .../projects/{pid}/direct_policy`, `POST .../fs/read/direct`, `POST .../fs/uploads/{id}/direct`. Migration 000153.
 - (alerts) **A message about a host says what is known of it** (#673): when one or two hosts go offline or come back, the
   message has what is bad (a full disk, lack of memory, failed services, open alerts), what changed, what was done through Platypus
   before, the usage, tags, containers, system and hardware. It names facts, not a cause, and does not wait longer than two seconds for them.
@@ -325,31 +163,154 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
 - (alerts) **A template of one's own in a channel** (#673), for the title and text of messages about one or two hosts that go offline or come back, with a
   preview about an example or a real host. It has fields, `if` and the usual conditions, nothing that loops or calls. Fields on addresses
   and the note need their switch. In the API `host_template`, and `POST .../alert_channels/preview`. Migration 000143.
+- (ui) The status bar offers to load the page again when the server was updated since. It asks first if that would close a terminal, stop a transfer or
+  lose changes. Until now a page stayed as it was until it needed code that is gone.
+- (ui) The status bar shows the version of the server at its right end. For administrators it leads to Admin → Server status. Phones do not show it.
+- (ui) **Big screen** (#676): a project in large numbers, which takes turns between the map, the open alerts and the usage. *Big screen* on
+  the overview opens it. A display on a wall opens it without a sign-in, with a link from *Settings → Displays* that reads only this. It has no
+  addresses, no people and no texts of alerts, and names of hosts only if the link says so. The link ends for good when it is removed, when its maker may no
+  longer change the project, or after 90 days without use. The display says when the server does not answer any more. API:
+  `/projects/{pid}/display`, `/projects/{pid}/displays` and `/display`, the error `display_ended`. See [the guide](docs/big-screen.md). Migration 000145.
+- (ui) **The hosts on the project overview** (#675): the map is of the area where the hosts are, and beside it is each place with its hosts,
+  how many are offline and their open alerts, those with a problem first. A click on a place moves the map there and lists its hosts. The first view is
+  the flat map, or the topology if all hosts are in one place or more than half of them are connected through others; what is chosen instead stays. With up to
+  6 hosts the card is lower. The markers show open alerts and near places apart, and the flat map has names of large cities, on *Hosts → Map* too. API:
+  `hosts/places` has `alerts` and `worst_alert` of each place, of the alerts the caller may read, and `through_others`. See
+  [the guide](docs/hosts.md#the-project-overview).
+- (plugins) **Settings for plugins on a host, with secrets of the project** (#602). *Settings…* in the menu of a plugin, on the page *Plugins* of a host, asks for what its schema describes;
+  a setting that the plugin calls secret takes a secret of the project by its name, and never a typed value. The server sends the value to that plugin
+  on that host, and the agent keeps it in memory only. Saving needs `plugins:manage`, and `projects:secrets` if a secret is named. A revoked secret is
+  taken from the plugins at once, and one created with the same name goes to them. A plugin that gets another publisher or may do more than before
+  gets no secrets until somebody saves the settings again. **A plugin with a secret can send it to every address it may reach, and whoever controls the host can read it.**
+  Needs a new agent. The activity log has `plugin.settings`. API: `GET` and `PUT /api/v1/projects/{pid}/agents/{agent_id}/plugins/{plugin_id}/settings`,
+  and `takes_settings` and `settings_need` of a plugin. Migration 000152. See [the guide](docs/plugins/USERS.md#settings-and-secrets) and,
+  for authors, [configuration](docs/plugins/CONFIG_AUTHORING.md).
+- (server) **Admin → Server status says at a glance whether the server is well** (#682): one sentence, and a row each for the database, the file storage, the
+  disks, the backup, the alert channels, the TLS certificate, security updates and, with `--cluster`, the replicas, whose own disks are included. A row that is not well says since when,
+  why, and what to do. What the server cannot know, such as whether PostgreSQL is backed up, is *not known*, never good. The status bar of every page has
+  one notice, *2 server problems*, in place of the one for the backup; one cause counts once. The reasons why a message to a channel failed are now
+  in Chinese too. API: `GET /api/v1/admin/checks`, with `admin:settings`. Migration 000155. See [the guide](docs/observability.md#server-status-in-the-web-ui).
+- (server) **The server can get a new address**, for example behind a tunnel whose name changes. The web UI, opened at an address the server does
+  not know, asks an administrator whether to use it from now on, and *Hosts* says when all hosts are offline because they know only the old one.
+  The install command, run on a host that has an agent of this server, gives it the new address; the host keeps its record and the token is not used.
+  The server tells its agents every address in the new setting `server.addresses`, and an agent that cannot reach one tries the next. A host that
+  connects through another learns the address from it. An install command for an unknown address adds it, with `admin:settings`. The agents
+  need v2.8.0 for this; an older one in the background is replaced by the install command. API: `last_address` of `hosts/filters`. See
+  [the guide](docs/agent-link.md#the-server-gets-a-new-address).
+- (server) **The server warns before its own disk is full**: below a tenth free (1 to 10 GB), and again below 200 MB. Administrators see it in the
+  status bar, and server-wide channels are told with the new event `server.disk_low`, which is on in a new channel. *Server status* and
+  `GET /api/v1/admin/storage` show the free space and what takes the space in the data directory: database, recordings, backups and more.
+  A recording can be deleted while the disk is full. See [the guide](docs/database.md#when-the-disk-of-the-server-is-full).
+- (agent) `platypus-agent join` on a host that already has an agent of the server adds no second host, also when it runs as root or administrator and that agent
+  has another data directory, as the Windows service does: the agent takes the address in the key. If its certificate has expired, or its own key has ended, it takes
+  the key and joins. The same goes for an install command that names no data directory; an agent of another server is left alone, and the command refused (#680).
 
-### Changed (v2.3.0)
+### Changed (v2.8.0)
 
+- (hosts) Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is the address of the host as the proxy names it, no longer that of the proxy (#679).
+- (hosts) The server installs the plugins in groups: terminal and commands, files, system,
+  services, security.
 - (terminal) The line above a terminal or a desktop that says what a colleague does to the host now says how it ended, and
   goes after ten seconds. It stayed before, as if a restart never ended. A new event of `/notify`, `host.act_ended`, tells it.
+- (alerts) **Hosts that go offline together are one message**, such as a site that loses its connection; it was one every 30 seconds
+  while the server noticed them. The message waits while more hosts are silent, for up to 90 seconds. A host that goes alone is told as
+  soon as before. The rule *Host offline* opens the alerts of such hosts in one round too, one or two minutes later.
+- (alerts) The built-in rule *High usage*, a disk at 90 % for 15 minutes, is **on in new projects** (#670). Existing projects keep what they have.
+- (plugins) `plugin_specs` that name a secret are refused in presets and install links (#602): whoever has the link would get the secret. Until now
+  such a reference was sent to the agent as text and never replaced.
 - (plugins) The log of a plugin, `GET .../plugins/{plugin_id}/logs` and the operation
   `plugin_logs`, needs `hosts:logs` as the log of the host does; `plugins:read` no longer
   gives it. Of the built-in roles, those that had one have the other.
-- (hosts) The server installs the plugins in groups: terminal and commands, files, system,
-  services, security.
 - (activity) While the database is busy or away, the server tries to write a row of the activity log again until it
   succeeds, in order, together with the messages to channels about it. It writes what is waiting before it ends. Up to
   4096 rows wait; then each action waits up to 3 seconds more. A row that is not written after all is named in the
   server's log as `activity.lost`, with the action, the host and the user, and counted in the metric
   `platypus_activity_lost_total`.
+- (agent) An agent looks for its public address once it is connected, no longer while it enrolls (#679).
+- (api) `GET /api/v1/info` has the numbers of hosts and sessions over all projects (`session_count`, `live_session_count`, `total_session_count`,
+  `host_count`, `live_host_count`) only for global administrators. For others the fields are absent, as they were for a token for chosen projects.
+  The CLI and the clients do not read them. *Admin → Server status* has no cards for them then.
 
-### Removed (v2.3.0)
+### Removed (v2.8.0)
+
+Only the Feishu bot of the server and a few old tokens (below) need a step of yours. Hosts stay enrolled and agents of v2.1.0 or later come back by themselves.
 
 - (alerts) **The Feishu bot of the whole server** (#673): `--feishu-webhook` and its file and secret, `--notify-language`, `--notify-title-template` and
   `--notify-body-template` do nothing any more. **If you use it, add a Feishu channel under *Admin → Server channels* after the update; until then nothing is sent to that group.**
   The log and that page name the old settings that are still there. [The guide](docs/notifications.md) has the steps. `--web-url` stays. In the API
   `server_bot` is gone from the list of channels. Migration 000144.
+- (plugins) **Plugins whose signature does not cover `plugin.yaml`** do not run any more on an agent of v2.8.0. They could not be installed since
+  v2.0.0; only what an agent of v2.0.0-rc.1 had installed went on running. The server sends the plugins that belong to it again by itself, within the
+  first minutes after the upgrade of the agent. A plugin of somebody else has to be signed again by its author, and installed again;
+  the log of the agent names it.
+- (tokens) **Tokens that can do more than they say.** The permissions of a few tokens made before v2.0.0 counted only over MCP: in the REST API they
+  could do all that their owner can, and one without permissions could do so everywhere. Now a token can do what it says, on every
+  surface; one without permissions reads only what every signed-in user may, and gets no new end. **If you still use such a token, add the
+  permissions it needs under *Account → Tokens*; if not, revoke it.** v2.2.0 calls it an older token there. In the API the field `scopes_enforced` of a token and the warning `scopes_bind` are gone.
+- (auth) **Signing in with the secret of the first start**, `POST /api/v1/auth/token` (operation `exchange_token`). It worked
+  only while the server had no user. The secret still makes the first administrator: `POST /api/v1/auth/bootstrap`, or the page that
+  the server names when it starts. A program signs in with an [access token](docs/api.md). Whoever calls the API is now always a user.
+- (settings) **The settings *Access token TTL* and *Refresh token TTL*** (`auth.access_token_ttl`, `auth.refresh_token_ttl`) had no
+  effect since v2.0.0: a sign-in ends after 24 hours without use, and after 30 days at the latest. A stored value is deleted at the first start, with one
+  line in the log of the server.
+- (api) **The promise about the API is shorter.** As long as version 2 is young, a minor version may remove parts of it; this
+  changelog names each under *Removed*. See [What stays stable](docs/api.md#what-stays-stable).
+- (docs) **The guides for v2.0.0 and its release candidates**: the ways from them, backing up v2.0.0 by hand, and agents of v2.0.0-rc.1, with
+  the note about these in the upgrade dialogs. From such a version, upgrade to v2.2.0 first, with
+  [the guide of that version](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/upgrading.md).
 
-### Fixed (v2.3.0)
+### Fixed (v2.8.0)
 
+- (hosts) A terminal or transfer ends at once when its user loses the right, no longer within 15 seconds.
+- (hosts) *Hardware ID* no longer says that a newer agent is needed when the firmware only gives a value that counts for nothing, such as
+  `Default string` or the serial number of a virtual machine. It says that there is none, once the agent has connected again.
+- (hosts) An enrolment that the server cannot check at the moment, as its database is too busy, is refused with 503 *the server could not read its key*. It
+  said 421 *the install command pins another server's key*, which was wrong.
+- (hosts) The timeline of a host says in words what was done with Platypus, such as *Open terminal* or *Approve host* instead of
+  `shell.open` and `host.approve`, and *system* for what the server did itself. The names of the actions are in the details.
+- (hosts) The list of pages of a new host says *Preparing* beside those whose plugin is being installed, not *Needs plugin*.
+- (hosts) The dialog of *Upgrade* on the page of a host stays open when the answer of the agent arrives. It closed by itself.
+- (server, terminal) **An open terminal no longer holds up a restart of the server.** It took all of `PLATYPUS_SHUTDOWN_GRACE` (20 s), as
+  a terminal never ends by itself. Terminals, remote desktops, SSH connections and tunnels now end at once, also on the other replicas;
+  only requests, commands and transfers use the time. The tab of the terminal **stays and says why it ended**, and opens a new one once
+  the server and the host are back. It closed without a word before.
+- (terminal) When somebody stops the agent, restarts or removes the host of an open terminal, the message about its end says who it was.
+- (files) **A download in the browser goes on after a restart of the server** or a broken connection, from the byte it had, and an archive of
+  a folder starts again, as does a file that changed meanwhile. A direct copy of `platypus-cli` goes on as well. It failed before, with an English message about an "agent link", also in Chinese pages.
+- (files, sdk) **An upload of `platypus-cli cp` and of the Go, Python and TypeScript clients goes on after a restart of the server**, also when a part
+  was on its way as the server stopped: that ended it with `502 upstream`, or with a `canceled` or `400`
+  that blamed the client, and the transfer stayed *running*. Clients try again after `upstream`, at most
+  six times in a row. The server answers `503 unavailable` for such a part now, as it is not the host that failed.
+- (files) **While the server or the host is away, a download says what it waits for**, as an upload does, with *Try now*. It showed *stalled*, and *failed* for a moment.
+- (files) A large text file that is open in the viewer no longer adds an entry of 64 KB to the transfers for each page that is read: it looked like
+  a second download of the file. Nor does a request of `fs/read` with `offset` or `length`. The activity log still has them, as it has ranges. So it was since v2.0.0.
+- (files) On a host with drives, *Files* returns to the folder that was open in this tab of the browser, also after the page was
+  loaded again. It went back to the list of drives.
+- (files) **After an upload that the host refused, or a client that was silent for a minute, the next request could fail** with 500
+  "context canceled", if it came on the same HTTP/1.1 connection. A proxy could pass that connection on to other users. The server
+  closes it now after the answer.
+- (ui) Screen readers read the name of the downloader in the dialog that adds a host, and the terminals in the panel as a list of tabs only.
+- (users) **Everybody can be deleted**, also who has made a project, sent a file or changed a setting: that was refused before.
+  All access ends at once and for good, with terminals, remote desktops, tunnels, SSH and transfers that are open. The user name is free for somebody
+  else, who gets nothing of the one before. **The name stays in the history**, as *ada (deleted)*, and in the API as
+  `ada (deleted 1f3a9c2b)`; new users cannot take a name of this form. Tokens and join keys that they made keep their
+  name. See [the guide](docs/permissions.md#delete-a-user). Migration 000154.
+- (server) **The server no longer stops answering when many hosts connect at once.** Storing a check of file integrity could need a second connection
+  to the database while all others (30 by default) waited for it to end; nothing went on until it was given up, after up to two minutes.
+  The same could happen when a user who is not an administrator changed their password, or used some other permission of the server. Both now need one connection.
+  PostgreSQL and SQLite were affected: file integrity since v2.0.0, the permissions since v2.2.0.
+- (server) With several replicas, a connection between two of them that ends **takes no processor time while it closes**, nor
+  does the link of an agent.
+- (server) **A stop always ends in time**: within `PLATYPUS_SHUTDOWN_GRACE` and 17 seconds, before Docker Compose and Kubernetes kill the
+  server, even if the database or a connection hangs. On a very busy machine it could take over 100 s, and all sessions stayed open.
+  The reads and writes on a link that ended ran in circles until its connection had closed, and took all processor time.
+  Each step has its share of the time now. What a server that was killed left open, the next start closes, and it writes the ends
+  of these sessions to the activity log, where they were missing.
+- (server) **The activity log keeps up with hundreds of new hosts.** It fell behind by hundreds of rows, for which a stop had no time.
+  Rows that wait are written together now, as are the plugins of a host, which held up all other writes to PostgreSQL. A host that
+  connects during the stop is sent away at once.
+- (server) **With PostgreSQL, new hosts no longer slow the server down for everybody.** Storing the login events of a host read those of all hosts while
+  nothing else could be written. When 1,000 hosts enrolled within 3 minutes, a sign-in took up to 15 s; now 2 s. SQLite was not affected.
 - (server) **A full disk of the server no longer shows every host as offline**: a host whose agent is connected is online
   whether the database takes writes or not, and nobody is told that hosts went offline because the server could not write. The web UI
   says on every page that the disk is full, to administrators with how much is free and what to do. The log has one line for it,
@@ -357,20 +318,17 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
   the disk of the data directory is full, so that nothing takes the server away or restarts it; calls that cannot be saved, such as a sign-in, answer 507 with the new code
   `cannot_save` instead of 500; `GET /api/v1/info` has `cannot_save`. The same holds for a PostgreSQL that is full or read-only. See
   [the guide](docs/database.md#when-the-disk-of-the-server-is-full).
-- (ui) Screen readers read the name of the downloader in the dialog that adds a host, and the terminals in the panel as a list of tabs only.
 - (server) **A server with hundreds of hosts stops within its grace period.** With 272 hosts it took up to 107 s, longer than
   Docker Compose (40 s) and Kubernetes (45 s) wait before they kill it, and sessions stayed open in the database. The end of
   each link kept a processor busy for nothing; the server went on collecting from its hosts and telling them of relays; and
   each link closed its own session. Now a server that stops leaves this work to the next one, and closes all
   sessions together, with their rows in the activity log. A collection that it gives up is no failure of the host. See
   [the guide](docs/upgrading.md#what-the-server-does-on-sigterm).
-- (hosts) The timeline of a host says in words what was done with Platypus, such as *Open terminal* or *Approve host* instead of
-  `shell.open` and `host.approve`, and *system* for what the server did itself. The names of the actions are in the details.
-- (terminal) When somebody stops the agent, restarts or removes the host of an open terminal, the message about its end says who it was.
-- (hosts) The list of pages of a new host says *Preparing* beside those whose plugin is being installed, not *Needs plugin*.
-- (hosts) The dialog of *Upgrade* on the page of a host stays open when the answer of the agent arrives. It closed by itself.
+- (activity) Reads of parts of a file, which share an entry for 5 minutes, get a second one when those after the first add up to more than 1 MiB or half of the file. An `offset` or `length` of `fs/read` that is no number, or too large, is refused with 400; it counted as 0 or as another number. Reads as different users of the host no longer share an entry. See [the guide](docs/transfers.md).
+- (agent) On Windows, the install command without administrator rights no longer says that the agent runs in the window when it refuses
+  to start. If a new address does not work, the command says that the service was started again and which address it uses.
 
-## v2.2.0 (2026-12-25)
+## v2.2.0 (2026-12-27)
 
 ### Added (v2.2.0)
 
@@ -572,6 +530,9 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
 
 ### Fixed (v2.2.0)
 
+- (server) **The server no longer stops answering when many hosts connect at once.** Storing a check of file integrity could need a second connection
+  to the database while all others (30 by default) waited for it to end; nothing went on until it was given up, after up to two minutes. It needs one
+  connection now. PostgreSQL and SQLite were affected, since v2.0.0.
 - (terminal, api, scripts) In the first seconds of a new host, while its plugins are being installed, a terminal said that
   the agent is too old. The server now installs the plugins for terminals, commands and files first, and these wait up to
   8 seconds for them, also in bulk tasks and scheduled scripts. If they are not there by then, the error is

@@ -69,7 +69,7 @@ func newEnd(days *int, now time.Time) (time.Time, error) {
 }
 
 // mayGetEnd refuses a new end for a token without permissions: a server of
-// v2.3.0 that is put back would let it do all that its owner can.
+// v2.2.0 that is put back would let it do all that its owner can.
 func mayGetEnd(p *storage.PAT) error {
 	if err := patUsable(p); err != nil || len(p.Scopes) > 0 {
 		return err

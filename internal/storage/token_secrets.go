@@ -25,7 +25,7 @@ type NewSecret struct {
 
 // NewPATSecret gives a token another secret. One from before the last ends
 // now. Its permissions count everywhere from now on, also for a server of
-// v2.3.0 that is put back on this database. usable is asked with the token
+// v2.2.0 that is put back on this database. usable is asked with the token
 // as it is now; its error ends the change. ErrNotFound for a token that is
 // not there.
 func (r *AuthTokenRepo) NewPATSecret(ctx context.Context, tokenID string, n NewSecret, usable func(*PAT) error) error {

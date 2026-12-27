@@ -413,7 +413,8 @@ the others (each link once its open requests, commands and transfers finished), 
 requests get up to `server.shutdownGraceSeconds` to finish. Replacing
 the replicas one at a time is therefore a rolling upgrade with no
 downtime ([upgrading](upgrading.md#kubernetes)), except
-[to v2.3.0](upgrading.md#from-v220-to-v230).
+[to v2.8.0](upgrading.md#from-v220-to-v280) and
+[to v2.9.0](upgrading.md#from-v280-to-v290).
 
 To go from one replica to several:
 
@@ -427,7 +428,8 @@ Agents need no change.
 
 1. Read the [changelog](../CHANGELOG.md), and
    [back up](#backup-and-restore) the volume and the KEK. With several
-   replicas, [stop them all before v2.3.0](upgrading.md#from-v220-to-v230).
+   replicas, stop them all before [v2.8.0](upgrading.md#from-v220-to-v280) and
+   before [v2.9.0](upgrading.md#from-v280-to-v290).
 2. Upgrade to the chart of the new release. Its default image is that
    release:
 

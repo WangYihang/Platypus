@@ -221,7 +221,7 @@ export function busyDisplay() {
     // A backup that begins 20 minutes ago.
     const cpu = [22, 24, 21, 23, 27, 25, 22, 21, 24, 26, 23, 22, 28, 41, 44, 39, 43, 37, 30, 27];
     return {
-        project: "Default", version: "v2.3.0", at_ms: now, names: true, hosts: 18, online: 15,
+        project: "Default", version: "v2.8.0", at_ms: now, names: true, hosts: 18, online: 15,
         places: [
             place("DE", "Frankfurt", 50.1, 8.7, 8, 7, 3),
             place("NL", "Amsterdam", 52.4, 4.9, 4, 2, 2),

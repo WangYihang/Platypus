@@ -59,7 +59,7 @@ type Host struct {
 	PublicIPv4 string
 	PublicIPv6 string
 	// PublicAddresses are all that the agent found, with how; the two above
-	// are the first of their family. Empty with an agent from before v2.3.
+	// are the first of their family. Empty with an agent from before v2.8.
 	PublicAddresses []PublicAddress
 
 	// The build of the agent, from the enrollment and each SysInfo. It is only
