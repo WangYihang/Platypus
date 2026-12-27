@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -136,15 +137,17 @@ func TestServiceAction_Slow(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
-			looks := 0
+			looks, stored, once := 0, make(chan struct{}), sync.Once{}
 			links := fakeAgents(t, func(_ string, req *v2pb.RpcRequest) *v2pb.RpcResponse {
 				if req.GetPluginCall().GetMethod() == "unit_action" {
+					<-stored // else it ends before it is a task
 					return pluginReply(map[string]any{"ok": false, "exit_code": -1, "output": "timed out after 10000 ms"})
 				}
 				looks++
 				return pluginReply(map[string]any{"properties": c.units[min(looks, len(c.units))-1]})
 			}, f.hostA.AgentID)
 			f.svc = New(Deps{DB: f.db, Links: links, BulkTasks: NewBulkTasks(f.db, links, nil)})
+			f.svc.bulk.Notify = func(string, string, string) { once.Do(func() { close(stored) }) }
 			f.svc.readWait, f.svc.serviceLook = 0, 0
 			res, err := f.svc.BulkPluginCall.Do(t.Context(), f.callers["admin"], &BulkPluginCallRequest{
 				BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID}},
