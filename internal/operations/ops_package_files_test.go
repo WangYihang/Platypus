@@ -39,9 +39,10 @@ func TestPackageFilesOutliveTheRequest(t *testing.T) {
 	if err := audits.Save(bg, &storage.HostSnapshot{HostID: f.dbA.ID, ProjectID: f.dbA.ProjectID, ContentHash: "h", Payload: payload}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if check, err := f.svc.CheckHostPackageFiles.Do(ctx, f.callers["admin"], req); err != nil || check.ChangedTotal != 1 {
-		t.Fatalf("check = %+v, %v", check, err)
+	if _, err := f.svc.CheckHostPackageFiles.Do(ctx, f.callers["admin"], req); KindOf(err) != apierror.CodeConflict {
+		t.Fatalf("who has left: %v", err)
 	}
+	readEnded(t, f, f.dbA)
 	if items, _, _, err := audits.List(bg, storage.AuditItemFilter{HostID: f.dbA.ID, Types: []string{packageaudit.TypeChanged}}, storage.PageOpts{Limit: 5}); err != nil || len(items) != 1 {
 		t.Errorf("%d changed files are stored, %v; want 1", len(items), err)
 	}

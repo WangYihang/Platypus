@@ -222,11 +222,9 @@ type Service struct {
 	// the database, before and after they are let in.
 	accepting, recording turns
 	// busy has a lock for each agent whose plugins are being installed.
-	busy sync.Map
-	// fileChecks has the hosts whose installed files are being checked.
-	fileChecks sync.Map
-	relays     relayProjects
-	sessions   liveSessions
+	busy     sync.Map
+	relays   relayProjects
+	sessions liveSessions
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource
@@ -252,7 +250,9 @@ type Service struct {
 	secondFactorRequired func(context.Context, *user.User) (bool, error)
 	accessRecheck        time.Duration
 	// workAfter is workShownAfter, but in tests.
-	workAfter  time.Duration
+	workAfter time.Duration
+	// readWait is readShownAfter, but in tests.
+	readWait   time.Duration
 	enrollment *enrollment.Service
 	pki        *pki.Service
 	ownHost    func(string) bool
@@ -774,7 +774,7 @@ func New(d Deps) *Service {
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, later: d.Later, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, displayLimiter: d.DisplayLimiter, firstRefusal: d.FirstRefusal,
 		secondFactorRequired: d.SecondFactorRequired,
-		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter,
+		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter, readWait: readShownAfter,
 		enrollment: d.Enrollment, pki: d.PKI, ownHost: d.OwnHost,
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, checks: d.Checks, restores: d.Restores, now: time.Now, started: time.Now(),
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),

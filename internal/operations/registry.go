@@ -397,6 +397,9 @@ func (o *Op[Req, Res]) Do(ctx context.Context, caller *Caller, req *Req) (*Res, 
 	}
 	scoped, _ := any(req).(Scoped)
 	out, err := o.run(ctx, &Call{Spec: &o.spec, Caller: caller, Request: scoped, Start: time.Now()})
+	if on, ok := out.(*StillReading); ok {
+		return nil, on
+	}
 	res, _ := out.(*Res)
 	return res, err
 }
@@ -462,6 +465,10 @@ func define[Req any, Res any](s *Service, spec Spec, run RunFunc[Req, Res]) *Op[
 		res, err := run(ctx, c, req)
 		if late, ok := errors.AsType[*refusedWrite](err); ok {
 			return nil, late.err
+		}
+		if on, ok := errors.AsType[*StillReading](err); ok {
+			c.setMeta("still_reading", true)
+			return on, nil
 		}
 		if err != nil {
 			return nil, err

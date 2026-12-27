@@ -1,8 +1,8 @@
 // Hosts side by side, from what the server has stored about them (#473).
-import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 
 import type { PageOf } from "./paging";
+import { readEnded } from "./reads";
 import type * as api from "./schema.gen";
 import type { Refine } from "./refine";
 
@@ -53,17 +53,21 @@ export async function getComparedRow(pid: string, opts: Pick<CompareOpts, "hosts
     return (await authJSON<{ rows: ComparedRow[] }>(`${base(pid)}?${p}`)).rows.at(0);
 }
 
-/** Reads packages, services or listeners from the agents and stores them.
- *  A host with an error keeps what was stored. */
-export function readHostLists(
+/** Reads packages, services or listeners from the agents and stores them, and
+ *  waits for each. A host with an error keeps what was stored. */
+export async function readHostLists(
     pid: string,
     section: string,
     hosts: readonly string[],
 ): Promise<{ hosts: { host_id: string; error?: string }[] }> {
-    return authJSON(`${base(pid)}/read`, {
+    const answer = await authJSON<api.HostListsRead>(`${base(pid)}/read`, {
         method: "POST",
-        waitMs: WAIT.host,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ section, host_ids: hosts }),
     });
+    const ended = answer.hosts.map(async ({ host_id, error, reading }) => {
+        if (reading) await readEnded(pid, host_id, reading).catch((e: Error) => (error = e.message));
+        return { host_id, error };
+    });
+    return { hosts: await Promise.all(ended) };
 }

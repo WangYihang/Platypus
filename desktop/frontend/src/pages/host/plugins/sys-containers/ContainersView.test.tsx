@@ -40,7 +40,7 @@ function show({ items = [container()], access = ["files:read", "hosts:exec"], ag
         if (call === "GET /containers") {
             return { collected: true, collected_at_unix: Date.now() / 1000 - age, runtimes: [{ runtime: "docker", status: "ok" }], states: { running: 1 }, findings: [], warnings: [], containers_total: 1, images_total: 0, policy_mode: "full" };
         }
-        return call.includes("inventory/status") ? { online: true, schedule_interval_seconds: 0, kinds: [] } : {};
+        return call.includes("inventory/status") ? { online: true, schedule_interval_seconds: 0, kinds: [], reads: [] } : {};
     });
     const host = { host: { id: "h1", hostname: "web-1" }, access: accessAs(access), live, installed: null } as unknown as HostContextValue;
     return renderWithQueryClient(

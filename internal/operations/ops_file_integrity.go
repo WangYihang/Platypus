@@ -450,9 +450,11 @@ func (s *Service) refreshHostFileIntegrity(ctx context.Context, c *Call, _ *Refr
 	if err := s.collectTarget(ctx, c); err != nil {
 		return nil, err
 	}
-	cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
-	defer cancel()
-	if _, err := inventory.RefreshFileIntegrity(cctx, s.links, s.db, c.Host, storage.InventoryTriggerManual); err != nil {
+	err := s.collect(ctx, c, storage.InventoryKindFileIntegrity, func(ctx context.Context) error {
+		_, err := inventory.RefreshFileIntegrity(ctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+		return err
+	})
+	if err != nil {
 		return nil, s.collectFailure(ctx, c, storage.InventoryKindFileIntegrity, err)
 	}
 	return s.getHostFileIntegrity(ctx, c, nil)

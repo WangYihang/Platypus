@@ -574,6 +574,7 @@
         "unavailable": "{{why}}. Try again in a moment.",
         "timeout": "No answer in time. It may still have happened: check before you try again.",
         "noAnswer": "The server does not answer. Check your connection, then try again.",
+        "readNotEnded": "The host did not finish this: it lost its connection, or the server was started again. Ask again.",
         "notFound": "That resource no longer exists. Refresh and try again.",
         "conflictWith": "Conflict: {{why}}.",
         "conflict": "Conflict: this resource was changed by someone else. Refresh and retry.",

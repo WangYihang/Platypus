@@ -34,7 +34,7 @@ export default function AuditHead<T extends { findings?: SeverityCounts }>({
     audit: InventoryHead & { policy_mode: InventoryPolicyMode; owners_missing?: boolean };
     query: Pick<UseQueryResult, "error" | "refetch">;
     queryKey: readonly unknown[];
-    collect: () => Promise<T>;
+    collect: () => Promise<T | undefined>;
     /** What was collected, for "Collected …". Findings are said too, for a kind that has any. */
     collected: (result: T) => string;
     /** Shown in place of "Collect now". */
@@ -51,9 +51,10 @@ export default function AuditHead<T extends { findings?: SeverityCounts }>({
                     <CollectNow
                         projectID={projectID}
                         hostID={hostID}
+                        read={kind}
                         collect={collect}
-                        done={(res) => {
-                            void queryClient.invalidateQueries({ queryKey });
+                        reload={() => void queryClient.invalidateQueries({ queryKey })}
+                        said={(res) => {
                             const items = collected(res);
                             if (!res.findings) return t("system:shared.collected", { items });
                             const found = Object.values(res.findings).reduce((a, b) => a + b, 0);

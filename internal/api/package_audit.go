@@ -80,6 +80,7 @@ func (h *HostsHandler) ListHostPackageAudit(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.AuditRefreshed
+// @Success     202 {object} stillReadingJSON "it takes longer: the result will be stored, and the inventory status says when"
 // @Failure     403 {object} deniedJSON "missing inventory:refresh"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "collector missing, or collection disabled by policy"
@@ -105,6 +106,7 @@ func (h *HostsHandler) RefreshHostPackageAudit(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.PackageFileCheck
+// @Success     202 {object} stillReadingJSON "it takes longer: the result will be stored, and the inventory status says when"
 // @Failure     403 {object} deniedJSON "missing inventory:refresh"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "nothing collected yet, plugin missing or too old, a check is running, or collection disabled by policy"

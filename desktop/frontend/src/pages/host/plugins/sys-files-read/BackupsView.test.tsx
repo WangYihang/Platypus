@@ -35,7 +35,7 @@ function show(backups: HostBackups["backups"]) {
     vi.mocked(authJSON).mockImplementation((path) => {
         if (path.endsWith("/backups")) return Promise.resolve({ collected: true, backups, policy_mode: "full" });
         if (path.includes("/backups/")) return Promise.resolve({ files: [{ path: "/b/gone", size: 1024, made_at_unix: 1_690_000_000 }] });
-        return Promise.resolve({ online: true, schedule_interval_seconds: 3600, kinds: [], hosts: [], tag: [] });
+        return Promise.resolve({ online: true, schedule_interval_seconds: 3600, kinds: [], reads: [], hosts: [], tag: [] });
     });
     const host = { host: {}, access: accessAs("viewer"), live: true, installed: null } as unknown as HostContextValue;
     return renderWithQueryClient(

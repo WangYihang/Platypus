@@ -367,16 +367,6 @@ export async function getHostEnvironment(
     );
 }
 
-export async function refreshHostEnvironment(
-    pid: string,
-    hid: string,
-): Promise<HostEnvResponse> {
-    return authJSON<HostEnvResponse>(
-        `/api/v1/projects/${pid}/hosts/${hid}/env/refresh`,
-        { method: "POST", waitMs: WAIT.host },
-    );
-}
-
 export type HostControlProof = api.HostControlProofResponse;
 
 export async function getHostControlProof(
@@ -426,16 +416,6 @@ export async function listHostCommandHistory(
         items: entries,
         next_cursor: entries.length > 0 && next < page.total ? String(next) : undefined,
     };
-}
-
-export async function refreshHostCommandHistory(
-    pid: string,
-    hid: string,
-): Promise<{ recorded: number; warnings?: string[] }> {
-    return authJSON<{ recorded: number; warnings?: string[] }>(
-        `/api/v1/projects/${pid}/hosts/${hid}/command-history/refresh`,
-        { method: "POST", waitMs: WAIT.host },
-    );
 }
 
 export interface ListHostProcessesOpts {

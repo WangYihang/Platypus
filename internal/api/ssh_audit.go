@@ -1,6 +1,9 @@
 package api
 
 import (
+	"errors"
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -15,8 +18,17 @@ func registerSSHAuditRoutes(g *gin.RouterGroup, h *HostsHandler) {
 	g.GET("/inventory/ssh-keys/search", h.SearchSSHKeys)
 }
 
+// stillReadingJSON is the 202 body of a collection that takes longer.
+type stillReadingJSON struct {
+	Reading *operations.StillReading `json:"reading"`
+}
+
 // writeInventoryResult answers an inventory operation.
 func writeInventoryResult(c *gin.Context, res any, err error) {
+	if on, ok := errors.AsType[*operations.StillReading](err); ok {
+		c.JSON(http.StatusAccepted, stillReadingJSON{on})
+		return
+	}
 	if err != nil {
 		writeError(c, err)
 		return
@@ -64,6 +76,7 @@ func (h *HostsHandler) GetHostSSHAudit(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.SSHAuditRefreshed
+// @Success     202 {object} stillReadingJSON "it takes longer: the result will be stored, and the inventory status says when"
 // @Failure     403 {object} deniedJSON "missing inventory:refresh"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "collector missing, or collection disabled by policy"

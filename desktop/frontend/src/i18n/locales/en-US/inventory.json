@@ -80,6 +80,7 @@
         "notInList": "Not compared and not in this list: {{what}}.",
         "readFailed": "Could not read from the hosts: {{error}}",
         "readNow": "Read now",
+        "reading": "Being read",
         "collected": "It is collected when the agent connects, on a schedule, and with “Collect now” in the host's own view.",
         "onRequest": "It is not collected automatically. An operator can read it from the hosts with “Read now”.",
         "section": {

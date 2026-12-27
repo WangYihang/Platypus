@@ -1,6 +1,6 @@
-import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import { type PageOf, pagePath } from "./paging";
+import { readNow } from "./reads";
 import type * as api from "./schema.gen";
 import type { Refine } from "./refine";
 
@@ -46,6 +46,6 @@ export async function listHostAutostart(
 
 export type AutostartRefreshed = api.AutostartRefreshed;
 
-export function refreshHostAutostart(pid: string, hid: string): Promise<AutostartRefreshed> {
-    return authJSON<AutostartRefreshed>(`${hostPath(pid, hid)}/refresh`, { method: "POST", waitMs: WAIT.host });
+export function refreshHostAutostart(pid: string, hid: string): Promise<AutostartRefreshed | undefined> {
+    return readNow(pid, hid, "autostart/refresh");
 }

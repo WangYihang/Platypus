@@ -181,6 +181,9 @@ not looked at.
 
 ## Limits and scaling
 
+*Collect now* goes on when you leave the page; the view says since when it runs. While it does, nobody starts a
+second one of that kind on the host. If the server restarts meanwhile, press it again.
+
 A collection has two minutes and starts no new part after 75 seconds. What a
 limit left out is named in the view (*Not collected* or *incomplete*).
 

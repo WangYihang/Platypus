@@ -1,7 +1,7 @@
-import { WAIT } from "../answer";
 import { authFetch, authJSON } from "../auth";
 import { type Page, pagePath } from "./paging";
 import type { Refine } from "./refine";
+import { readNow } from "./reads";
 import type * as api from "./schema.gen";
 
 // The backups that a project expects, and how the checks went (#585).
@@ -35,7 +35,7 @@ const ofProject = (pid: string) => `/api/v1/projects/${pid}/inventory`;
 
 export const getHostBackups = (pid: string, hid: string) => authJSON<HostBackups>(ofHost(pid, hid));
 
-export const refreshHostBackups = (pid: string, hid: string) => authJSON<HostBackups>(`${ofHost(pid, hid)}/refresh`, { method: "POST", waitMs: WAIT.host });
+export const refreshHostBackups = (pid: string, hid: string) => readNow<HostBackups>(pid, hid, "backups/refresh");
 
 /** What a check found over time, the last first. */
 export async function listBackupFiles(pid: string, hid: string, check: string, cursor?: string): Promise<Page<BackupFile>> {

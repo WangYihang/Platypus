@@ -54,7 +54,10 @@ export default function FileIntegrityView({ projectID, hostID, active }: PluginU
                 audit={head}
                 query={query}
                 queryKey={queryKey}
-                collect={async () => ({ files: (await refreshFileIntegrity(projectID, hostID)).files, findings: undefined })}
+                collect={async () => {
+                    const res = await refreshFileIntegrity(projectID, hostID);
+                    return res && { files: res.files, findings: undefined };
+                }}
                 collected={({ files }) => counted(t, "file", files, files)}
             />
             {head.collected ? (

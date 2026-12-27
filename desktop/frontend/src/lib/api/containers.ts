@@ -1,6 +1,7 @@
 import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import { type PageOf, pagePath } from "./paging";
+import { readNow } from "./reads";
 import type * as api from "./schema.gen";
 
 // The containers and images on a host (#446). Collected by an agent plugin
@@ -72,13 +73,13 @@ export async function listHostContainerImages(
 
 export type ContainersRefreshed = api.ContainersRefreshed;
 
-export function refreshHostContainers(pid: string, hid: string): Promise<ContainersRefreshed> {
-    return authJSON<ContainersRefreshed>(`${hostPath(pid, hid)}/refresh`, { method: "POST", waitMs: WAIT.host });
+export function refreshHostContainers(pid: string, hid: string): Promise<ContainersRefreshed | undefined> {
+    return readNow(pid, hid, "containers/refresh");
 }
 
 /** The same, asked by a page that was opened: the activity log has no row for it. */
-export function refreshOpenedHostContainers(pid: string, hid: string): Promise<ContainersRefreshed> {
-    return authJSON<ContainersRefreshed>(`${hostPath(pid, hid)}/refresh?opened=true`, { method: "POST", waitMs: WAIT.host });
+export function refreshOpenedHostContainers(pid: string, hid: string): Promise<ContainersRefreshed | undefined> {
+    return readNow(pid, hid, "containers/refresh?opened=true");
 }
 
 export type ContainerAction = "start" | "stop" | "restart";

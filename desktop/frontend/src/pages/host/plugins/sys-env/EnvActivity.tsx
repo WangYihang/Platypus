@@ -310,11 +310,10 @@ function CollectEnv({ projectID, hostID }: { projectID: string; hostID: string }
         <CollectNow
             projectID={projectID}
             hostID={hostID}
+            read="environment"
             collect={() => refreshHostEnvironment(projectID, hostID)}
-            done={(fresh) => {
-                queryClient.setQueryData(qk.hostEnvironment(projectID, hostID), fresh);
-                return t("collected:env.refreshed");
-            }}
+            reload={() => void queryClient.invalidateQueries({ queryKey: qk.hostEnvironment(projectID, hostID) })}
+            said={() => t("collected:env.refreshed")}
         />
     );
 }

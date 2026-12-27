@@ -60,12 +60,11 @@ export default function BackupsView({ projectID, hostID, active }: PluginUIProps
                     <CollectNow
                         projectID={projectID}
                         hostID={hostID}
+                        read="backups"
                         label={t("backups:host.collect")}
                         collect={() => refreshHostBackups(projectID, hostID)}
-                        done={({ backups }) => {
-                            reloadBackups(queryClient, projectID);
-                            return t("backups:host.collected", { count: backups.length });
-                        }}
+                        reload={() => reloadBackups(queryClient, projectID)}
+                        said={({ backups }) => t("backups:host.collected", { count: backups.length })}
                     />
                 }
             >

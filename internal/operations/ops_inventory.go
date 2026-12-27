@@ -304,8 +304,16 @@ func (s *Service) collectTarget(ctx context.Context, c *Call, kind ...string) er
 // collectErr classifies a collector failure: offline agent, missing or
 // disabled plugin (conflict), anything else upstream.
 func collectErr(err error) error {
-	var nc *core.ErrAgentNotConnected
+	var (
+		nc  *core.ErrAgentNotConnected
+		own *Error
+		on  *StillReading
+	)
 	switch {
+	case errors.As(err, &on):
+		return on
+	case errors.As(err, &own):
+		return err
 	case errors.As(err, &nc):
 		return &Error{Kind: apierror.CodeOffline, Msg: "agent not connected", Err: err}
 	case errors.Is(err, inventory.ErrLinuxOnly), errors.Is(err, inventory.ErrNotOnWindows):
@@ -337,9 +345,11 @@ func (s *Service) refreshHostEnvironment(ctx context.Context, c *Call, _ *Refres
 	if err := s.collectTarget(ctx, c); err != nil {
 		return nil, err
 	}
-	cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
-	defer cancel()
-	snap, err := inventory.RefreshEnvironment(cctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+	var snap *inventory.Snapshot
+	err := s.collect(ctx, c, storage.InventoryKindEnv, func(ctx context.Context) (err error) {
+		snap, err = inventory.RefreshEnvironment(ctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+		return err
+	})
 	if err != nil {
 		return nil, s.collectFailure(ctx, c, storage.InventoryKindEnv, err)
 	}
@@ -433,9 +443,11 @@ func (s *Service) refreshCommandHistory(ctx context.Context, c *Call, _ *Refresh
 	if err := s.collectTarget(ctx, c); err != nil {
 		return nil, err
 	}
-	cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
-	defer cancel()
-	res, err := inventory.RefreshCommandHistory(cctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+	var res inventory.HistoryCollection
+	err := s.collect(ctx, c, storage.InventoryKindHistory, func(ctx context.Context) (err error) {
+		res, err = inventory.RefreshCommandHistory(ctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+		return err
+	})
 	if err != nil {
 		return nil, s.collectFailure(ctx, c, storage.InventoryKindHistory, err)
 	}

@@ -124,6 +124,7 @@ describe("<HistoryActivity>", () => {
             online: true,
             schedule_interval_seconds: 86400,
             policy_mode: "full",
+            reads: [],
             kinds: [
                 {
                     ...KIND,
@@ -157,6 +158,7 @@ describe("<HistoryActivity>", () => {
             online: true,
             schedule_interval_seconds: 86400,
             policy_mode: "full",
+            reads: [],
             kinds: [
                 {
                     ...KIND,
@@ -187,6 +189,7 @@ describe("<HistoryActivity>", () => {
             online: true,
             schedule_interval_seconds: 86400,
             policy_mode: "full",
+            reads: [],
             kinds: [
                 {
                     ...KIND,

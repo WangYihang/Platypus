@@ -34,6 +34,8 @@ type InventoryStatusResult struct {
 	ScheduleIntervalSeconds int64                 `json:"schedule_interval_seconds"`
 	PolicyMode              string                `json:"policy_mode" enums:"full,masked,disabled"`
 	Kinds                   []InventoryKindStatus `json:"kinds"`
+	// Reads are the readings that only a person starts and that were made here.
+	Reads []ReadStatus `json:"reads"`
 }
 
 // InventoryKindStatus is the collection status of one inventory kind.
@@ -45,8 +47,10 @@ type InventoryKindStatus struct {
 	// IntervalSeconds is how often this kind is collected on a
 	// schedule, now: a suspicious login makes some kinds hourly for a
 	// day. 0 when it is not.
-	IntervalSeconds     int64  `json:"interval_seconds"`
-	LastAttemptUnix     int64  `json:"last_attempt_unix"`
+	IntervalSeconds int64 `json:"interval_seconds"`
+	LastAttemptUnix int64 `json:"last_attempt_unix"`
+	// ReadingSinceUnix: somebody asked to collect it now, and it is not done.
+	ReadingSinceUnix    int64  `json:"reading_since_unix,omitempty" jsonschema:"Somebody asked to collect it now and it is not done; absent when it is."`
 	LastSuccessUnix     int64  `json:"last_success_unix"`
 	LastError           string `json:"last_error,omitempty"`
 	LastTrigger         string `json:"last_trigger,omitempty" enums:"connect,manual,schedule,alert"`
@@ -103,6 +107,10 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory status", Err: err}
 	}
+	reading, err := s.db.HostWork().Reads(ctx, c.Host.ID)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load what is being read", Err: err}
+	}
 	held, err := inventory.HeldBack(ctx, s.db, c.Host.AgentID)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load plugin install blocks", Err: err}
@@ -120,10 +128,11 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 	out := &InventoryStatusResult{
 		HostID: c.Host.ID, Online: HostOnline(c.Host, now),
 		ScheduleIntervalSeconds: int64(schedule.InventoryScheduleInterval().Seconds()), PolicyMode: policyMode(pol),
-		Kinds: make([]InventoryKindStatus, 0, len(inventory.Kinds)),
+		Kinds: make([]InventoryKindStatus, 0, len(inventory.Kinds)), Reads: readStatuses(statuses, reading),
 	}
 	for _, kind := range inventory.Kinds {
 		ks := kindStatus(c.Host, kind, pol, statuses[kind], inventory.Interval(schedule, kind), sooner, now.Unix())
+		ks.ReadingSinceUnix = unixOrZero(reading[kind])
 		ks.MissingPermissions = ungranted[ks.PluginID]
 		if b := held[ks.PluginID]; b != nil {
 			ks.HeldBack = pluginHold(b)

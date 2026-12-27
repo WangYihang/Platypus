@@ -339,7 +339,7 @@ export class Operations {
      * file_check and changed_file. They stay until the next check. A check that
      * fails or takes over 4 minutes stores nothing. It goes on when the client leaves. Rate limited.
      */
-    checkHostPackageFiles(pid: string, hid: string): Promise<t.PackageFileCheck> {
+    checkHostPackageFiles(pid: string, hid: string): Promise<t.PackageFileCheck | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/package-audit/check-files`);
     }
 
@@ -2871,7 +2871,7 @@ export class Operations {
      * the number of new events, since when the timeline is complete, and what
      * could not be read. Rate limited.
      */
-    refreshAuthEvents(pid: string, hid: string): Promise<t.AuthEventsRefreshed> {
+    refreshAuthEvents(pid: string, hid: string): Promise<t.AuthEventsRefreshed | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/auth-events/refresh`);
     }
 
@@ -2880,7 +2880,7 @@ export class Operations {
      * Runs the command-history collector on the host and reports how many
      * entries were recorded. Rate limited.
      */
-    refreshCommandHistory(pid: string, hid: string): Promise<t.RefreshHistoryResult> {
+    refreshCommandHistory(pid: string, hid: string): Promise<t.RefreshHistoryResult | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/command-history/refresh`);
     }
 
@@ -2890,7 +2890,7 @@ export class Operations {
      * with the number of entries, the number of findings by severity and what
      * could not be read. Rate limited.
      */
-    refreshHostAutostart(pid: string, hid: string): Promise<t.AutostartRefreshed> {
+    refreshHostAutostart(pid: string, hid: string): Promise<t.AutostartRefreshed | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/autostart/refresh`);
     }
 
@@ -2899,7 +2899,7 @@ export class Operations {
      * Lists the directories of the checks on the host, stores the result and answers with it. No
      * file is opened. Rate limited.
      */
-    refreshHostBackups(pid: string, hid: string): Promise<t.HostBackups> {
+    refreshHostBackups(pid: string, hid: string): Promise<t.HostBackups | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/backups/refresh`);
     }
 
@@ -2909,7 +2909,7 @@ export class Operations {
      * the number of containers and images, the number of findings by severity and
      * what could not be read. Rate limited.
      */
-    refreshHostContainers(pid: string, hid: string, query?: RefreshHostContainersQuery): Promise<t.ContainersRefreshed> {
+    refreshHostContainers(pid: string, hid: string, query?: RefreshHostContainersQuery): Promise<t.ContainersRefreshed | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/containers/refresh`, { query });
     }
 
@@ -2919,7 +2919,7 @@ export class Operations {
      * of files, the number of findings by severity and what could not be looked at.
      * Rate limited.
      */
-    refreshHostCredentialFiles(pid: string, hid: string): Promise<t.AuditRefreshed> {
+    refreshHostCredentialFiles(pid: string, hid: string): Promise<t.AuditRefreshed | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/credential-files/refresh`);
     }
 
@@ -2928,7 +2928,7 @@ export class Operations {
      * Runs the collector on the host, stores the result and answers with the number
      * of versions and what could not be read. Rate limited. Needs inventory:refresh.
      */
-    refreshHostDeveloperTools(pid: string, hid: string): Promise<t.AuditRefreshed> {
+    refreshHostDeveloperTools(pid: string, hid: string): Promise<t.AuditRefreshed | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/developer-tools/refresh`);
     }
 
@@ -2937,7 +2937,7 @@ export class Operations {
      * Runs the environment collector on the host and returns the fresh
      * snapshot, redacted for the caller. Rate limited.
      */
-    refreshHostEnvironment(pid: string, hid: string): Promise<t.HostEnvironmentResult> {
+    refreshHostEnvironment(pid: string, hid: string): Promise<t.HostEnvironmentResult | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/env/refresh`);
     }
 
@@ -2946,7 +2946,7 @@ export class Operations {
      * Looks at the watched files, records what changed and answers as the read does.
      * Rate limited. Needs inventory:refresh.
      */
-    refreshHostFileIntegrity(pid: string, hid: string): Promise<t.HostFileIntegrity> {
+    refreshHostFileIntegrity(pid: string, hid: string): Promise<t.HostFileIntegrity | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/file-integrity/refresh`);
     }
 
@@ -2956,7 +2956,7 @@ export class Operations {
      * of repositories, the number of findings by severity and what could not be looked
      * at. Rate limited. Needs inventory:refresh.
      */
-    refreshHostGitRepositories(pid: string, hid: string): Promise<t.AuditRefreshed> {
+    refreshHostGitRepositories(pid: string, hid: string): Promise<t.AuditRefreshed | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/git-repositories/refresh`);
     }
 
@@ -2966,7 +2966,7 @@ export class Operations {
      * of parts, the number of findings by severity and what could not be read. Rate
      * limited.
      */
-    refreshHostHardware(pid: string, hid: string): Promise<t.AuditRefreshed> {
+    refreshHostHardware(pid: string, hid: string): Promise<t.AuditRefreshed | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/hardware/refresh`);
     }
 
@@ -2977,7 +2977,7 @@ export class Operations {
      * unless the inventory policy of the host switches the collection on. Rate limited.
      * Needs inventory:refresh.
      */
-    refreshHostNeighbours(pid: string, hid: string): Promise<t.AuditRefreshed> {
+    refreshHostNeighbours(pid: string, hid: string): Promise<t.AuditRefreshed | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/neighbours/refresh`);
     }
 
@@ -2987,7 +2987,7 @@ export class Operations {
      * of items, the number of findings by severity and what could not be looked at.
      * Rate limited.
      */
-    refreshHostNetworkSecurity(pid: string, hid: string): Promise<t.AuditRefreshed> {
+    refreshHostNetworkSecurity(pid: string, hid: string): Promise<t.AuditRefreshed | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/network-security/refresh`);
     }
 
@@ -2997,7 +2997,7 @@ export class Operations {
      * of items, the number of findings by severity and what could not be looked at.
      * Rate limited.
      */
-    refreshHostPackageAudit(pid: string, hid: string): Promise<t.AuditRefreshed> {
+    refreshHostPackageAudit(pid: string, hid: string): Promise<t.AuditRefreshed | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/package-audit/refresh`);
     }
 
@@ -3006,7 +3006,7 @@ export class Operations {
      * Runs the collector on the host, stores the result and answers with the number of
      * services and timers and the number of findings by severity. Rate limited.
      */
-    refreshHostServices(pid: string, hid: string): Promise<t.AuditRefreshed> {
+    refreshHostServices(pid: string, hid: string): Promise<t.AuditRefreshed | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/services/refresh`);
     }
 
@@ -3016,7 +3016,7 @@ export class Operations {
      * its counts, the number of findings by severity and what could not be
      * read. Rate limited.
      */
-    refreshHostSshAudit(pid: string, hid: string): Promise<t.SSHAuditRefreshed> {
+    refreshHostSshAudit(pid: string, hid: string): Promise<t.SSHAuditRefreshed | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/ssh-audit/refresh`);
     }
 
@@ -3025,7 +3025,7 @@ export class Operations {
      * Reads the list of installed packages from the host. The server compares it with the known
      * vulnerabilities within a minute; the answer is how the last comparison went. Rate limited.
      */
-    refreshHostVulnerabilities(pid: string, hid: string): Promise<t.HostVulnerabilityCheck> {
+    refreshHostVulnerabilities(pid: string, hid: string): Promise<t.HostVulnerabilityCheck | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/vulnerabilities/refresh`);
     }
 

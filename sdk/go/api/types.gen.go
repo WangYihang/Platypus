@@ -2073,6 +2073,8 @@ type ComparedHost struct {
 	Incomplete bool     `json:"incomplete"`
 	Notes      []string `json:"notes,omitzero"`
 	OS         string   `json:"os,omitzero"`
+	// ReadingSinceUnix: somebody asked for the section and it is not done.
+	ReadingSinceUnix int64 `json:"reading_since_unix,omitzero"`
 	// Source is where the data is from, such as the package manager.
 	Source string `json:"source,omitzero"`
 }
@@ -3671,6 +3673,9 @@ type HostListRead struct {
 	// Error is empty when the list was read and stored.
 	Error  string `json:"error,omitzero"`
 	HostID string `json:"host_id"`
+	// Reading: it takes longer, and will be stored. The status of the host's
+	// inventory says when, or why not.
+	Reading *StillReading `json:"reading,omitzero"`
 }
 
 type HostListResponse struct {
@@ -4758,6 +4763,8 @@ type InventoryKindStatus struct {
 	NextRunUnix int64 `json:"next_run_unix"`
 	// PluginID is the system plugin that collects this kind.
 	PluginID string `json:"plugin_id"`
+	// ReadingSinceUnix: somebody asked to collect it now, and it is not done.
+	ReadingSinceUnix int64 `json:"reading_since_unix,omitzero"`
 	// Warnings: what the last successful collection could not cover,
 	// e.g. a home whose history it was denied (#512).
 	Warnings []string `json:"warnings,omitzero"`
@@ -4809,6 +4816,8 @@ type InventoryStatusResult struct {
 	Online bool                  `json:"online"`
 	// One of: full, masked, disabled
 	PolicyMode string `json:"policy_mode"`
+	// Reads are the readings that only a person starts and that were made here.
+	Reads []ReadStatus `json:"reads"`
 	// ScheduleIntervalSeconds is the scheduled collection interval of
 	// the environment and command history; 0 when scheduled collection
 	// is off. IntervalSeconds of a kind is that kind's own.
@@ -6442,6 +6451,15 @@ type ReadHostListsBody struct {
 	Section string `json:"section"`
 }
 
+type ReadStatus struct {
+	LastAttemptUnix int64  `json:"last_attempt_unix"`
+	LastError       string `json:"last_error,omitzero"`
+	LastSuccessUnix int64  `json:"last_success_unix"`
+	// One of: package_files, list_packages, list_services, list_listeners
+	Read             string `json:"read"`
+	ReadingSinceUnix int64  `json:"reading_since_unix,omitzero"`
+}
+
 type ReadyScript struct {
 	// About says what it does and what it changes on the host.
 	About InBothLanguages `json:"about"`
@@ -7774,6 +7792,17 @@ type StartUpgradeBatchRequest struct {
 	Selector *string `json:"selector,omitzero"`
 	// TargetVersion / Channel as for one agent.
 	TargetVersion *string `json:"target_version,omitzero"`
+}
+
+type StillReading struct {
+	// Read is what is read, as get_inventory_status names it.
+	Read string `json:"read"`
+	// SinceUnix may be before the request: somebody else asked for it.
+	ReadingSinceUnix int64 `json:"reading_since_unix"`
+}
+
+type StillReadingJSON struct {
+	Reading StillReading `json:"reading"`
 }
 
 type StoppedAgent struct {

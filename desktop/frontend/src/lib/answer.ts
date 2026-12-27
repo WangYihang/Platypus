@@ -11,7 +11,7 @@ export const WAIT = {
     normal: 30_000,
     /** A host works on it, up to 2 minutes and 10 seconds. */
     host: 150_000,
-    /** What a host has 5 minutes for: an install, a check of all files. */
+    /** What a host has 5 minutes for: an install. */
     long: 330_000,
     /** Uploads, downloads and streams. */
     none: Infinity,

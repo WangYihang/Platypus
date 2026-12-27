@@ -62,6 +62,7 @@ describe("<EnvActivity>", () => {
             online: true,
             schedule_interval_seconds: 0,
             policy_mode: "full",
+            reads: [],
             kinds: [
                 {
                     kind: "environment",

@@ -69,6 +69,23 @@ var hostListSpecs = map[string]hostListSpec{
 	storage.HostListListeners: {plugins: pluginPerOS("com.platypus.sys-net"), read: readListeners},
 }
 
+// ReadPackageFiles is the check of installed files. Its status is stored like
+// that of a kind, which it is not: nothing collects it by itself.
+const ReadPackageFiles = "package_files"
+
+// ListRead names the reading of a host list.
+func ListRead(kind string) string { return "list_" + kind }
+
+// OnDemandReads are the readings that are no kind.
+var OnDemandReads = []string{ReadPackageFiles, ListRead(storage.HostListPackages), ListRead(storage.HostListServices), ListRead(storage.HostListListeners)}
+
+// RefreshHostList is CollectHostList, and records the attempt.
+func RefreshHostList(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, kind string) error {
+	err := CollectHostList(ctx, svc, db, host, kind)
+	recordAttempt(db, host, ListRead(kind), storage.InventoryTriggerManual, err, nil)
+	return err
+}
+
 // CollectHostList reads a list from the host's agent and stores it.
 func CollectHostList(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, kind string) error {
 	spec, ok := hostListSpecs[kind]

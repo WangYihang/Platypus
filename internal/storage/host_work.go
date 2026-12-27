@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -23,6 +24,8 @@ const (
 	WorkSSH           = "ssh"
 	WorkTunnel        = "tunnel"
 	WorkTask          = "task"
+	// workRead is not listed: it is what the server does for somebody.
+	workRead = "read"
 )
 
 // HostWork is something a user does on a host now.
@@ -61,6 +64,52 @@ func (r *HostWorkRepo) Begin(ctx context.Context, w *HostWork) error {
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		w.ID, w.ProjectID, w.HostID, w.UserID, w.Kind, w.HostUser, r.replicaID, w.StartedAtMs)
 	return err
+}
+
+// readID is the same for each who asks, so there is one at a time.
+func readID(hostID, read string) string { return workRead + ":" + hostID + ":" + read }
+
+// BeginRead stores that the server reads something from a host, until End of
+// the returned ID. The ID is empty when it does so already, since then.
+func (r *HostWorkRepo) BeginRead(ctx context.Context, host *Host, userID, read string, now time.Time) (id string, since time.Time, err error) {
+	id = readID(host.ID, read)
+	for range 3 { // the other may end between the two
+		res, err := r.db.ExecContext(ctx, `
+			INSERT INTO host_work (id, project_id, host_id, user_id, kind, replica_id, started_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+			id, host.ProjectID, host.ID, userID, workRead, r.replicaID, now.UnixMilli())
+		if err != nil {
+			return "", time.Time{}, err
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 1 {
+			return id, now, err
+		}
+		var ms int64
+		err = r.db.QueryRowContext(ctx, `SELECT started_at FROM host_work WHERE id = ?`, id).Scan(&ms)
+		if !errors.Is(err, sql.ErrNoRows) {
+			return "", time.UnixMilli(ms), err
+		}
+	}
+	return "", now, nil
+}
+
+// Reads returns what is being read from a host and since when.
+func (r *HostWorkRepo) Reads(ctx context.Context, hostID string) (map[string]time.Time, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT id, started_at FROM host_work WHERE host_id = ? AND kind = '`+workRead+`'`, hostID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]time.Time{}
+	for rows.Next() {
+		var id string
+		var ms int64
+		if err := rows.Scan(&id, &ms); err != nil {
+			return nil, err
+		}
+		out[strings.TrimPrefix(id, readID(hostID, ""))] = time.UnixMilli(ms)
+	}
+	return out, rows.Err()
 }
 
 // Get returns the work of this ID on a host in reach, or ErrNotFound.
@@ -112,7 +161,7 @@ func (r *HostWorkRepo) List(ctx context.Context, reach HostReach, projectID, hos
 		SELECT w.id, w.kind, w.task_id, w.task_kind, w.automatic, w.host_user, w.host_id, w.user_id, COALESCE(u.username, ''), w.started_at
 		  FROM (
 			SELECT id, kind, '' AS task_id, '' AS task_kind, 0 AS automatic, host_user, project_id, host_id, user_id, started_at
-			  FROM host_work
+			  FROM host_work WHERE kind <> '`+workRead+`'
 			UNION ALL
 			SELECT id, '`+WorkTunnel+`', '', '', 0, '', project_id, host_id, user_id, connected_at
 			  FROM tunnels WHERE connected_at > 0

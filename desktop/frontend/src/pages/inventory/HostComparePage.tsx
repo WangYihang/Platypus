@@ -125,10 +125,11 @@ function ComparisonView({ ids, section, names }: ViewProps) {
     const phone = useIsPhone();
     const state = useTableState(FILTERS);
     const opts = { hosts: ids, section: section.value, status: state.filters.status, q: state.q.trim() };
+    const read = useReadNow(section, ids);
     const page = usePagedList<ComparedRow, Comparison>(
         qk.inventoryCompare(project.id, opts),
         (cursor) => compareHosts(project.id, opts, cursor),
-        { keepPrevious: true },
+        { keepPrevious: true, refetchInterval: (_, now) => (read.asked || isReading(now) ? 2000 : undefined) },
     );
     const { first } = page;
     const hosts = useMemo(
@@ -139,7 +140,7 @@ function ComparisonView({ ids, section, names }: ViewProps) {
         () => compareColumns(t, { section, hosts: hosts ?? [], counts: first?.counts, phone }),
         [t, section, hosts, first?.counts, phone],
     );
-    const read = useReadNow(section, ids);
+    const readButton = read.button(isReading(first));
     const nothing = hosts?.every((h) => !h.collected);
 
     return (
@@ -156,7 +157,7 @@ function ComparisonView({ ids, section, names }: ViewProps) {
                 </>
             )}
             {nothing ? (
-                <StateView state="empty" title={t("inventory:compare.nothingYet")} description={section.whenEmpty && t(section.whenEmpty)} action={read.button} />
+                <StateView state="empty" title={t("inventory:compare.nothingYet")} description={section.whenEmpty && t(section.whenEmpty)} action={readButton} />
             ) : (
                 <DataTable<ComparedRow>
                     mode="server"
@@ -173,7 +174,7 @@ function ComparisonView({ ids, section, names }: ViewProps) {
                     search={t(section.search)}
                     toolbar={
                         <>
-                            {read.button}
+                            {readButton}
                             <ExportButtons kind="compare" params={first ? compareParams(opts) : null} />
                         </>
                     }
@@ -181,7 +182,7 @@ function ComparisonView({ ids, section, names }: ViewProps) {
                         <StateView
                             state="empty"
                             title={section.none ? t(section.none) : t("inventory:compare.none", { what: nameOf(t, section.noun, 1) })}
-                            action={read.button}
+                            action={readButton}
                         />
                     }
                 />
@@ -189,6 +190,8 @@ function ComparisonView({ ids, section, names }: ViewProps) {
         </>
     );
 }
+
+const isReading = (c?: Comparison) => !!c?.hosts.some((h) => h.reading_since_unix);
 
 const rowID = (r: ComparedRow) => JSON.stringify([r.kind, r.group, r.name]);
 
@@ -226,8 +229,9 @@ function useReadNow({ value, onRequest }: ViewProps["section"], ids: readonly st
     });
     return {
         failed: new Map(read.data?.hosts.flatMap((h) => (h.error ? [[h.host_id, h.error] as const] : []))),
-        button: onRequest && access.can("rpc:invoke") && (
-            <Button size="sm" variant="outline" loading={read.isPending} onClick={() => read.mutate()}>
+        asked: read.isPending,
+        button: (reading: boolean) => onRequest && access.can("rpc:invoke") && (
+            <Button size="sm" variant="outline" loading={read.isPending || reading} onClick={() => read.mutate()}>
                 <RefreshCw />
                 {t("inventory:compare.readNow")}
             </Button>

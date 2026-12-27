@@ -77,6 +77,7 @@
         "notInList": "没有对比，也不在这个列表中：{{what}}。",
         "readFailed": "无法从主机读取：{{error}}",
         "readNow": "立即读取",
+        "reading": "正在读取",
         "collected": "agent 连接时会采集，之后定时采集，也可以在主机页面中点“立即采集”。",
         "onRequest": "这项数据不会自动采集。Operator（操作员）可以点击“立即读取”从主机读取。",
         "section": {

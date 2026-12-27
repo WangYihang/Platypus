@@ -35,12 +35,11 @@ export default function VulnerabilitiesView({ projectID, hostID, active }: Plugi
                                 <CollectNow
                                     projectID={projectID}
                                     hostID={hostID}
+                                    read="vulnerabilities"
                                     label={t("vulnerabilities:host.read")}
                                     collect={() => refreshHostVulnerabilities(projectID, hostID)}
-                                    done={() => {
-                                        void queryClient.invalidateQueries({ queryKey: qk.vulnerabilities(projectID) });
-                                        return t("vulnerabilities:host.done");
-                                    }}
+                                    reload={() => void queryClient.invalidateQueries({ queryKey: qk.vulnerabilities(projectID) })}
+                                    said={() => t("vulnerabilities:host.done")}
                                 />
                             }
                         >

@@ -1,6 +1,6 @@
-import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import { type Page, pagePath } from "./paging";
+import { readNow } from "./reads";
 import type * as api from "./schema.gen";
 
 // The audits of a host that share their shape: credential files (#478),
@@ -34,7 +34,7 @@ export function auditAPI<T>(audit: string, list: string) {
             for (const [k, v] of Object.entries(filter)) if (v) params.set(k, String(v));
             return authJSON<AuditPage<T>>(pagePath(`${path(pid, hid)}/${list}?${params}`, { cursor }));
         },
-        refresh: (pid: string, hid: string) => authJSON<AuditRefreshed>(`${path(pid, hid)}/refresh`, { method: "POST", waitMs: WAIT.host }),
+        refresh: (pid: string, hid: string) => readNow<AuditRefreshed>(pid, hid, `${audit}/refresh`),
     };
 }
 
@@ -77,5 +77,5 @@ export type PackageAuditItem = api.PackageauditItem;
 export const packageAudit = {
     ...auditAPI<PackageAuditItem>("package-audit", "items"),
     checkFiles: (pid: string, hid: string) =>
-        authJSON<PackageFileCheck>(`/api/v1/projects/${pid}/hosts/${hid}/package-audit/check-files`, { method: "POST", waitMs: WAIT.long }),
+        readNow<PackageFileCheck>(pid, hid, "package-audit/check-files"),
 };

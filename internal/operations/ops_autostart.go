@@ -222,9 +222,14 @@ func (s *Service) refreshHostAutostart(ctx context.Context, c *Call, _ *RefreshR
 	if err := s.collectTarget(ctx, c); err != nil {
 		return nil, err
 	}
-	cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
-	defer cancel()
-	audit, warnings, err := inventory.RefreshAutostart(cctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+	var (
+		audit    *autostart.Audit
+		warnings []string
+	)
+	err := s.collect(ctx, c, storage.InventoryKindAutostart, func(ctx context.Context) (err error) {
+		audit, warnings, err = inventory.RefreshAutostart(ctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+		return err
+	})
 	if err != nil {
 		return nil, s.collectFailure(ctx, c, storage.InventoryKindAutostart, err)
 	}

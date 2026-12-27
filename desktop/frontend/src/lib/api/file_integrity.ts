@@ -1,6 +1,6 @@
-import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import { type Page, pagePath } from "./paging";
+import { readNow } from "./reads";
 import type * as api from "./schema.gen";
 
 // The watched files of a host and what changed on them (#466).
@@ -33,7 +33,7 @@ const send = (method: string, body: unknown) => ({ method, body: JSON.stringify(
 export const getFileIntegrity = (pid: string, hid: string) => authJSON<HostFileIntegrity>(ofHost(pid, hid));
 
 export const refreshFileIntegrity = (pid: string, hid: string) =>
-    authJSON<HostFileIntegrity>(`${ofHost(pid, hid)}/refresh`, { method: "POST", waitMs: WAIT.host });
+    readNow<HostFileIntegrity>(pid, hid, "file-integrity/refresh");
 
 export async function listWatchedFiles(pid: string, hid: string, q: string, cursor?: string): Promise<Page<FileVersion>> {
     const params = new URLSearchParams(q ? { q } : {});

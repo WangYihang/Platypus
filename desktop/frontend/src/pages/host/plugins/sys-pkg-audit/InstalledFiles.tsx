@@ -5,13 +5,16 @@ import Section from "@/components/Section";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
 import { type AuditPage, packageAudit, type PackageFileCheck } from "@/lib/api";
+import { reasonText } from "@/lib/detailText";
 import { qk } from "@/lib/queryKeys";
+import { readStatus } from "@/lib/readStatus";
 import { fromNow } from "@/lib/time";
 import { useTableState } from "@/lib/useTableState";
 
 import type { PluginUIProps } from "../registry";
 import AuditTable from "../shared/AuditTable";
 import CollectNow from "../shared/CollectNow";
+import { clockTime, useInventoryStatus } from "../shared/CollectionStatus";
 import { type FileRow, fileColumns } from "./packageAuditColumns";
 import { usePackageSummary } from "./usePackageSummary";
 import { locale, useT } from "@/i18n";
@@ -45,17 +48,19 @@ export default function InstalledFiles({
                 <CollectNow
                     projectID={projectID}
                     hostID={hostID}
+                    read="package_files"
                     label={t("system:packageAudit.files.check")}
                     collect={() => packageAudit.checkFiles(projectID, hostID)}
-                    done={(res) => {
-                        void queryClient.invalidateQueries({ queryKey });
-                        return t(res.changed_total ? "system:packageAudit.files.checkedSome" : "system:packageAudit.files.checkedNone", {
+                    reload={() => void queryClient.invalidateQueries({ queryKey })}
+                    said={(res) =>
+                        t(res.changed_total ? "system:packageAudit.files.checkedSome" : "system:packageAudit.files.checkedNone", {
                             n: res.changed_total,
-                        });
-                    }}
+                        })
+                    }
                 />
             }
         >
+            <Checking {...host} />
             <CheckResult check={check} listed={listed} />
             {listed > 0 && (
                 <AuditTable<FileRow>
@@ -75,6 +80,25 @@ export default function InstalledFiles({
                 />
             )}
         </Section>
+    );
+}
+
+/** Since when it is checked now, or why the last check has no result. */
+function Checking({ projectID, hostID, active }: Pick<PluginUIProps, "projectID" | "hostID" | "active">) {
+    const t = useT();
+    const read = readStatus(useInventoryStatus(projectID, hostID, active).data, "package_files");
+    if (read?.reading_since_unix) {
+        return (
+            <p role="status" className={`${text} mb-1`}>
+                {t("system:packageAudit.files.checking", { when: clockTime(read.reading_since_unix) })}
+            </p>
+        );
+    }
+    if (!read?.last_error) return null;
+    return (
+        <p className="mb-1 text-xs wrap-anywhere text-danger">
+            {t("system:packageAudit.files.failed", { when: fromNow(new Date(read.last_attempt_unix * 1000)), error: reasonText(read.last_error) })}
+        </p>
     );
 }
 

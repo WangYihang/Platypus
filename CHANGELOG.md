@@ -19,6 +19,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- (web, server) **Collecting now and the check of installed files go on without the page.** After 2 seconds the page says since when the host is being read, and you can leave it.
+  Who asks for the same meanwhile sees the one that runs. The same goes for *Read now* in the comparison of hosts. **API**: the `POST …/refresh` of each inventory and
+  `…/package-audit/check-files` answer 200 with the result as before, or 202 with `reading` when it takes longer. `GET …/inventory/status` has `reading_since_unix` for each kind, and
+  `reads` for what only a person starts. `POST …/inventory/compare/read` answers with `reading` for a host that is not done. Over MCP the tools wait for the result.
 - (web, server) **Security scans and config audits go on without the page.** Each is a [job of the server](docs/plugins/RESUMABLE_JOBS.md): it goes on when the
   browser is closed, when the host was offline and after a restart of the server, and the page says since when it runs. **API**: `POST …/hosts/{hid}/security-scan` and
   `…/config-audit` answer 202 with the job, or 409 `already_running` with the one that runs, no longer with the result: read that with `GET` when the job is `done`. Both need an
@@ -53,6 +57,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.9.0)
 
+- (server) *Collect now* was broken off when the page was closed, and two clicks read the host twice at once.
 - (server) A security scan or config audit whose page was closed was thrown away, and two clicks ran two at once.
 - (server) A job on a host checks before each step whether who started it may still do that.
 - (web) **The web UI no longer waits for ever.** When the line goes silent, a page says so after 30 seconds, or later where a host has longer for the work, and that a

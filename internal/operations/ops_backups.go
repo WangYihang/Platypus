@@ -252,9 +252,11 @@ func (s *Service) refreshHostBackups(ctx context.Context, c *Call, _ *RefreshReq
 	if err := s.collectTarget(ctx, c, kind); err != nil {
 		return nil, err
 	}
-	cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
-	defer cancel()
-	if _, _, err := inventory.RefreshAudit(cctx, s.links, s.db, c.Host, kind, storage.InventoryTriggerManual); err != nil {
+	err := s.collect(ctx, c, kind, func(ctx context.Context) error {
+		_, _, err := inventory.RefreshAudit(ctx, s.links, s.db, c.Host, kind, storage.InventoryTriggerManual)
+		return err
+	})
+	if err != nil {
 		return nil, s.collectFailure(ctx, c, kind, err)
 	}
 	return s.getHostBackups(ctx, c, nil)

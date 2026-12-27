@@ -80,6 +80,8 @@ type ComparedHost struct {
 	// not count in the rows' statuses.
 	Collected       bool  `json:"collected"`
 	CollectedAtUnix int64 `json:"collected_at_unix,omitempty" jsonschema:"When the data was collected. The hosts' times can be far apart."`
+	// ReadingSinceUnix: somebody asked for the section and it is not done.
+	ReadingSinceUnix int64 `json:"reading_since_unix,omitempty"`
 	// Source is where the data is from, such as the package manager.
 	Source string `json:"source,omitempty"`
 	// Incomplete: the data does not cover everything on the host; Notes
@@ -148,6 +150,9 @@ type HostListRead struct {
 	HostID string `json:"host_id"`
 	// Error is empty when the list was read and stored.
 	Error string `json:"error,omitempty"`
+	// Reading: it takes longer, and will be stored. The status of the host's
+	// inventory says when, or why not.
+	Reading *StillReading `json:"reading,omitempty"`
 }
 
 // HostListsRead has the outcome of each host, in the order asked for.
@@ -185,6 +190,14 @@ func (s *Service) registerInventoryCompare() {
 type compareSection struct {
 	action authz.Action
 	load   func(s *Service, ctx context.Context, red *inventory.Redactor, h *storage.Host) (*compareSide, error)
+}
+
+// read names the reading that brings the section, "" for one that is collected.
+func (r *CompareHostsRequest) read() string {
+	if compareSections[r.Section].action != authz.RPCInvoke {
+		return ""
+	}
+	return inventory.ListRead(r.Section)
 }
 
 // compareSide is a host's data and what there is to say about it.
@@ -241,7 +254,7 @@ func (s *Service) compareHosts(export bool) RunFunc[CompareHostsRequest, Compari
 			return nil, err
 		}
 		defer done()
-		compared, sides, err := s.comparedSides(ctx, section, reds, hosts)
+		compared, sides, err := s.comparedSides(ctx, section, req.read(), reds, hosts)
 		if err != nil {
 			return nil, err
 		}
@@ -253,7 +266,9 @@ func (s *Service) compareHosts(export bool) RunFunc[CompareHostsRequest, Compari
 	}
 }
 
-func (s *Service) comparedSides(ctx context.Context, section compareSection, reds *hostRedactors, hosts []*storage.Host) ([]ComparedHost, []*inventory.CompareSide, error) {
+// comparedSides loads the section of each host. read names the reading of a list
+// that only a person starts, or is empty.
+func (s *Service) comparedSides(ctx context.Context, section compareSection, read string, reds *hostRedactors, hosts []*storage.Host) ([]ComparedHost, []*inventory.CompareSide, error) {
 	compared, sides := make([]ComparedHost, len(hosts)), make([]*inventory.CompareSide, len(hosts))
 	for i, h := range hosts {
 		red, err := reds.get(ctx, h)
@@ -270,6 +285,14 @@ func (s *Service) comparedSides(ctx context.Context, section compareSection, red
 			side.Seal(nil)
 		}
 		compared[i], sides[i] = comparedHost(h, side), &side.CompareSide
+		if read == "" {
+			continue
+		}
+		reading, err := s.db.HostWork().Reads(ctx, h.ID)
+		if err != nil {
+			return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "load what is being read", Err: err}
+		}
+		compared[i].ReadingSinceUnix = unixOrZero(reading[read])
 	}
 	return compared, sides, nil
 }
@@ -464,30 +487,34 @@ func (s *Service) readHostLists(ctx context.Context, c *Call, req *ReadHostLists
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
-	defer cancel()
 	out := &HostListsRead{Hosts: make([]HostListRead, len(hosts))}
 	var wg sync.WaitGroup
 	for i, h := range hosts {
 		out.Hosts[i].HostID = h.ID
 		wg.Go(func() {
-			err := log.Guard("a host's list", func() error { return s.readHostList(ctx, h, req.Section) })
-			if err != nil {
+			err := log.Guard("a host's list", func() error { return s.readHostList(ctx, c, h, req.Section) })
+			if on, ok := errors.AsType[*StillReading](err); ok {
+				out.Hosts[i].Reading = on
+			} else if err != nil {
 				out.Hosts[i].Error = err.Error()
 			}
 		})
 	}
 	wg.Wait()
-	failed := 0
+	failed, reading := 0, 0
 	for _, h := range out.Hosts {
 		failed += boolInt(h.Error != "")
+		reading += boolInt(h.Reading != nil)
 	}
 	c.setMeta("hosts", len(hosts))
 	c.setMeta("failed", failed)
+	if reading > 0 {
+		c.setMeta("still_reading", reading)
+	}
 	return out, nil
 }
 
-func (s *Service) readHostList(ctx context.Context, h *storage.Host, kind string) error {
+func (s *Service) readHostList(ctx context.Context, c *Call, h *storage.Host, kind string) error {
 	pol, err := s.db.InventoryPolicies().Effective(ctx, h.ProjectID, h.ID)
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "load inventory policy", Err: err}
@@ -495,7 +522,10 @@ func (s *Service) readHostList(ctx context.Context, h *storage.Host, kind string
 	if policyMode(pol) == storage.InventoryModeDisabled {
 		return errCollectionDisabled
 	}
-	if err := inventory.CollectHostList(ctx, s.links, s.db, h, kind); err != nil {
+	err = s.readNow(ctx, c, h, inventory.ListRead(kind), inventory.Timeout, func(ctx context.Context) error {
+		return inventory.RefreshHostList(ctx, s.links, s.db, h, kind)
+	})
+	if err != nil {
 		return collectErr(err)
 	}
 	return nil

@@ -282,9 +282,14 @@ func (s *Service) refreshHostContainers(ctx context.Context, c *Call, req *Conta
 	if err := s.collectTarget(ctx, c); err != nil {
 		return nil, err
 	}
-	cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
-	defer cancel()
-	audit, warnings, err := inventory.RefreshContainers(cctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+	var (
+		audit    *containers.Audit
+		warnings []string
+	)
+	err := s.collect(ctx, c, storage.InventoryKindContainers, func(ctx context.Context) (err error) {
+		audit, warnings, err = inventory.RefreshContainers(ctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+		return err
+	})
 	if err != nil {
 		return nil, s.collectFailure(ctx, c, storage.InventoryKindContainers, err)
 	}

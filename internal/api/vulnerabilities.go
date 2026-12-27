@@ -91,6 +91,7 @@ func (h *HostsHandler) ListVulnerabilityHosts(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.HostVulnerabilityCheck
+// @Success     202 {object} stillReadingJSON "it takes longer: the result will be stored, and the inventory status says when"
 // @Failure     403 {object} deniedJSON "missing inventory:refresh"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "turned off by the policy or in the settings of the server"

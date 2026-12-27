@@ -482,9 +482,14 @@ func (s *Service) refreshHostSSHAudit(ctx context.Context, c *Call, _ *RefreshRe
 	if err := s.collectTarget(ctx, c); err != nil {
 		return nil, err
 	}
-	cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
-	defer cancel()
-	audit, warnings, err := inventory.RefreshSSHAudit(cctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+	var (
+		audit    *sshaudit.Audit
+		warnings []string
+	)
+	err := s.collect(ctx, c, storage.InventoryKindSSHAudit, func(ctx context.Context) (err error) {
+		audit, warnings, err = inventory.RefreshSSHAudit(ctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+		return err
+	})
 	if err != nil {
 		return nil, s.collectFailure(ctx, c, storage.InventoryKindSSHAudit, err)
 	}

@@ -100,9 +100,10 @@ export default function HistoryActivity({ projectID, hostID, active }: PluginUIP
                     <CollectNow
                         projectID={projectID}
                         hostID={hostID}
+                        read="command_history"
                         collect={() => refreshHostCommandHistory(projectID, hostID)}
-                        done={(res) => {
-                            void queryClient.invalidateQueries({ queryKey: qk.hostCommandHistory(projectID, hostID) });
+                        reload={() => void queryClient.invalidateQueries({ queryKey: qk.hostCommandHistory(projectID, hostID) })}
+                        said={(res) => {
                             const skipped = res.warnings?.length ?? 0;
                             return t(skipped ? "collected:history.recordedSome" : "collected:history.recorded", { count: res.recorded, skipped });
                         }}

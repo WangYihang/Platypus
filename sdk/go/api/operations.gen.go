@@ -395,13 +395,33 @@ func (c *Client) CheckAccessDocument(ctx context.Context, q *CheckAccessDocument
 	return call[AccessCheckJSON](ctx, c, request{method: "POST", path: "/api/v1/access/check", query: query(q), body: body})
 }
 
+// CheckHostPackageFilesAnswer has one of its fields set.
+type CheckHostPackageFilesAnswer struct {
+	PackageFileCheck *PackageFileCheck
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
+}
+
 // CheckHostPackageFiles: Compare the host's programs and libraries with their packages now
 // Has the package manager read every installed file, which can take
 // minutes, and stores which programs and libraries differ, as items of the types
 // file_check and changed_file. They stay until the next check. A check that
 // fails or takes over 4 minutes stores nothing. It goes on when the client leaves. Rate limited.
-func (c *Client) CheckHostPackageFiles(ctx context.Context, pid string, hid string) (*PackageFileCheck, error) {
-	return call[PackageFileCheck](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/package-audit/check-files"})
+func (c *Client) CheckHostPackageFiles(ctx context.Context, pid string, hid string) (*CheckHostPackageFilesAnswer, error) {
+	answer := &CheckHostPackageFilesAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/package-audit/check-files"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.PackageFileCheck
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
 }
 
 // CommentAlert: Comment on an alert
@@ -3960,34 +3980,114 @@ func (c *Client) ReadyScriptList(ctx context.Context, pid string) (*ReadyScripts
 	return call[ReadyScripts](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ready_scripts"})
 }
 
+// RefreshAuthEventsAnswer has one of its fields set.
+type RefreshAuthEventsAnswer struct {
+	AuthEventsRefreshed *AuthEventsRefreshed
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
+}
+
 // RefreshAuthEvents: Collect the host's login events now
 // Reads what is new in the host's login records and logs and answers with
 // the number of new events, since when the timeline is complete, and what
 // could not be read. Rate limited.
-func (c *Client) RefreshAuthEvents(ctx context.Context, pid string, hid string) (*AuthEventsRefreshed, error) {
-	return call[AuthEventsRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/auth-events/refresh"})
+func (c *Client) RefreshAuthEvents(ctx context.Context, pid string, hid string) (*RefreshAuthEventsAnswer, error) {
+	answer := &RefreshAuthEventsAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/auth-events/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.AuthEventsRefreshed
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshCommandHistoryAnswer has one of its fields set.
+type RefreshCommandHistoryAnswer struct {
+	RefreshHistoryResult *RefreshHistoryResult
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshCommandHistory: Collect the host command history now
 // Runs the command-history collector on the host and reports how many
 // entries were recorded. Rate limited.
-func (c *Client) RefreshCommandHistory(ctx context.Context, pid string, hid string) (*RefreshHistoryResult, error) {
-	return call[RefreshHistoryResult](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/command-history/refresh"})
+func (c *Client) RefreshCommandHistory(ctx context.Context, pid string, hid string) (*RefreshCommandHistoryAnswer, error) {
+	answer := &RefreshCommandHistoryAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/command-history/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.RefreshHistoryResult
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostAutostartAnswer has one of its fields set.
+type RefreshHostAutostartAnswer struct {
+	AutostartRefreshed *AutostartRefreshed
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostAutostart: Collect the host autostart inventory now
 // Runs the autostart collector on the host, stores the result and answers
 // with the number of entries, the number of findings by severity and what
 // could not be read. Rate limited.
-func (c *Client) RefreshHostAutostart(ctx context.Context, pid string, hid string) (*AutostartRefreshed, error) {
-	return call[AutostartRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/autostart/refresh"})
+func (c *Client) RefreshHostAutostart(ctx context.Context, pid string, hid string) (*RefreshHostAutostartAnswer, error) {
+	answer := &RefreshHostAutostartAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/autostart/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.AutostartRefreshed
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostBackupsAnswer has one of its fields set.
+type RefreshHostBackupsAnswer struct {
+	HostBackups *HostBackups
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostBackups: Look for the host's backups now
 // Lists the directories of the checks on the host, stores the result and answers with it. No
 // file is opened. Rate limited.
-func (c *Client) RefreshHostBackups(ctx context.Context, pid string, hid string) (*HostBackups, error) {
-	return call[HostBackups](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/backups/refresh"})
+func (c *Client) RefreshHostBackups(ctx context.Context, pid string, hid string) (*RefreshHostBackupsAnswer, error) {
+	answer := &RefreshHostBackupsAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/backups/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.HostBackups
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
 }
 
 // RefreshHostContainersQuery is what RefreshHostContainers can be asked for.
@@ -3996,57 +4096,204 @@ type RefreshHostContainersQuery struct {
 	Opened *bool `url:"opened"`
 }
 
+// RefreshHostContainersAnswer has one of its fields set.
+type RefreshHostContainersAnswer struct {
+	ContainersRefreshed *ContainersRefreshed
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
+}
+
 // RefreshHostContainers: Collect the host's containers now
 // Asks the container runtimes on the host, stores the result and answers with
 // the number of containers and images, the number of findings by severity and
 // what could not be read. Rate limited.
-func (c *Client) RefreshHostContainers(ctx context.Context, pid string, hid string, q *RefreshHostContainersQuery) (*ContainersRefreshed, error) {
-	return call[ContainersRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/containers/refresh", query: query(q)})
+func (c *Client) RefreshHostContainers(ctx context.Context, pid string, hid string, q *RefreshHostContainersQuery) (*RefreshHostContainersAnswer, error) {
+	answer := &RefreshHostContainersAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/containers/refresh", query: query(q)}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.ContainersRefreshed
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostCredentialFilesAnswer has one of its fields set.
+type RefreshHostCredentialFilesAnswer struct {
+	AuditRefreshed *AuditRefreshed
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostCredentialFiles: Look for the host's credential files now
 // Runs the collector on the host, stores the result and answers with the number
 // of files, the number of findings by severity and what could not be looked at.
 // Rate limited.
-func (c *Client) RefreshHostCredentialFiles(ctx context.Context, pid string, hid string) (*AuditRefreshed, error) {
-	return call[AuditRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/credential-files/refresh"})
+func (c *Client) RefreshHostCredentialFiles(ctx context.Context, pid string, hid string) (*RefreshHostCredentialFilesAnswer, error) {
+	answer := &RefreshHostCredentialFilesAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/credential-files/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.AuditRefreshed
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostDeveloperToolsAnswer has one of its fields set.
+type RefreshHostDeveloperToolsAnswer struct {
+	AuditRefreshed *AuditRefreshed
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostDeveloperTools: Look for the host's developer tools now
 // Runs the collector on the host, stores the result and answers with the number
 // of versions and what could not be read. Rate limited. Needs inventory:refresh.
-func (c *Client) RefreshHostDeveloperTools(ctx context.Context, pid string, hid string) (*AuditRefreshed, error) {
-	return call[AuditRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/developer-tools/refresh"})
+func (c *Client) RefreshHostDeveloperTools(ctx context.Context, pid string, hid string) (*RefreshHostDeveloperToolsAnswer, error) {
+	answer := &RefreshHostDeveloperToolsAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/developer-tools/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.AuditRefreshed
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostEnvironmentAnswer has one of its fields set.
+type RefreshHostEnvironmentAnswer struct {
+	HostEnvironmentResult *HostEnvironmentResult
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostEnvironment: Collect the host environment now
 // Runs the environment collector on the host and returns the fresh
 // snapshot, redacted for the caller. Rate limited.
-func (c *Client) RefreshHostEnvironment(ctx context.Context, pid string, hid string) (*HostEnvironmentResult, error) {
-	return call[HostEnvironmentResult](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/env/refresh"})
+func (c *Client) RefreshHostEnvironment(ctx context.Context, pid string, hid string) (*RefreshHostEnvironmentAnswer, error) {
+	answer := &RefreshHostEnvironmentAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/env/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.HostEnvironmentResult
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostFileIntegrityAnswer has one of its fields set.
+type RefreshHostFileIntegrityAnswer struct {
+	HostFileIntegrity *HostFileIntegrity
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostFileIntegrity: Scan the watched files of a host now
 // Looks at the watched files, records what changed and answers as the read does.
 // Rate limited. Needs inventory:refresh.
-func (c *Client) RefreshHostFileIntegrity(ctx context.Context, pid string, hid string) (*HostFileIntegrity, error) {
-	return call[HostFileIntegrity](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/file-integrity/refresh"})
+func (c *Client) RefreshHostFileIntegrity(ctx context.Context, pid string, hid string) (*RefreshHostFileIntegrityAnswer, error) {
+	answer := &RefreshHostFileIntegrityAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/file-integrity/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.HostFileIntegrity
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostGitRepositoriesAnswer has one of its fields set.
+type RefreshHostGitRepositoriesAnswer struct {
+	AuditRefreshed *AuditRefreshed
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostGitRepositories: Look for the host's Git repositories now
 // Runs the collector on the host, stores the result and answers with the number
 // of repositories, the number of findings by severity and what could not be looked
 // at. Rate limited. Needs inventory:refresh.
-func (c *Client) RefreshHostGitRepositories(ctx context.Context, pid string, hid string) (*AuditRefreshed, error) {
-	return call[AuditRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/git-repositories/refresh"})
+func (c *Client) RefreshHostGitRepositories(ctx context.Context, pid string, hid string) (*RefreshHostGitRepositoriesAnswer, error) {
+	answer := &RefreshHostGitRepositoriesAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/git-repositories/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.AuditRefreshed
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostHardwareAnswer has one of its fields set.
+type RefreshHostHardwareAnswer struct {
+	AuditRefreshed *AuditRefreshed
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostHardware: Collect the host's hardware now
 // Runs the collector on the host, stores the result and answers with the number
 // of parts, the number of findings by severity and what could not be read. Rate
 // limited.
-func (c *Client) RefreshHostHardware(ctx context.Context, pid string, hid string) (*AuditRefreshed, error) {
-	return call[AuditRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/hardware/refresh"})
+func (c *Client) RefreshHostHardware(ctx context.Context, pid string, hid string) (*RefreshHostHardwareAnswer, error) {
+	answer := &RefreshHostHardwareAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/hardware/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.AuditRefreshed
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostNeighboursAnswer has one of its fields set.
+type RefreshHostNeighboursAnswer struct {
+	AuditRefreshed *AuditRefreshed
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostNeighbours: Ask a host for its neighbours now
@@ -4054,46 +4301,159 @@ func (c *Client) RefreshHostHardware(ctx context.Context, pid string, hid string
 // list and answers with their number. Nothing is sent into the network. Refused
 // unless the inventory policy of the host switches the collection on. Rate limited.
 // Needs inventory:refresh.
-func (c *Client) RefreshHostNeighbours(ctx context.Context, pid string, hid string) (*AuditRefreshed, error) {
-	return call[AuditRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/neighbours/refresh"})
+func (c *Client) RefreshHostNeighbours(ctx context.Context, pid string, hid string) (*RefreshHostNeighboursAnswer, error) {
+	answer := &RefreshHostNeighboursAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/neighbours/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.AuditRefreshed
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostNetworkSecurityAnswer has one of its fields set.
+type RefreshHostNetworkSecurityAnswer struct {
+	AuditRefreshed *AuditRefreshed
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostNetworkSecurity: Collect the host's network security now
 // Runs the collector on the host, stores the result and answers with the number
 // of items, the number of findings by severity and what could not be looked at.
 // Rate limited.
-func (c *Client) RefreshHostNetworkSecurity(ctx context.Context, pid string, hid string) (*AuditRefreshed, error) {
-	return call[AuditRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/network-security/refresh"})
+func (c *Client) RefreshHostNetworkSecurity(ctx context.Context, pid string, hid string) (*RefreshHostNetworkSecurityAnswer, error) {
+	answer := &RefreshHostNetworkSecurityAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/network-security/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.AuditRefreshed
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostPackageAuditAnswer has one of its fields set.
+type RefreshHostPackageAuditAnswer struct {
+	AuditRefreshed *AuditRefreshed
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostPackageAudit: Collect the host's updates and package trust now
 // Runs the collector on the host, stores the result and answers with the number
 // of items, the number of findings by severity and what could not be looked at.
 // Rate limited.
-func (c *Client) RefreshHostPackageAudit(ctx context.Context, pid string, hid string) (*AuditRefreshed, error) {
-	return call[AuditRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/package-audit/refresh"})
+func (c *Client) RefreshHostPackageAudit(ctx context.Context, pid string, hid string) (*RefreshHostPackageAuditAnswer, error) {
+	answer := &RefreshHostPackageAuditAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/package-audit/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.AuditRefreshed
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostServicesAnswer has one of its fields set.
+type RefreshHostServicesAnswer struct {
+	AuditRefreshed *AuditRefreshed
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostServices: Look at the host's services now
 // Runs the collector on the host, stores the result and answers with the number of
 // services and timers and the number of findings by severity. Rate limited.
-func (c *Client) RefreshHostServices(ctx context.Context, pid string, hid string) (*AuditRefreshed, error) {
-	return call[AuditRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/services/refresh"})
+func (c *Client) RefreshHostServices(ctx context.Context, pid string, hid string) (*RefreshHostServicesAnswer, error) {
+	answer := &RefreshHostServicesAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/services/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.AuditRefreshed
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostSSHAuditAnswer has one of its fields set.
+type RefreshHostSSHAuditAnswer struct {
+	SSHAuditRefreshed *SSHAuditRefreshed
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostSSHAudit: Collect the host SSH audit now
 // Runs the SSH collector on the host, stores the audit and answers with
 // its counts, the number of findings by severity and what could not be
 // read. Rate limited.
-func (c *Client) RefreshHostSSHAudit(ctx context.Context, pid string, hid string) (*SSHAuditRefreshed, error) {
-	return call[SSHAuditRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/ssh-audit/refresh"})
+func (c *Client) RefreshHostSSHAudit(ctx context.Context, pid string, hid string) (*RefreshHostSSHAuditAnswer, error) {
+	answer := &RefreshHostSSHAuditAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/ssh-audit/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.SSHAuditRefreshed
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
+}
+
+// RefreshHostVulnerabilitiesAnswer has one of its fields set.
+type RefreshHostVulnerabilitiesAnswer struct {
+	HostVulnerabilityCheck *HostVulnerabilityCheck
+	// it takes longer: the result will be stored, and the inventory status says when
+	StillReadingJSON *StillReadingJSON
 }
 
 // RefreshHostVulnerabilities: Read the host's packages now
 // Reads the list of installed packages from the host. The server compares it with the known
 // vulnerabilities within a minute; the answer is how the last comparison went. Rate limited.
-func (c *Client) RefreshHostVulnerabilities(ctx context.Context, pid string, hid string) (*HostVulnerabilityCheck, error) {
-	return call[HostVulnerabilityCheck](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/vulnerabilities/refresh"})
+func (c *Client) RefreshHostVulnerabilities(ctx context.Context, pid string, hid string) (*RefreshHostVulnerabilitiesAnswer, error) {
+	answer := &RefreshHostVulnerabilitiesAnswer{}
+	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/vulnerabilities/refresh"}, func(status int) any {
+		switch status {
+		case 200:
+			return &answer.HostVulnerabilityCheck
+		case 202:
+			return &answer.StillReadingJSON
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return answer, nil
 }
 
 // RefreshMarketplaceAnswer is the answer of RefreshMarketplace.

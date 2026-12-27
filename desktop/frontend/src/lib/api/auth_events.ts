@@ -1,6 +1,6 @@
-import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import { type PageOf, pagePath } from "./paging";
+import { readNow } from "./reads";
 import type * as api from "./schema.gen";
 import type { Refine } from "./refine";
 
@@ -105,6 +105,6 @@ export function getAuthEventsSummary(pid: string, hid: string): Promise<AuthEven
 export function refreshHostAuthEvents(
     pid: string,
     hid: string,
-): Promise<{ new_events: number; warnings?: string[] }> {
-    return authJSON(`${hostPath(pid, hid)}/refresh`, { method: "POST", waitMs: WAIT.host });
+): Promise<{ new_events: number; warnings?: string[] } | undefined> {
+    return readNow(pid, hid, "auth-events/refresh");
 }

@@ -2215,6 +2215,8 @@ export interface ComparedHost {
     incomplete: boolean;
     notes?: string[];
     os?: string;
+    /** ReadingSinceUnix: somebody asked for the section and it is not done. */
+    reading_since_unix?: number;
     /** Source is where the data is from, such as the package manager. */
     source?: string;
 }
@@ -3876,6 +3878,11 @@ export interface HostListRead {
     /** Error is empty when the list was read and stored. */
     error?: string;
     host_id: string;
+    /**
+     * Reading: it takes longer, and will be stored. The status of the host's
+     * inventory says when, or why not.
+     */
+    reading?: StillReading;
 }
 
 export interface HostListResponse {
@@ -5033,6 +5040,8 @@ export interface InventoryKindStatus {
     next_run_unix: number;
     /** PluginID is the system plugin that collects this kind. */
     plugin_id: string;
+    /** ReadingSinceUnix: somebody asked to collect it now, and it is not done. */
+    reading_since_unix?: number;
     /**
      * Warnings: what the last successful collection could not cover,
      * e.g. a home whose history it was denied (#512).
@@ -5089,6 +5098,8 @@ export interface InventoryStatusResult {
     kinds: InventoryKindStatus[];
     online: boolean;
     policy_mode: "full" | "masked" | "disabled";
+    /** Reads are the readings that only a person starts and that were made here. */
+    reads: ReadStatus[];
     /**
      * ScheduleIntervalSeconds is the scheduled collection interval of
      * the environment and command history; 0 when scheduled collection
@@ -6826,6 +6837,14 @@ export interface ReadHostListsBody {
     section: string;
 }
 
+export interface ReadStatus {
+    last_attempt_unix: number;
+    last_error?: string;
+    last_success_unix: number;
+    read: "package_files" | "list_packages" | "list_services" | "list_listeners";
+    reading_since_unix?: number;
+}
+
 export interface ReadyScript {
     /** About says what it does and what it changes on the host. */
     about: InBothLanguages;
@@ -8216,6 +8235,17 @@ export interface StartUpgradeBatchRequest {
     selector?: string;
     /** TargetVersion / Channel as for one agent. */
     target_version?: string;
+}
+
+export interface StillReading {
+    /** Read is what is read, as get_inventory_status names it. */
+    read: string;
+    /** SinceUnix may be before the request: somebody else asked for it. */
+    reading_since_unix: number;
+}
+
+export interface StillReadingJSON {
+    reading: StillReading;
 }
 
 export interface StoppedAgent {

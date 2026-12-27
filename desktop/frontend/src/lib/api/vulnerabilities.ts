@@ -1,7 +1,7 @@
-import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import { type PageOf, pagePath } from "./paging";
 import type { Refine } from "./refine";
+import { readNow } from "./reads";
 import type * as api from "./schema.gen";
 
 // The known vulnerabilities of the installed packages (#603). Marks are those
@@ -60,4 +60,4 @@ export async function listVulnerabilityHosts(
 
 /** Reads the packages of the host now; the server compares them within a minute. */
 export const refreshHostVulnerabilities = (pid: string, hid: string) =>
-    authJSON<HostVulnerabilityCheck>(`${base(pid)}/hosts/${hid}/vulnerabilities/refresh`, { method: "POST", waitMs: WAIT.host });
+    readNow<HostVulnerabilityCheck>(pid, hid, "vulnerabilities/refresh");

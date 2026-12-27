@@ -83,6 +83,14 @@ const (
 func CheckPackageFiles(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host,
 ) (*packageaudit.FileCheck, error) {
+	check, err := checkPackageFiles(ctx, svc, db, host)
+	recordAttempt(db, host, ReadPackageFiles, storage.InventoryTriggerManual, err, nil)
+	return check, err
+}
+
+func checkPackageFiles(
+	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host,
+) (*packageaudit.FileCheck, error) {
 	var got packageaudit.Changed
 	cctx, cancel, timeout := callTimeout(ctx, fileCheckCall)
 	defer cancel()

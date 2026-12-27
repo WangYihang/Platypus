@@ -643,13 +643,16 @@ func (s *Service) refreshAuthEvents(ctx context.Context, c *Call, _ *RefreshRequ
 	if err := s.collectTarget(ctx, c); err != nil {
 		return nil, err
 	}
-	cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
-	defer cancel()
-	res, err := inventory.RefreshAuthEvents(cctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
-	c.setMeta("new_events", res.NewEvents)
+	var res inventory.AuthCollection
+	err := s.collect(ctx, c, storage.InventoryKindAuthEvents, func(ctx context.Context) error {
+		got, err := inventory.RefreshAuthEvents(ctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+		res = got
+		return err
+	})
 	if err != nil {
 		return nil, s.collectFailure(ctx, c, storage.InventoryKindAuthEvents, err)
 	}
+	c.setMeta("new_events", res.NewEvents)
 	states, err := s.authStates(ctx, c.Host.ID)
 	if err != nil {
 		return nil, err

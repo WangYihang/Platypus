@@ -300,9 +300,10 @@ func (s *Service) refreshHostVulnerabilities(ctx context.Context, c *Call, _ *Re
 	if err := s.collectTarget(ctx, c, kind); err != nil {
 		return nil, err
 	}
-	cctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
-	defer cancel()
-	if err := inventory.Refresh(cctx, s.links, s.db, c.Host, kind, storage.InventoryTriggerManual); err != nil {
+	err := s.collect(ctx, c, kind, func(ctx context.Context) error {
+		return inventory.Refresh(ctx, s.links, s.db, c.Host, kind, storage.InventoryTriggerManual)
+	})
+	if err != nil {
 		return nil, s.collectFailure(ctx, c, kind, err)
 	}
 	return s.hostVulnerabilityCheck(ctx, c.visible(), c.Host.ProjectID, c.Host.ID)

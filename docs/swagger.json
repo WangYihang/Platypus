@@ -14515,6 +14515,12 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthEventsRefreshed"
                         }
                     },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
+                        }
+                    },
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
@@ -14833,6 +14839,12 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AutostartRefreshed"
                         }
                     },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
+                        }
+                    },
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
@@ -14961,6 +14973,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostBackups"
+                        }
+                    },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
                     },
                     "403": {
@@ -15337,6 +15355,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RefreshHistoryResult"
+                        }
+                    },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
                     },
                     "403": {
@@ -15960,6 +15984,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainersRefreshed"
+                        }
+                    },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
                     },
                     "403": {
@@ -16727,6 +16757,12 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
                         }
                     },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
+                        }
+                    },
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
@@ -16954,6 +16990,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
+                        }
+                    },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
                     },
                     "403": {
@@ -17266,6 +17308,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult"
+                        }
+                    },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
                     },
                     "403": {
@@ -17801,6 +17849,12 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostFileIntegrity"
                         }
                     },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
+                        }
+                    },
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
@@ -18042,6 +18096,12 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
                         }
                     },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
+                        }
+                    },
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
@@ -18275,6 +18335,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
+                        }
+                    },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
                     },
                     "403": {
@@ -18941,6 +19007,12 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
                         }
                     },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
+                        }
+                    },
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
@@ -19174,6 +19246,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
+                        }
+                    },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
                     },
                     "403": {
@@ -19445,6 +19523,12 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageFileCheck"
                         }
                     },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
+                        }
+                    },
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
@@ -19619,6 +19703,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
+                        }
+                    },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
                     },
                     "403": {
@@ -21131,6 +21221,12 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed"
                         }
                     },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
+                        }
+                    },
                     "403": {
                         "description": "missing inventory:refresh",
                         "schema": {
@@ -21365,6 +21461,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHAuditRefreshed"
+                        }
+                    },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
                     },
                     "403": {
@@ -22076,6 +22178,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostVulnerabilityCheck"
+                        }
+                    },
+                    "202": {
+                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
                     },
                     "403": {
@@ -38294,6 +38402,10 @@
                 "os": {
                     "type": "string"
                 },
+                "reading_since_unix": {
+                    "description": "ReadingSinceUnix: somebody asked for the section and it is not done.",
+                    "type": "integer"
+                },
                 "source": {
                     "description": "Source is where the data is from, such as the package manager.",
                     "type": "string"
@@ -41031,6 +41143,14 @@
                 },
                 "host_id": {
                     "type": "string"
+                },
+                "reading": {
+                    "description": "Reading: it takes longer, and will be stored. The status of the host's\ninventory says when, or why not.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.StillReading"
+                        }
+                    ]
                 }
             }
         },
@@ -43105,6 +43225,10 @@
                     "description": "PluginID is the system plugin that collects this kind.",
                     "type": "string"
                 },
+                "reading_since_unix": {
+                    "description": "ReadingSinceUnix: somebody asked to collect it now, and it is not done.",
+                    "type": "integer"
+                },
                 "warnings": {
                     "description": "Warnings: what the last successful collection could not cover,\ne.g. a home whose history it was denied (#512).",
                     "type": "array",
@@ -43187,6 +43311,7 @@
                 "kinds",
                 "online",
                 "policy_mode",
+                "reads",
                 "schedule_interval_seconds"
             ],
             "properties": {
@@ -43209,6 +43334,13 @@
                         "masked",
                         "disabled"
                     ]
+                },
+                "reads": {
+                    "description": "Reads are the readings that only a person starts and that were made here.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReadStatus"
+                    }
                 },
                 "schedule_interval_seconds": {
                     "description": "ScheduleIntervalSeconds is the scheduled collection interval of\nthe environment and command history; 0 when scheduled collection\nis off. IntervalSeconds of a kind is that kind's own.",
@@ -44623,6 +44755,37 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.FileWatchEntry"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReadStatus": {
+            "type": "object",
+            "required": [
+                "last_attempt_unix",
+                "last_success_unix",
+                "read"
+            ],
+            "properties": {
+                "last_attempt_unix": {
+                    "type": "integer"
+                },
+                "last_error": {
+                    "type": "string"
+                },
+                "last_success_unix": {
+                    "type": "integer"
+                },
+                "read": {
+                    "type": "string",
+                    "enum": [
+                        "package_files",
+                        "list_packages",
+                        "list_services",
+                        "list_listeners"
+                    ]
+                },
+                "reading_since_unix": {
+                    "type": "integer"
                 }
             }
         },
@@ -46745,6 +46908,24 @@
                 "target_version": {
                     "description": "TargetVersion / Channel as for one agent.",
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.StillReading": {
+            "type": "object",
+            "required": [
+                "read",
+                "reading_since_unix"
+            ],
+            "properties": {
+                "read": {
+                    "description": "Read is what is read, as get_inventory_status names it.",
+                    "type": "string",
+                    "example": "services"
+                },
+                "reading_since_unix": {
+                    "description": "SinceUnix may be before the request: somebody else asked for it.",
+                    "type": "integer"
                 }
             }
         },
@@ -55467,6 +55648,17 @@
                 "size": {
                     "description": "Size of the file in bytes.",
                     "type": "integer"
+                }
+            }
+        },
+        "internal_api.stillReadingJSON": {
+            "type": "object",
+            "required": [
+                "reading"
+            ],
+            "properties": {
+                "reading": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.StillReading"
                 }
             }
         },

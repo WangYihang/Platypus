@@ -67,13 +67,14 @@ function Stored(props: PluginUIProps) {
                     <CollectNow
                         projectID={projectID}
                         hostID={hostID}
+                        read="services"
                         label={t("services:collect")}
                         collect={() => hostServices.refresh(projectID, hostID)}
-                        done={({ items }) => {
+                        reload={() => {
                             void queryClient.invalidateQueries({ queryKey });
                             void queryClient.invalidateQueries({ queryKey: qk.problems(projectID) });
-                            return t("services:collected", { count: items });
                         }}
+                        said={({ items }) => t("services:collected", { count: items })}
                     />
                 }
             >

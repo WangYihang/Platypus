@@ -3,7 +3,7 @@
 // successful collection could not read (#512). The server computes
 // all of it; an older server without the status route shows nothing.
 
-import { useQuery } from "@tanstack/react-query";
+import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
 import Mono from "@/components/Mono";
@@ -14,6 +14,7 @@ import { font, palette, space } from "../../../../layout/theme";
 import {
     getInventoryStatus,
     type InventoryKindStatus,
+    type InventoryStatus,
     type PluginHold,
 } from "../../../../lib/api";
 import { capabilityMeta } from "../../../../lib/capabilities";
@@ -24,7 +25,7 @@ import { fromNow } from "../../../../lib/time";
 import { useHostContext } from "../../HostContext";
 import { agentPlatform } from "../../useLatestAgent";
 import AgentUpgradeNotice from "./AgentUpgradeNotice";
-import { t, type TextKey, useT } from "@/i18n";
+import { locale, t, type TextKey, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import { reasonText } from "@/lib/detailText";
 
@@ -34,6 +35,9 @@ const COLLECTED: Record<string, TextKey> = {
     schedule: "system:shared.status.collectedOnSchedule",
     alert: "system:shared.status.collectedAfterAlert",
 };
+
+/** A time of today, to the second. */
+export const clockTime = (unix: number) => new Date(unix * 1000).toLocaleTimeString(locale());
 
 function unixFromNow(unix: number): string {
     return fromNow(new Date(unix * 1000));
@@ -45,6 +49,7 @@ export function statusParts(
     intervalSeconds: number,
     online: boolean,
 ): string[] {
+    if (st.reading_since_unix) return [t("system:shared.status.reading", { when: clockTime(st.reading_since_unix) })];
     const parts: string[] = [];
     if (st.last_success_unix > 0) {
         const how = st.last_trigger && !st.last_error ? COLLECTED[st.last_trigger] : undefined;
@@ -68,9 +73,16 @@ export function statusParts(
     return parts;
 }
 
+const LOOK_EVERY_MS = 2000;
+
+const isReading = (status?: InventoryStatus) => !!status && [...status.kinds, ...status.reads].some((r) => r.reading_since_unix);
+
 export function useInventoryStatus(projectID: string, hostID: string, active: boolean) {
+    const queryKey = qk.inventoryStatus(projectID, hostID);
+    const asked = useIsMutating({ mutationKey: queryKey }) > 0;
     return useQuery({
-        queryKey: qk.inventoryStatus(projectID, hostID),
+        queryKey,
+        refetchInterval: ({ state: { data } }) => (asked || isReading(data) ? LOOK_EVERY_MS : false),
         queryFn: () => getInventoryStatus(projectID, hostID),
         enabled: active,
         refetchOnWindowFocus: false,

@@ -52,9 +52,10 @@ export default function SSHView({ projectID, hostID, active }: PluginUIProps) {
                         <CollectNow
                             projectID={projectID}
                             hostID={hostID}
+                            read="ssh_audit"
                             collect={() => refreshHostSSHAudit(projectID, hostID)}
-                            done={(res) => {
-                                void queryClient.invalidateQueries({ queryKey: auditKey });
+                            reload={() => void queryClient.invalidateQueries({ queryKey: auditKey })}
+                            said={(res) => {
                                 const found = Object.values(res.findings).reduce((a, b) => a + b, 0);
                                 return t("collected:ssh.done", {
                                     findings: counted(t, "finding", found),

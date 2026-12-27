@@ -1,4 +1,5 @@
 import HostLink from "@/components/HostLink";
+import StateSign from "@/components/StateSign";
 import RelativeTime from "@/components/RelativeTime";
 import { Badge } from "@/components/ui/badge";
 import { useCurrentProject } from "@/layout/ProjectShell";
@@ -33,6 +34,7 @@ export default function ComparedHosts({ hosts, section, failed }: Props) {
                         <HostLink project={project.slug} id={h.host_id} name={h.hostname} view={section.view} />
                         <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-text-secondary">
                             <Age host={h} section={section} />
+                            {!!h.reading_since_unix && <span className="flex items-center gap-1"><StateSign state="running" />{t("inventory:compare.reading")}</span>}
                             {h.source && <span>{t("inventory:compare.source", { source: h.source })}</span>}
                             {h.incomplete && <Badge tone="warning">{t("inventory:compare.incomplete")}</Badge>}
                         </span>

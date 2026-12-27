@@ -5,6 +5,7 @@
 export * from "./paging";
 export * from "./projects";
 export * from "./hosts";
+export * from "./reads";
 export * from "./host_annotations";
 export * from "./config_audit";
 export * from "./resumable_jobs";

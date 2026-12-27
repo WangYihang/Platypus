@@ -44,7 +44,7 @@ export default function AuditView({
     queryKey: readonly unknown[];
     api: {
         get: (pid: string, hid: string) => Promise<HostAudit>;
-        refresh: (pid: string, hid: string) => Promise<AuditRefreshed>;
+        refresh: (pid: string, hid: string) => Promise<AuditRefreshed | undefined>;
     };
     /** What a finding offers under its text; null for a kind without findings. */
     findings: ((f: InventoryFinding) => ReactNode) | null;
@@ -68,8 +68,8 @@ export default function AuditView({
                 query={query}
                 queryKey={queryKey}
                 collect={async () => {
-                    const { items, findings: found } = await api.refresh(projectID, hostID);
-                    return { items, findings: findings ? found : undefined };
+                    const res = await api.refresh(projectID, hostID);
+                    return res && { items: res.items, findings: findings ? res.findings : undefined };
                 }}
                 collected={({ items }) => counted(t, noun, items, items)}
             />
