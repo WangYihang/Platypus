@@ -33,7 +33,8 @@ test("every film has a page, a small poster, and every poster a film", () => {
     for (const { id, on, more, en, zh } of readFilms()) {
         const [page = "", heading] = on.split("#");
         for (const file of [page, more]) assert.ok(!file || file === "/" || (published.has(file) && translated.includes(file)), `${id}: no page ${file}`);
-        if (page !== "/") assert.ok(idsOf(read(`docs/${page}`)).includes(heading ?? idsOf(read(`docs/${page}`))[1] ?? ""), `${id}: ${on} has no such heading`);
+        if (page === "/") assert.ok(heading === undefined || heading === "cloud-agent", `${id}: the first page has no place ${on}`);
+        else assert.ok(idsOf(read(`docs/${page}`)).includes(heading ?? idsOf(read(`docs/${page}`))[1] ?? ""), `${id}: ${on} has no such heading`);
         assert.ok(en ?? zh, `${id}: no language`);
         for (const { file } of [en, zh].flatMap((x) => x ?? [])) {
             const poster = path.join(WEB, "public", posterOf(file));

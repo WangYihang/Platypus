@@ -47,7 +47,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 
 The navigation is eight tabs, Overview, Features, Demo, Quick start, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. On a phone the tabs take up to two rows, and Overview is left out: the name above them leads there.
 
-The first page has, in this order: the first screen with the buttons and the figures, the pictures, a film if there is one in the language, the comments, the contributors and sponsors.
+The first page has, in this order: the first screen with the buttons and the figures, the pictures, the section on cloud agents, a film if there is one in the language, the comments, the contributors and sponsors.
 
 ## The first screen
 
@@ -66,6 +66,7 @@ A Chinese page shows the picture of the same name in `docs/zh/screenshots`, and 
 `data/films.yaml` lists the films, with the page of each; its head explains the fields. The files are in a public bucket behind `MEDIA` (`site.config.ts`), not in the repository, and their posters are in `public/films`. `Film.astro` shows the poster, and fetches the video from there only after a click.
 
 - A film is shown from the release on that it names, by the newest release that the build knows, and not in the docs of older ones. A page shows films in its own language only.
+- A film with `on: /#cloud-agent` takes the place of the picture in the section on cloud agents (`docs/screenshots/ai-agents.webp`).
 - `Doc.astro` puts a film into a guide. The Markdown does not know of it, so GitHub and *Help* in the web UI, which may have no internet, show none.
 - Upload a film before the site that names it is published: the build does not ask whether the file is there.
 - For a preview with local files, build with `MEDIA_URL=http://127.0.0.1:4399/platypus`. The server there must answer range requests.

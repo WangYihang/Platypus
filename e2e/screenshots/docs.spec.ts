@@ -233,6 +233,28 @@ test("port forwarding", async ({ page }) => {
     await shoot(page, "port-forwarding-host", page.getByTestId("one-time-code"), page.getByText("omar"));
 });
 
+test("AI clients", async ({ page }) => {
+    const at = (days: number, hours = 0) => new Date(Date.now() + days * 86_400_000 + hours * 3_600_000).toISOString();
+    const token = (name: string, scopes: string[], more: object) => ({
+        token_id: name, name, scopes, revoked: false, all_projects: true, scopes_enforced: true, created_at: at(-9), expires_at: at(21, 1), ...more,
+    });
+    const read = ["hosts:read", "files:read", "inventory:read", "inventory:history", "plugins:read"];
+    const permission = (slug: string, setting?: string) => ({ slug, held: true, on: setting !== "--mcp-allow-secret-values" && setting !== "--mcp-allow-actions", setting });
+    await page.route("**/api/v1/account/mcp", (r) => r.fulfill({ json: {
+        enabled: true, url: "https://platypus.example.com", settings: { exec: true, actions: false, secret_values: false },
+        permissions: [...read.map((slug) => permission(slug)), permission("hosts:exec", "--mcp-allow-exec"), permission("inventory:secrets", "--mcp-allow-secret-values")],
+        presets: [{ id: "look", scopes: ["hosts:read"] }, { id: "read", scopes: read }, { id: "run", scopes: [...read, "hosts:exec"] }],
+    } }));
+    await page.route(/\/account\/pat(\?.*)?$/, (r) => r.fulfill({ json: { tokens: [
+        token("Claude Code, cloud", ["hosts:read"], { mcp_client: "claude-code/2.1.355", last_used_at: at(0, -0.1) }),
+        token("Codex, laptop", read, { mcp_client: "codex-mcp-client/0.98.0", last_used_at: at(0, -5) }),
+        token("Claude Code, staging", [...read, "hosts:exec"], { mcp_client: "claude-code/2.1.355", last_used_at: at(-1), all_projects: false, projects: ["staging"] }),
+    ] } }));
+    await page.setViewportSize({ width: 1120, height: 700 });
+    await page.goto("/account/ai-agents");
+    await shoot(page, "ai-agents", page.getByRole("row", { name: /Claude Code, staging/ }), page.getByTestId("mcp-settings"));
+});
+
 test("transfers on a phone", async ({ page }) => {
     await fakeTransfers(page);
     await page.setViewportSize({ width: 390, height: 844 });

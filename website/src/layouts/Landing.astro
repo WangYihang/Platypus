@@ -16,6 +16,7 @@ import People from "../components/People.astro";
 import Sponsors from "../components/Sponsors.astro";
 import Screens from "../components/Screens.astro";
 import Film from "../components/Film.astro";
+import { Image } from "astro:assets";
 import { filmsOn } from "../lib/films.ts";
 import { titlesOf } from "../lib/paths.ts";
 import { main, urlOf } from "../lib/docs.ts";
@@ -33,7 +34,8 @@ const screens = [
 ];
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const newest = readRelease();
-const [film] = filmsOn("/", lang);
+const films = filmsOn("/", lang);
+const film = films.find((f) => !f.heading), agentFilm = films.find((f) => f.heading === "cloud-agent");
 const titles = await titlesOf(main.id, lang);
 const { contributors, sponsors } = readPeople();
 const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s) => s.level === null);
@@ -59,7 +61,18 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
     <Stage t={t.stage} />
   </div>
 
-  <Screens t={t.screens} pictures={screens.map((s) => ({ ...s, src: picture(s.name, lang) }))} all={inLang(lang, "/features/")} next={film ? "#film" : "#comments"} />
+  <Screens t={t.screens} pictures={screens.map((s) => ({ ...s, src: picture(s.name, lang) }))} all={inLang(lang, "/features/")} next="#cloud-agent" />
+
+  <section class="wrap film" aria-labelledby="cloud-agent">
+    <div>
+      <h2 id="cloud-agent" tabindex="-1">{t.agent.h}</h2>
+      <p>{t.agent.p}</p>
+      <ul>{t.agent.points.map((x) => <li>{x}</li>)}</ul>
+      <p class="small soft" set:html={t.agent.note} />
+      <p class="small"><a href={inLang(lang, urlOf(main, "mcp.md"))}>{t.agent.guide}</a></p>
+    </div>
+    {agentFilm ? <Film film={agentFilm} lang={lang} caption={false} /> : <div class="shot"><Image src={picture("ai-agents", lang)} alt={t.agent.alt} widths={[700, 1200, 1600, 2240]} sizes="(max-width: 900px) 100vw, 770px" /></div>}
+  </section>
 
   {film && (
     <section class="wrap film" aria-labelledby="film">
@@ -101,6 +114,9 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
   .film { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px 56px; align-items: center; margin-top: 112px; }
   .film > div { display: grid; gap: 14px; }
   .film p { margin-top: 0; text-wrap: pretty; }
+  .film ul { display: grid; gap: 6px; padding-left: 20px; color: var(--color-text-secondary); }
+  .shot { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .shot img { display: block; width: 100%; height: auto; }
   .film p:not(.small) { color: var(--color-text-secondary); }
   .people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 112px; }
   h2 + p { margin-top: -16px; }
@@ -108,6 +124,8 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
   h3 { margin: 8px 0 -8px; font-size: 16px; font-weight: 500; }
   .people:last-child { margin-bottom: 112px; }
   .people :global(p a) { color: var(--color-text-primary); }
+  /* On a phone its left part, where the names and the access are. */
+  @media (max-width: 540px) { .shot img { aspect-ratio: 4 / 3; object-fit: cover; object-position: 0 0; transform: scale(1.35); transform-origin: 0 90%; } }
   @media (max-width: 900px) {
     .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 40px; }
     .film { grid-template-columns: minmax(0, 1fr); margin-top: 64px; }

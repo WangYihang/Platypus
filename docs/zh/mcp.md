@@ -53,7 +53,7 @@ curl -s https://platypus.example.com/api/v1/account/pat \
 | [Codex](https://developers.openai.com/codex/mcp) | 环境变量 `PLATYPUS_CODEX_TOKEN` | 是，在 Linux 的 bash、zsh 和 fish 里 |
 | [Cursor](https://cursor.com/docs/context/mcp)，2026 年 11 月起改名为 Grok Build | `~/.cursor/mcp.json` | **还没有测试** |
 | [VS Code](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration)（GitHub Copilot） | `~/.copilot/mcp-config.json` | **还没有测试** |
-| [Claude 应用](https://support.claude.com/en/articles/11175166)（claude.ai、桌面版、手机版） | 保存在 Anthropic | **还没有测试** |
+| [Claude 应用](https://support.claude.com/en/articles/11175166)（claude.ai；桌面版和手机版使用同一个连接器） | 保存在 Anthropic | 是，在 claude.ai 上 |
 
 Windows（PowerShell）和 macOS 的命令也**还没有测试**。
 

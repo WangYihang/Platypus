@@ -6,8 +6,9 @@
 #
 # release   the version that a film shows. Before it is released, and in the docs of
 #           older ones, the film is not there.
-# on        "/", or a page of docs/: at the end of its introduction, or below the
-#           heading with the English id after the "#".
+# on        "/", or "/#cloud-agent": in that section, in place of its picture. Or a page of
+#           docs/: at the end of its introduction, or below the heading with the English
+#           id after the "#".
 # more      the page of docs/ that a film on the first page leads to.
 # en, zh    a page shows only a film in its own language.
 - id: wrong-rule

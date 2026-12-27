@@ -57,7 +57,7 @@ The page fills these in for you.
 | [Codex](https://developers.openai.com/codex/mcp) | the variable `PLATYPUS_CODEX_TOKEN` | Yes, on Linux in bash, zsh and fish |
 | [Cursor](https://cursor.com/docs/context/mcp), called Grok Build since November 2026 | `~/.cursor/mcp.json` | **Not tested yet** |
 | [VS Code](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) (GitHub Copilot) | `~/.copilot/mcp-config.json` | **Not tested yet** |
-| [Claude app](https://support.claude.com/en/articles/11175166) (claude.ai, desktop, phone) | at Anthropic | **Not tested yet** |
+| [Claude app](https://support.claude.com/en/articles/11175166) (claude.ai; its desktop and phone apps use the same connector) | at Anthropic | Yes, on claude.ai |
 
 The commands for Windows (PowerShell) and for macOS are **not tested yet**
 either.
