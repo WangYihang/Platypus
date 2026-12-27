@@ -195,8 +195,9 @@ func (r *Relay) struck(name string) bool {
 }
 
 // trusted tells whether a way that works may be left for one through name. A
-// gateway that was restarted is again after two minutes, or all would stay on
-// the other one; who fails again and again gets there ever more seldom.
+// gateway that was restarted is again after two minutes, and is asked about then
+// (see again), or all would stay on the other one; who fails again and again
+// gets there ever more seldom.
 func (r *Relay) trusted(name string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
