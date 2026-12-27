@@ -54,7 +54,7 @@ export default function TopBar({ user, serverURL, inServer, onAddServer, onManag
                     aria-label={t("layout:home")}
                     className="inline-flex h-8 shrink-0 items-center gap-2 pr-2 text-base font-semibold"
                 >
-                    <Brand />
+                    <Brand named />
                     <span className="max-md:hidden">Platypus</span>
                 </Link>
                 {inServer && (
