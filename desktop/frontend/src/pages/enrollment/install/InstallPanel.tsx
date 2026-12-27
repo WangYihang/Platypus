@@ -110,7 +110,9 @@ export default function InstallPanel() {
                 }}
                 projectID={projectID}
             />
+            {/* Each command starts with its own downloader and certificate check. */}
             <IssuedInstallDialog
+                key={lastIssued?.download_id}
                 result={lastIssued}
                 projectSlug={projectSlug}
                 onClose={() => setLastIssued(null)}

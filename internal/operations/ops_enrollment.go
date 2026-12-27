@@ -122,18 +122,17 @@ func (r *PresetRequest) scope() Scope {
 
 // PresetFields are an enrollment preset's editable fields.
 type PresetFields struct {
-	Name                string               `json:"name"`
-	Description         string               `json:"description"`
-	ServerEndpoint      string               `json:"server_endpoint"`
-	TargetOS            string               `json:"target_os"`
-	TargetArch          string               `json:"target_arch"`
-	TTLSeconds          *int                 `json:"ttl_seconds"`
-	MaxUses             *int                 `json:"max_uses"`
-	PATMaxUses          *int                 `json:"pat_max_uses"`
-	AutoApprove         bool                 `json:"auto_approve"`
-	SkipTLSVerification bool                 `json:"skip_tls_verification"`
-	PluginSpecs         []storage.PluginSpec `json:"plugin_specs,omitempty"`
-	PATDescription      string               `json:"pat_description"`
+	Name           string               `json:"name"`
+	Description    string               `json:"description"`
+	ServerEndpoint string               `json:"server_endpoint"`
+	TargetOS       string               `json:"target_os"`
+	TargetArch     string               `json:"target_arch"`
+	TTLSeconds     *int                 `json:"ttl_seconds"`
+	MaxUses        *int                 `json:"max_uses"`
+	PATMaxUses     *int                 `json:"pat_max_uses"`
+	AutoApprove    bool                 `json:"auto_approve"`
+	PluginSpecs    []storage.PluginSpec `json:"plugin_specs,omitempty"`
+	PATDescription string               `json:"pat_description"`
 }
 
 // CreatePresetRequest creates a preset.
@@ -435,7 +434,7 @@ func applyPreset(p *storage.EnrollmentPreset, f *PresetFields) {
 	p.Name, p.Description, p.ServerEndpoint = f.Name, f.Description, f.ServerEndpoint
 	p.TargetOS, p.TargetArch = f.TargetOS, f.TargetArch
 	p.TTLSeconds, p.MaxUses, p.PATMaxUses = f.TTLSeconds, f.MaxUses, f.PATMaxUses
-	p.AutoApprove, p.SkipTLSVerification = f.AutoApprove, f.SkipTLSVerification
+	p.AutoApprove = f.AutoApprove
 	p.PluginSpecs, p.PATDescription = f.PluginSpecs, f.PATDescription
 }
 

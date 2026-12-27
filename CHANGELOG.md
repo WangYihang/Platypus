@@ -142,12 +142,18 @@ This release follows v2.2.0. The versions 2.3 to 2.7 were not released: what was
 - (hosts) Behind a proxy in `--trusted-proxy`, `egress_ip` of a host is the address of the host as the proxy names it, no longer that of the proxy (#679).
 - (hosts) The server installs the plugins in groups: terminal and commands, files, system,
   services, security.
+- (hosts) **Install commands check the server's certificate where hosts trust it** (#685). *Skip TLS verification* was on for every server. Now the
+  server looks at the certificate at the address in the command when you make one: the switch is on only if the certificate is self-signed, expired or for
+  another name, and the page says why. You can still change it. The wizard no longer asks for it in a step of its own, and a preset no longer has it. API:
+  `certificate` and `skip_tls_verify` are new in the answer of `POST /projects/{pid}/install-artifacts`, and its `install_command` follows them;
+  `skip_tls_verification` of the enrollment presets is gone. See [the guide](docs/agent-link.md#when-the-certificate-is-not-checked).
 - (terminal) The line above a terminal or a desktop that says what a colleague does to the host now says how it ended, and
   goes after ten seconds. It stayed before, as if a restart never ended. A new event of `/notify`, `host.act_ended`, tells it.
 - (alerts) **Hosts that go offline together are one message**, such as a site that loses its connection; it was one every 30 seconds
   while the server noticed them. The message waits while more hosts are silent, for up to 90 seconds. A host that goes alone is told as
   soon as before. The rule *Host offline* opens the alerts of such hosts in one round too, one or two minutes later.
 - (alerts) The built-in rule *High usage*, a disk at 90 % for 15 minutes, is **on in new projects** (#670). Existing projects keep what they have.
+- (ui) Platypus has a new logo, in the web UI and on the website.
 - (plugins) `plugin_specs` that name a secret are refused in presets and install links (#602): whoever has the link would get the secret. Until now
   such a reference was sent to the agent as text and never replaced.
 - (plugins) The log of a plugin, `GET .../plugins/{plugin_id}/logs` and the operation

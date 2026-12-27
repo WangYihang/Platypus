@@ -30,6 +30,9 @@ type InstallTokensHandler struct {
 
 	// dist has the platforms that agents can be installed on, nil for none.
 	dist *core.Distributor
+
+	// cert checks the certificate at the address in the commands, nil for not.
+	cert *certificateCheck
 }
 
 func NewInstallTokensHandler(db *storage.DB, enroll *enrollment.Service, dist *core.Distributor) *InstallTokensHandler {
@@ -52,6 +55,14 @@ func (h *InstallTokensHandler) newOps() *operations.Service {
 func (h *InstallTokensHandler) WithSettings(reg *settings.Registry) *InstallTokensHandler {
 	h.settings = reg
 	h.ops = h.newOps()
+	return h
+}
+
+// WithCertificateCheck lets the certificate at the address in the commands
+// decide whether they skip the check of it. known tells the server's own
+// addresses, HOST:PORT; it connects to no other.
+func (h *InstallTokensHandler) WithCertificateCheck(known func(context.Context, string) bool) *InstallTokensHandler {
+	h.cert = &certificateCheck{known: known}
 	return h
 }
 
@@ -103,23 +114,22 @@ type issueInstallResponse struct {
 	ServerEndpoint string    `json:"server_endpoint"`
 	TargetOS       string    `json:"target_os,omitempty"`
 	TargetArch     string    `json:"target_arch,omitempty"`
-	// InstallCommand is the OS-default downloader's one-liner in the
-	// "skip TLS verification" flavour — kept for older FE / API
-	// consumers that don't know about the per-flavour maps below.
+	// Certificate is how the server saw the certificate at the address in the
+	// commands. "unknown": it does not reach that address itself, or it is
+	// none of its own.
+	Certificate string `json:"certificate" enums:"trusted,untrusted,wrong_name,expired,unknown"`
+	// SkipTLSVerify is whether to use the commands that do not check the
+	// certificate: only where the check would fail.
+	SkipTLSVerify bool `json:"skip_tls_verify"`
+	// InstallCommand is the command of the system's default downloader, with
+	// or without the check as SkipTLSVerify says.
 	InstallCommand string `json:"install_command"`
 	// InstallCommands is keyed by downloader name (curl / wget /
 	// python3 / php / ruby on unix; powershell / pwsh on windows) and
-	// renders the skip-TLS-verification flavour. Default for the
-	// wizard's "Skip TLS verification" toggle when ON. The toggle is
-	// ON by default because the install endpoint is most commonly
-	// reached through a self-signed cert on first-boot deployments.
+	// does not check the certificate.
 	InstallCommands map[string]string `json:"install_commands"`
-	// InstallCommandsStrict is the same per-downloader map but
-	// renders WITHOUT skip-cert flags — for prod deployments where
-	// the install endpoint serves a system-trusted cert and the
-	// admin wants a clean, MITM-resistant one-liner. The wizard
-	// switches to this map when the operator turns off the "Skip
-	// TLS verification" toggle.
+	// InstallCommandsStrict is the same map with the check of the
+	// certificate.
 	InstallCommandsStrict map[string]string `json:"install_commands_strict"`
 	// BundleCommands and BundleCommandsStrict mirror install_commands
 	// but emit the bundle shape: `platypus-agent "$(<fetch>)"` (unix)
@@ -258,10 +268,10 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		return
 	}
 
-	scriptInsecure, scriptStrict, scriptDefault, _ := renderInstallCommands(res.ServerEndpoint, res.PlaintextDownloadToken, res.TargetOS)
+	scriptInsecure, scriptStrict, command, strictCommand := renderInstallCommands(res.ServerEndpoint, res.PlaintextDownloadToken, res.TargetOS)
 	bundleInsecure, bundleStrict, _, _ := renderBundleCommands(c.Request.Context(), res.ServerEndpoint, res.PlaintextDownloadToken, res.TargetOS)
 	through, throughUntil := installThrough(res)
-	c.JSON(http.StatusCreated, issueInstallResponse{
+	out := issueInstallResponse{
 		ThroughHosts:          through,
 		ThroughExpiresAt:      throughUntil,
 		DownloadID:            res.DownloadID,
@@ -272,13 +282,18 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		ServerEndpoint:        res.ServerEndpoint,
 		TargetOS:              res.TargetOS,
 		TargetArch:            res.TargetArch,
-		InstallCommand:        scriptDefault,
 		InstallCommands:       scriptInsecure,
 		InstallCommandsStrict: scriptStrict,
 		BundleCommands:        bundleInsecure,
 		BundleCommandsStrict:  bundleStrict,
 		BundleURL:             installURL(res.ServerEndpoint, res.PlaintextDownloadToken) + "?format=bundle",
-	})
+	}
+	out.Certificate = h.cert.of(c.Request.Context(), res.ServerEndpoint)
+	out.SkipTLSVerify = skipTLSVerify(out.Certificate)
+	if out.InstallCommand = strictCommand; out.SkipTLSVerify {
+		out.InstallCommand = command
+	}
+	c.JSON(http.StatusCreated, out)
 }
 
 // installURL is the link on the server at endpoint: the address where the agent

@@ -121,8 +121,16 @@
         "scriptHint": "Run on the target machine. Downloads the agent binary, then enrols using the freshly-minted PAT.",
         "bundleHint": "For offline or scripted hosts where <code>| sh</code> isn't appropriate. The downloader returns a self-contained <code>pinst_</code> token; pipe it straight to <code>platypus-agent</code> (binary must already be on the host).",
         "downloader": "Downloader",
-        "skipTlsWhy": "Skip TLS verification on the install endpoint. Default ON because most Platypus servers first-boot with a self-signed cert. Turn off when the server has a real, system-trusted cert.",
+        "skipTlsWhy": "Downloads the script and the agent without checking the server's certificate. Anyone on the way can then replace them, so turn it on only where the check cannot work.",
         "skipTls": "Skip TLS verification"
+    },
+    "certificate": {
+        "trusted": "The server's certificate is trusted, so there is no need to skip the check.",
+        "untrusted": "The server's certificate is not from a public authority, for example self-signed: a new host cannot check it.",
+        "wrong_name": "The server's certificate does not name the address in the command, so the check would fail.",
+        "expired": "The server's certificate has expired or is not valid yet, so the check would fail.",
+        "unknown": "The server cannot check the certificate at the address in the command. If the command reports a certificate error, turn this on.",
+        "unknownSkip": "The server cannot check the certificate at the address in the command. Its own is not from a public authority: if a proxy with a trusted certificate is in front, turn this off."
     },
     "through": {
         "title": "The host cannot reach the server?",
@@ -194,7 +202,6 @@
     "step": {
         "pick_preset": "Preset",
         "server": "Server",
-        "download_tls": "TLS",
         "os": "OS",
         "arch": "Arch",
         "ttl": "TTL",
@@ -208,9 +215,6 @@
     "review": {
         "server": "Server endpoint",
         "required": "(required)",
-        "tls": "Download TLS",
-        "tlsSkip": "Skip verification",
-        "tlsStrict": "Strict verification",
         "os": "Target OS",
         "auto": "Auto-detect",
         "arch": "Target Arch",
@@ -226,11 +230,6 @@
         "pluginList": "{{n}}: {{plugins}}",
         "noNote": "(none)",
         "hint": "Review configuration before generating the install command."
-    },
-    "tls": {
-        "choose": "Choose whether install download commands skip TLS certificate verification.",
-        "effect": "This choice controls server-rendered command flavor and the install script's internal downloader trust mode.",
-        "hint": "Keep enabled for self-signed bootstraps. Disable for production certificates trusted by the OS."
     },
     "note": {
         "hint": "Optional note shown in Audit and install artifact records."

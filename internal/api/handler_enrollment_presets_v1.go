@@ -30,35 +30,33 @@ func NewEnrollmentPresetsHandler(db *storage.DB, dist *core.Distributor) *Enroll
 // --- Request / Response shapes -------------------------------------------
 
 type upsertEnrollmentPresetRequest struct {
-	Name                string               `json:"name" binding:"required"`
-	Description         string               `json:"description,omitempty"`
-	ServerEndpoint      string               `json:"server_endpoint,omitempty"`
-	TargetOS            string               `json:"target_os,omitempty"`
-	TargetArch          string               `json:"target_arch,omitempty"`
-	TTLSeconds          *int                 `json:"ttl_seconds,omitempty"`
-	MaxUses             *int                 `json:"max_uses,omitempty"`
-	PATMaxUses          *int                 `json:"pat_max_uses,omitempty"`
-	AutoApprove         bool                 `json:"auto_approve,omitempty"`
-	SkipTLSVerification bool                 `json:"skip_tls_verification,omitempty"`
-	PluginSpecs         []storage.PluginSpec `json:"plugin_specs,omitempty"`
-	PATDescription      string               `json:"pat_description,omitempty"`
+	Name           string               `json:"name" binding:"required"`
+	Description    string               `json:"description,omitempty"`
+	ServerEndpoint string               `json:"server_endpoint,omitempty"`
+	TargetOS       string               `json:"target_os,omitempty"`
+	TargetArch     string               `json:"target_arch,omitempty"`
+	TTLSeconds     *int                 `json:"ttl_seconds,omitempty"`
+	MaxUses        *int                 `json:"max_uses,omitempty"`
+	PATMaxUses     *int                 `json:"pat_max_uses,omitempty"`
+	AutoApprove    bool                 `json:"auto_approve,omitempty"`
+	PluginSpecs    []storage.PluginSpec `json:"plugin_specs,omitempty"`
+	PATDescription string               `json:"pat_description,omitempty"`
 }
 
 type enrollmentPresetItem struct {
-	PresetID            string               `json:"preset_id"`
-	ProjectID           string               `json:"project_id"`
-	Name                string               `json:"name"`
-	Description         string               `json:"description,omitempty"`
-	ServerEndpoint      string               `json:"server_endpoint,omitempty"`
-	TargetOS            string               `json:"target_os,omitempty"`
-	TargetArch          string               `json:"target_arch,omitempty"`
-	TTLSeconds          *int                 `json:"ttl_seconds,omitempty"`
-	MaxUses             *int                 `json:"max_uses,omitempty"`
-	PATMaxUses          *int                 `json:"pat_max_uses,omitempty"`
-	AutoApprove         bool                 `json:"auto_approve"`
-	SkipTLSVerification bool                 `json:"skip_tls_verification"`
-	PluginSpecs         []storage.PluginSpec `json:"plugin_specs,omitempty"`
-	PATDescription      string               `json:"pat_description,omitempty"`
+	PresetID       string               `json:"preset_id"`
+	ProjectID      string               `json:"project_id"`
+	Name           string               `json:"name"`
+	Description    string               `json:"description,omitempty"`
+	ServerEndpoint string               `json:"server_endpoint,omitempty"`
+	TargetOS       string               `json:"target_os,omitempty"`
+	TargetArch     string               `json:"target_arch,omitempty"`
+	TTLSeconds     *int                 `json:"ttl_seconds,omitempty"`
+	MaxUses        *int                 `json:"max_uses,omitempty"`
+	PATMaxUses     *int                 `json:"pat_max_uses,omitempty"`
+	AutoApprove    bool                 `json:"auto_approve"`
+	PluginSpecs    []storage.PluginSpec `json:"plugin_specs,omitempty"`
+	PATDescription string               `json:"pat_description,omitempty"`
 	// One of the presets that a new project starts with.
 	IsSeed        bool      `json:"is_seed"`
 	CreatedByUser string    `json:"created_by_user,omitempty"`
@@ -68,24 +66,23 @@ type enrollmentPresetItem struct {
 
 func toEnrollmentPresetItem(p *storage.EnrollmentPreset) enrollmentPresetItem {
 	return enrollmentPresetItem{
-		PresetID:            p.PresetID,
-		ProjectID:           p.ProjectID,
-		Name:                p.Name,
-		Description:         p.Description,
-		ServerEndpoint:      p.ServerEndpoint,
-		TargetOS:            p.TargetOS,
-		TargetArch:          p.TargetArch,
-		TTLSeconds:          p.TTLSeconds,
-		MaxUses:             p.MaxUses,
-		PATMaxUses:          p.PATMaxUses,
-		AutoApprove:         p.AutoApprove,
-		SkipTLSVerification: p.SkipTLSVerification,
-		PluginSpecs:         p.PluginSpecs,
-		PATDescription:      p.PATDescription,
-		IsSeed:              p.IsSeed,
-		CreatedByUser:       p.CreatedByUser,
-		CreatedAt:           p.CreatedAt,
-		UpdatedAt:           p.UpdatedAt,
+		PresetID:       p.PresetID,
+		ProjectID:      p.ProjectID,
+		Name:           p.Name,
+		Description:    p.Description,
+		ServerEndpoint: p.ServerEndpoint,
+		TargetOS:       p.TargetOS,
+		TargetArch:     p.TargetArch,
+		TTLSeconds:     p.TTLSeconds,
+		MaxUses:        p.MaxUses,
+		PATMaxUses:     p.PATMaxUses,
+		AutoApprove:    p.AutoApprove,
+		PluginSpecs:    p.PluginSpecs,
+		PATDescription: p.PATDescription,
+		IsSeed:         p.IsSeed,
+		CreatedByUser:  p.CreatedByUser,
+		CreatedAt:      p.CreatedAt,
+		UpdatedAt:      p.UpdatedAt,
 	}
 }
 
@@ -96,7 +93,7 @@ func (r *upsertEnrollmentPresetRequest) fields() operations.PresetFields {
 		Name: r.Name, Description: r.Description, ServerEndpoint: r.ServerEndpoint,
 		TargetOS: r.TargetOS, TargetArch: r.TargetArch,
 		TTLSeconds: r.TTLSeconds, MaxUses: r.MaxUses, PATMaxUses: r.PATMaxUses,
-		AutoApprove: r.AutoApprove, SkipTLSVerification: r.SkipTLSVerification,
+		AutoApprove: r.AutoApprove,
 		PluginSpecs: r.PluginSpecs, PATDescription: r.PATDescription,
 	}
 }

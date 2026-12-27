@@ -123,7 +123,8 @@ command they also need a valid certificate around it. Either:
   project CA that signs it, and notice nothing.
 
 Do not use the install commands that skip TLS verification outside a
-network you trust.
+network you trust. With a certificate that hosts trust, the web UI makes commands
+that check it ([how it decides](agent-link.md#when-the-certificate-is-not-checked)).
 
 ## Secrets
 

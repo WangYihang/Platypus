@@ -52,7 +52,7 @@ function newKey(project: string, asked: api.CreateJoinKeyRequest): api.CreatedJo
 
 /** Those that every project starts with. */
 const presets = (project_id = "") => ([["Linux x86_64", "linux", "amd64", "Linux servers / containers"], ["Windows x64", "windows", "amd64", "Windows hosts"], ["macOS Apple Silicon", "darwin", "arm64", "macOS arm64 (M-series)"]] as const).map(
-    ([name, os, arch, what], i): api.EnrollmentPresetItem => ({ preset_id: `preset-${i + 1}`, project_id, name, target_os: os, target_arch: arch, description: `Default seed: ${what}.`, is_seed: true, auto_approve: false, skip_tls_verification: false, ttl_seconds: 300, max_uses: 1, created_at: iso(STARTED), updated_at: iso(STARTED) }),
+    ([name, os, arch, what], i): api.EnrollmentPresetItem => ({ preset_id: `preset-${i + 1}`, project_id, name, target_os: os, target_arch: arch, description: `Default seed: ${what}.`, is_seed: true, auto_approve: false, ttl_seconds: 300, max_uses: 1, created_at: iso(STARTED), updated_at: iso(STARTED) }),
 );
 
 const URL_OF_COMMAND = `${SERVER}/api/v1/install/only-in-the-demo`;
@@ -69,7 +69,7 @@ function issue(project_id: string, asked: api.IssueInstallRequest): api.IssueIns
     const script = commands((get) => `${get} | sh`, "");
     const bundle = commands((get) => `platypus-agent "$(${get})"`, "?format=bundle");
     return {
-        ...made, download_token: "only-in-the-demo", bundle_url: `${URL_OF_COMMAND}?format=bundle`, install_command: script.loose.curl,
+        ...made, download_token: "only-in-the-demo", bundle_url: `${URL_OF_COMMAND}?format=bundle`, install_command: script.strict.curl, certificate: "trusted", skip_tls_verify: false,
         install_commands: script.loose, install_commands_strict: script.strict, bundle_commands: bundle.loose, bundle_commands_strict: bundle.strict,
     };
 }
