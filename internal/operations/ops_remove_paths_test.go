@@ -211,6 +211,10 @@ func TestDeletePaths_StopsInBetween(t *testing.T) {
 				t.Fatal(err)
 			}
 			h := f.end(t, task.ID)
+			task, err = f.svc.bulkTaskNow(t.Context(), storage.AllHosts(), task.ID)
+			if err != nil || task.Title != "3 in /srv/" || task.Percent == nil || *task.Percent != 67 {
+				t.Errorf("the task: %+v, %v", task, err)
+			}
 			if did := pathsRemovedOf(h); h.State != storage.BulkCancelled || h.Code != code || did == nil || did.Done != 2 || did.Total != 3 {
 				t.Errorf("%+v, did %+v", h, did)
 			}

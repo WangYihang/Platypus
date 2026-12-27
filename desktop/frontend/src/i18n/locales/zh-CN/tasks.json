@@ -64,6 +64,8 @@
         "file_restore": "恢复 {{path}}",
         "file_delete": "删除 {{path}}",
         "file_trash": "移到回收站：{{path}}",
+        "some_file_delete": "删除 {{n}} 项：{{path}}",
+        "some_file_trash": "将 {{n}} 项移到回收站：{{path}}",
         "host_report": "生成主机报告",
         "inventory_read": "采集：{{what}}",
         "package_files": "检查已安装的文件"
@@ -153,14 +155,14 @@
     "took": "用时 {{time}}",
     "retryOf": "重试自之前的任务",
     "cancel": {
-        "open": "取消任务…",
-        "title": "取消这个任务？",
+        "open": "停止任务…",
+        "title": "停止这个任务？",
+        "keep": "继续运行",
         "descriptionRunning_other": "还没开始的主机（目前 {{waiting}} 台）不再执行。正在运行的 {{count}} 台无法停止，会继续到结束。",
         "description": "还没开始的主机（目前 {{waiting}} 台）不再执行。正在运行的无法停止。",
-        "confirm": "停止等待中的主机",
         "stillRunning_other": "已取消。有 {{count}} 台主机已经开始，无法停止。",
         "scan": "任务会在下一步停止，本次结果不会保留，之前的结果不受影响。",
-        "confirmStop": "停止任务",
+        "confirm": "停止任务",
         "removal": "任务会在处理下一个文件或文件夹之前停止，已处理的不会恢复。"
     },
     "request": {

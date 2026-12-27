@@ -885,7 +885,7 @@ type replaceHostRequest struct {
 // @Failure     400 {object} errorJSON "invalid body or no replace_host_id"
 // @Failure     403 {object} deniedJSON "missing hosts:manage"
 // @Failure     404 {object} errorJSON "no such project or host"
-// @Failure     409 {object} errorJSON "the hosts are not marked as conflicting, the host to take over is online, or a bulk task is not finished"
+// @Failure     409 {object} errorJSON "the hosts are not marked as conflicting, the host to take over is online, or a task is not finished"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/replace [post]
 func (h *HostsHandler) Replace(c *gin.Context) {

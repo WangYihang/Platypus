@@ -100,8 +100,10 @@ type BulkTask struct {
 	FinishedAt  int64
 	// Counts is the number of hosts in each state, Codes that of each
 	// code (absent: none). Get and List fill them. Hostname is that of the
-	// only host in reach, "" if there are more.
+	// only host in reach, "" if there are more, and Progress its result if it
+	// runs or was cancelled.
 	Hostname string
+	Progress string
 	Counts   map[string]int
 	Codes    map[string]int
 }
@@ -419,7 +421,7 @@ func (r *BulkTasksRepo) count(ctx context.Context, reach HostReach, tasks []*Bul
 	in, args := inList(ids)
 	seen, seenArgs := bulkHostsIn(reach, "bulk_task_hosts")
 	//nolint:gosec // G202: constant fragments, values bound
-	rows, err := r.db.QueryContext(ctx, `SELECT task_id, state, code, COUNT(*), MAX(COALESCE(finished_at, 0)), MIN(hostname) FROM bulk_task_hosts
+	rows, err := r.db.QueryContext(ctx, `SELECT task_id, state, code, COUNT(*), MAX(COALESCE(finished_at, 0)), MIN(hostname), MIN(CASE WHEN state IN ('running', 'cancelled') THEN result ELSE '' END) FROM bulk_task_hosts
 		WHERE task_id IN (`+in+`)`+seen+` GROUP BY task_id, state, code`, append(args, seenArgs...)...)
 	if err != nil {
 		return fmt.Errorf("bulk_tasks: count: %w", err)
@@ -429,17 +431,17 @@ func (r *BulkTasksRepo) count(ctx context.Context, reach HostReach, tasks []*Bul
 	for rows.Next() {
 		var (
 			id, state, code string
-			hostname        string
+			hostname, did   string
 			n               int
 			ended           int64
 		)
-		if err := rows.Scan(&id, &state, &code, &n, &ended, &hostname); err != nil {
+		if err := rows.Scan(&id, &state, &code, &n, &ended, &hostname, &did); err != nil {
 			return err
 		}
 		last[id] = max(last[id], ended)
 		byID[id].Counts[state] += n
-		if byID[id].Hostname = hostname; byID[id].Hosts() > 1 {
-			byID[id].Hostname = ""
+		if byID[id].Hostname, byID[id].Progress = hostname, did; byID[id].Hosts() > 1 {
+			byID[id].Hostname, byID[id].Progress = "", ""
 		}
 		if code != "" {
 			byID[id].Codes[code] += n

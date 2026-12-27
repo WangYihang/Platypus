@@ -417,9 +417,9 @@
     "background": {
         "of": "{{action}}（{{about}}）",
         "goOn": "在后台继续",
-        "running": "正在后台执行：{{what}}",
-        "done": "已完成：{{what}}",
-        "failed": "执行失败：{{what}}"
+        "running": "{{what}}：正在后台执行",
+        "done": "{{what}}：成功",
+        "failed": "{{what}}：失败"
     },
     "error": {
         "network": "无法连接服务端，请检查网络。",

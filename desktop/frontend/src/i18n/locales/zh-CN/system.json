@@ -105,7 +105,7 @@
         "actions": {
             "header": "操作",
             "for": "{{name}} 的操作",
-            "done": "{{name}}：{{action}}成功",
+            "ask": "{{action}} {{name}}？",
             "failed": "命令执行失败，退出码为 {{code}}"
         },
         "part": {
@@ -508,9 +508,8 @@
         "restart": "重启",
         "enable": "设为开机启动",
         "disable": "取消开机启动",
-        "confirmStop": "停止 {{name}}？",
-        "confirmRestart": "重启 {{name}}？",
-        "confirmRestartUnit": "重启 {{name}}？它正在处理的请求会中断。",
+        "stopText": "再次启动之前，依赖它的程序都无法使用它。",
+        "restartText": "正在处理的请求会中断。",
         "searchName": "搜索名称",
         "search": "搜索名称或说明",
         "none": "没有服务",

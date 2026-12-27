@@ -137,7 +137,7 @@ func listBulkTasks(ops *operations.Service) gin.HandlerFunc {
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid path string true "Project ID"
-// @Param       id  path string true "Bulk task ID"
+// @Param       id  path string true "Task ID"
 // @Success     200 {object} operations.BulkTaskView
 // @Failure     403 {object} deniedJSON
 // @Failure     404 {object} errorJSON
@@ -165,7 +165,7 @@ func getBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
-// @Param       id     path  string true  "Bulk task ID"
+// @Param       id     path  string true  "Task ID"
 // @Param       state  query string false "only these states, separated by commas; failed:needs_approval is failed with that code, failed:!needs_approval with any other"
 // @Param       code   query string false "only these codes, separated by commas"
 // @Param       limit  query int    false "page size (default 50, max 200)"
@@ -201,7 +201,7 @@ func listBulkTaskHosts(ops *operations.Service) gin.HandlerFunc {
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid path string true "Project ID"
-// @Param       id  path string true "Bulk task ID"
+// @Param       id  path string true "Task ID"
 // @Param       seq path int    true "The host's seq in the task" example(0)
 // @Success     200 {object} BulkTaskHostResponse
 // @Failure     400 {object} errorJSON "bad seq"
@@ -238,7 +238,7 @@ func getBulkTaskHost(ops *operations.Service) gin.HandlerFunc {
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid path string true "Project ID"
-// @Param       id  path string true "Bulk task ID"
+// @Param       id  path string true "Task ID"
 // @Success     200 {object} operations.BulkTaskView
 // @Failure     403 {object} deniedJSON
 // @Failure     404 {object} errorJSON
@@ -268,7 +268,7 @@ func cancelBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Accept      json
 // @Produce     json
 // @Param       pid  path string               true  "Project ID"
-// @Param       id   path string               true  "Bulk task ID"
+// @Param       id   path string               true  "Task ID"
 // @Param       body body BulkTaskRetryRequest false "Host states to repeat"
 // @Success     202 {object} operations.BulkTaskView "the new task"
 // @Failure     400 {object} errorJSON "bad body or states"
@@ -307,7 +307,7 @@ func retryBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid path string true "Project ID"
-// @Param       id  path string true "ID of the bulk task to undo"
+// @Param       id  path string true "ID of the task to undo"
 // @Success     202 {object} operations.BulkTaskView
 // @Failure     400 {object} errorJSON "a task of this kind keeps no old files"
 // @Failure     403 {object} deniedJSON

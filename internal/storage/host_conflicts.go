@@ -15,7 +15,7 @@ var ErrNoHostConflict = errors.New("host does not conflict with that host")
 // Why a working host cannot replace another one now.
 var (
 	ErrReplacedOnline = errors.New("the host to replace is online, or was after the new one came")
-	ErrHostInTask     = errors.New("a bulk task is not finished on the host")
+	ErrHostInTask     = errors.New("a task is not finished on the host")
 )
 
 // HostReplace asks for ReplaceWithConflicting.

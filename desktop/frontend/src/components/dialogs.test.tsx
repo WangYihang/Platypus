@@ -44,13 +44,13 @@ describe("a dialog that waits", () => {
         await wait(1);
         fireEvent.click(button("Continue in the background"));
         expect(screen.queryByRole("alertdialog")).toBeNull();
-        expect(toast.loading).toHaveBeenCalledWith("Still running: Remove a");
+        expect(toast.loading).toHaveBeenCalledWith("Remove a: still running");
 
         // The next one is not closed by the end of the first.
         fireEvent.click(button("b"));
         resolve();
         await wait(0);
-        expect(toast.success).toHaveBeenCalledWith("Done: Remove a", { id: "m1" });
+        expect(toast.success).toHaveBeenCalledWith("Remove a: succeeded", { id: "m1" });
         expect(screen.getByRole("alertdialog", { name: "Remove b?" })).toBeInTheDocument();
         expect(button("Remove")).toBeEnabled();
         expect(remove).toHaveBeenCalledTimes(1);
@@ -66,7 +66,7 @@ describe("a dialog that waits", () => {
         fireEvent.click(button("Continue in the background"));
         reject(new Error("disk full"));
         await wait(0);
-        expect(toast.error).toHaveBeenCalledWith("Failed: Remove a", expect.objectContaining({ id: "m1", description: "Disk full" }));
+        expect(toast.error).toHaveBeenCalledWith("Remove a: failed", expect.objectContaining({ id: "m1", description: "Disk full" }));
 
         fireEvent.click(button("b"));
         fireEvent.click(button("Remove"));
@@ -80,7 +80,7 @@ describe("a dialog that waits", () => {
         fireEvent.click(button("Delete"));
         await wait(OFFER_AFTER_MS);
         fireEvent.click(button("Continue in the background"));
-        expect(toast.loading).toHaveBeenCalledWith("Still running: Delete this project (Shop)");
+        expect(toast.loading).toHaveBeenCalledWith("Delete this project (Shop): still running");
     });
 
     it("cannot be left where its answer is shown once", async () => {

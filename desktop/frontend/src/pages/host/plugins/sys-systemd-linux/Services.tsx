@@ -51,13 +51,13 @@ const actions = (t: T): readonly RowAction<Unit>[] => [
     {
         label: t("system:services.restart"),
         ...act("restart"),
-        confirm: (u) => t("system:services.confirmRestartUnit", { name: u.name }),
+        confirm: t("system:services.restartText"),
     },
     { label: t("system:services.start"), ...act("start") },
     {
         label: t("system:services.stop"),
         ...act("stop"),
-        confirm: (u) => t("system:services.confirmStop", { name: u.name }),
+        confirm: t("system:services.stopText"),
         danger: true,
     },
     { label: t("system:services.enable"), ...act("enable") },

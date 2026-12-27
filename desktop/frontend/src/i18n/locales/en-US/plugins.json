@@ -91,7 +91,7 @@
         "mayRun": "What it may read and run:"
     },
     "jobs": {
-        "title": "Background jobs",
+        "title": "Tasks",
         "cadence": "Schedule cadence",
         "every": {
             "once": "once",
@@ -104,7 +104,7 @@
         "runsEverywhere": "Runs {{every}} on every host · next {{time}}",
         "stopped": "{{every}} schedule stopped: {{why}}",
         "deleteSchedule": "Delete {{every}} schedule",
-        "none": "No background jobs yet.",
+        "none": "No tasks yet.",
         "hideResult": "Hide result",
         "showResult": "Show result",
         "state": {

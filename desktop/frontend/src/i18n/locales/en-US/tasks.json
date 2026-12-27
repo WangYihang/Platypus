@@ -72,6 +72,8 @@
         "file_restore": "Restore {{path}}",
         "file_delete": "Delete {{path}}",
         "file_trash": "Move to Trash: {{path}}",
+        "some_file_delete": "Delete {{n}} items: {{path}}",
+        "some_file_trash": "Move {{n}} items to Trash: {{path}}",
         "host_report": "Make a host report",
         "inventory_read": "Collect: {{what}}",
         "package_files": "Check of the installed files"
@@ -169,16 +171,16 @@
     "took": "Took {{time}}",
     "retryOf": "Retry of an earlier task",
     "cancel": {
-        "open": "Cancel task…",
-        "title": "Cancel this task?",
+        "open": "Stop task…",
+        "title": "Stop this task?",
+        "keep": "Keep running",
         "descriptionRunning_one": "This stops the hosts that have not started: {{waiting}} at the moment. What is running cannot be stopped, so {{count}} host will still finish.",
         "descriptionRunning_other": "This stops the hosts that have not started: {{waiting}} at the moment. What is running cannot be stopped, so {{count}} hosts will still finish.",
         "description": "This stops the hosts that have not started: {{waiting}} at the moment. What is running cannot be stopped.",
-        "confirm": "Stop the waiting hosts",
         "stillRunning_one": "Cancelled. {{count}} host had started already and cannot be stopped.",
         "stillRunning_other": "Cancelled. {{count}} hosts had started already and cannot be stopped.",
         "scan": "It stops at the next step, and nothing of its result is kept. An earlier result stays.",
-        "confirmStop": "Stop it",
+        "confirm": "Stop task",
         "removal": "It stops before the next file or folder. What is gone stays gone."
     },
     "request": {

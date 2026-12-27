@@ -1783,7 +1783,10 @@ type BulkTaskView struct {
 	Kind           string `json:"kind"`
 	MaxConcurrency int64  `json:"max_concurrency"`
 	// NewHosts: it runs the script on hosts because they are new.
-	NewHosts  bool   `json:"new_hosts,omitzero"`
+	NewHosts bool `json:"new_hosts,omitzero"`
+	// Percent is how far that host is, or was when the task was cancelled.
+	// Absent if it does not say.
+	Percent   int64  `json:"percent,omitzero"`
 	ProjectID string `json:"project_id"`
 	// Request is what was asked for, on a single task only. For a
 	// command: command, args, cwd, timeout_ms, interpreter (of a script,
@@ -1815,7 +1818,8 @@ type BulkTaskView struct {
 	StopAfter int64 `json:"stop_after,omitzero"`
 	// Title says in one line what the task does. Of an inventory_read it is
 	// what is read, as get_inventory_status names it; of an action the action
-	// and its target, such as restart nginx.service.
+	// and its target, such as restart nginx.service; of many paths that are
+	// deleted how many and where, such as 100 in /srv/uploads/.
 	Title string `json:"title"`
 }
 

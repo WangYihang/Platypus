@@ -91,7 +91,7 @@
         "mayRun": "安装后可以访问或执行："
     },
     "jobs": {
-        "title": "后台任务",
+        "title": "任务",
         "cadence": "定时运行的频率",
         "every": {
             "once": "一次",
@@ -104,7 +104,7 @@
         "runsEverywhere": "{{every}}在所有主机上运行 · 下次：{{time}}",
         "stopped": "{{every}}的定时运行已停止：{{why}}",
         "deleteSchedule": "删除{{every}}的定时运行",
-        "none": "还没有后台任务。",
+        "none": "还没有任务。",
         "hideResult": "收起结果",
         "showResult": "查看结果",
         "state": {

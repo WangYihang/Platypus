@@ -68,7 +68,7 @@ function taskColumns(t: T, kinds: Kinds): ServerColumn<BulkTask>[] {
             cell: (task) => (
                 <span className="flex items-center gap-3">
                     <TaskProgress task={task} className="w-20" />
-                    <span className="max-w-40 truncate tabular-nums" title={task.hostname}>{progressText(task)}</span>
+                    <span className="tabular-nums">{progressText(task)}</span>
                 </span>
             ),
         },

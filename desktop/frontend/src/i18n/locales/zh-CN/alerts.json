@@ -67,7 +67,7 @@
             "approved": "主机被批准"
         },
         "bulk_task": {
-            "ended": "批量任务结束"
+            "ended": "任务结束"
         },
         "terminal": {
             "opened": "打开了终端"

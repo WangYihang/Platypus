@@ -1,6 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useT } from "@/i18n";
@@ -9,7 +8,7 @@ import { ApiError } from "@/lib/apiError";
 import { qk } from "@/lib/queryKeys";
 import { OthersAtWork } from "@/pages/host/work/later";
 
-import { type ActingNow, actFailed, actKey, useActing } from "../shared/acting";
+import { type ActingNow, actDone, actFailed, actKey, useActing } from "../shared/acting";
 
 /** What can be done with a container now, the usual first. */
 export function actionsFor(c: Container): readonly ContainerAction[] {
@@ -37,8 +36,6 @@ interface Doing extends ActingNow {
     deletes?: boolean;
 }
 
-const DONE = { start: "started", stop: "stopped", restart: "restarted" } as const;
-
 // useContainerActions starts a container at once, and asks before it stops
 // or restarts one. The server goes on with it when the page is left.
 // done gets the state it has then, "" if it is gone.
@@ -55,20 +52,21 @@ export function useContainerActions(projectID: string, hostID: string, active: b
         };
     }, []);
     const at = [projectID, hostID, "container"] as const;
+    const whatOf = (container: Container, action: ContainerAction) => `${t(`collected:containers.actions.${action}`)} ${nameOf(container)}`;
     const reload = () => void queryClient.invalidateQueries({ queryKey: qk.hostContainers(projectID, hostID) });
     const acting = useActing(at, active, reload);
     const { mutate } = useMutation({
         mutationKey: actKey(at),
         mutationFn: ({ container, action, deletes }: Doing) => runContainerAction(projectID, hostID, container.id, action, deletes),
         onSuccess: ({ state }, { container, action }) => {
-            toast.success(t(`collected:containers.actions.${DONE[action]}`, { name: nameOf(container) }));
+            actDone(t, whatOf(container, action));
             done(container, state);
         },
         onError: (e, { container, action }) => {
             const deletes = e instanceof ApiError && e.code === "would_delete";
             if (deletes && here.current) return setQuestions((all) => [...all, { container, action: "stop", deletes }]);
             const why = deletes ? new Error(t("collected:containers.actions.wouldDelete")) : e;
-            actFailed(t, `${t(`collected:containers.actions.${action}`)} ${nameOf(container)}`, why);
+            actFailed(t, whatOf(container, action), why);
         },
         // Also after a failure, when the server collected them again too.
         onSettled: () => {

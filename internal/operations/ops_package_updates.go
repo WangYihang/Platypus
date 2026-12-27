@@ -91,7 +91,7 @@ func (s *Service) installPackages(ctx context.Context, c *Call, req *InstallPack
 	task.SecurityOnly = checked.SecurityOnly
 	rows, err := s.db.BulkTasks().Hosts(ctx, reach, check.ID, storage.BulkHostFilter{States: []string{storage.BulkSucceeded}})
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read task", Err: err}
 	}
 	var hosts []*storage.BulkTaskHost
 	for _, h := range rows {
@@ -139,7 +139,7 @@ func (s *Service) startStoredTask(
 	}
 	raw, err := json.Marshal(request)
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store task", Err: err}
 	}
 	t.Request = string(raw)
 	if t, err = s.createBulkTask(ctx, c, req, t, "", hosts); err != nil {

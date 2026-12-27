@@ -11555,7 +11555,7 @@
                     {
                         "type": "string",
                         "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
-                        "description": "Bulk task ID",
+                        "description": "Task ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -11632,7 +11632,7 @@
                     {
                         "type": "string",
                         "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
-                        "description": "Bulk task ID",
+                        "description": "Task ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -11709,7 +11709,7 @@
                     {
                         "type": "string",
                         "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
-                        "description": "Bulk task ID",
+                        "description": "Task ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -11816,7 +11816,7 @@
                     {
                         "type": "string",
                         "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
-                        "description": "Bulk task ID",
+                        "description": "Task ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -11889,7 +11889,7 @@
                     {
                         "type": "string",
                         "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
-                        "description": "ID of the bulk task to undo",
+                        "description": "ID of the task to undo",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -11969,7 +11969,7 @@
                     {
                         "type": "string",
                         "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
-                        "description": "Bulk task ID",
+                        "description": "Task ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -20440,7 +20440,7 @@
                         }
                     },
                     "409": {
-                        "description": "the hosts are not marked as conflicting, the host to take over is online, or a bulk task is not finished",
+                        "description": "the hosts are not marked as conflicting, the host to take over is online, or a task is not finished",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -38357,6 +38357,10 @@
                     "description": "NewHosts: it runs the script on hosts because they are new.",
                     "type": "boolean"
                 },
+                "percent": {
+                    "description": "Percent is how far that host is, or was when the task was cancelled.\nAbsent if it does not say.",
+                    "type": "integer"
+                },
                 "project_id": {
                     "type": "string"
                 },
@@ -38391,7 +38395,7 @@
                     "type": "integer"
                 },
                 "title": {
-                    "description": "Title says in one line what the task does. Of an inventory_read it is\nwhat is read, as get_inventory_status names it; of an action the action\nand its target, such as restart nginx.service.",
+                    "description": "Title says in one line what the task does. Of an inventory_read it is\nwhat is read, as get_inventory_status names it; of an action the action\nand its target, such as restart nginx.service; of many paths that are\ndeleted how many and where, such as 100 in /srv/uploads/.",
                     "type": "string"
                 }
             }

@@ -46,7 +46,7 @@ func (s *Service) restoreBulkTask(ctx context.Context, c *Call, req *RestoreBulk
 func (s *Service) hostsToRestore(ctx context.Context, reach storage.HostReach, of *storage.BulkTask, agents []string, has func(*storage.BulkTaskHost) bool) ([]*storage.BulkTaskHost, error) {
 	rows, err := s.db.BulkTasks().Hosts(ctx, reach, of.ID, storage.BulkHostFilter{})
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read task", Err: err}
 	}
 	var hosts []*storage.BulkTaskHost
 	for _, h := range rows {

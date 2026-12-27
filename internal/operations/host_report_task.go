@@ -126,12 +126,12 @@ func (s *Service) createHostReport(ctx context.Context, c *Call, req *CreateHost
 func (s *Service) sameReportTask(ctx context.Context, c *Call, t *storage.BulkTask) (*BulkTaskView, error) {
 	was, err := s.db.BulkTasks().Get(ctx, c.visible(), t.ID)
 	if err != nil && !errors.Is(err, storage.ErrNotFound) {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read task", Err: err}
 	}
 	if err == nil && was.Kind == t.Kind && was.CreatedBy == t.CreatedBy && was.Request == t.Request {
 		hosts, err := s.db.BulkTasks().Hosts(ctx, c.visible(), t.ID, storage.BulkHostFilter{})
 		if err != nil {
-			return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "read task", Err: err}
 		}
 		if len(hosts) == 1 && hosts[0].HostID == c.Host.ID {
 			c.setMeta("task_id", t.ID)

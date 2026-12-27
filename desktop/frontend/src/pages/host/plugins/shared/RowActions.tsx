@@ -22,8 +22,8 @@ export interface RowAction<Row> {
     /** The RPC of the plugin to call. */
     method: string;
     args: (row: Row) => object;
-    /** Asks this first. */
-    confirm?: (row: Row) => string;
+    /** Asks first, and says this, what comes of it. */
+    confirm?: string;
     danger?: boolean;
 }
 
@@ -81,8 +81,8 @@ export default function RowActions<Row>({ row, name, actions, why, busy, run }: 
                 <ConfirmDialog
                     open
                     onOpenChange={(open) => !open && setAsking(null)}
-                    title={`${asking.label} ${name}`}
-                    description={asking.confirm?.(row)}
+                    title={t("system:shared.actions.ask", { action: asking.label, name })}
+                    description={asking.confirm}
                     confirmLabel={asking.label}
                     destructive={asking.danger}
                     onConfirm={() => run(asking, row)}

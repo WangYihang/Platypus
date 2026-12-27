@@ -72,7 +72,7 @@ func (s *Service) retryPluginAsBefore(ctx context.Context, caller *Caller, t *st
 func (s *Service) bulkAgents(ctx context.Context, reach storage.HostReach, t *storage.BulkTask, f storage.BulkHostFilter, a ScopeApproval) ([]string, error) {
 	hosts, err := s.db.BulkTasks().Hosts(ctx, reach, t.ID, f)
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read task", Err: err}
 	}
 	var agents []string
 	for _, h := range hosts {

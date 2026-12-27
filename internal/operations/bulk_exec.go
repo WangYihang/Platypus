@@ -259,12 +259,12 @@ func (s *Service) createBulkExec(ctx context.Context, c *Call, req *BulkExecRequ
 		Interpreter: req.script.interpreter, EnvNames: slices.Sorted(maps.Keys(req.Env)),
 	})
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store task", Err: err}
 	}
 	var secrets []byte
 	if len(req.Env) > 0 {
 		if secrets, err = json.Marshal(req.Env); err != nil {
-			return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "store task", Err: err}
 		}
 	}
 	title := req.script.title
@@ -308,13 +308,13 @@ func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest,
 	err := s.bulk.create(ctx, t, secrets, hosts)
 	switch {
 	case errors.Is(err, cryptobox.ErrKEKMissing):
-		return nil, &Error{Kind: apierror.CodeNotConfigured, Msg: "bulk tasks are stored encrypted; set " + cryptobox.EnvVar, Err: err}
+		return nil, &Error{Kind: apierror.CodeNotConfigured, Msg: "tasks are stored encrypted; set " + cryptobox.EnvVar, Err: err}
 	case errors.Is(err, storage.ErrBulkTaskRetrying):
 		return nil, Errorf(apierror.CodeConflict, "a retry of this task is still running")
 	case errors.Is(err, storage.ErrBulkTaskExists):
 		return nil, &Error{Kind: apierror.CodeConflict, Msg: "id was used before", Err: err}
 	case err != nil:
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store task", Err: err}
 	}
 	c.setMeta("task_id", t.ID)
 	t.Counts, t.Codes = map[string]int{}, map[string]int{}
@@ -333,7 +333,7 @@ func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest,
 func (s *Service) bulkExecReplies(ctx context.Context, id string, agents []string, gone error) (*BulkResult, error) {
 	hosts, err := s.db.BulkTasks().Hosts(ctx, storage.AllHosts(), id, storage.BulkHostFilter{})
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read task", Err: err}
 	}
 	byAgent := make(map[string]BulkReply, len(hosts))
 	for _, h := range hosts {

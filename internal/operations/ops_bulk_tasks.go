@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -43,7 +44,8 @@ type BulkTaskView struct {
 	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore,file_send,file_restore,file_delete,file_trash,host_report,security_scan,config_audit,inventory_read,service_action,container_action"`
 	// Title says in one line what the task does. Of an inventory_read it is
 	// what is read, as get_inventory_status names it; of an action the action
-	// and its target, such as restart nginx.service.
+	// and its target, such as restart nginx.service; of many paths that are
+	// deleted how many and where, such as 100 in /srv/uploads/.
 	Title string `json:"title"`
 	// State is running until every host has an outcome, then finished.
 	State string `json:"state" enums:"running,finished"`
@@ -51,6 +53,9 @@ type BulkTaskView struct {
 	Hosts int `json:"hosts"`
 	// Hostname is that of the host, if it is only one.
 	Hostname string `json:"hostname,omitempty"`
+	// Percent is how far that host is, or was when the task was cancelled.
+	// Absent if it does not say.
+	Percent *int `json:"percent,omitempty"`
 	// CanCancel: something of it can still be stopped. CanRetry: it ended, and
 	// it can be started again.
 	CanCancel bool `json:"can_cancel,omitempty"`
@@ -252,7 +257,7 @@ func (s *Service) listBulkTasks(ctx context.Context, c *Call, req *ListBulkTasks
 	}
 	tasks, next, err := s.db.BulkTasks().List(ctx, reach, f)
 	if err != nil {
-		return nil, listError("list bulk tasks", err)
+		return nil, listError("list tasks", err)
 	}
 	out := &BulkTasksPage{Tasks: make([]BulkTaskView, len(tasks)), NextCursor: next}
 	names := map[string]string{}
@@ -290,7 +295,7 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 		CancelledAtMs: t.CancelledAt, CancelledBy: t.CancelledBy, FinishedAtMs: t.FinishedAt,
 	}
 	kind := s.bulk.kinds[t.Kind]
-	v.Hostname = t.Hostname
+	v.Hostname, v.Percent = t.Hostname, percentOf(t)
 	v.CanCancel = t.FinishedAt == 0 && (kind.cancel != nil && t.CancelledAt == 0 || t.Counts[storage.BulkQueued] > 0)
 	v.CanRetry = t.FinishedAt != 0 && kind.retry != nil
 	for _, state := range storage.BulkStates {
@@ -310,6 +315,31 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 	}
 	v.CreatedByName = s.username(ctx, t.CreatedBy, names)
 	return v
+}
+
+// percentOf is how much of the only host of t is done, nil if it is not known.
+func percentOf(t *storage.BulkTask) *int {
+	h := storage.BulkTaskHost{Result: t.Progress}
+	var done, total uint64
+	switch t.Kind {
+	case taskKindSecurityScan, taskKindConfigAudit:
+		if j := jobOf(&h); j != nil {
+			done, total = j.Done, j.Total
+		}
+	case bulkKindFileDelete, bulkKindFileTrash:
+		if r := pathsRemovedOf(&h); r != nil {
+			done, total = uint64(max(r.Done+r.Left, 0)), uint64(max(r.Total, 0))
+		}
+	case bulkKindAgentUpgrade:
+		if u := upgradeOutcomeOf(&h); u != nil {
+			done, total = u.BytesDone, u.BytesTotal
+		}
+	}
+	if total == 0 {
+		return nil
+	}
+	p := int(math.Round(100 * min(float64(done)/float64(total), 1)))
+	return &p
 }
 
 // username is the name of a user, also of a deleted one, or "" when there is no
@@ -332,7 +362,7 @@ func (s *Service) username(ctx context.Context, id string, names map[string]stri
 func (s *Service) bulkTaskNow(ctx context.Context, reach storage.HostReach, id string) (*BulkTaskView, error) {
 	t, err := s.db.BulkTasks().Get(ctx, reach, id)
 	if t == nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read task", Err: err}
 	}
 	v := s.bulkTaskView(ctx, t, map[string]string{})
 	return &v, nil
@@ -361,7 +391,7 @@ func (s *Service) listBulkTaskHosts(ctx context.Context, c *Call, req *ListBulkT
 	}
 	hosts, next, err := s.db.BulkTasks().HostsPage(ctx, c.visible(), t.ID, f)
 	if err != nil {
-		return nil, listError("list bulk task hosts", err)
+		return nil, listError("list task hosts", err)
 	}
 	out := &BulkTaskHostsPage{Hosts: make([]BulkTaskHostView, len(hosts)), NextCursor: next}
 	for i, h := range hosts {
@@ -451,7 +481,7 @@ func (s *Service) getBulkTaskHost(ctx context.Context, c *Call, req *BulkTaskHos
 		return nil, Errorf(apierror.CodeNotFound, "the task has no host %d", seq)
 	}
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task host", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read task host", Err: err}
 	}
 	v := bulkTaskHostView(t.Kind, h)
 	return &v, nil
@@ -474,7 +504,7 @@ func (s *Service) cancelBulkTask(ctx context.Context, c *Call, _ *BulkTaskReques
 	}
 	n, err := s.bulk.closeQueued(ctx, c.visible(), t, storage.BulkCancelled, bulkCodeCancelled, "cancelled before it started", c.Caller.UserID)
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "cancel bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "cancel task", Err: err}
 	}
 	c.setMeta("kind", t.Kind)
 	c.setMeta("cancelled", n)

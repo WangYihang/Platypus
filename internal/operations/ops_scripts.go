@@ -479,7 +479,7 @@ func (s *Service) runScript(ctx context.Context, c *Call, req *RunScriptRequest)
 	}
 	request, err := json.Marshal(execTask{Command: v.Text, Interpreter: v.Interpreter, TimeoutMs: uint32(v.TimeoutSec) * 1000}) //nolint:gosec // G115: checkScript bounds it
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store task", Err: err}
 	}
 	selector := ""
 	if req.Agents == nil {

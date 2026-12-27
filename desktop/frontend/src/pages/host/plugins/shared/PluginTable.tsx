@@ -1,6 +1,5 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
 import type { CompleteColumn } from "@/components/DataTable";
@@ -11,7 +10,7 @@ import { type TableSort, toggled, useTableState } from "@/lib/useTableState";
 
 import { useWhyNot } from "../../HostContext";
 import type { PluginUIProps } from "../registry";
-import { ActingState, type ActingNow, actFailed, actKey, useActing } from "./acting";
+import { ActingState, type ActingNow, actDone, actFailed, actKey, useActing } from "./acting";
 import LiveTable, { type LiveRows } from "./LiveTable";
 import { MetaStrip, useRefreshInterval } from "./MetaStrip";
 import RowActions, { type RowAction } from "./RowActions";
@@ -149,7 +148,7 @@ function useRowActions<Resp extends PluginAnswer, Row extends object>({ plugin, 
             const why = actionFailure(t, await call<ActionAnswer>(plugin, does.method, does.args(row)));
             if (why) throw new Error(why);
         },
-        onSuccess: (_, { does, target }) => toast.success(t("system:shared.actions.done", { action: does.label, name: target })),
+        onSuccess: (_, { does, target }) => actDone(t, `${does.label} ${target}`),
         onError: (e, { does, target }) => actFailed(t, `${does.label} ${target}`, e),
         // Also after a failure: a failed restart leaves another state.
         onSettled: () => {

@@ -561,9 +561,9 @@
     "background": {
         "of": "{{action}} ({{about}})",
         "goOn": "Continue in the background",
-        "running": "Still running: {{what}}",
-        "done": "Done: {{what}}",
-        "failed": "Failed: {{what}}"
+        "running": "{{what}}: still running",
+        "done": "{{what}}: succeeded",
+        "failed": "{{what}}: failed"
     },
     "error": {
         "network": "Cannot reach the server. Check your connection.",

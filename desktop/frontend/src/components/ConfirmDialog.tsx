@@ -26,6 +26,8 @@ interface Props {
     confirmLabel: string;
     // For anything that deletes, revokes, stops or cannot be undone.
     destructive?: boolean;
+    // What it means to leave the dialog, if not "Cancel".
+    leaveLabel?: string;
     confirmDisabled?: boolean;
     // The dialog stays open, busy, until this settles; if it throws, the
     // error shows in the dialog.
@@ -48,6 +50,7 @@ export default function ConfirmDialog({
     description,
     confirmLabel,
     destructive = false,
+    leaveLabel,
     confirmDisabled = false,
     onConfirm,
     stays,
@@ -72,7 +75,7 @@ export default function ConfirmDialog({
                 {children}
                 <InlineError error={error} />
                 <AlertDialogFooter>
-                    <AlertDialogCancel disabled={!mayLeave}>{t(goesOn ? "common:background.goOn" : "common:actions.cancel")}</AlertDialogCancel>
+                    <AlertDialogCancel disabled={!mayLeave}>{goesOn ? t("common:background.goOn") : (leaveLabel ?? t("common:actions.cancel"))}</AlertDialogCancel>
                     <Button
                         type="button"
                         variant={destructive ? "destructive" : "default"}

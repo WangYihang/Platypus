@@ -411,7 +411,7 @@ func (s *Service) setBulkTask(ctx context.Context, c *Call, t *storage.BulkTask,
 func (s *Service) findBulkTask(ctx context.Context, reach storage.HostReach, id string) (*storage.BulkTask, error) {
 	t, err := s.db.BulkTasks().Get(ctx, reach, id)
 	if t == nil && !errors.Is(err, storage.ErrNotFound) {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "bulk task lookup", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "task lookup", Err: err}
 	}
 	return t, nil
 }
@@ -423,7 +423,7 @@ func noBulkTaskFor(c *Call) error {
 	return errNoBulkTask()
 }
 
-func errNoBulkTask() error { return Errorf(apierror.CodeNotFound, "bulk task not found") }
+func errNoBulkTask() error { return Errorf(apierror.CodeNotFound, "task not found") }
 
 // hidesTask says that c's caller, who may not do what the task does, may not
 // know of it either: a refusal would tell them what it is.

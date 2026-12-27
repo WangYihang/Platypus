@@ -3,7 +3,7 @@ import type { Tone } from "@/layout/theme";
 import type { BulkHostState, BulkTask, BulkTaskHost, BulkTaskKind } from "@/lib/api";
 import type { ScopeChange } from "@/lib/api/agents/plugins";
 import { isOnePlace, onePlaceSentence, onePlaceTitle, onePlaceUnknown } from "./onePlace";
-import { isRemovalKind, removedSentence } from "./removed";
+import { isRemovalKind, removalTitle, removedSentence } from "./removed";
 import { fileGone, fileSentence, fileTitle, isFileKind } from "./sentFile";
 import { isKeyKind, keySentence } from "./sshKeys";
 import { isPackageKind, packageSentence, packageTaskTitle } from "./packageUpdates";
@@ -15,7 +15,7 @@ import { connectionSentence } from "./connection";
 export { hostsDone } from "@/lib/queries/bulkTasks";
 
 // What a bulk task and its hosts are called, and what can be done about
-// them (#533). The words follow "Bulk tasks" in docs/hosts.md.
+// them (#533). The words follow "Tasks" in docs/hosts.md.
 
 interface StateLook {
     label: string;
@@ -131,7 +131,7 @@ export function taskTitle(task: BulkTask): string {
             return fileTitle(task.kind, task.title);
         case "file_delete":
         case "file_trash":
-            return t(`tasks:title.${task.kind}`, { path: task.title });
+            return removalTitle(task.kind, task.title);
         case "host_report":
             return t("tasks:title.host_report");
         default:

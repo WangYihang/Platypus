@@ -75,7 +75,7 @@
             "approved": "A host is approved"
         },
         "bulk_task": {
-            "ended": "A bulk task ends"
+            "ended": "A task ends"
         },
         "terminal": {
             "opened": "A terminal is opened"

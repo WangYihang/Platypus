@@ -239,7 +239,7 @@ func (s *Service) bulkConnect(ctx context.Context, c *Call, req *BulkConnectRequ
 	}
 	request, err := json.Marshal(task)
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store task", Err: err}
 	}
 	t, err := s.createBulkTask(ctx, c, &req.BulkRequest, &storage.BulkTask{
 		Kind: bulkKindConnect, Title: task.title(), Request: string(request), RetryOf: req.RetryOf,

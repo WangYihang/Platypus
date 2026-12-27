@@ -102,24 +102,20 @@ func (s *Service) removePaths(ctx context.Context, c *Call, kind string, req *Re
 	}
 	raw, err := json.Marshal(removedPaths{Paths: req.Paths, Recursive: req.Recursive})
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store task", Err: err}
 	}
 	// A second click gets the task of the first.
 	key := "paths/" + sha256Hex([]byte(c.Caller.UserID+"\n"+string(raw)))
 	running, err := s.db.BulkTasks().Pushing(ctx, kind, key, c.Host.ID)
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk tasks", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read tasks", Err: err}
 	}
 	if len(running) > 0 {
 		c.setMeta("task_id", running[0])
 		return s.bulkTaskNow(ctx, storage.AllHosts(), running[0])
 	}
-	title := req.Paths[0]
-	if more := len(req.Paths) - 1; more > 0 {
-		title = fmt.Sprintf("%s +%d", TruncateForAudit(title, 240), more)
-	}
 	return s.startStoredTask(ctx, c, &BulkRequest{}, &storage.BulkTask{
-		Kind: kind, Title: TruncateForAudit(title, 256), BuildKey: key, RetryOf: req.RetryOf,
+		Kind: kind, Title: TruncateForAudit(removalTitle(req.Paths), 256), BuildKey: key, RetryOf: req.RetryOf,
 	}, json.RawMessage(raw), taskHosts([]*storage.Host{c.Host}))
 }
 
@@ -331,6 +327,23 @@ func baseName(p string) string {
 	return p[strings.LastIndexAny(p, seps)+1:]
 }
 
+// removalTitle is the only path, or how many there are and the folder that all
+// of them are in, such as "100 in /srv/uploads/".
+func removalTitle(paths []string) string {
+	common := paths[0]
+	if len(paths) == 1 {
+		return common
+	}
+	for _, p := range paths[1:] {
+		n := 0
+		for n < min(len(common), len(p)) && common[n] == p[n] {
+			n++
+		}
+		common = common[:n]
+	}
+	return fmt.Sprintf("%d in %s", len(paths), common[:strings.LastIndex(common, separator(common))+1])
+}
+
 func pathsRemovedOf(h *storage.BulkTaskHost) *PathsRemoved {
 	var r PathsRemoved
 	if h.Result == "" || json.Unmarshal([]byte(h.Result), &r) != nil {
@@ -348,7 +361,7 @@ func (s *Service) retryRemoval(ctx context.Context, caller *Caller, t *storage.B
 	}
 	hosts, err := s.db.BulkTasks().Hosts(ctx, storage.AllHosts(), t.ID, storage.BulkHostFilter{})
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read task", Err: err}
 	}
 	paths := task.Paths
 	if did := pathsRemovedOf(hosts[0]); did != nil {

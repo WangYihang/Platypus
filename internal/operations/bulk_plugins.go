@@ -98,7 +98,7 @@ func (s *Service) createPluginTask(ctx context.Context, c *Call, req *bulkPush, 
 	}
 	request, err := json.Marshal(r)
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store task", Err: err}
 	}
 	key, err := s.bulk.saveBuild(ctx, p.build)
 	if err != nil {

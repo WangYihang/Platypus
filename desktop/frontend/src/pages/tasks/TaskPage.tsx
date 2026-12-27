@@ -231,7 +231,8 @@ function CancelDialog({ project, task, open, onClose }: { project: Project; task
             onOpenChange={(o) => !o && onClose()}
             title={t("tasks:cancel.title")}
             description={stops ? t(removal ? "tasks:cancel.removal" : "tasks:cancel.scan") : rest}
-            confirmLabel={t(stops ? "tasks:cancel.confirmStop" : "tasks:cancel.confirm")}
+            confirmLabel={t("tasks:cancel.confirm")}
+            leaveLabel={t("tasks:cancel.keep")}
             destructive
             onConfirm={async () => {
                 await cancelBulkTask(project.id, task.id);

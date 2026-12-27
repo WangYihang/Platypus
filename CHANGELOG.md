@@ -19,12 +19,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
-- (web, server) **Scans, audits, readings and actions on services and containers are in [*Activity → Tasks*](docs/hosts.md#bulk-tasks)** and in the status bar, with the name of
+- (web, server) **Scans, audits, readings and actions on services and containers are in [*Activity → Tasks*](docs/hosts.md#tasks)** and in the status bar, with the name of
   the host: a scan or an audit from its start, the others once they take longer than two seconds or nobody waits for them. So one that fails after you left the page
   is found again. A scan can be cancelled there; a scan and a reading can be retried. After a restart of the server a scan goes on, and the end of an action is unknown.
   What a schedule starts is not listed. **API**: new kinds `security_scan`, `config_audit`, `inventory_read`, `service_action` and `container_action`; a task has `can_cancel`,
-  `can_retry` and, for a single host, `hostname`; a scan's host has `job`. The task of a scan has the id of its job.
-- (web, server) **A task that deletes many files can be cancelled**: it stops before the next one, as it does when who started it loses the permission meanwhile. What is left can be retried.
+  `can_retry` and, for a single host, `hostname` and `percent`; a scan's host has `job`. The task of a scan has the id of its job.
+- (web, server) **A task that deletes many files can be stopped**: it ends before the next one, as it does when who started it loses the permission meanwhile. It says how many are gone, and what
+  is left can be retried.
+- (web) **What was a bulk task or a background job is a task everywhere**, also in alert messages. In the list a task on one host has its name and how far it is, on a phone too.
 - (server) A scan or an audit also stops when the access token that started it is revoked, or when it may no longer reach the host. At most 500 readings and actions go on at a time;
   a server that stops waits for them as for other work.
 - (web) A scan or an audit on an agent that is too old to run it in the background says so, with the button to upgrade the agent.
@@ -34,11 +36,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the host, and the command that deletes it, then come as a message that stays until you close it. Who syncs the directory while it is being synced gets the end of that sync.
 - (web, server) **Deleting many files, or moving them to the trash, is one [task](docs/transfers.md#deleting-many-files).** The page sent one request for each item: whoever left it, or
   met one that could not be deleted, left the rest where it was. Now the server goes through all of them and says which stayed and why; *Retry…* is for those. **API**: new
-  `POST …/agents/{agent_id}/fs/delete` and `…/fs/trash` take up to 1000 `paths` and answer 202 with a bulk task of the new kinds `file_delete` and `file_trash`, whose host has `removed`.
+  `POST …/agents/{agent_id}/fs/delete` and `…/fs/trash` take up to 1000 `paths` and answer 202 with a task of the new kinds `file_delete` and `file_trash`, whose host has `removed`.
 - (web, server) **Start, stop and restart of a container or service go on when you leave the page.** The dialog closes at once, the row says what is being done and since when, also to
   others, and a second action on the same one waits for the end of the first. An end that failed stays on the screen until you close it. **API**: `actions` in the inventory status has
   what is being done; a second action on the same container or service is refused with 409.
-- (web, server) **Installing, updating and rolling back a plugin on one host is a [bulk task](docs/hosts.md#bulk-tasks).** The dialog asks for the permissions as before, then closes
+- (web, server) **Installing, updating and rolling back a plugin on one host is a [task](docs/hosts.md#tasks).** The dialog asks for the permissions as before, then closes
   and opens the task. A host that already gets the same version gets no second task. **API**: `POST …/agents/{id}/plugins`, `…/install_marketplace`, `…/install_system` and
   `…/plugins/{plugin}/upgrade` take `async`: what the host or the approval does not allow is refused, else the answer is 202 with the task. Without it, an install whose end is not
   known answers 200 instead of 202, with `status` `in_progress`.
@@ -50,13 +52,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   browser is closed, when the host was offline and after a restart of the server, and the page says since when it runs. **API**: `POST …/hosts/{hid}/security-scan` and
   `…/config-audit` answer 202 with the job, or 409 `already_running` with the one that runs, no longer with the result: read that with `GET` when the job is `done`. Both need an
   agent with the feature `plugin_continuation`. The activity is written at the start, with `job_id`.
-- (web) **Upgrading the agent of one host is a bulk task of one host.** The page no longer waits up to 5 minutes: it opens the task, which goes on when the
+- (web) **Upgrading the agent of one host is a task of one host.** The page no longer waits up to 5 minutes: it opens the task, which goes on when the
   browser is closed.
 - (web) **A dialog no longer holds the page while the server works.** After about 2 seconds it offers *Continue in the background*: the dialog closes, the
   page can be used, and a message says how it ended. Dialogs whose answer is shown only once, such as a new token, still wait.
 - (server, web) **A host report is made in the background**, by a task. The dialog closes at once, and *Reports* shows the report as being made, then the report, or why there
   is none and a button to try again. Before, the button waited for the report: up to 17 s, measured on a slow server with many failed logins, and for ever if a bad
-  connection lost the answer. Several reports wait for each other and no longer get `503`. **API**: `POST .../hosts/{hid}/reports` answers `202` with a bulk task of
+  connection lost the answer. Several reports wait for each other and no longer get `503`. **API**: `POST .../hosts/{hid}/reports` answers `202` with a task of
   kind `host_report`, no longer `201` with the report. The report has the id of the task, which the caller may choose with `id`. `GET .../bulk_tasks` takes
   `host_id`. *Activity → Tasks* is now open to everybody with `hosts:read`, for the reports. The activity log has the new `host.report.request`. See
   [host report](docs/host-report.md#while-it-is-made).

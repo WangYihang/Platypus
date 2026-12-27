@@ -1,13 +1,27 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 
-import type { BulkTaskHost } from "@/lib/api";
+import type { BulkTask, BulkTaskHost } from "@/lib/api";
 
+import { removalTitle } from "./removed";
 import { RemovedPaths } from "./removedPaths";
+import TaskProgress from "./TaskProgress";
 import { hostSentence } from "./tasks";
 
 const host = (over: Partial<BulkTaskHost>): BulkTaskHost => ({ seq: 0, host_id: "h", agent_id: "a", hostname: "web-1", state: "running", ...over });
 const removed = { total: 5, done: 3, left: 1 };
+
+it("is named by how many go and from where", () => {
+    expect(removalTitle("file_delete", "/srv/a")).toBe("Delete /srv/a");
+    expect(removalTitle("file_trash", "100 in /srv/uploads/")).toBe("Move 100 items to Trash: /srv/uploads/…");
+});
+
+it("shows how far one got that was stopped", () => {
+    const task = { hosts: 1, hostname: "web-1", counts: { cancelled: 1 }, percent: 40 } as unknown as BulkTask;
+    render(<TaskProgress task={task} />);
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0.4");
+    expect(screen.getByRole("progressbar").querySelector("span > span > span")).toHaveStyle({ width: "40%" });
+});
 
 it("says how far it got, and how it ended", () => {
     expect(hostSentence("file_delete", host({ removed }))).toBe("4 of 5 items done");

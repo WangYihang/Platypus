@@ -236,11 +236,11 @@ func (s *Service) bulkPush(ctx context.Context, c *Call, req *bulkPush) (*BulkIn
 	// the caller goes away.
 	ctx = context.WithoutCancel(ctx)
 	if err := s.bulk.wait(ctx, t.ID); err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "wait for bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "wait for task", Err: err}
 	}
 	rows, err := s.db.BulkTasks().Hosts(ctx, storage.AllHosts(), t.ID, storage.BulkHostFilter{})
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read task", Err: err}
 	}
 	counts := map[string]int{}
 	out.Replies = make([]BulkInstallReply, len(rows))

@@ -111,7 +111,7 @@
         "actions": {
             "header": "Actions",
             "for": "Actions for {{name}}",
-            "done": "{{action}} {{name}}: ok",
+            "ask": "{{action}} {{name}}?",
             "failed": "The command failed with exit code {{code}}"
         },
         "part": {
@@ -525,9 +525,8 @@
         "restart": "Restart",
         "enable": "Enable on boot",
         "disable": "Disable on boot",
-        "confirmStop": "Stop {{name}}?",
-        "confirmRestart": "Restart {{name}}?",
-        "confirmRestartUnit": "Restart {{name}}? In-flight requests on this unit will be interrupted.",
+        "stopText": "What depends on it cannot use it until it is started again.",
+        "restartText": "Requests that it is handling are interrupted.",
         "searchName": "Search name",
         "search": "Search name or description",
         "none": "No services",

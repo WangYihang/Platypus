@@ -5,6 +5,12 @@ import { t, word } from "@/i18n";
 
 export const isRemovalKind = (kind: BulkTaskKind) => kind === "file_delete" || kind === "file_trash";
 
+/** The server says of many "100 in /srv/uploads/". */
+export function removalTitle(kind: "file_delete" | "file_trash", title: string): string {
+    const [, n, folder] = /^(\d+) in (.*)$/s.exec(title) ?? [];
+    return n ? t(`tasks:title.some_${kind}`, { n, path: `${folder}…` }) : t(`tasks:title.${kind}`, { path: title });
+}
+
 /** How far it got, in a sentence; "" before it has begun. */
 export function removedSentence(kind: BulkTaskKind, { removed, state, code = "", error = "" }: BulkTaskHost): string {
     if (!removed) return "";

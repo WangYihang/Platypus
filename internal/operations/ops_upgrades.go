@@ -277,7 +277,7 @@ func (s *Service) startUpgradeBatch(ctx context.Context, c *Call, req *StartUpgr
 	target.Channel = target.channel()
 	request, err := json.Marshal(target)
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store task", Err: err}
 	}
 	limit := s.upg.MaxConcurrency
 	if req.MaxConcurrency > 0 && req.MaxConcurrency < limit {

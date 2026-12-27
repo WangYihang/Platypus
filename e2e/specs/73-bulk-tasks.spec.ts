@@ -54,13 +54,13 @@ test.describe("on a real host", () => {
 
     test("a command succeeds, fails, is found again and finds its host offline", async ({ page }) => {
         await run(page, "echo all good");
-        await expect(counts(page)).toHaveText("1 succeeded");
+        await expect(counts(page)).toHaveText(`${host}: Succeeded`);
         await expect(hostRows(page)).toContainText("all good");
 
         await page.goto(`/projects/${slug}/hosts`);
         const line = "echo half done; echo no space left >&2; exit 3";
         await run(page, line);
-        await expect(counts(page)).toHaveText("1 failed");
+        await expect(counts(page)).toHaveText(`${host}: Failed`);
         await expect(hostRows(page)).toContainText("no space left");
         await hostRows(page).getByRole("link", { name: host }).click();
         const result = page.getByTestId("host-result");
@@ -74,16 +74,16 @@ test.describe("on a real host", () => {
         await page.getByRole("link", { name: "Tasks", exact: true }).click();
         const list = page.getByTestId("tasks-table");
         await expect(list.locator("tbody tr")).toHaveCount(2);
-        await expect(list.locator("tbody tr").first()).toContainText("1 failed");
+        await expect(list.locator("tbody tr").first()).toContainText(`${host}: Failed`);
         await list.getByRole("link", { name: line }).click();
-        await expect(counts(page)).toHaveText("1 failed");
+        await expect(counts(page)).toHaveText(`${host}: Failed`);
 
         // The host goes away: a retry is a new task that says so.
         await agent.kill();
         await expect(async () => {
             await page.getByRole("button", { name: "Retry…" }).click();
             await page.getByTestId("retry-dialog").getByRole("button", { name: "Retry on 1 host" }).click();
-            await expect(counts(page)).toHaveText("1 offline", { timeout: 5000 });
+            await expect(counts(page)).toHaveText(`${host}: Offline`, { timeout: 5000 });
         }).toPass({ timeout: 30_000 });
         await expect(hostRows(page)).toContainText("The agent was not connected. Nothing was sent.");
         await page.getByRole("link", { name: "Retry of an earlier task" }).click();
@@ -92,7 +92,7 @@ test.describe("on a real host", () => {
 
     test("a running command outlives the page, and an agent that dies leaves it unknown", async ({ page }) => {
         await run(page, "sleep 50");
-        await expect(counts(page)).toHaveText("1 running");
+        await expect(counts(page)).toHaveText(`${host}: Running`);
         const url = page.url();
         // Another page: the status bar says that something runs, and leads back.
         await page.goto(`/projects/${slug}/overview`);
@@ -102,7 +102,7 @@ test.describe("on a real host", () => {
         await expect(page).toHaveURL(url);
 
         process.kill(agent.pid, "SIGKILL");
-        await expect(counts(page)).toHaveText("1 unknown", { timeout: 20_000 });
+        await expect(counts(page)).toHaveText(`${host}: Unknown`, { timeout: 20_000 });
         await expect(hostRows(page)).toContainText("The connection broke before the answer. The command may have run.");
         await expect(page.getByText("Nobody knows how it ended on 1 host")).toBeVisible();
         await expect(running).toHaveCount(0);
@@ -128,7 +128,7 @@ test.describe("on a real host", () => {
         await expect(row).toContainText(host);
         await row.getByRole("link").first().click();
         await expect(page.getByRole("heading", { level: 1, name: "Security scan" })).toBeVisible();
-        await expect(counts(page)).toHaveText("1 succeeded", { timeout: 60_000 });
+        await expect(counts(page)).toHaveText(`${host}: Succeeded`, { timeout: 60_000 });
         await hostRows(page).getByRole("link").first().click();
         await expect(page).toHaveURL(new RegExp(`/hosts/${hostID}/security$`));
     });
@@ -159,15 +159,15 @@ test.describe("on many hosts", () => {
         await loginAsAdmin(page);
         await page.goto(`${TASKS}/task-upgrade`);
         await expect(hostRows(page).filter({ hasText: "web-ams-01" })).toContainText("Download, 48%");
-        await page.getByRole("button", { name: "Cancel task…" }).click();
+        await page.getByRole("button", { name: "Stop task…" }).click();
         const ask = page.getByRole("alertdialog");
         await expect(ask).toContainText("This stops the hosts that have not started");
         await expect(ask).toContainText("What is running cannot be stopped");
-        await ask.getByRole("button", { name: "Stop the waiting hosts" }).click();
+        await ask.getByRole("button", { name: "Stop task" }).click();
         await expect(ask).toBeHidden();
         await expect(counts(page)).toContainText("2 cancelled");
         await expect(counts(page)).toContainText("2 running");
-        await expect(page.getByRole("button", { name: "Cancel task…" })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Stop task…" })).toHaveCount(0);
 
         await page.goto(`${TASKS}/task-command`);
         await page.getByRole("button", { name: "Retry…" }).click();
@@ -262,7 +262,7 @@ test("an SSH key is added on two hosts, and removed also where it was the last w
 
     await page.getByRole("button", { name: "Remove there too…" }).click();
     await page.getByRole("button", { name: "Remove on 1 host" }).click();
-    await expect(counts(page)).toHaveText("1 succeeded");
+    await expect(counts(page)).toHaveText("web-fra-01: Succeeded");
     const { agent_ids, fingerprints } = keyChanges[1]!;
     expect(keyChanges[2]).toEqual({ agent_ids: agent_ids.slice(0, 1), fingerprints, last_way_in: true });
 });

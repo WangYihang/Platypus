@@ -49,7 +49,7 @@ const ACTIONS: readonly RowAction<Unit>[] = [
         label: "Stop",
         method: "act",
         args: (u) => ({ stop: u.name }),
-        confirm: (u) => `Stop ${u.name}?`,
+        confirm: "Until it is started again.",
         danger: true,
     },
 ];
@@ -199,7 +199,7 @@ describe("<PluginTable> actions", () => {
         expect(start).toHaveAttribute("data-variant", "default");
         expect(stop).toHaveAttribute("data-variant", "destructive");
         await userEvent.click(start);
-        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Start ssh: ok"));
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Start ssh: succeeded"));
         expect(rpc.mock.calls.slice(1).map((c) => [c[3], c[4]])).toEqual([
             ["act", { start: "ssh" }],
             ["list", {}],
@@ -234,7 +234,7 @@ describe("<PluginTable> actions", () => {
         const start = nth(await menu("ssh"), 0);
         rpc.mockResolvedValueOnce({ error: "unit is masked" });
         await userEvent.click(start);
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed: Start ssh", { description: expect.stringMatching(/unit is masked/i), duration: Infinity }));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Start ssh: failed", { description: expect.stringMatching(/unit is masked/i), duration: Infinity }));
         expect(toast.success).not.toHaveBeenCalled();
     });
 
@@ -246,7 +246,7 @@ describe("<PluginTable> actions", () => {
         const start = nth(await menu("ssh"), 0);
         rpc.mockResolvedValueOnce(answer);
         await userEvent.click(start);
-        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed: Start ssh", expect.objectContaining({ description: expect.stringMatching(why) })));
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Start ssh: failed", expect.objectContaining({ description: expect.stringMatching(why) })));
         expect(toast.success).not.toHaveBeenCalled();
         // The state may have changed all the same.
         await waitFor(() => expect(rpc.mock.calls.at(-1)?.[3]).toBe("list"));

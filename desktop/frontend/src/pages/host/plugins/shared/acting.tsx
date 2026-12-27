@@ -37,6 +37,8 @@ export function useActing(at: At, active: boolean, ended: () => void) {
     return useCallback((target: string): ActingNow | undefined => [...stored, ...own].find((a) => a.target === target), [stored, own]);
 }
 
+export const actDone = (t: T, what: string) => toast.success(t("common:background.done", { what }));
+
 /** It stays until it is closed: nobody waits in front of it. */
 export const actFailed = (t: T, what: string, error: unknown) =>
     toast.error(t("common:background.failed", { what }), { description: humanizeError(error), duration: Infinity });

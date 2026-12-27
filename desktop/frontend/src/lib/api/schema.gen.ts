@@ -1996,6 +1996,11 @@ export interface BulkTaskView {
     max_concurrency: number;
     /** NewHosts: it runs the script on hosts because they are new. */
     new_hosts?: boolean;
+    /**
+     * Percent is how far that host is, or was when the task was cancelled.
+     * Absent if it does not say.
+     */
+    percent?: number;
     project_id: string;
     /**
      * Request is what was asked for, on a single task only. For a
@@ -2031,7 +2036,8 @@ export interface BulkTaskView {
     /**
      * Title says in one line what the task does. Of an inventory_read it is
      * what is read, as get_inventory_status names it; of an action the action
-     * and its target, such as restart nginx.service.
+     * and its target, such as restart nginx.service; of many paths that are
+     * deleted how many and where, such as 100 in /srv/uploads/.
      */
     title: string;
 }

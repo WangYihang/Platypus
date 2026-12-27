@@ -142,7 +142,7 @@ func (s *Service) replaceHost(ctx context.Context, c *Call, req *ReplaceHostRequ
 	case errors.Is(err, storage.ErrReplacedOnline):
 		return nil, Errorf(apierror.CodeConflict, "host %s is online, or was after the new one came: these are two machines, so it cannot be replaced", req.ReplaceHostID)
 	case errors.Is(err, storage.ErrHostInTask):
-		return nil, Errorf(apierror.CodeConflict, "a bulk task is not finished on host %s: wait for it or cancel it, then try again", c.Host.ID)
+		return nil, Errorf(apierror.CodeConflict, "a task is not finished on host %s: wait for it or cancel it, then try again", c.Host.ID)
 	case err != nil:
 		log.Warn("hosts: replace %s with %s: %v", req.ReplaceHostID, c.Host.ID, err)
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "replace host", Err: err}

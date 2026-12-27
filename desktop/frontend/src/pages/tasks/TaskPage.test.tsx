@@ -122,7 +122,7 @@ describe("a finished command", () => {
         expect(screen.getByText("Nobody knows how it ended on 1 host")).toBeInTheDocument();
         expect(await screen.findByText("up 3 days")).toBeInTheDocument();
         expect(screen.getByText("The connection broke before the answer. The command may have run.")).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Cancel task…" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Stop task…" })).toBeNull();
     });
 
     it("says as which user of the hosts it ran, and why one refused", async () => {
@@ -194,9 +194,9 @@ it("cancels what has not started, and says that the rest goes on", async () => {
     const user = userEvent.setup();
     show();
     expect(await screen.findByText("1 of 4 hosts")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Cancel task…" }));
+    await user.click(screen.getByRole("button", { name: "Stop task…" }));
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("What is running cannot be stopped, so 1 host will still finish.");
-    await confirmWith("Stop the waiting hosts");
+    await confirmWith("Stop task");
     await waitFor(() => expect(cancelBulkTask).toHaveBeenCalledWith("p1", "t1"));
 });
 
@@ -284,9 +284,11 @@ describe("the list and the status bar", () => {
     });
 
     it("names the host of one that runs on a single host", async () => {
-        vi.mocked(listBulkTasks).mockResolvedValue({ items: [{ ...running, kind: "security_scan", title: "", hosts: 1, counts: { running: 1 }, hostname: "db-1" }] });
+        vi.mocked(listBulkTasks).mockResolvedValue({ items: [{ ...running, kind: "security_scan", title: "", hosts: 1, counts: { running: 1 }, hostname: "db-1", percent: 42 }] });
         show("/projects/shop/activity/tasks");
-        expect(await screen.findByRole("link", { name: "Security scan" })).toBeVisible();
+        const row = (await screen.findByRole("link", { name: "Security scan" })).closest("tr")!;
+        expect(row).toHaveTextContent("42%db-1: Running");
+        expect(within(row).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0.42");
         expect(screen.getByTestId("running-tasks")).toHaveTextContent("1 taskrunning on db-1");
     });
 
