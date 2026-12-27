@@ -412,7 +412,7 @@ Windows 程序用系统的代码页或 UTF-8 输出，agent 根据字节判断�
 
 ### 批量任务
 
-在多台主机上执行命令、检查连通性、升级 agent 或安装插件，都会成为一个**批量任务**。关闭页面或服务端重启后，它会继续执行。
+在多台主机上执行命令、检查连通性、升级 agent 或安装插件，都会成为一个**批量任务**；在一台主机上[删除多个文件](transfers.md#删除多个文件)也一样。关闭页面或服务端重启后，它会继续执行。
 *活动 → 任务*中列出所有任务。
 
 ![一个已完成的批量命令的页面：成功、失败、离线和结果未知的主机各有多少，以及每台主机的退出码和输出](screenshots/bulk-task.webp)
@@ -438,6 +438,7 @@ Windows 程序用系统的代码页或 UTF-8 输出，agent 根据字节判断�
 | `publisher_not_trusted`、`publisher_key_conflict`、`manifest_not_signed` | 见[插件](plugins/USERS.md)。 |
 | `not_root`、`unsupported`、`no_security_list`、`interrupted`、`not_back` | 见[安装更新](inventory/software.md#安装更新)。 |
 | `not_writable`、`changed_since`、`still_there`、`no_user`、`no_key_file` | 见 [SSH 公钥](inventory/access.md#添加和移除公钥)。 |
+| `some_left` | 部分文件未能[删除](transfers.md#删除多个文件)。主机的结果页面列出这些文件和原因。 |
 | `no_folder`、`no_owner`、`target_changed`、`file_gone` 等发送文件的代码 | 见[向多台主机发送同一个文件](transfers.md#向多台主机发送同一个文件)。 |
 | `request_unreadable` | 重新发起一个任务。原因是 [KEK](configuration.md#ca-的密钥加密密钥kek) 已更换，或插件文件已不存在。 |
 

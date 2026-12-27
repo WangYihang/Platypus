@@ -720,6 +720,8 @@ type Service struct {
 
 	HoldFile        *Op[HoldFileRequest, HeldFile]
 	SendFile        *Op[SendFileRequest, BulkTaskView]
+	DeletePaths     *Op[RemovePathsRequest, BulkTaskView]
+	TrashPaths      *Op[RemovePathsRequest, BulkTaskView]
 	RestoreBulkTask *Op[RestoreBulkTaskRequest, BulkTaskView]
 
 	ListInspections         *Op[ListInspectionsRequest, InspectionsPage]
@@ -837,6 +839,7 @@ func New(d Deps) *Service {
 	s.registerSSHKeys()
 	s.registerHeldFiles()
 	s.registerSendFile()
+	s.registerRemovePaths()
 	s.registerBulkRestore()
 
 	s.registerResumable()

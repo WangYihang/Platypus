@@ -203,6 +203,8 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 		bulkKindSSHKeyRestore:  b.sshKeyKind(),
 		bulkKindFileSend:       b.fileKind(),
 		bulkKindFileRestore:    b.fileKind(),
+		bulkKindFileDelete:     b.removeKind(bulkKindFileDelete),
+		bulkKindFileTrash:      b.removeKind(bulkKindFileTrash),
 	}
 	return b
 }

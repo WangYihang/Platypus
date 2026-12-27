@@ -4619,6 +4619,12 @@ definitions:
           the row of the bulk plugin routes, with the scope change to approve
           (needs_approval) or what the agent lacks (incompatible). Absent
           before, and for a host the task did not get to.
+      removed:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PathsRemoved'
+        description: |-
+          Removed is how far deleting files, or moving them to the trash, got. The
+          failures are on a single host only.
       seq:
         description: Its place in the task.
         type: integer
@@ -4706,6 +4712,8 @@ definitions:
         - ssh_key_restore
         - file_send
         - file_restore
+        - file_delete
+        - file_trash
         type: string
       max_concurrency:
         type: integer
@@ -4728,7 +4736,8 @@ definitions:
           security_only, and for an install check_id and restart. For SSH keys:
           fingerprints and names (their comments), to add them user and keys, to
           remove them last_way_in, to restore files of (a task) and of_kind. For a
-          file: name, path, size, sha256, owner and mode, and to restore of.
+          file: name, path, size, sha256, owner and mode, and to restore of. To
+          delete files or move them to the trash: paths and recursive.
         type: object
       retry_of:
         description: RetryOf is the task this one repeats for some of its hosts.
@@ -7804,6 +7813,8 @@ definitions:
         - ssh_key_restore
         - file_send
         - file_restore
+        - file_delete
+        - file_trash
         type: string
       user_id:
         type: string
@@ -9133,6 +9144,40 @@ definitions:
     - added
     - removed
     - updated
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PathFailure:
+    properties:
+      error:
+        type: string
+      path:
+        type: string
+    required:
+    - error
+    - path
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PathsRemoved:
+    properties:
+      done:
+        type: integer
+      failures:
+        description: Failures are those, with the reason; on a single host only.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PathFailure'
+        type: array
+      left:
+        description: Left is how many could not be taken away.
+        type: integer
+      total:
+        description: Total is how many it was asked to take away, Done how many are
+          gone.
+        type: integer
+      trash:
+        description: Trash is the folder on the host that they went to.
+        type: string
+    required:
+    - done
+    - left
+    - total
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginHold:
     properties:
@@ -13518,6 +13563,12 @@ definitions:
           the row of the bulk plugin routes, with the scope change to approve
           (needs_approval) or what the agent lacks (incompatible). Absent
           before, and for a host the task did not get to.
+      removed:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PathsRemoved'
+        description: |-
+          Removed is how far deleting files, or moving them to the trash, got. The
+          failures are on a single host only.
       result:
         allOf:
         - $ref: '#/definitions/internal_api.BulkExecResult'
@@ -13713,6 +13764,35 @@ definitions:
         type: boolean
     required:
     - check_id
+    type: object
+  internal_api.PathsToDelete:
+    properties:
+      paths:
+        description: Paths are 1 to 1000 absolute paths on the host.
+        example:
+        - /srv/old.log
+        - /srv/cache
+        items:
+          type: string
+        type: array
+      recursive:
+        description: Recursive deletes folders with all that is in them.
+        type: boolean
+    required:
+    - paths
+    type: object
+  internal_api.PathsToTrash:
+    properties:
+      paths:
+        description: Paths are 1 to 1000 absolute paths on the host.
+        example:
+        - /srv/old.log
+        - /srv/cache
+        items:
+          type: string
+        type: array
+    required:
+    - paths
     type: object
   internal_api.RestFileEntry:
     properties:
@@ -23061,6 +23141,69 @@ paths:
         - /var/log/nginx
       x-permissions:
       - files:read
+  /api/v1/projects/{pid}/agents/{agent_id}/fs/delete:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Deletes them one after another, also when the caller leaves, and goes on after one that
+        cannot be deleted. The answer is a bulk task of kind file_delete: its host says how many are
+        gone and which stayed. The same call again, while the task runs, returns that task. Needs
+        files:delete.
+      operationId: fs_delete_many
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+        x-example: a81bc81b-dead-4e5d-abff-90865d1e13b1
+      - description: what to delete
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PathsToDelete'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, no path or more than 1000
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:delete
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such agent in the project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Delete many files or folders
+      tags:
+      - files
+      x-example:
+        paths:
+        - /srv/old.log
+        - /srv/cache
+      x-permissions:
+      - files:delete
   /api/v1/projects/{pid}/agents/{agent_id}/fs/list:
     get:
       description: |-
@@ -23841,6 +23984,70 @@ paths:
       - files
       x-permissions:
       - files:read
+  /api/v1/projects/{pid}/agents/{agent_id}/fs/trash:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Renames them into /tmp/.platypus-trash, on Windows into the folder .platypus-trash of the
+        drive, with the time before the name. It goes on when the caller leaves and after one that
+        cannot be moved. The answer is a bulk task of kind file_trash: its host says how many are
+        moved and which stayed. The same call again, while the task runs, returns that task. Needs
+        files:write.
+      operationId: fs_trash
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+        x-example: a81bc81b-dead-4e5d-abff-90865d1e13b1
+      - description: what to move
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PathsToTrash'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, no path or more than 1000
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:write
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such agent in the project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Move files or folders to the trash
+      tags:
+      - files
+      x-example:
+        paths:
+        - /srv/old.log
+        - /srv/cache
+      x-permissions:
+      - files:write
   /api/v1/projects/{pid}/agents/{agent_id}/fs/upload:
     put:
       consumes:
@@ -27262,7 +27469,8 @@ paths:
         x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
       - description: 'only these kinds, separated by commas: exec, connect_check,
           agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install,
-          ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore'
+          ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete,
+          file_trash'
         in: query
         name: kind
         type: string

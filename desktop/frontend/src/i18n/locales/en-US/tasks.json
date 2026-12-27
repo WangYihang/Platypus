@@ -45,7 +45,9 @@
         "ssh_key_remove": "Remove SSH keys",
         "ssh_key_restore": "Restore SSH keys",
         "file_send": "Send file",
-        "file_restore": "Restore file"
+        "file_restore": "Restore file",
+        "file_delete": "Delete files",
+        "file_trash": "Move files to Trash"
     },
     "title": {
         "unreadable": "A command this server cannot read",
@@ -61,7 +63,9 @@
         "ssh_key_remove": "Remove SSH key: {{keys}}",
         "ssh_key_restore": "Restore SSH key files: {{keys}}",
         "file_send": "Send {{name}} to {{path}}",
-        "file_restore": "Restore {{path}}"
+        "file_restore": "Restore {{path}}",
+        "file_delete": "Delete {{path}}",
+        "file_trash": "Move to Trash: {{path}}"
     },
     "unknown": {
         "command": "The command may have run.",
@@ -192,7 +196,8 @@
         "path": "Path",
         "owner": "Owner",
         "mode": "Mode",
-        "fileUntil": "File kept until"
+        "fileUntil": "File kept until",
+        "paths": "Files and folders"
     },
     "column": {
         "output": "Output",
@@ -448,5 +453,13 @@
             "title_other": "Restore the old file on {{count}} hosts",
             "what": "The old file takes the place of the sent one. A file that was changed since stays as it is. Where there was no file before, the new one stays."
         }
+    },
+    "removed": {
+        "progress": "{{done}} of {{total}} items done",
+        "deleted": "Deleted {{done}} of {{total}} items",
+        "trashed": "Moved {{done}} of {{total}} items to Trash",
+        "stayed": "Left as they were",
+        "trash": "Trash",
+        "unknown": "Some of the files may be gone already. A retry is for those that are left."
     }
 }

@@ -190,6 +190,7 @@ alerts:manage
 	DELETE /api/v1/projects/:pid/inspections/:id
 	PATCH /api/v1/projects/:pid/inspections/:id
 files:delete
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/delete
 	DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove
 files:read
 	GET /api/v1/projects/:pid/hosts/:hid/containers/:cid/logs
@@ -210,6 +211,7 @@ files:write
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/mkdir
 	PATCH /api/v1/projects/:pid/agents/:agent_id/fs/mode
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/rename
+	POST /api/v1/projects/:pid/agents/:agent_id/fs/trash
 	PUT /api/v1/projects/:pid/agents/:agent_id/fs/upload
 	POST /api/v1/projects/:pid/agents/:agent_id/fs/uploads
 	GET /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id

@@ -115,6 +115,8 @@
         "transfer.cancel": "Cancel transfer",
         "file.chmod": "Change file permissions",
         "file.delete": "Delete file",
+        "file.delete_many": "Delete many files",
+        "file.trash": "Move files to Trash",
         "file.list": "List folder",
         "file.mkdir": "Create folder",
         "file.read": "Read file",

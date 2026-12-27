@@ -81,6 +81,15 @@ describe("one command on many hosts", () => {
     });
 });
 
+it("deletes many files as a task, and says which stayed", async () => {
+    const { files } = hostByID("host-web-01")!;
+    for (const name of ["a", "b"]) files.mkdir(`/srv/gone/${name}`, { parents: true });
+    const { id } = await get<api.BulkTaskView>("/agents/agent-web-01/fs/delete", { method: "POST", body: JSON.stringify({ paths: ["/srv/gone/a", "/srv/none", "/srv/gone/b"] }) });
+    await vi.waitFor(async () => expect((await get<api.BulkTaskView>(`/bulk_tasks/${id}`)).counts).toEqual({ failed: 1 }), 5000);
+    expect((await get<api.BulkTaskHostResponse>(`/bulk_tasks/${id}/hosts/0`)).removed).toMatchObject({ done: 2, left: 1, failures: [{ path: "/srv/none" }] });
+    expect([...files.dir("/srv/gone").entries]).toEqual([]);
+});
+
 describe("a report", () => {
     const make = (options: object) => get<api.HostReportRow>("/hosts/host-api-01/reports", { method: "POST", body: JSON.stringify({ commands: false, values: false, ...options }) });
     const read = async (id: string, format: string) => (await fetch(`${SERVER}${PROJECT}/hosts/host-api-01/reports/${id}?format=${format}`)).text();

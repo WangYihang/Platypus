@@ -1,9 +1,12 @@
+import type * as api from "@/lib/api/schema.gen";
 import { type V2FileEntry } from "@/platform/App.web";
 
 import { DIR_SIZE, type Node, bytesOf, nameOf } from "../world/files";
+import { world } from "../world/current";
 import type { Host } from "../world/host";
 import { inside } from "../world/paths";
 import { GB, iso, now } from "../world/time";
+import { type Work, addTask, viewOf } from "./bulk_tasks";
 import { AGENT, type Call, Refusal, type Routes, liveHost } from "./server";
 
 const DIRECTORY = 0o040000;
@@ -54,6 +57,26 @@ function read(c: Call) {
     return new Response(bytes, { headers: { "Content-Type": "application/octet-stream", "Content-Length": String(bytes.length) } });
 }
 
+const TRASH = "/tmp/.platypus-trash";
+
+/** A task that takes paths away one after another and goes on after a failure. */
+function removal(c: Call, kind: "file_delete" | "file_trash", paths: string[], take: (h: Host, path: string, i: number) => void) {
+    const work: Work = async (h) => {
+        const failures: api.PathFailure[] = [];
+        paths.forEach((path, i) => {
+            try {
+                take(h, path, i);
+            } catch (err) {
+                failures.push({ path, error: err instanceof Error ? err.message : String(err) });
+            }
+        });
+        const removed = { total: paths.length, done: paths.length - failures.length, left: failures.length, failures, ...(kind === "file_trash" && { trash: TRASH }) };
+        return failures.length > 0 ? { state: "failed", code: "some_left", removed } : { state: "succeeded", removed };
+    };
+    const title = paths.length > 1 ? `${paths[0]} +${paths.length - 1}` : paths[0]!;
+    return viewOf(addTask(world.visitor, [liveHost(c)], { kind, title, request: { paths }, work }));
+}
+
 export const fileRoutes: Routes = {
     [`GET ${AGENT}/fs/list`]: list,
     [`GET ${AGENT}/fs/read`]: read,
@@ -61,6 +84,18 @@ export const fileRoutes: Routes = {
     [`DELETE ${AGENT}/fs/remove`]: (c) => {
         liveHost(c).files.remove(path(c), { recursive: on(c, "recursive") });
         return { ok: true };
+    },
+    [`POST ${AGENT}/fs/delete`]: async (c) => {
+        const { paths } = await c.json<api.PathsToDelete>();
+        return removal(c, "file_delete", paths, (h, p) => h.files.remove(p, { recursive: true }));
+    },
+    [`POST ${AGENT}/fs/trash`]: async (c) => {
+        const { paths } = await c.json<api.PathsToTrash>();
+        const at = Date.now();
+        return removal(c, "file_trash", paths, (h, p, i) => {
+            h.files.mkdir(TRASH, { parents: true, mode: 0o700 });
+            h.files.rename(p, `${TRASH}/${at + i}-${nameOf(p)}`);
+        });
     },
     [`POST ${AGENT}/fs/rename`]: (c) => {
         liveHost(c).files.rename(path(c, "from"), path(c, "to"));

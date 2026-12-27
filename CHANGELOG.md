@@ -19,6 +19,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- (web, server) **Deleting many files, or moving them to the trash, is one [task](docs/transfers.md#deleting-many-files).** The page sent one request for each item: whoever left it, or
+  met one that could not be deleted, left the rest where it was. Now the server goes through all of them and says which stayed and why; *Retry…* is for those. **API**: new
+  `POST …/agents/{agent_id}/fs/delete` and `…/fs/trash` take up to 1000 `paths` and answer 202 with a bulk task of the new kinds `file_delete` and `file_trash`, whose host has `removed`.
 - (web, server) **Start, stop and restart of a container or service go on when you leave the page.** The dialog closes at once, the row says what is being done and since when, also to
   others, and a second action on the same one waits for the end of the first. An end that failed stays on the screen until you close it. **API**: `actions` in the inventory status has
   what is being done; a second action on the same container or service is refused with 409.

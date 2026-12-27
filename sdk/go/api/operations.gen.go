@@ -281,7 +281,7 @@ func (c *Client) BulkTaskHosts(ctx context.Context, pid string, id string, q *Bu
 
 // BulkTaskListQuery is what BulkTaskList can be asked for.
 type BulkTaskListQuery struct {
-	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore
+	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash
 	Kind string `url:"kind"`
 	// unfinished tasks only
 	Active *bool `url:"active"`
@@ -1082,6 +1082,15 @@ func (c *Client) FSChmod(ctx context.Context, pid string, agentID string, path s
 	return c.none(ctx, request{method: "PATCH", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/mode", query: query(nil, "path", path, "mode", mode)})
 }
 
+// FSDeleteMany: Delete many files or folders
+// Deletes them one after another, also when the caller leaves, and goes on after one that
+// cannot be deleted. The answer is a bulk task of kind file_delete: its host says how many are
+// gone and which stayed. The same call again, while the task runs, returns that task. Needs
+// files:delete.
+func (c *Client) FSDeleteMany(ctx context.Context, pid string, agentID string, body *PathsToDelete) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/delete", body: body})
+}
+
 // FSDirectDownload: Connect to the host directly for a download
 // For a download that runs. fs_download offers it, to a
 // request with the header X-Direct: 1, in the header X-Direct of its answer, which
@@ -1237,6 +1246,16 @@ type FSStatAnswer struct {
 // path: Absolute path on the host
 func (c *Client) FSStat(ctx context.Context, pid string, agentID string, path string) (*FSStatAnswer, error) {
 	return call[FSStatAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/stat", query: query(nil, "path", path)})
+}
+
+// FSTrash: Move files or folders to the trash
+// Renames them into /tmp/.platypus-trash, on Windows into the folder .platypus-trash of the
+// drive, with the time before the name. It goes on when the caller leaves and after one that
+// cannot be moved. The answer is a bulk task of kind file_trash: its host says how many are
+// moved and which stayed. The same call again, while the task runs, returns that task. Needs
+// files:write.
+func (c *Client) FSTrash(ctx context.Context, pid string, agentID string, body *PathsToTrash) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/trash", body: body})
 }
 
 // FSUploadQuery is what FSUpload can be asked for.

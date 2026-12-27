@@ -495,7 +495,8 @@ MySQL and mail servers begin without TLS: leave it off for them.
 
 ### Bulk tasks
 
-A command, a connection check, an upgrade and an installation of a plugin on many hosts each become a **bulk task**. It
+A command, a connection check, an upgrade and an installation of a plugin on many hosts each become a **bulk task**, and so does
+[deleting many files](transfers.md#deleting-many-files) of one host. It
 goes on when you close the page or the server restarts. *Activity → Tasks* lists all of them.
 
 ![Page of a finished bulk command: how many hosts succeeded, failed, were offline or are unknown, and each host's exit code and output](screenshots/bulk-task.webp)
@@ -521,6 +522,7 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 | `publisher_not_trusted`, `publisher_key_conflict`, `manifest_not_signed` | See [plugins](plugins/USERS.md). |
 | `not_root`, `unsupported`, `no_security_list`, `interrupted`, `not_back` | See [installing updates](inventory/software.md#installing-updates). |
 | `not_writable`, `changed_since`, `still_there`, `no_user`, `no_key_file` | See [SSH keys](inventory/access.md#adding-and-removing-keys). |
+| `some_left` | Some of the files could not be [deleted](transfers.md#deleting-many-files). The page of the host names them and says why. |
 | `no_folder`, `no_owner`, `target_changed`, `file_gone` and others of a sent file | See [one file to many hosts](transfers.md#one-file-to-many-hosts). |
 | `request_unreadable` | Start a new task. The [KEK](configuration.md#the-ca-key-encryption-key) changed, or the plugin is gone. |
 

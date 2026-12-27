@@ -2,6 +2,7 @@ import type { TASKS } from "@/layout/nav";
 import type { Tone } from "@/layout/theme";
 import type { BulkHostState, BulkTask, BulkTaskHost, BulkTaskKind } from "@/lib/api";
 import type { ScopeChange } from "@/lib/api/agents/plugins";
+import { isRemovalKind, removedSentence } from "./removed";
 import { fileGone, fileSentence, fileTitle, isFileKind } from "./sentFile";
 import { isKeyKind, keySentence } from "./sshKeys";
 import { isPackageKind, packageSentence, packageTaskTitle } from "./packageUpdates";
@@ -96,6 +97,8 @@ export const TASK_NEEDS: Record<BulkTaskKind, (typeof TASKS)[number]> = {
     ssh_key_restore: "hosts:exec",
     file_send: "files:write",
     file_restore: "files:write",
+    file_delete: "files:delete",
+    file_trash: "files:write",
 };
 
 /** Whether its title is a line that was typed, and not the name of a script. */
@@ -122,6 +125,9 @@ export function taskTitle(task: BulkTask): string {
         case "file_send":
         case "file_restore":
             return fileTitle(task.kind, task.title);
+        case "file_delete":
+        case "file_trash":
+            return t(`tasks:title.${task.kind}`, { path: task.title });
         default:
             return t("tasks:title.pluginUpgrade", { plugin: task.title });
     }
@@ -133,6 +139,7 @@ export function unknownMeaning(kind: BulkTaskKind): string {
     if (isPackageKind(kind)) return t("tasks:updates.unknown");
     if (isKeyKind(kind)) return t("tasks:keys.unknown");
     if (isFileKind(kind)) return t("tasks:file.unknown");
+    if (isRemovalKind(kind)) return t("tasks:removed.unknown");
     return kind === "exec" ? t("tasks:unknown.command") : t("tasks:unknown.other");
 }
 
@@ -146,7 +153,7 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
         case "queued":
             return "";
         case "running":
-            return h.upgrade ? upgradePhase(h.upgrade) : packageSentence(kind, h);
+            return h.upgrade ? upgradePhase(h.upgrade) : removedSentence(kind, h) || packageSentence(kind, h);
         case "offline":
             return t("tasks:offline");
         case "unknown":
@@ -159,7 +166,7 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
         default:
             if (isPackageKind(kind)) return packageSentence(kind, h) || answer(h);
             if (isKeyKind(kind)) return keySentence(kind, h);
-            return isFileKind(kind) ? fileSentence(h) : outcome(h);
+            return isFileKind(kind) ? fileSentence(h) : removedSentence(kind, h) || outcome(h);
     }
 }
 

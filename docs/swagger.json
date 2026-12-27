@@ -5933,6 +5933,95 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/delete": {
+            "post": {
+                "description": "Deletes them one after another, also when the caller leaves, and goes on after one that\ncannot be deleted. The answer is a bulk task of kind file_delete: its host says how many are\ngone and which stayed. The same call again, while the task runs, returns that task. Needs\nfiles:delete.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Delete many files or folders",
+                "operationId": "fs_delete_many",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "a81bc81b-dead-4e5d-abff-90865d1e13b1",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "what to delete",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PathsToDelete"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, no path or more than 1000",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:delete",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "paths": [
+                        "/srv/old.log",
+                        "/srv/cache"
+                    ]
+                },
+                "x-permissions": [
+                    "files:delete"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/agents/{agent_id}/fs/list": {
             "get": {
                 "description": "Three ways to read a large one. Plain: pass next_cursor back as cursor;\nthe order is by name. Browse, with browse, snapshot, offset, sort or q:\nthe agent keeps a snapshot, and sort, q and hide_hidden apply to the whole\ndirectory; pass snapshot and offset for further pages. If too_large is\ntrue it was not sorted or filtered; continue with fs_order and offset. An\nold agent answers only the first page: paged and browse are then false,\nand complete says whether that was all. Needs files:read.",
@@ -7044,6 +7133,95 @@
                 ],
                 "x-permissions": [
                     "files:read"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/fs/trash": {
+            "post": {
+                "description": "Renames them into /tmp/.platypus-trash, on Windows into the folder .platypus-trash of the\ndrive, with the time before the name. It goes on when the caller leaves and after one that\ncannot be moved. The answer is a bulk task of kind file_trash: its host says how many are\nmoved and which stayed. The same call again, while the task runs, returns that task. Needs\nfiles:write.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "files"
+                ],
+                "summary": "Move files or folders to the trash",
+                "operationId": "fs_trash",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "a81bc81b-dead-4e5d-abff-90865d1e13b1",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "what to move",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PathsToTrash"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, no path or more than 1000",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:write",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "paths": [
+                        "/srv/old.log",
+                        "/srv/cache"
+                    ]
+                },
+                "x-permissions": [
+                    "files:write"
                 ]
             }
         },
@@ -11265,7 +11443,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore",
+                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash",
                         "name": "kind",
                         "in": "query"
                     },
@@ -38015,6 +38193,14 @@
                         }
                     ]
                 },
+                "removed": {
+                    "description": "Removed is how far deleting files, or moving them to the trash, got. The\nfailures are on a single host only.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PathsRemoved"
+                        }
+                    ]
+                },
                 "seq": {
                     "description": "Its place in the task.",
                     "type": "integer"
@@ -38128,7 +38314,9 @@
                         "ssh_key_remove",
                         "ssh_key_restore",
                         "file_send",
-                        "file_restore"
+                        "file_restore",
+                        "file_delete",
+                        "file_trash"
                     ]
                 },
                 "max_concurrency": {
@@ -38142,7 +38330,7 @@
                     "type": "string"
                 },
                 "request": {
-                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart. For SSH keys:\nfingerprints and names (their comments), to add them user and keys, to\nremove them last_way_in, to restore files of (a task) and of_kind. For a\nfile: name, path, size, sha256, owner and mode, and to restore of.",
+                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart. For SSH keys:\nfingerprints and names (their comments), to add them user and keys, to\nremove them last_way_in, to restore files of (a task) and of_kind. For a\nfile: name, path, size, sha256, owner and mode, and to restore of. To\ndelete files or move them to the trash: paths and recursive.",
                     "type": "object"
                 },
                 "retry_of": {
@@ -42281,7 +42469,9 @@
                         "ssh_key_remove",
                         "ssh_key_restore",
                         "file_send",
-                        "file_restore"
+                        "file_restore",
+                        "file_delete",
+                        "file_trash"
                     ]
                 },
                 "user_id": {
@@ -43970,6 +44160,53 @@
                 "updated": {
                     "description": "Updated, Added and Removed count the packages in Changes.",
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PathFailure": {
+            "type": "object",
+            "required": [
+                "error",
+                "path"
+            ],
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PathsRemoved": {
+            "type": "object",
+            "required": [
+                "done",
+                "left",
+                "total"
+            ],
+            "properties": {
+                "done": {
+                    "type": "integer"
+                },
+                "failures": {
+                    "description": "Failures are those, with the reason; on a single host only.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PathFailure"
+                    }
+                },
+                "left": {
+                    "description": "Left is how many could not be taken away.",
+                    "type": "integer"
+                },
+                "total": {
+                    "description": "Total is how many it was asked to take away, Done how many are gone.",
+                    "type": "integer"
+                },
+                "trash": {
+                    "description": "Trash is the folder on the host that they went to.",
+                    "type": "string"
                 }
             }
         },
@@ -49731,6 +49968,14 @@
                         }
                     ]
                 },
+                "removed": {
+                    "description": "Removed is how far deleting files, or moving them to the trash, got. The\nfailures are on a single host only.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PathsRemoved"
+                        }
+                    ]
+                },
                 "result": {
                     "description": "Result is what the host answered, in the shape of a bulk exec\nrow; absent for other kinds and for a host that did not run the\ncommand.",
                     "allOf": [
@@ -49966,6 +50211,48 @@
                 "restart": {
                     "description": "Restart restarts a host that needs it after the install.",
                     "type": "boolean"
+                }
+            }
+        },
+        "internal_api.PathsToDelete": {
+            "type": "object",
+            "required": [
+                "paths"
+            ],
+            "properties": {
+                "paths": {
+                    "description": "Paths are 1 to 1000 absolute paths on the host.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "/srv/old.log",
+                        "/srv/cache"
+                    ]
+                },
+                "recursive": {
+                    "description": "Recursive deletes folders with all that is in them.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.PathsToTrash": {
+            "type": "object",
+            "required": [
+                "paths"
+            ],
+            "properties": {
+                "paths": {
+                    "description": "Paths are 1 to 1000 absolute paths on the host.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "/srv/old.log",
+                        "/srv/cache"
+                    ]
                 }
             }
         },

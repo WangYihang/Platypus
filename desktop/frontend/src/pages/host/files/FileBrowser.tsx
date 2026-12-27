@@ -13,7 +13,6 @@ import FileContextMenu from "./FileContextMenu";
 
 import {
     Chmod,
-    DeleteFile,
     DownloadArchive,
     DownloadFile,
     Mkdir,
@@ -75,6 +74,7 @@ import { focusOr } from "@/lib/returnFocus";
 import { searchToRows } from "@/components/useRowKeys";
 
 const FolderArchiveDialog = lazyDialog(withTexts(() => import("./FolderArchiveDialog"), "files"));
+const loadRemoveEntries = withTexts(() => import("./removeEntries"), "files", "transfers");
 const ArchiveDialog = ({ open, ...props }: ComponentProps<typeof FolderArchiveDialog> & { open: boolean }) => open && <FolderArchiveDialog {...props} />;
 
 interface Props extends FileRights {
@@ -413,62 +413,17 @@ export default function FileBrowser({
     }
 
     async function handleDelete() {
-        const total = selectedEntries.length;
-        if (total === 0) return;
-        const running = (n: number) => t(useTrash ? "files:trashing" : "files:deleting", { n, total });
-        // Single-id sonner toast that updates per item — gives the
-        // operator a live "n of N" instead of a silent UI when the
-        // batch takes a few seconds.
-        const toastId = `files-delete-${Date.now()}`;
-        if (total > 1) {
-            toast.loading(running(1), { id: toastId });
-        }
-        if (useTrash) {
-            // Best-effort mkdir of the trash root — ignore EEXIST and
-            // similar failures here; the rename below will surface
-            // any real problem (permissions, cross-device, …).
-            try {
-                await Mkdir(projectID, sessionHash, trashRootFor(dir.path), true, 0o700);
-            } catch {
-                // Swallow. If the rename can't proceed we'll catch it
-                // on the next call and show a useful error.
-            }
-        }
-        let processed = 0;
-        for (const entry of selectedEntries) {
-            try {
-                if (useTrash) {
-                    await RenameFile(
-                        projectID,
-                        sessionHash,
-                        joinPath(dir.path, entry.name),
-                        trashTargetPath(dir.path, entry.name),
-                    );
-                } else {
-                    await DeleteFile(
-                        projectID,
-                        sessionHash,
-                        joinPath(dir.path, entry.name),
-                        entry.isDir,
-                    );
-                }
-            } catch (err) {
-                toast.error(
-                    t(useTrash ? "files:failed.trash" : "files:failed.delete", { name: entry.name, error: humanizeError(err) }),
-                    { id: total > 1 ? toastId : undefined },
-                );
-                dir.reload();
-                return;
-            }
-            processed += 1;
-            if (total > 1 && processed < total) {
-                toast.loading(running(processed + 1), { id: toastId });
-            }
-        }
-        toast.success(t(useTrash ? "files:done.trashed" : "files:done.deleted", { count: total }), {
-            id: total > 1 ? toastId : undefined,
+        const [first] = selectedEntries;
+        if (!first) return;
+        const { removeEntries } = await loadRemoveEntries();
+        await removeEntries({
+            projectID,
+            agentID: sessionHash,
+            paths: selectedEntries.map((e) => joinPath(dir.path, e.name)),
+            first,
+            trash: useTrash && { root: trashRootFor(dir.path), to: trashTargetPath(dir.path, first.name) },
+            onEnd: dir.reload,
         });
-        dir.reload();
     }
 
     function handleOpenInTerminal(entry?: FileEntryDTO) {

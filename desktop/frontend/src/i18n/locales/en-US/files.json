@@ -76,7 +76,9 @@
         "chmod": "chmod: {{error}}",
         "trash": "trash {{name}}: {{error}}",
         "delete": "delete {{name}}: {{error}}",
-        "move": "move: {{error}}"
+        "move": "move: {{error}}",
+        "someDeleted": "{{done}} of {{total}} items were deleted. Activity → Tasks shows the others and why.",
+        "someTrashed": "{{done}} of {{total}} items were moved to Trash. Activity → Tasks shows the others and why."
     },
     "done": {
         "uploaded": "Uploaded {{name}}",
@@ -94,8 +96,6 @@
         "notCopied": "Not copied: the name has characters that cannot be typed.",
         "copiedName": "Copied name"
     },
-    "trashing": "Moving to Trash {{n}} of {{total}}…",
-    "deleting": "Deleting {{n}} of {{total}}…",
     "pick": {
         "upload": "Choose local file",
         "save": "Save to",
@@ -237,5 +237,11 @@
         "incomplete": "The download {{name}} is incomplete",
         "missing": "{{missing}}. The file PLATYPUS-INCOMPLETE.txt in it lists all that is missing.",
         "showTransfer": "Show transfer"
+    },
+    "removing": {
+        "deleting_one": "Deleting {{count}} item. You can leave this page.",
+        "deleting_other": "Deleting {{count}} items. You can leave this page.",
+        "trashing_one": "Moving {{count}} item to Trash. You can leave this page.",
+        "trashing_other": "Moving {{count}} items to Trash. You can leave this page."
     }
 }

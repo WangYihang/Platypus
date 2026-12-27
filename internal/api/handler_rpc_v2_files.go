@@ -26,6 +26,8 @@ func registerV2FileRPCRoutes(base *gin.RouterGroup, ops *operations.Service) {
 	base.GET("/fs/list", logRPCHandler("list_dir", v2RPCListDir(ops)))
 	base.GET("/fs/stat", logRPCHandler("stat", v2RPCStat(ops)))
 	base.DELETE("/fs/remove", logRPCHandler("delete", v2RPCDelete(ops)))
+	base.POST("/fs/delete", fsDeleteMany(ops))
+	base.POST("/fs/trash", fsTrash(ops))
 	base.POST("/fs/rename", logRPCHandler("rename", v2RPCRename(ops)))
 	base.POST("/fs/mkdir", logRPCHandler("mkdir", v2RPCMkdir(ops)))
 	base.PATCH("/fs/mode", logRPCHandler("chmod", v2RPCChmod(ops)))
@@ -298,6 +300,91 @@ func v2RPCDelete(ops *operations.Service) gin.HandlerFunc {
 			Recursive:  c.Query("recursive") == "true",
 		})
 		writeRPCDone(c, err)
+	}
+}
+
+// PathsToDelete is the body of deleting many paths of a host.
+type PathsToDelete struct {
+	// Paths are 1 to 1000 absolute paths on the host.
+	Paths []string `json:"paths" example:"/srv/old.log,/srv/cache"`
+	// Recursive deletes folders with all that is in them.
+	Recursive bool `json:"recursive,omitempty"`
+}
+
+// PathsToTrash is the body of moving many paths of a host to its trash.
+type PathsToTrash struct {
+	// Paths are 1 to 1000 absolute paths on the host.
+	Paths []string `json:"paths" example:"/srv/old.log,/srv/cache"`
+}
+
+// fsDeleteMany adapts POST /fs/delete to the fs_delete_many operation.
+//
+// @Summary     Delete many files or folders
+// @Description Deletes them one after another, also when the caller leaves, and goes on after one that
+// @Description cannot be deleted. The answer is a bulk task of kind file_delete: its host says how many are
+// @Description gone and which stayed. The same call again, while the task runs, returns that task. Needs
+// @Description files:delete.
+// @ID          fs_delete_many
+// @Tags        files
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       body body PathsToDelete true "what to delete"
+// @Success     202 {object} operations.BulkTaskView
+// @Failure     400 {object} errorJSON "invalid body, no path or more than 1000"
+// @Failure     403 {object} deniedJSON "missing files:delete"
+// @Failure     404 {object} errorJSON "no such agent in the project"
+// @Failure     429 {object} errorJSON "rate limited"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/delete [post]
+func fsDeleteMany(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var body PathsToDelete
+		if err := c.ShouldBindJSON(&body); err != nil {
+			badRequest(c, "invalid json: %v", err)
+			return
+		}
+		res, err := ops.DeletePaths.Do(c.Request.Context(), restCaller(c), &operations.RemovePathsRequest{
+			HostTarget: restAgentTarget(c), Paths: body.Paths, Recursive: body.Recursive,
+		})
+		writeOpResult(c, http.StatusAccepted, res, err)
+	}
+}
+
+// fsTrash adapts POST /fs/trash to the fs_trash operation.
+//
+// @Summary     Move files or folders to the trash
+// @Description Renames them into /tmp/.platypus-trash, on Windows into the folder .platypus-trash of the
+// @Description drive, with the time before the name. It goes on when the caller leaves and after one that
+// @Description cannot be moved. The answer is a bulk task of kind file_trash: its host says how many are
+// @Description moved and which stayed. The same call again, while the task runs, returns that task. Needs
+// @Description files:write.
+// @ID          fs_trash
+// @Tags        files
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       body body PathsToTrash true "what to move"
+// @Success     202 {object} operations.BulkTaskView
+// @Failure     400 {object} errorJSON "invalid body, no path or more than 1000"
+// @Failure     403 {object} deniedJSON "missing files:write"
+// @Failure     404 {object} errorJSON "no such agent in the project"
+// @Failure     429 {object} errorJSON "rate limited"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/trash [post]
+func fsTrash(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var body PathsToTrash
+		if err := c.ShouldBindJSON(&body); err != nil {
+			badRequest(c, "invalid json: %v", err)
+			return
+		}
+		res, err := ops.TrashPaths.Do(c.Request.Context(), restCaller(c), &operations.RemovePathsRequest{
+			HostTarget: restAgentTarget(c), Paths: body.Paths,
+		})
+		writeOpResult(c, http.StatusAccepted, res, err)
 	}
 }
 

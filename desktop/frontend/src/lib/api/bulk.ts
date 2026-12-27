@@ -55,6 +55,9 @@ export type BulkTaskRequest = {
     sha256?: string;
     owner?: string;
     mode?: string;
+    /** Of files to delete or to move to the trash. */
+    paths?: string[];
+    recursive?: boolean;
 };
 
 /** One host of a task. Mirrors operations.BulkTaskHostView. */

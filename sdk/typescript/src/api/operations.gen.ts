@@ -912,6 +912,17 @@ export class Operations {
     }
 
     /**
+     * Delete many files or folders
+     * Deletes them one after another, also when the caller leaves, and goes on after one that
+     * cannot be deleted. The answer is a bulk task of kind file_delete: its host says how many are
+     * gone and which stayed. The same call again, while the task runs, returns that task. Needs
+     * files:delete.
+     */
+    fsDeleteMany(pid: string, agentId: string, body: t.PathsToDelete): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/fs/delete`, { body });
+    }
+
+    /**
      * Connect to the host directly for a download
      * For a download that runs. fs_download offers it, to a
      * request with the header X-Direct: 1, in the header X-Direct of its answer, which
@@ -1011,6 +1022,18 @@ export class Operations {
      */
     fsStat(pid: string, agentId: string, path: string): Promise<{ entry?: t.RestFileEntry; link_to?: string }> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/fs/stat`, { query: { path: path } });
+    }
+
+    /**
+     * Move files or folders to the trash
+     * Renames them into /tmp/.platypus-trash, on Windows into the folder .platypus-trash of the
+     * drive, with the time before the name. It goes on when the caller leaves and after one that
+     * cannot be moved. The answer is a bulk task of kind file_trash: its host says how many are
+     * moved and which stayed. The same call again, while the task runs, returns that task. Needs
+     * files:write.
+     */
+    fsTrash(pid: string, agentId: string, body: t.PathsToTrash): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/fs/trash`, { body });
     }
 
     /**
@@ -3873,7 +3896,7 @@ export interface BulkTaskHostsQuery {
 
 /** What bulkTaskList can be asked for. */
 export interface BulkTaskListQuery {
-    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore */
+    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash */
     kind?: string;
     /** unfinished tasks only */
     active?: boolean;

@@ -37,7 +37,9 @@
         "ssh_key_remove": "移除 SSH 公钥",
         "ssh_key_restore": "恢复 SSH 公钥文件",
         "file_send": "发送文件",
-        "file_restore": "恢复文件"
+        "file_restore": "恢复文件",
+        "file_delete": "删除文件",
+        "file_trash": "移到回收站"
     },
     "title": {
         "unreadable": "服务端无法读取的命令",
@@ -53,7 +55,9 @@
         "ssh_key_remove": "移除 SSH 公钥：{{keys}}",
         "ssh_key_restore": "恢复 SSH 公钥文件：{{keys}}",
         "file_send": "发送 {{name}} 到 {{path}}",
-        "file_restore": "恢复 {{path}}"
+        "file_restore": "恢复 {{path}}",
+        "file_delete": "删除 {{path}}",
+        "file_trash": "移到回收站：{{path}}"
     },
     "unknown": {
         "command": "命令可能已执行。",
@@ -173,7 +177,8 @@
         "path": "路径",
         "owner": "所有者",
         "mode": "权限",
-        "fileUntil": "文件保留到"
+        "fileUntil": "文件保留到",
+        "paths": "文件和文件夹"
     },
     "column": {
         "output": "输出",
@@ -408,5 +413,13 @@
             "title_other": "在 {{count}} 台主机上恢复原文件",
             "what": "用原文件替换已发送的文件。发送后又被修改过的文件保持不变；原来没有该文件的主机，保留新文件。"
         }
+    },
+    "removed": {
+        "progress": "已处理 {{done}}/{{total}} 项",
+        "deleted": "已删除 {{done}}/{{total}} 项",
+        "trashed": "已把 {{done}}/{{total}} 项移到回收站",
+        "stayed": "未能处理",
+        "trash": "回收站",
+        "unknown": "部分文件可能已不在原处。重试只处理剩余的文件。"
     }
 }

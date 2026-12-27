@@ -1662,6 +1662,9 @@ type BulkTaskHostResponse struct {
 	// (needs_approval) or what the agent lacks (incompatible). Absent
 	// before, and for a host the task did not get to.
 	Plugin *BulkInstallReply `json:"plugin,omitzero"`
+	// Removed is how far deleting files, or moving them to the trash, got. The
+	// failures are on a single host only.
+	Removed *PathsRemoved `json:"removed,omitzero"`
 	// Result is what the host answered, in the shape of a bulk exec
 	// row; absent for other kinds and for a host that did not run the
 	// command.
@@ -1707,6 +1710,9 @@ type BulkTaskHostView struct {
 	// (needs_approval) or what the agent lacks (incompatible). Absent
 	// before, and for a host the task did not get to.
 	Plugin *BulkInstallReply `json:"plugin,omitzero"`
+	// Removed is how far deleting files, or moving them to the trash, got. The
+	// failures are on a single host only.
+	Removed *PathsRemoved `json:"removed,omitzero"`
 	// Its place in the task.
 	Seq int64 `json:"seq"`
 	// SSHKeys is what an SSH key task changed on the host.
@@ -1763,7 +1769,7 @@ type BulkTaskView struct {
 	// Hosts is the number of hosts, Counts how many are in each state.
 	Hosts int64  `json:"hosts"`
 	ID    string `json:"id"`
-	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash
 	Kind           string `json:"kind"`
 	MaxConcurrency int64  `json:"max_concurrency"`
 	// NewHosts: it runs the script on hosts because they are new.
@@ -1781,7 +1787,8 @@ type BulkTaskView struct {
 	// security_only, and for an install check_id and restart. For SSH keys:
 	// fingerprints and names (their comments), to add them user and keys, to
 	// remove them last_way_in, to restore files of (a task) and of_kind. For a
-	// file: name, path, size, sha256, owner and mode, and to restore of.
+	// file: name, path, size, sha256, owner and mode, and to restore of. To
+	// delete files or move them to the trash: paths and recursive.
 	Request map[string]any `json:"request,omitzero"`
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf   string `json:"retry_of,omitzero"`
@@ -4228,7 +4235,7 @@ type HostWorkItem struct {
 	// TaskID is there only for who may open the task.
 	TaskID string `json:"task_id,omitzero"`
 	// TaskKind is what a task does.
-	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash
 	TaskKind string `json:"task_kind,omitzero"`
 	UserID   string `json:"user_id"`
 	// Username is empty for a user that was deleted.
@@ -5867,6 +5874,35 @@ type PastLink struct {
 type Patch struct {
 	Name     string `json:"name"`
 	Severity string `json:"severity,omitzero"`
+}
+
+type PathFailure struct {
+	Error string `json:"error"`
+	Path  string `json:"path"`
+}
+
+type PathsRemoved struct {
+	Done int64 `json:"done"`
+	// Failures are those, with the reason; on a single host only.
+	Failures []PathFailure `json:"failures,omitzero"`
+	// Left is how many could not be taken away.
+	Left int64 `json:"left"`
+	// Total is how many it was asked to take away, Done how many are gone.
+	Total int64 `json:"total"`
+	// Trash is the folder on the host that they went to.
+	Trash string `json:"trash,omitzero"`
+}
+
+type PathsToDelete struct {
+	// Paths are 1 to 1000 absolute paths on the host.
+	Paths []string `json:"paths"`
+	// Recursive deletes folders with all that is in them.
+	Recursive *bool `json:"recursive,omitzero"`
+}
+
+type PathsToTrash struct {
+	// Paths are 1 to 1000 absolute paths on the host.
+	Paths []string `json:"paths"`
 }
 
 type PermissionAccess struct {

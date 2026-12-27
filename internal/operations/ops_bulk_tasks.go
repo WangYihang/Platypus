@@ -40,7 +40,7 @@ func (r *ListBulkTasksRequest) scope() Scope { return Scope{Project: r.Project} 
 type BulkTaskView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore,file_send,file_restore"`
+	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore,file_send,file_restore,file_delete,file_trash"`
 	// Title says in one line what the task does.
 	Title string `json:"title"`
 	// State is running until every host has an outcome, then finished.
@@ -88,7 +88,8 @@ type BulkTaskView struct {
 	// security_only, and for an install check_id and restart. For SSH keys:
 	// fingerprints and names (their comments), to add them user and keys, to
 	// remove them last_way_in, to restore files of (a task) and of_kind. For a
-	// file: name, path, size, sha256, owner and mode, and to restore of.
+	// file: name, path, size, sha256, owner and mode, and to restore of. To
+	// delete files or move them to the trash: paths and recursive.
 	Request json.RawMessage `json:"request,omitempty" swaggertype:"object"`
 }
 
@@ -171,6 +172,9 @@ type BulkTaskHostView struct {
 	SSHKeys *SSHKeyChanges `json:"ssh_keys,omitempty"`
 	// File is what sending or restoring a file did on the host.
 	File *FileChange `json:"file,omitempty"`
+	// Removed is how far deleting files, or moving them to the trash, got. The
+	// failures are on a single host only.
+	Removed *PathsRemoved `json:"removed,omitempty"`
 }
 
 // BulkTaskHostsPage is one page of a bulk task's hosts.
@@ -350,6 +354,9 @@ func (s *Service) listBulkTaskHosts(ctx context.Context, c *Call, req *ListBulkT
 		if v.Packages != nil {
 			v.Packages.Changes, v.Packages.Log = nil, ""
 		}
+		if v.Removed != nil {
+			v.Removed.Failures = nil
+		}
 		out.Hosts[i] = v
 	}
 	return out, nil
@@ -396,6 +403,8 @@ func bulkTaskHostView(kind string, h *storage.BulkTaskHost) BulkTaskHostView {
 		v.SSHKeys = sshKeyChangesOf(h)
 	case bulkKindFileSend, bulkKindFileRestore:
 		v.File = fileChangeOf(h)
+	case bulkKindFileDelete, bulkKindFileTrash:
+		v.Removed = pathsRemovedOf(h)
 	}
 	return v
 }
@@ -502,6 +511,8 @@ func (s *Service) retryOnAgents(ctx context.Context, caller *Caller, t *storage.
 		return s.retrySSHKeyTask(ctx, caller, t, agents)
 	case bulkKindFileSend, bulkKindFileRestore:
 		return s.retryFileTask(ctx, caller, t, agents)
+	case bulkKindFileDelete, bulkKindFileTrash:
+		return s.retryRemoval(ctx, caller, t, agents)
 	case bulkKindAgentUpgrade:
 		return s.retryUpgradeBatch(ctx, caller, t, agents)
 	case bulkKindConnect:

@@ -270,7 +270,7 @@ describe("the list and the status bar", () => {
         show("/projects/shop/activity/tasks?state=running");
         await screen.findByRole("link", { name: "uptime" });
         await userEvent.click(screen.getByRole("button", { name: /Kind/ }));
-        expect(screen.getAllByRole("menuitemcheckbox").map((o) => o.textContent)).toEqual(["Command", "Connection check", "Check for updates", "Install updates", "Add SSH keys", "Remove SSH keys", "Restore SSH keys", "Send file", "Restore file"]);
+        expect(screen.getAllByRole("menuitemcheckbox").map((o) => o.textContent)).toEqual(["Command", "Connection check", "Check for updates", "Install updates", "Add SSH keys", "Remove SSH keys", "Restore SSH keys", "Send file", "Restore file", "Delete files", "Move files to Trash"]);
         expect(listBulkTasks).toHaveBeenCalledWith("p1", { kinds: [], active: true }, undefined);
     });
 

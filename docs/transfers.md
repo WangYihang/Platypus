@@ -155,6 +155,17 @@ hosts and leaves them out.
 | `needs_agent_upgrade`, `not_root`, `unsupported` | Upgrade the agent; it has to run as root, on Linux, to set an owner |
 | `file_gone` | The 7 days are over. Send the file again |
 
+## Deleting many files
+
+Deleting several files in *Files*, or a folder, is one [task](hosts.md#bulk-tasks) of the server. So is moving several to the trash. You can go
+on working or leave the page: a message says how it ended, and *Activity → Tasks* keeps the result.
+
+- One file that cannot be deleted does not stop the others. The result names it, with the reason.
+- **Retry…** is for what is left, not for files that came later under the same name as a deleted one.
+- When the host disconnects or the server restarts meanwhile, the task ends there and says how far it came. Retry it then.
+- A task takes up to an hour and 1000 files and folders, whatever is in the folders. What it has begun cannot be cancelled.
+- Each file has its own entry in the activity log.
+
 ## On a phone
 
 ![The transfers drawer on a phone, with an upload that waits for its file](screenshots/transfers-phone.webp)

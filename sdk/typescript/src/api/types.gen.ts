@@ -1848,6 +1848,11 @@ export interface BulkTaskHostResponse {
      */
     plugin?: BulkInstallReply;
     /**
+     * Removed is how far deleting files, or moving them to the trash, got. The
+     * failures are on a single host only.
+     */
+    removed?: PathsRemoved;
+    /**
      * Result is what the host answered, in the shape of a bulk exec
      * row; absent for other kinds and for a host that did not run the
      * command.
@@ -1903,6 +1908,11 @@ export interface BulkTaskHostView {
      * before, and for a host the task did not get to.
      */
     plugin?: BulkInstallReply;
+    /**
+     * Removed is how far deleting files, or moving them to the trash, got. The
+     * failures are on a single host only.
+     */
+    removed?: PathsRemoved;
     /** Its place in the task. */
     seq: number;
     /** SSHKeys is what an SSH key task changed on the host. */
@@ -1970,7 +1980,7 @@ export interface BulkTaskView {
     /** Hosts is the number of hosts, Counts how many are in each state. */
     hosts: number;
     id: string;
-    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | (string & {});
+    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | "file_delete" | "file_trash" | (string & {});
     max_concurrency: number;
     /** NewHosts: it runs the script on hosts because they are new. */
     new_hosts?: boolean;
@@ -1988,7 +1998,8 @@ export interface BulkTaskView {
      * security_only, and for an install check_id and restart. For SSH keys:
      * fingerprints and names (their comments), to add them user and keys, to
      * remove them last_way_in, to restore files of (a task) and of_kind. For a
-     * file: name, path, size, sha256, owner and mode, and to restore of.
+     * file: name, path, size, sha256, owner and mode, and to restore of. To
+     * delete files or move them to the trash: paths and recursive.
      */
     request?: Record<string, unknown>;
     /** RetryOf is the task this one repeats for some of its hosts. */
@@ -4479,7 +4490,7 @@ export interface HostWorkItem {
     /** TaskID is there only for who may open the task. */
     task_id?: string;
     /** TaskKind is what a task does. */
-    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | (string & {});
+    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | "file_delete" | "file_trash" | (string & {});
     user_id: string;
     /** Username is empty for a user that was deleted. */
     username: string;
@@ -6224,6 +6235,35 @@ export interface PastLink {
 export interface Patch {
     name: string;
     severity?: string;
+}
+
+export interface PathFailure {
+    error: string;
+    path: string;
+}
+
+export interface PathsRemoved {
+    done: number;
+    /** Failures are those, with the reason; on a single host only. */
+    failures?: PathFailure[];
+    /** Left is how many could not be taken away. */
+    left: number;
+    /** Total is how many it was asked to take away, Done how many are gone. */
+    total: number;
+    /** Trash is the folder on the host that they went to. */
+    trash?: string;
+}
+
+export interface PathsToDelete {
+    /** Paths are 1 to 1000 absolute paths on the host. */
+    paths: string[];
+    /** Recursive deletes folders with all that is in them. */
+    recursive?: boolean;
+}
+
+export interface PathsToTrash {
+    /** Paths are 1 to 1000 absolute paths on the host. */
+    paths: string[];
 }
 
 export interface PermissionAccess {

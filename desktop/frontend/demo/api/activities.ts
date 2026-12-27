@@ -32,6 +32,8 @@ const on = (host: Host): Partial<Activity> => ({ project_id: host.project.id, ta
 const ACTIONS: Record<string, (c: Call, body: Record<string, unknown>) => What> = {
     [`GET ${AGENT}/fs/read`]: (c) => file("file.read", c),
     [`DELETE ${AGENT}/fs/remove`]: (c) => file("file.delete", c),
+    [`POST ${AGENT}/fs/delete`]: (c, { paths }) => ({ ...file("file.delete_many", c), meta: { paths: (paths as string[]).length } }),
+    [`POST ${AGENT}/fs/trash`]: (c, { paths }) => ({ ...file("file.trash", c), meta: { paths: (paths as string[]).length } }),
     [`POST ${AGENT}/fs/rename`]: (c) => ({ ...file("file.rename", c, "from"), meta: { from: c.query.get("from"), to: c.query.get("to") } }),
     [`POST ${AGENT}/fs/mkdir`]: (c) => file("file.mkdir", c),
     [`PATCH ${AGENT}/fs/mode`]: (c) => ({ ...file("file.chmod", c), meta: { mode: c.query.get("mode") } }),

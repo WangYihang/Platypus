@@ -75,7 +75,9 @@
         "chmod": "chmod 失败：{{error}}",
         "trash": "把 {{name}} 移到回收站失败：{{error}}",
         "delete": "删除 {{name}} 失败：{{error}}",
-        "move": "移动失败：{{error}}"
+        "move": "移动失败：{{error}}",
+        "someDeleted": "已删除 {{done}}/{{total}} 项。其余项目及原因见“活动 → 任务”。",
+        "someTrashed": "已把 {{done}}/{{total}} 项移到回收站。其余项目及原因见“活动 → 任务”。"
     },
     "done": {
         "uploaded": "已上传 {{name}}",
@@ -90,8 +92,6 @@
         "notCopied": "没有复制：名称含有无法输入的字符。",
         "copiedName": "已复制名称"
     },
-    "trashing": "正在移到回收站：{{n}}/{{total}}…",
-    "deleting": "正在删除：{{n}}/{{total}}…",
     "pick": {
         "upload": "选择本地文件",
         "save": "保存到",
@@ -232,5 +232,9 @@
         "incomplete": "下载的 {{name}} 不完整",
         "missing": "{{missing}}。压缩包中的 PLATYPUS-INCOMPLETE.txt 列出了缺少的全部内容。",
         "showTransfer": "查看传输"
+    },
+    "removing": {
+        "deleting_other": "正在删除 {{count}} 项，可以离开此页面。",
+        "trashing_other": "正在把 {{count}} 项移到回收站，可以离开此页面。"
     }
 }

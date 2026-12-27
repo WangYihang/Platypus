@@ -115,6 +115,8 @@
         "transfer.cancel": "取消传输",
         "file.chmod": "修改文件权限",
         "file.delete": "删除文件",
+        "file.delete_many": "删除多个文件",
+        "file.trash": "把文件移到回收站",
         "file.list": "查看文件夹",
         "file.mkdir": "新建文件夹",
         "file.read": "读取文件",

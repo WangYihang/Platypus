@@ -42,6 +42,7 @@ import RetryDialog from "./RetryDialog";
 import ScopeApprovalGroups from "./ScopeApprovalGroups";
 import { checkIsOld, isPackageKind } from "./packageUpdates";
 import { canRestore, restoreLabel } from "./restore";
+import { isRemovalKind } from "./removed";
 import { isFileKind } from "./sentFile";
 import { isKeyKind, keyNames } from "./sshKeys";
 import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
@@ -251,7 +252,7 @@ function Warnings({ task }: { task: BulkTask }) {
         <>
             {unknown > 0 && (
                 <Alert tone="warning" title={t("tasks:unknown.title", { count: unknown })}>
-                    {[t("tasks:unknown.lostTouch"), unknownMeaning(task.kind), !isPackageKind(task.kind) && !isKeyKind(task.kind) && !isFileKind(task.kind) && t("tasks:unknown.check")].filter(Boolean).join(t("common:space"))}
+                    {[t("tasks:unknown.lostTouch"), unknownMeaning(task.kind), !isPackageKind(task.kind) && !isKeyKind(task.kind) && !isFileKind(task.kind) && !isRemovalKind(task.kind) && t("tasks:unknown.check")].filter(Boolean).join(t("common:space"))}
                 </Alert>
             )}
             {stopped > 0 && (
@@ -304,6 +305,7 @@ function requestFacts(task: BulkTask): DataListItem[] {
         [t("tasks:request.keys"), mono(keyNames(task))],
         [t("tasks:request.user"), mono(r.user)],
         ...fileFacts(task),
+        [t("tasks:request.paths"), mono(r.paths?.join("\n"))],
         [t("tasks:request.updates"), isPackageKind(task.kind) && t(r.security_only ? "tasks:request.securityOnly" : "tasks:request.allUpdates")],
         [t("tasks:request.restart"), r.restart && t("tasks:request.restartIfNeeded")],
         [t("tasks:request.selector"), mono(task.selector)],
