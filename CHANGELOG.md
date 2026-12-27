@@ -45,6 +45,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.9.0)
 
+- (web) **A service action that failed was shown as done.** *Start*, *stop*, *restart*, *enable* and *disable* of a service say now that they failed, with what the
+  system answered, on Linux, macOS and Windows. The row also shows that an action is running.
 - (web) A click on "Load more" no longer jumps to the end of the list, past the new rows.
 - (web) The topology of 5,000 hosts stops a slow computer for 0.8 s, before 2.3, when it opens. Tables with thousands of rows also sort faster.
 - (server) The topology and the list of agents to upgrade are sent compressed: 0.9 MB in place of 4.8 with 5,000 hosts, which an open page asks for

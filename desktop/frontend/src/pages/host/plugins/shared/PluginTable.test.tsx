@@ -233,6 +233,33 @@ describe("<PluginTable> actions", () => {
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/unit is masked/i)));
         expect(toast.success).not.toHaveBeenCalled();
     });
+
+    it.each([
+        [{ ok: false, exitCode: 1, output: "Job for ssh.service failed\n" }, /job for ssh\.service failed/i],
+        [{ ok: false, exitCode: 5 }, /failed with exit code 5/],
+    ])("says when the command failed, although the answer has no error: %j", async (answer, why) => {
+        show({ actions: ACTIONS });
+        const start = nth(await menu("ssh"), 0);
+        rpc.mockResolvedValueOnce(answer);
+        await userEvent.click(start);
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(why)));
+        expect(toast.success).not.toHaveBeenCalled();
+        // The state may have changed all the same.
+        await waitFor(() => expect(rpc.mock.calls.at(-1)?.[3]).toBe("list"));
+    });
+
+    it("shows that one is running, and does not start another", async () => {
+        show({ actions: ACTIONS });
+        const start = nth(await menu("ssh"), 0);
+        const { promise, resolve } = Promise.withResolvers<unknown>();
+        rpc.mockReturnValueOnce(promise);
+        await userEvent.click(start);
+        const button = await screen.findByRole("button", { name: "Actions for ssh" });
+        await waitFor(() => expect(button).toBeDisabled());
+        expect(button).toHaveAttribute("aria-busy", "true");
+        resolve({ ok: true, exitCode: 0 });
+        await waitFor(() => expect(button).toBeEnabled());
+    });
 });
 
 describe("<PluginTable> of a long list", () => {

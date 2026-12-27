@@ -23,6 +23,21 @@ export interface PluginAnswer {
     hasMore?: boolean;
 }
 
+/** What an action RPC says. One that ran a command may have failed without an `error`:
+ *  then ok is false, and the exit code and the output say why. */
+interface ActionAnswer {
+    ok?: boolean;
+    exitCode?: number;
+    output?: string;
+    error?: string;
+}
+
+function actionFailure(t: T, { ok, exitCode = 0, output, error }: ActionAnswer): string | undefined {
+    if (error) return error;
+    if (ok !== false && exitCode === 0) return undefined;
+    return output?.trim() || t("system:shared.actions.failed", { code: exitCode });
+}
+
 type Plugin = Pick<PluginUIProps, "projectID" | "agentID" | "pluginID" | "active">;
 
 interface Props<Resp extends PluginAnswer, Row extends object> {
@@ -122,9 +137,11 @@ function useColumns<Resp extends PluginAnswer, Row extends object>(props: Props<
         if (!actions) return columns;
         const at = { projectID, agentID, pluginID, active };
         const run = async (action: RowAction<Row>, row: Row) => {
-            const { error } = await call<PluginAnswer>(at, action.method, action.args(row));
-            if (error) throw new Error(error);
+            const answer = await call<ActionAnswer>(at, action.method, action.args(row));
+            // Also after a failure: a failed restart leaves another state.
             void queryClient.invalidateQueries({ queryKey: listKey({ plugin: at, method }) });
+            const why = actionFailure(t, answer);
+            if (why) throw new Error(why);
         };
         return [
             ...columns,

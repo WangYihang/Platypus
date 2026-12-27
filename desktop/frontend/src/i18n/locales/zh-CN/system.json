@@ -103,7 +103,8 @@
         "actions": {
             "header": "操作",
             "for": "{{name}} 的操作",
-            "done": "{{name}}：{{action}}成功"
+            "done": "{{name}}：{{action}}成功",
+            "failed": "命令执行失败，退出码为 {{code}}"
         },
         "part": {
             "found": "主机找到 {{n}} 个。完整列表太长，没有全部读取，因此不能排序或筛选。",

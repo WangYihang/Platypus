@@ -46,8 +46,14 @@ function OthersHere() {
 export default function RowActions<Row>({ row, name, actions, why, run }: Props<Row>) {
     const t = useT();
     const [asking, setAsking] = useState<RowAction<Row> | null>(null);
+    const [busy, setBusy] = useState(false);
     const start = async (action: RowAction<Row>) => {
-        await run(action, row);
+        setBusy(true);
+        try {
+            await run(action, row);
+        } finally {
+            setBusy(false);
+        }
         toast.success(t("system:shared.actions.done", { action: action.label, name }));
     };
     if (why) {
@@ -61,7 +67,7 @@ export default function RowActions<Row>({ row, name, actions, why, run }: Props<
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon-sm" aria-label={t("system:shared.actions.for", { name })}>
+                    <Button variant="ghost" size="icon-sm" loading={busy} aria-label={t("system:shared.actions.for", { name })}>
                         <MoreHorizontal />
                     </Button>
                 </DropdownMenuTrigger>
@@ -71,7 +77,7 @@ export default function RowActions<Row>({ row, name, actions, why, run }: Props<
                             key={a.id}
                             onSelect={() => {
                                 if (a.confirm) setAsking(a);
-                                else start(a).catch((e) => toast.error(humanizeError(e)));
+                                else start(a).catch((e) => toast.error(`${name}: ${humanizeError(e)}`));
                             }}
                             variant={a.danger ? "destructive" : "default"}
                         >

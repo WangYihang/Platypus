@@ -109,7 +109,8 @@
         "actions": {
             "header": "Actions",
             "for": "Actions for {{name}}",
-            "done": "{{action}} {{name}}: ok"
+            "done": "{{action}} {{name}}: ok",
+            "failed": "The command failed with exit code {{code}}"
         },
         "part": {
             "found": "The host found {{n}}. Its list is too long to read whole, so it cannot be sorted or filtered here.",
