@@ -114,7 +114,7 @@ login's user is not logged. Calls of [AI clients](mcp.md) have `origin: mcp`.
 | `inventory.access_interval_hours` | 1 | everything marked *hour*; most [alerts](alerts.md) are based on it; `0` turns only these off |
 | `inventory.services_interval_minutes` | 5 | services; `0` turns only them off |
 
-- The hosts are spread over the interval. Hosts that are offline are left out.
+- The hosts are spread over the interval, and those of the same minute start one after another. Hosts that are offline are left out.
 - A host that connects again is collected from only for what is older than its interval, or
   than the default with `0`. After a restart of the host, a failure or an update of
   the plugin that collects, it is collected at once.

@@ -265,8 +265,49 @@ api "$tasks/$task/hosts?state=failed,offline,unknown" | jq '.hosts'
 
 `unknown` 表示服务端无法确定命令是否运行过。取消、重试和所有状态见[任务](hosts.md#任务)。
 
-升级 agent（`agent_upgrades`）总是返回 202。在一台主机上长时间运行的插件任务是*可续传的任务*（`resumable-jobs`），
-用同样的方法查询进度。
+升级 agent（`agent_upgrades`）总是返回 202。
+
+### 单台主机上的操作
+
+以下调用在一台主机上启动操作，并在操作完成之前返回：
+
+| 调用 | 响应 | 如何得知结束 |
+|---|---|---|
+| `POST .../hosts/{hid}/security-scan`、`.../config-audit` | 202 和一个*可续传的任务*。如果该主机上正在运行同类任务，返回 409 `already_running` 和 `active_job_id` | `GET .../resumable-jobs/{jid}`：`state` 为 `done`、`failed` 或 `cancelled`。用 `GET` 访问同一地址读取结果 |
+| `POST .../hosts/{hid}/reports` | 202 和一个任务（见[主机报告](host-report.md#api)） | 查询该任务 |
+| `POST .../agents/{agent_id}/fs/delete`、`.../fs/trash` | 202 和一个任务。`paths` 最多列出 1,000 个文件和文件夹；删除文件夹及其内容时，需要设置 `recursive` | 查询该任务：主机的 `removed` 为已删除的数量；单独读取该主机时，还会列出未能删除的文件 |
+| `POST .../hosts/{hid}/.../refresh`、`.../package-audit/check-files` | 200 和结果；超过两秒时返回 202 和 `reading` | `GET .../hosts/{hid}/inventory/status`：不再有 `reading_since_unix`。`last_error` 说明是否失败 |
+| 安装或升级插件，并设置 `"async": true` | 202 和一个任务 | 查询该任务 |
+
+主机离线时，扫描会等待；服务端重启后，扫描会继续。启动扫描的令牌被吊销后，扫描会报错并结束。启动扫描并读取结果的方法：
+
+```sh
+HOST=...                                         # an id from the list of hosts, not the agent_id
+host="$SERVER/api/v1/projects/$PROJECT/hosts/$HOST"
+jobs="$SERVER/api/v1/projects/$PROJECT/resumable-jobs"
+
+job=$(api -X POST "$host/security-scan" | jq -r '.id // .active_job_id')
+while now=$(api "$jobs/$job") && state=$(jq -r .state <<<"$now") && [[ $state =~ ^(running|waiting|paused)$ ]]; do sleep 2; done
+[ "$state" = done ] && api "$host/security-scan" | jq .
+```
+
+查询可续传的任务时，令牌还需要 `hosts:read`；查询采集状态时，还需要 `inventory:read`。
+
+**启动、停止和重启容器或服务的调用，仍在操作结束时返回。** 程序断开后，操作会继续。在此期间，对同一个容器或服务的第二次操作会返回 409 `conflict`；
+一次调用涉及多台主机上的服务时，只要其中一台正在执行，整个调用都会被拒绝。
+
+### v2.9.0 之前编写的程序
+
+| 调用 | 以前 | 从 v2.9.0 起 |
+|---|---|---|
+| `POST .../security-scan`、`.../config-audit` | 200 和结果 | 202 和可续传的任务，或 409 `already_running` |
+| `POST .../hosts/{hid}/reports` | 201 和报告 | 202 和任务，任务的 ID 与报告相同 |
+| 采集主机资产的 `POST .../refresh`、`.../check-files` | 200 和结果 | 同左，或 202 和 `reading` |
+| `POST .../inventory/compare/read` | 每台主机的结果 | 尚未完成的主机带有 `reading` |
+| 安装插件，且结果未知 | 202 | 200，`status` 为 `in_progress` |
+| 启动、停止和重启容器或服务 | 可以同时执行 | 另一个操作正在执行时返回 409 `conflict` |
+
+v2.9.0 的 [SDK](sdk.md#从-v280-升级到-v290) 包含新的类型。
 
 ## 哪些内容保持不变
 

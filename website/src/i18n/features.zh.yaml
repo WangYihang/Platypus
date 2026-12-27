@@ -39,7 +39,7 @@ groups:
     items:
       - id: bulk
         h: 批量操作
-        new: 为主机添加标签并按标签筛选，然后在选中的主机上执行命令、升级 agent 或安装插件。关闭网页后任务继续执行，离线的主机可稍后重试。
+        new: 为主机添加标签并按标签筛选，然后在选中的主机上执行命令、升级 agent 或安装插件。关闭网页后任务继续执行，离线的主机可稍后重试。在一台主机上进行扫描、生成报告和删除多个文件，同样是任务。
         more: '<a href="/docs/hosts/#notes-and-tags">标签</a>、<a href="/docs/hosts/#bulk-actions">批量操作</a>'
         alt: 主机列表，按在线状态和标签 env=prod 筛选
       - id: alerts
@@ -50,8 +50,8 @@ groups:
   - h: 安装和扩展
     small:
       - h: 安装
-        p: 服务端是一个可执行文件，内置网页界面和数据库，也可用 Docker、Docker Compose 或 Helm 运行。
-        more: '<a href="/zh/quickstart/">快速开始</a>、<a href="/try/">本地演示</a>、<a href="/download/">下载</a>'
+        p: 服务端是一个可执行文件，内置网页界面和数据库，也可用 Docker、Docker Compose 或 Helm 运行。测试中，一个使用 PostgreSQL 的服务端连接了 5,000 台模拟主机，服务端、数据库和模拟主机共用一台 4 核的机器。
+        more: '<a href="/docs/performance/#5000-hosts">测试数据</a>、<a href="/zh/quickstart/">快速开始</a>、<a href="/try/">本地演示</a>、<a href="/download/">下载</a>'
       - h: 支持的系统
         p: agent 有 Linux、macOS 和 Windows 版，已在 {distributions} 个 Linux 发行版上测试。
         more: '<a href="/platforms/">各系统支持的功能</a>'

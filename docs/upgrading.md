@@ -186,11 +186,30 @@ stay, with a button for a new one.
 ## From v2.8.0 to v2.9.0
 
 The [usual steps](#upgrading-the-server) are enough with one server, and [one command](#with-one-command) does them. The hosts stay enrolled, and the agents
-go on working as they are. [Upgrade them](#upgrading-agents) after the server: only then does the topology say how much better the new way of a host is.
+go on working as they are. Upgrade them [after the server](#the-agents-after-the-upgrade-to-v290): only then does the topology say how much better the new way of a host is.
 
 **With several replicas this is not a rolling upgrade.** Stop all replicas first, [as for v2.8.0](#several-replicas-to-v280), then make the dump, and then upgrade as usual. Migration
 000157 [removes a table that v2.8.0 uses](#the-two-release-rule). Once the first new replica has started, those of v2.8.0 answer `/readyz` with 503 and
 `schema needs a server that knows version 157`, get no more requests, cannot delete a project, and do not start again.
+
+### Work that runs during the upgrade
+
+The stop of the old server takes up to about 22 seconds while work runs: it [waits for what can still end](#what-the-server-does-on-sigterm). What becomes of the rest, measured with an upgrade in the middle of it:
+
+| What runs in v2.8.0 | After the upgrade |
+|---|---|
+| A command on many hosts | The hosts on which it runs at that moment end as `unknown`. It goes on with the others. No host got the command twice. |
+| A config audit | Goes on. |
+| A security scan, started on the page of a host | Broken off. Start it again. |
+
+A host with `unknown` may have run the command. [Look at it before you retry](hosts.md#tasks).
+
+### The agents after the upgrade to v2.9.0
+
+[Upgrade them](#upgrading-agents) in one task, at most 500 hosts in each. The new server begins with the [hosts farthest from it](hosts.md#upgrade-agents):
+a host that others go through waits until those of the same task are done. If you split hosts that go through each other over several tasks, upgrade the farthest first.
+
+### The database, and back to v2.8.0
 
 **The database**: migration 000156 adds an index, and 000158 exchanges others. With 1,000 hosts and a year of data the server is ready after about a minute at most: see
 [how long it takes](#migrations-that-take-long). On PostgreSQL 000158 also adds the extension `pg_trgm`; if the user of the server may not create it, the log says what

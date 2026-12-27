@@ -42,7 +42,7 @@ groups:
     items:
       - id: bulk
         h: Bulk actions
-        new: Tag hosts and filter them by tag. Run a command, upgrade the agents or install a plugin on all hosts you select. The task continues when you close the tab, and hosts that were offline can be retried.
+        new: Tag hosts and filter them by tag. Run a command, upgrade the agents or install a plugin on all hosts you select. The task continues when you close the tab, and hosts that were offline can be retried. Scans, reports and the deletion of many files on one host are tasks too.
         more: '<a href="/docs/hosts/#notes-and-tags">Tags</a>, <a href="/docs/hosts/#bulk-actions">bulk actions</a>'
         alt: The list of hosts, filtered to those that are online and tagged env=prod
       - id: alerts
@@ -53,8 +53,8 @@ groups:
   - h: Installation and extensions
     small:
       - h: Installation
-        p: The server is one program with the web interface and a database in it. It also runs with Docker, Docker Compose or Helm.
-        more: '<a href="/quickstart/">Quick start</a>, <a href="/try/">local demo</a>, <a href="/download/">download</a>'
+        p: The server is one program with the web interface and a database in it. It also runs with Docker, Docker Compose or Helm. In a test one server with PostgreSQL carried 5,000 simulated hosts, all on one machine with 4 cores.
+        more: '<a href="/docs/performance/#5000-hosts">Measurements</a>, <a href="/quickstart/">Quick start</a>, <a href="/try/">local demo</a>, <a href="/download/">download</a>'
       - h: Systems
         p: There are agents for Linux, macOS and Windows. The tests ran on {distributions} Linux distributions.
         more: '<a href="/platforms/">Which feature works on which system</a>'

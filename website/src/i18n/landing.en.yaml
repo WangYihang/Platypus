@@ -42,9 +42,9 @@ screens:
     - h: Resource usage
       p: "CPU, memory, load, disks and network, for the last hour up to the last 30 days."
       alt: "The usage of a host over 24 hours: CPU, memory, load and what it waited for"
-    - h: Bulk task
-      p: "One command on many hosts, with the output and the exit code of each."
-      alt: "A bulk task: one command on seven hosts, with the outcome and exit code of each"
+    - h: Task on many hosts
+      p: "One command on many hosts, with the output and the exit code of each. It goes on when you close the page."
+      alt: "A task: one command on seven hosts, with the outcome and exit code of each"
 agent:
   h: Let a cloud agent manage your hosts
   p: "A cloud agent runs on its provider's machines and usually has no way into your network. Connect Claude Code in the cloud, Cursor's cloud agents or GitHub Copilot's cloud agent to the Platypus server, and it reaches your hosts, also those without internet access."
