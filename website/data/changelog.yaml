@@ -14,6 +14,7 @@ versions:
         - "[PostgreSQL beside the server with Docker Compose](docs/deploy-compose.md#postgresql), and [which database fits](docs/performance.md#sqlite-or-postgresql) by the number of hosts."
         - "Thousands of hosts: new ones are ready about three times sooner, and pages wait less after a restart and while hosts connect."
         - "With PostgreSQL the search in the command history finds a rare text in milliseconds."
+        - "[A host report](docs/host-report.md#while-it-is-made) is made in the background: you can leave the page, and a bad connection loses nothing."
       upgrade:
         - "Back up first: v2.8.0 cannot use the database afterwards. [One command](docs/upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself."
         - "With several replicas, [stop them all first](docs/upgrading.md#from-v280-to-v290), also before the dump: this release cannot run beside v2.8.0."
@@ -25,6 +26,7 @@ versions:
         - "[使用 Docker Compose 在服务端旁运行 PostgreSQL](docs/deploy-compose.md#postgresql)，并可按主机数量[选择数据库](docs/performance.md#sqlite-or-postgresql)。"
         - "管理数千台主机时：新主机的准备时间约为原来的三分之一；服务端重启后和主机连接期间，页面的等待时间更短。"
         - "使用 PostgreSQL 时，在命令历史中搜索少见的文字只需几毫秒。"
+        - "[主机报告](docs/host-report.md#while-it-is-made)在后台生成：可以离开页面，连接不稳定时也不会丢失。"
       upgrade:
         - "请先备份：升级后 v2.8.0 无法再使用该数据库。[用一条命令升级](docs/upgrading.md#with-one-command)时会自动备份；使用 PostgreSQL 时，请先自行导出数据库。"
         - "有多个副本时，请[先全部停止](docs/upgrading.md#from-v280-to-v290)，再导出数据库：此版本不能与 v2.8.0 同时运行。"

@@ -319,20 +319,23 @@ card at its end has all of that, the details only what is for the host itself. H
 its way to the server, with the others dim.
 
 Click a card or its line for details, or a card with Ctrl or Cmd to open the host in a new tab. If not all hosts
-fit, those with a problem come first and the last card counts the others. Under *Hosts → Topology* the cards also have CPU
+fit, those with a problem come first, then those that others are connected through, and the last card counts the rest. A host that carries others
+is always there when its line is slow, or when hosts go to it or leave it. Under *Hosts → Topology* the cards also have CPU
 and memory, amber from 80 %. With several replicas of the server, how much goes over a line is not known.
 
 When a connection fails, its line is red with a cross, and the hosts that were connected through it have red lines, too. The hosts
 stay where they are for a moment, and then go one after another to where they are connected now. For an hour a dashed outline
 shows where each was. A host that only found a better way goes there without a cross. If the old way had become slow, that keeps its colour
-and latency until the host goes.
+and latency until the host goes. When room is short, the cards rather lose CPU and memory than their places.
 
 The number at a line is its own latency (on a phone without "ms"), on a card that of the whole way to the server. With more than 12 hosts only the lines that take 50 ms
 or more, that have just changed, or that lead to the host below the pointer or whose details are open have one. Only whole ways are measured: a line behind a host is the difference of two, marked "≈",
-or "<5 ms", which is all that can be told. When it gets slower, it shows only once two measurements agree.
+or "<5 ms", which is all that can be told. When it gets slower, it shows only once two measurements agree. When a host takes another way, those behind it
+follow 1 to 3 minutes later; until then the lines to them are grey and have no number.
 
 Below the picture under *Hosts → Topology* is the last change, with its reason: "mes-01 lost its connection to the server, and with it 5 hosts
-connected through it. 6 hosts came back within 4s, 5 hosts now through web-01, 1 host now through line-01". Click it for the list of all
+connected through it. 6 hosts came back within 4s, 5 hosts now through web-01, 1 host now through line-01". When mes-01 is back, that is
+told instead, with how many hosts returned to it. While a way is slow and nobody has left it, that is told. Click it for the list of all
 [changes](#the-network-in-the-past). The details of a host say since when it is on its way, and why.
 For a better way, the reason has the latency before and after as the agent measured it, or how many connections the hosts on it carry. Traffic is
 never a reason: agents do not go by it. Older agents do not send these numbers.
@@ -495,9 +498,9 @@ MySQL and mail servers begin without TLS: leave it off for them.
 
 ### Bulk tasks
 
-A command, a connection check, an upgrade and an installation of a plugin on many hosts each become a **bulk task**, and so does
-[deleting many files](transfers.md#deleting-many-files) of one host. It
-goes on when you close the page or the server restarts. *Activity → Tasks* lists all of them.
+A command, a connection check, an upgrade and an installation of a plugin on many hosts each become a **bulk task**. It
+goes on when you close the page or the server restarts. *Activity → Tasks* lists all of them. [Deleting many files](transfers.md#deleting-many-files)
+of one host and making a [host report](host-report.md#while-it-is-made) are such tasks too, for their one host.
 
 ![Page of a finished bulk command: how many hosts succeeded, failed, were offline or are unknown, and each host's exit code and output](screenshots/bulk-task.webp)
 
@@ -515,6 +518,7 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 | Code with `failed` | What to do |
 |---|---|
 | `not_sent` | Retry. |
+| `report_too_large`, `report_timeout`, `report_failed` | See [host report](host-report.md#while-it-is-made). |
 | `busy` | Another task is upgrading this agent, another program installs packages on the host, or another task changes its SSH keys. Wait. |
 | `incompatible` | Upgrade the agent, or use another version of the plugin. |
 | `needs_approval` | The plugin wants to do more than before. Look at what, then approve it. Or nobody could [sign in by SSH](inventory/access.md#adding-and-removing-keys) after the removal of a key. The page shows such hosts as **Needs approval**. |

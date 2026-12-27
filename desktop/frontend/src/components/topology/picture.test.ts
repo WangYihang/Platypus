@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type Arranged, scaleOf } from "./arrange";
 import { SERVER, type TreeHost } from "./hostTree";
 import { MORE, picture } from "./picture";
+import { troubledIn } from "./useTroubled";
 import { nth } from "@/lib/list";
 
 // The full page says what the hosts use, the overview does not.
@@ -117,5 +118,17 @@ describe("picture", () => {
         expect(order.at(-1)).toBe(MORE);
         expect(rest.every((h) => h.state === "online")).toBe(true);
         expectTidy(arranged);
+    });
+
+    it("shows on a phone the carriers in trouble, of many hosts", () => {
+        const hosts = [...many(300), ...["gw-1", "gw-2", "gw-3"].map((id) => host(id)), host("x", "gw-1"), host("y", "gw-3"), host("z", "h0000", "offline")];
+        const at = (over: Partial<Parameters<typeof troubledIn>[0]> = {}) => troubledIn({ tree: { hosts }, places: new Map([["y", ["gw-2", "gw-3"]]]), news: new Map(), hops: new Map(), ...over });
+        expect(at()).toEqual(new Set());
+        const slow = at({ hops: new Map([["gw-1", { parent: SERVER, ns: 380e6 }], ["h0009", { parent: SERVER, ns: 380e6 }]]) });
+        expect([...slow]).toEqual(["gw-1"]);
+        const change = at({ news: new Map([["y", { kind: "moved", at: 0 }]]) });
+        expect([...change].sort()).toEqual(["gw-2", "gw-3"]);
+        const first = new Set([...slow, ...change]);
+        expect(ids(picture({ hosts }, PHONE, true, new Set(), { places: new Map(), first }).arranged)).toEqual(expect.arrayContaining(["gw-1", "gw-2", "gw-3"]));
     });
 });

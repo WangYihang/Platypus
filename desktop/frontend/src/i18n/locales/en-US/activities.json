@@ -133,6 +133,7 @@
         "host.report.create": "Create host report",
         "host.report.delete": "Delete host report",
         "host.report.download": "Download host report",
+        "host.report.request": "Ask for host report",
         "host.restore": "Restore host",
         "host.stop": "Stop agent",
         "host.tag.delete": "Remove tag",

@@ -10,7 +10,7 @@
   "website/src/i18n/compatibility.zh.yaml": "7b3862ba1afa86a5",
   "docs/zh/install.md": "e6851328f3856c2b",
   "docs/zh/quickstart.md": "4ba2a2e1972f0b3e",
-  "website/data/changelog.yaml#zh": "8a6b1c2da47c67fa",
+  "website/data/changelog.yaml#zh": "b3a21651c7125ce0",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -150,8 +150,8 @@
     "date": "2026-12-27"
   },
   "docs/zh/api.md": {
-    "hash": "5bf1fe35233e33e1",
-    "date": "2026-12-25"
+    "hash": "8e630305b15f3c2c",
+    "date": "2026-12-27"
   },
   "docs/zh/backup.md": {
     "hash": "182af20e854ad780",
@@ -174,8 +174,8 @@
     "date": "2026-12-25"
   },
   "docs/zh/database.md": {
-    "hash": "cff809b7d5bf5f7c",
-    "date": "2026-12-26"
+    "hash": "4ef37633d51d75eb",
+    "date": "2026-12-27"
   },
   "docs/zh/deploy-compose.md": {
     "hash": "aede94c5b2a10dab",
@@ -194,8 +194,8 @@
     "date": "2026-12-26"
   },
   "docs/zh/host-report.md": {
-    "hash": "67cd679581613271",
-    "date": "2026-12-24"
+    "hash": "35bf377fe09d7c3f",
+    "date": "2026-12-27"
   },
   "docs/zh/host-timeline.md": {
     "hash": "18c5e2eb685c0845",
@@ -206,7 +206,7 @@
     "date": "2026-12-26"
   },
   "docs/zh/hosts.md": {
-    "hash": "aa0f9ee669665ffd",
+    "hash": "7163a4d7e6db57ac",
     "date": "2026-12-27"
   },
   "docs/zh/inspections.md": {
@@ -314,11 +314,11 @@
     "date": "2026-12-27"
   },
   "docs/zh/upgrading.md": {
-    "hash": "767db8e4a3e63fc6",
+    "hash": "172aba2af0ecdeea",
     "date": "2026-12-27"
   },
   "docs/zh/whats-new.md": {
-    "hash": "735996393650aef1",
+    "hash": "75570c01cc4913ad",
     "date": "2026-12-27"
   }
 }

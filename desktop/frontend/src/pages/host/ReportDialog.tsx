@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
 import FormDialog from "@/components/FormDialog";
+import type { StillHere } from "@/components/useAction";
 import RelativeTime from "@/components/RelativeTime";
 import IconButton from "@/components/IconButton";
 import StateView from "@/components/StateView";
@@ -27,10 +28,12 @@ import {
     rescanHost,
 } from "@/lib/api";
 import { finishedJob } from "@/lib/api/resumable_jobs";
+import { ApiError } from "@/lib/apiError";
 import { hostName } from "@/lib/hostName";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 import { sentences } from "@/lib/sentence";
+import { uuid } from "@/lib/uuid";
 import { translated, useT } from "@/i18n";
 
 async function readList(pid: string, hid: string, section: string) {
@@ -63,7 +66,8 @@ interface Props {
 }
 
 // ReportDialog makes a report on a host from what is stored about it, and
-// says beforehand what will be in it and how old that is. Then it opens it.
+// says beforehand what will be in it and how old that is. Then it leads to the
+// list, where the report is once it is made.
 export default function ReportDialog({ host, canRefresh, onClose }: Props) {
     const t = useT();
     const pid = host.project_id;
@@ -84,15 +88,22 @@ export default function ReportDialog({ host, canRefresh, onClose }: Props) {
     const chosen = permitted.filter((s) => !off.has(s.section)).map((s) => s.section);
     const mayValues = !!contents.data?.can_see_values;
 
-    async function create() {
-        const report = await createHostReport(pid, host.id, {
-            sections: chosen.length < permitted.length ? chosen : undefined,
-            commands,
-            values,
-        });
-        void client.invalidateQueries({ queryKey: qk.hostReports(pid, host.id) });
+    // Sending the same choice again, because no answer came, has the same id.
+    const sent = useRef({ id: "", choice: "" });
+
+    async function create(here: StillHere) {
+        const request = { sections: chosen.length < permitted.length ? chosen : undefined, commands, values };
+        const choice = JSON.stringify(request);
+        if (sent.current.choice !== choice) sent.current = { id: uuid(), choice };
+        try {
+            await createHostReport(pid, host.id, { id: sent.current.id, ...request });
+        } catch (e) {
+            throw e instanceof ApiError ? e : new Error(t("host:report.noAnswer"), { cause: e });
+        }
+        void client.invalidateQueries({ queryKey: qk.bulkTasks(pid) });
+        if (!here()) return;
         onClose();
-        void navigate(`${hostHref(project.slug, host.id, "reports")}?report=${report.id}`);
+        void navigate(hostHref(project.slug, host.id, "reports"), { state: { report: sent.current.id } });
     }
 
     return (
@@ -104,7 +115,6 @@ export default function ReportDialog({ host, canRefresh, onClose }: Props) {
             submitLabel={t("host:report.create")}
             submitDisabled={chosen.length === 0}
             onSubmit={create}
-            stays
             data-testid="host-report-dialog"
         >
             {contents.data ? (

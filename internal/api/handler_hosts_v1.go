@@ -30,6 +30,7 @@ type HostsHandler struct {
 	hostJobs HostJobs
 	settings *settings.Registry
 	dist     *core.Distributor
+	tasks    *operations.BulkTasks
 	// rbac is that of the routes, set when they are registered.
 	rbac *RBAC
 	// ops serves the routes migrated to the operation layer.
@@ -55,7 +56,7 @@ func (h *HostsHandler) buildOps() {
 	if h.rbac != nil {
 		deps = h.rbac.deps(h.svc)
 	}
-	deps.HostJobs, deps.Resumable, deps.Settings, deps.Distributor = h.hostJobs, h.hostJobs, h.settings, h.dist
+	deps.HostJobs, deps.Resumable, deps.Settings, deps.Distributor, deps.BulkTasks = h.hostJobs, h.hostJobs, h.settings, h.dist, h.tasks
 	h.ops = operations.New(deps)
 }
 
@@ -80,6 +81,13 @@ func (h *HostsHandler) WithSettings(reg *settings.Registry) *HostsHandler {
 // the list finds outdated hosts. Optional.
 func (h *HostsHandler) WithDistributor(dist *core.Distributor) *HostsHandler {
 	h.dist = dist
+	h.buildOps()
+	return h
+}
+
+// WithBulkTasks makes reports on tasks, the server's shared runner.
+func (h *HostsHandler) WithBulkTasks(tasks *operations.BulkTasks) *HostsHandler {
+	h.tasks = tasks
 	h.buildOps()
 	return h
 }

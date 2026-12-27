@@ -14,7 +14,7 @@ vi.mock("@/layout/ProjectShell", () => ({ useCurrentProject: () => ({ id: "p1", 
 
 import {
     type Host,
-    type HostReport,
+    type BulkTask,
     type ReportSection,
     createHostReport,
     getHostReportContents,
@@ -36,8 +36,8 @@ const sections: ReportSection[] = [
 
 const onClose = vi.fn();
 function Where() {
-    const { pathname, search } = useLocation();
-    return <output>{pathname + search}</output>;
+    const { pathname, state } = useLocation();
+    return <output>{`${pathname} ${JSON.stringify(state)}`}</output>;
 }
 async function open(canRefresh = true, firstSection = "Alerts") {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -52,13 +52,14 @@ async function open(canRefresh = true, firstSection = "Alerts") {
     await screen.findByText(firstSection);
 }
 const row = (title: string) => within(screen.getByText(title).closest("li")!);
+const sentID = (call: number) => vi.mocked(createHostReport).mock.calls[call]![2].id;
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 afterEach(() => setLanguage("en-US"));
 beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getHostReportContents).mockResolvedValue({ sections, online: true, can_see_values: true });
-    vi.mocked(createHostReport).mockResolvedValue({ id: "r1" } as HostReport);
+    vi.mocked(createHostReport).mockResolvedValue({ id: "r1" } as BulkTask);
 });
 
 describe("ReportDialog", () => {
@@ -78,14 +79,36 @@ describe("ReportDialog", () => {
         expect(row("软件包").getByText(/^没有数据。[^A-Za-z ]+$/)).toBeTruthy();
     });
 
-    it("makes a report of everything but commands and values, and opens it", async () => {
+    it("asks for a report of everything but commands and values, and leads to it", async () => {
         await open();
         click("Create report");
         await waitFor(() => expect(onClose).toHaveBeenCalled());
-        expect(createHostReport).toHaveBeenCalledWith("p1", "h1", { sections: undefined, commands: false, values: false });
+        expect(createHostReport).toHaveBeenCalledWith("p1", "h1", { id: expect.stringMatching(/^[0-9a-f-]{36}$/), sections: undefined, commands: false, values: false });
         await waitFor(() =>
-            expect(document.querySelector("output")!.textContent).toBe("/projects/prod/hosts/h1/reports?report=r1"),
+            expect(document.querySelector("output")!.textContent).toBe(`/projects/prod/hosts/h1/reports {"report":"${sentID(0)}"}`),
         );
+    });
+
+    it("says that no answer came, and asks for the same report again", async () => {
+        await open();
+        vi.mocked(createHostReport).mockRejectedValueOnce(new DOMException("signal timed out", "TimeoutError"));
+        click("Create report");
+        await screen.findByText("The server did not answer. Try again: this does not make a second report.");
+        expect(onClose).not.toHaveBeenCalled();
+        click("Create report");
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(sentID(1)).toBe(sentID(0));
+    });
+
+    it("asks for another report once the choice is another", async () => {
+        await open();
+        vi.mocked(createHostReport).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+        click("Create report");
+        await screen.findByText(/^The server did not answer/);
+        fireEvent.click(screen.getByLabelText("Include commands"));
+        click("Create report");
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(sentID(1)).not.toBe(sentID(0));
     });
 
     it("leaves sections out and includes commands and values when asked to", async () => {
@@ -96,6 +119,7 @@ describe("ReportDialog", () => {
         click("Create report");
         await waitFor(() =>
             expect(createHostReport).toHaveBeenCalledWith("p1", "h1", {
+                id: sentID(0),
                 sections: ["alerts", "packages"],
                 commands: true,
                 values: true,
@@ -113,9 +137,9 @@ describe("ReportDialog", () => {
 
     it("makes no report without a section, and stays open when it fails", async () => {
         await open();
-        vi.mocked(createHostReport).mockRejectedValue(new ApiError(503, '{"error":"the server is busy with other reports, try again in a moment","code":"unavailable"}'));
+        vi.mocked(createHostReport).mockRejectedValue(new ApiError(429, '{"error":"rate limited"}'));
         click("Create report");
-        await screen.findByText("The server is busy with other reports. Try again in a moment.");
+        await screen.findByText(/^Too many/);
         expect(onClose).not.toHaveBeenCalled();
         for (const title of ["Alerts", "SSH", "Packages"]) fireEvent.click(row(title).getByRole("checkbox"));
         expect(screen.getByRole("button", { name: "Create report" })).toHaveProperty("disabled", true);

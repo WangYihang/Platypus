@@ -28,18 +28,23 @@ const endOf = ({ kind, at, before, after }: Change) => (kind === "stop" && after
  *  network: the hosts of one of its networks are one entry then. */
 export function itemsOf(changes: readonly Change[], netOf?: (host: string) => string): Item[] {
     const open = new Map<string, Item>();
+    // A host that goes there again came back in between: that is another entry.
+    const moved = new Set<string>();
+    const isAgain = ({ id }: Item, c: Change) => c.kind === "moved" && !netOf && moved.has(`${id} ${c.host}`);
     const out: Item[] = [];
     for (const c of changes) {
         const net = c.kind === "stop" ? undefined : netOf?.(c.host);
         const key = [c.kind, net ?? wayOf(c)].join("|");
         const last = open.get(key);
-        if (last && c.at - last.to <= (net === undefined ? TOGETHER[c.kind] : TOGETHER_LARGE)) {
+        if (last && !isAgain(last, c) && c.at - last.to <= (net === undefined ? TOGETHER[c.kind] : TOGETHER_LARGE)) {
             last.changes.push(c);
+            moved.add(`${last.id} ${c.host}`);
             last.to = Math.max(last.to, endOf(c));
             continue;
         }
         const item: Item = { id: `${key} ${c.at} ${c.host}`, kind: c.kind, from: c.at, to: endOf(c), changes: [c], net };
         open.set(key, item);
+        moved.add(`${item.id} ${c.host}`);
         out.push(item);
     }
     for (const item of out) item.head = item.net === undefined ? headOf(item) : undefined;

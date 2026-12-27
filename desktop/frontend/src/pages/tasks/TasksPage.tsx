@@ -125,7 +125,7 @@ export default function TasksPage() {
                         state="empty"
                         icon={<ListChecks />}
                         title={t("tasks:empty.title")}
-                        description={t("tasks:empty.description", { ways: listWords(ways, "or") })}
+                        description={ways.length ? t("tasks:empty.description", { ways: listWords(ways, "or") }) : t("tasks:empty.report")}
                     />
                 }
             />

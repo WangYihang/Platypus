@@ -205,7 +205,7 @@ fails if anything in it is lost on the way out. A server refuses a report of
 a version newer than its own. The JSON has a stable name per section and
 stable ids where the source has them, so two reports can be compared later.
 
-**Synchronous.** Measured on 4 cores with SQLite on the same machine, all
+**Made by a task.** Measured on 4 cores with SQLite on the same machine, all
 sections:
 
 | Host | Make | with commands and values | Read | JSON | Stored | with both |
@@ -214,8 +214,20 @@ sections:
 | At the limits: 3 000 processes with 40 variables, 20 000 entries, 5 000 packages, 50 000 commands | 0.24 s | 2.2 s | 13 ms | 497 KB | 121 KB | 154 KB |
 
 The login summary comes on top: about 0.3 s with 500 000 events
-([measured](performance.md#the-host-inventory-480)). So there is no
-background task.
+([measured](performance.md#the-host-inventory-480)).
+
+Until v2.8.0 the request made the report, because this is fast. It is not on a small
+server: with 600 000 failed logins in 30 days the report took 1.4 s on 3 fast
+cores, but 17 s with half a CPU, 512 MB and 500 reads a second, 13.5 s of
+that for the logins, whose rows are all read. If the answer got lost on a bad
+connection, the button waited for ever, and nobody knew whether there was a
+report. So a [bulk task](../hosts.md#bulk-tasks) of kind `host_report` with one host
+makes it. That brings the state, the end after a restart, the retry, the live
+event and the list of tasks. The report has the id of its task. The caller may
+choose that id, so a request that is sent twice makes one report. An index with
+all that the most frequent addresses and names need would make those two of the four
+login queries 1.6 and 5 times faster, for 85 MB more per million events; it is not
+worth it.
 
 **Space.** 1 000 hosts with a report a week are 52 000 a year: 1.9 GB for
 usual hosts, 3.2 GB with commands and values, 8 GB if all were at the
@@ -245,16 +257,18 @@ change stored reports; that would be changing a document after the fact.
 | Rows per list | 500; packages 5 000, which is what is collected; alerts 200; commands 100. A cut list says so itself, with the total and by which order the rows were chosen |
 | Findings | the 500 most severe |
 | One text | 1 KiB, evidence 4 KiB; marked when cut |
-| Reports made or read at a time, per server | 1. Another one waits up to 10 seconds, then gets `503` and *try again*, as the comparison |
+| Reports made or read at a time, per server | 1. To make one waits in its task, up to 30 minutes. To read one waits up to 10 seconds, then gets `503` and *try again*, as the comparison |
 | Size | 16 MiB of JSON; more is refused with that reason, not cut in some place that nobody sees |
 | Rate limit | one token of the caller's budget to make one, as the exports |
 
 ## Permissions, audit, API
 
 Making a report needs `hosts:read`. Each section needs what its view needs;
-one that the caller may not see is named as such.
+one that the caller may not see is named as such. The task makes it with the
+rights that who asked for it has then: a role, a membership or a token that is
+gone meanwhile ends the task without a report.
 
-Under `/api/v1/projects/{pid}/hosts/{hid}`: `POST reports` makes one, `GET
+Under `/api/v1/projects/{pid}/hosts/{hid}`: `POST reports` starts the task that makes one, `GET
 reports` lists them, `GET reports/{rid}` reads one as PDF, HTML or JSON, `DELETE
 reports/{rid}` deletes it: for its author and `hosts:manage`. Making,
 looking, downloading and deleting are each in the activity log.

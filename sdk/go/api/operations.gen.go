@@ -281,12 +281,14 @@ func (c *Client) BulkTaskHosts(ctx context.Context, pid string, id string, q *Bu
 
 // BulkTaskListQuery is what BulkTaskList can be asked for.
 type BulkTaskListQuery struct {
-	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash
+	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash, host_report
 	Kind string `url:"kind"`
 	// unfinished tasks only
 	Active *bool `url:"active"`
 	// only the runs of this script
 	ScriptID string `url:"script_id"`
+	// only the tasks of this host
+	HostID string `url:"host_id"`
 	// page size (default 50, max 200)
 	Limit int64 `url:"limit"`
 	// next_cursor of the previous page
@@ -296,7 +298,8 @@ type BulkTaskListQuery struct {
 // BulkTaskList: List bulk tasks
 // Newest first. Lists only the kinds of task the caller may run
 // (exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade
-// hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
+// hosts:upgrade, plugin_install and plugin_upgrade plugins:manage, host_report hosts:read);
+// others are left out.
 func (c *Client) BulkTaskList(ctx context.Context, pid string, q *BulkTaskListQuery) (*BulkTasksResponse, error) {
 	return call[BulkTasksResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks", query: query(q)})
 }
@@ -535,15 +538,18 @@ func (c *Client) CreateDisplay(ctx context.Context, pid string, body *CreateDisp
 }
 
 // CreateHostReport: Make a report on a host
-// Stores one document with what the server has stored about the host, and answers
-// with its entry in the list. Nothing is read from the agent, so it works for an
+// Answers at once with a bulk task of kind host_report, which makes one document with what
+// the server has stored about the host. The report has the id of the task and is there once
+// the task succeeded. One is made at a time; others wait. It is made with the permissions
+// that the caller has then. With an id chosen by the caller, a repeated request answers
+// with the same task. Nothing is read from the agent, so it works for an
 // offline or archived host. Each section needs the permission of its view; one the
 // caller may not see, left out or has no data is still named. Long lists are cut,
 // with their total and order. Commands and values of environment variables are only
 // in it when asked for; secrets in them are masked by pattern, whatever the host's
 // policy. A report never changes. Recorded in the activity log. Rate limited.
-func (c *Client) CreateHostReport(ctx context.Context, pid string, hid string, body *CreateHostReportRequest) (*HostReportRow, error) {
-	return call[HostReportRow](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/reports", body: body})
+func (c *Client) CreateHostReport(ctx context.Context, pid string, hid string, body *CreateHostReportRequest) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/reports", body: body})
 }
 
 // CreateInspection: Create an inspection

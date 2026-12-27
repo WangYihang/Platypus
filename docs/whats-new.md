@@ -19,7 +19,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 - **With several replicas, stop them all first**, also before the dump. This release cannot run beside v2.8.0.
 - **The first start can take a minute** with the data of 1,000 hosts, as [indexes are exchanged](upgrading.md#migrations-that-take-long).
 - **With PostgreSQL, look at the log once** after the upgrade. If it has `database.search_index_missing`, the user of the server may not create the extension
-  `pg_trgm`. All works, but the search in the command history stays slow until you run what the log says.
+  `pg_trgm`. All works, but the search in the command history stays slow until you run in `psql`, one after the other, the commands that the log says.
 - **Then upgrade the agents.** The ones you have go on working. New ones say how much better the way is that a host changed to, and get their plugins compressed.
 
 ## What is new since v2.8.0

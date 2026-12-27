@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 
-import { BASELINE_HOST_ID } from "../fixtures/env";
+import { BASELINE_HOST_ID, backendURL } from "../fixtures/env";
 import { loginAsAdmin, loginAsMember, openBaselineHost } from "../fixtures/auth";
 import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/test";
@@ -61,6 +61,41 @@ test("a report is two clicks, is kept, and its file needs nothing else", async (
     await rows.first().getByRole("button", { name: "Delete" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await expect(rows).toHaveCount(before - 1);
+});
+
+test("a report outlives a lost answer and the page, and is made once", async ({ page }) => {
+    await loginAsAdmin(page);
+    await openBaselineHost(page);
+    const asked: string[] = [];
+    await page.route("**/hosts/*/reports", async (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        asked.push((route.request().postDataJSON() as { id: string }).id);
+        // The server gets the first request, the browser no answer.
+        if (asked.length > 1) return route.fallback();
+        await route.fetch();
+        await route.abort("connectionreset");
+    });
+    await page.getByRole("button", { name: "Report", exact: true }).click();
+    const dialog = page.getByTestId("host-report-dialog");
+    await dialog.getByRole("button", { name: "Create report" }).click();
+    await expect(dialog.getByText("The server did not answer. Try again: this does not make a second report.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Create report" }).click();
+    await expect(report(page).getByRole("heading", { name: "Contents" })).toBeVisible();
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toBe(asked[0]);
+    await expect(page).toHaveURL(new RegExp(`report=${asked[0]}$`));
+
+    // Its task leads to it, and there is one.
+    await page.goto(`/projects/default/activity/tasks/${asked[0]}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Make a host report" })).toBeVisible();
+    await page.getByTestId("task-hosts-table").locator("tbody").getByRole("link").first().click();
+    await expect(report(page).getByRole("heading", { name: "Contents" })).toBeVisible();
+    const { reports } = (await (
+        await fetch(`${backendURL}/api/v1/projects/default/hosts/${BASELINE_HOST_ID}/reports`, {
+            headers: { Authorization: `Bearer ${process.env.PLATYPUS_E2E_ADMIN_TOKEN}` },
+        })
+    ).json()) as { reports: { id: string }[] };
+    expect(reports.filter((r) => r.id === asked[0])).toHaveLength(1);
 });
 
 test("a viewer sees in an admin's report what the views show them", async ({ page, browser }) => {

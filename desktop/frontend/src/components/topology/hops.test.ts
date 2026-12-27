@@ -23,3 +23,17 @@ it("does not blame a line for one in front of it that is measured later", () => 
     // But it is so if it stays.
     expect(ms(hopsOf(tree(["gw", SERVER, 9], ["db", "gw", 243]), half, 120_000)).db).toBe(234);
 });
+
+it("says nothing of a line behind a host that changed its way, until the host behind it has followed", () => {
+    const at = (z: number, m: number, ms: number) => {
+        const { hosts } = tree(["g1", SERVER, 52], ["g2", SERVER, 1], ["m", "g2", 2], ["z", "m", ms]);
+        const since = { m, z } as Record<string, number>;
+        return { hosts: hosts.map((h) => ({ ...h, machine: { sessions: [{ active: true, connected_at: new Date((since[h.id] ?? 1) * 1000).toISOString() }] } }) as TreeHost) };
+    };
+    // z is still behind g1, which is slow.
+    const old = hopsOf(at(100, 1000, 53), undefined, 1_100_000);
+    expect(ms(old)).toEqual({ g1: 52, g2: 1, m: 1 });
+    expect(ms(hopsOf(at(1120, 1000, 3), old, 1_121_000)).z).toBe(1);
+    // After a restart of the server z may have been there before m.
+    expect(ms(hopsOf(at(998, 1000, 3), old, 1_300_000)).z).toBe(1);
+});

@@ -1,8 +1,9 @@
 /* What the utilities cannot reach in the library's own elements: Tailwind
    reads the "__" of their class names as a space. */
 
-/* Its colours are for a page that follows the system. */
+/* Its colours follow the system, but this page is always dark. */
 .react-flow {
+    color-scheme: dark;
     --xy-attribution-background-color: transparent;
 }
 .react-flow__attribution a {

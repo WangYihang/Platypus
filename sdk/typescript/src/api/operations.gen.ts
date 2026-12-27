@@ -254,7 +254,8 @@ export class Operations {
      * List bulk tasks
      * Newest first. Lists only the kinds of task the caller may run
      * (exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade
-     * hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
+     * hosts:upgrade, plugin_install and plugin_upgrade plugins:manage, host_report hosts:read);
+     * others are left out.
      */
     bulkTaskList(pid: string, query?: BulkTaskListQuery): Promise<t.BulkTasksResponse> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks`, { query });
@@ -451,15 +452,18 @@ export class Operations {
 
     /**
      * Make a report on a host
-     * Stores one document with what the server has stored about the host, and answers
-     * with its entry in the list. Nothing is read from the agent, so it works for an
+     * Answers at once with a bulk task of kind host_report, which makes one document with what
+     * the server has stored about the host. The report has the id of the task and is there once
+     * the task succeeded. One is made at a time; others wait. It is made with the permissions
+     * that the caller has then. With an id chosen by the caller, a repeated request answers
+     * with the same task. Nothing is read from the agent, so it works for an
      * offline or archived host. Each section needs the permission of its view; one the
      * caller may not see, left out or has no data is still named. Long lists are cut,
      * with their total and order. Commands and values of environment variables are only
      * in it when asked for; secrets in them are masked by pattern, whatever the host's
      * policy. A report never changes. Recorded in the activity log. Rate limited.
      */
-    createHostReport(pid: string, hid: string, body?: t.CreateHostReportRequest): Promise<t.HostReportRow> {
+    createHostReport(pid: string, hid: string, body?: t.CreateHostReportRequest): Promise<t.BulkTaskView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/reports`, { body });
     }
 
@@ -3896,12 +3900,14 @@ export interface BulkTaskHostsQuery {
 
 /** What bulkTaskList can be asked for. */
 export interface BulkTaskListQuery {
-    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash */
+    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash, host_report */
     kind?: string;
     /** unfinished tasks only */
     active?: boolean;
     /** only the runs of this script */
     script_id?: string;
+    /** only the tasks of this host */
+    host_id?: string;
     /** page size (default 50, max 200) */
     limit?: number;
     /** next_cursor of the previous page */

@@ -73,9 +73,10 @@ export const PAST_CARD: Size = { width: 160, height: 44 };
  * top to bottom, in the order of items. Those behind another host are below
  * and to the right of it. Of all heights of the columns it takes the one
  * that makes the picture largest in the room there is, or the one of last if
- * that is nearly as good: every other height moves nearly every card.
+ * that is nearly as good, and not smaller than least: every other height
+ * moves nearly every card.
  */
-export function arrange(items: readonly Item[], room: Size, card: Size, last?: Pick<Arranged, "rows" | "card">): Arranged {
+export function arrange(items: readonly Item[], room: Size, card: Size, last?: Pick<Arranged, "rows" | "card">, least = 0): Arranged {
     const behind = behindOf(items);
     const pictureOf = (rows: number) => arrangeIn(items, rows, card, behind);
     let best: Arranged | undefined;
@@ -88,7 +89,7 @@ export function arrange(items: readonly Item[], room: Size, card: Size, last?: P
     }
     if (last && last.rows !== best!.rows && last.card.width === card.width && last.card.height === card.height) {
         const same = pictureOf(last.rows);
-        if (scaleOf(same, room) >= scaleOf(best!, room) * NEARLY) return same;
+        if (scaleOf(same, room) >= Math.max(least, scaleOf(best!, room) * NEARLY)) return same;
     }
     return best!;
 }

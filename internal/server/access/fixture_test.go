@@ -302,12 +302,25 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	o["network-machines/:mac"] = mac
 
 	// Its author may delete a report, so that is nobody who calls.
-	w := s.do(http.MethodPost, "/api/v1/projects/"+p.id+"/hosts/"+p.host.ID+"/reports", s.session(t, "author-"+people, "admin", p.id, "admin"), "{}")
-	var report struct{ ID string }
-	if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || report.ID == "" {
+	o["reports/:rid"] = s.makeReport(t, p, s.session(t, "author-"+people, "admin", p.id, "admin"))
+}
+
+// makeReport makes a report on the host of p and returns its id once it is there.
+func (s *accessServer) makeReport(t *testing.T, p *accessProject, session string) string {
+	t.Helper()
+	base := "/api/v1/projects/" + p.id
+	w := s.do(http.MethodPost, base+"/hosts/"+p.host.ID+"/reports", session, "{}")
+	var task struct{ ID, State string }
+	if err := json.Unmarshal(w.Body.Bytes(), &task); err != nil || task.ID == "" {
 		t.Fatalf("report: %d %s", w.Code, w.Body)
 	}
-	o["reports/:rid"] = report.ID
+	for end := time.Now().Add(30 * time.Second); task.State != "finished"; time.Sleep(5 * time.Millisecond) {
+		must(t, json.Unmarshal(s.do(http.MethodGet, base+"/bulk_tasks/"+task.ID, session, "").Body.Bytes(), &task))
+		if time.Now().After(end) {
+			t.Fatalf("report: still %s", task.State)
+		}
+	}
+	return task.ID
 }
 
 // projectObjects are those of a project that are about no host.

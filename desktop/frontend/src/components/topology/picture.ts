@@ -23,35 +23,47 @@ export interface Picture {
 export interface Before {
     places: Places;
     last?: Arranged;
+    /** Hosts between others and the server that have to be seen. */
+    first?: ReadonlySet<string>;
 }
 const NOTHING: Before = { places: new Map() };
 
 /**
  * picture gives every host a card if all of them can be read in the room
- * there is, for that also one without what it uses. If not, those that wait for approval come first, then those in
- * high, then those that are offline, the last to go first, each with what it
- * is connected through, and one card counts the rest.
+ * there is, for that also one without what it uses. If not, those that wait for
+ * approval come first, then those in first, then those in high, then those that
+ * are offline, the last to go first, then those that others are connected through,
+ * each with what it is connected through itself, and one card counts the rest.
  */
-export function picture({ hosts }: Pick<HostTree, "hosts">, room: Size, usage: boolean, high: ReadonlySet<string>, { places, last }: Before = NOTHING): Picture {
+export function picture({ hosts }: Pick<HostTree, "hosts">, room: Size, usage: boolean, high: ReadonlySet<string>, { places, last, first: troubled }: Before = NOTHING): Picture {
     if (hosts.length <= MOST) {
         const all = hosts.map(({ id, parent }): Item => ({ id, parent }));
         const kept = withPlaces(all, places);
-        const ways = usage ? [true, false] : [false];
-        for (const high of ways) {
-            for (const items of kept.length > all.length ? [kept, all] : [all]) {
-                const arranged = arrange(items, room, cardIn(room, high), last);
-                if (scaleOf(arranged, room) >= (items === all ? SMALLEST : SMALLEST_KEPT) || hosts.length <= 2) return { arranged, rest: [] };
-            }
+        const cards = (usage ? [true, false] : [false]).map((with_) => cardIn(room, with_));
+        // Without what they use, rather than elsewhere.
+        const ways = [...(kept.length > all.length ? cards.map((card) => ({ items: kept, card, least: SMALLEST_KEPT })) : []), ...cards.map((card) => ({ items: all, card, least: SMALLEST }))];
+        for (const { items, card, least } of ways) {
+            const arranged = arrange(items, room, card, last, least);
+            if (scaleOf(arranged, room) >= least || (hosts.length <= 2 && items === all)) return { arranged, rest: [] };
         }
     }
     const of = (state: TreeHost["state"]) => hosts.filter((h) => h.state === state);
     const seen = (h: TreeHost) => Date.parse(h.machine.last_seen_at) || 0;
     const online = of("online");
-    const inOrder = [...of("pending"), ...online.filter((h) => high.has(h.id)), ...of("offline").sort((a, b) => seen(b) - seen(a)), ...online.filter((h) => !high.has(h.id))];
-    const first = withParents(inOrder);
+    const carriers = new Set([...hosts.map((h) => h.parent), ...(troubled ?? [])]);
+    const inOrder = [
+        ...of("pending"),
+        ...online.filter((h) => high.has(h.id)),
+        ...of("offline").sort((a, b) => seen(b) - seen(a)),
+        ...online.filter((h) => carriers.has(h.id)),
+        ...online,
+    ];
+    const first = withParents([...of("pending"), ...hosts.filter((h) => troubled?.has(h.id)), ...inOrder]);
+    // Those in first are not put forward too: they would change places.
+    const order = [...new Set(inOrder)];
     const cut = (n: number) => {
         const some = new Set(first.slice(0, n));
-        return arrange([...inOrder.filter((h) => some.has(h)), { id: MORE, parent: SERVER }], room, cardIn(room, usage));
+        return arrange([...order.filter((h) => some.has(h)), { id: MORE, parent: SERVER }], room, cardIn(room, usage));
     };
     let shown = 1;
     let tooMany = Math.min(hosts.length, MOST);

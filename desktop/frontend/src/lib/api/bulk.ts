@@ -58,6 +58,9 @@ export type BulkTaskRequest = {
     /** Of files to delete or to move to the trash. */
     paths?: string[];
     recursive?: boolean;
+    /** Of a host report. */
+    commands?: boolean;
+    values?: boolean;
 };
 
 /** One host of a task. Mirrors operations.BulkTaskHostView. */
@@ -109,6 +112,8 @@ export interface BulkTaskQuery {
     active?: boolean;
     /** Only the runs of this script. */
     script?: string;
+    /** Only the tasks of this host. */
+    host?: string;
 }
 
 /** One page of a project's tasks, newest first. The server leaves out the
@@ -118,8 +123,11 @@ export async function listBulkTasks(pid: string, query: BulkTaskQuery = {}, curs
     if (query.kinds?.length) p.set("kind", query.kinds.join(","));
     if (query.active) p.set("active", "true");
     if (query.script) p.set("script_id", query.script);
+    if (query.host) p.set("host_id", query.host);
     const r = await authJSON<{ tasks: BulkTask[]; next_cursor?: string }>(
         pagePath(`${base(pid)}/bulk_tasks?${p}`, { cursor }),
+        // Its answer may be lost, and the next poll waits for it.
+        { signal: AbortSignal.timeout(30_000) },
     );
     return { items: r.tasks ?? [], next_cursor: r.next_cursor };
 }

@@ -52,8 +52,11 @@ func (h *HostsHandler) GetHostReportContents(c *gin.Context) {
 // CreateHostReport handles POST /projects/:pid/hosts/:hid/reports.
 //
 // @Summary     Make a report on a host
-// @Description Stores one document with what the server has stored about the host, and answers
-// @Description with its entry in the list. Nothing is read from the agent, so it works for an
+// @Description Answers at once with a bulk task of kind host_report, which makes one document with what
+// @Description the server has stored about the host. The report has the id of the task and is there once
+// @Description the task succeeded. One is made at a time; others wait. It is made with the permissions
+// @Description that the caller has then. With an id chosen by the caller, a repeated request answers
+// @Description with the same task. Nothing is read from the agent, so it works for an
 // @Description offline or archived host. Each section needs the permission of its view; one the
 // @Description caller may not see, left out or has no data is still named. Long lists are cut,
 // @Description with their total and order. Commands and values of environment variables are only
@@ -66,12 +69,12 @@ func (h *HostsHandler) GetHostReportContents(c *gin.Context) {
 // @Param       pid  path string true  "Project ID"
 // @Param       hid  path string true  "Host ID"
 // @Param       body body operations.CreateHostReportRequest false "Sections (all if empty: findings, alerts, config, ssh, logins, autostart, containers, environment, history, processes, listeners, services, packages) and options"
-// @Success     201 {object} operations.HostReportRow
-// @Failure     400 {object} errorJSON "unknown section, or the report would be larger than 16 MiB"
+// @Success     202 {object} operations.BulkTaskView
+// @Failure     400 {object} errorJSON "unknown section, or id is not a UUID"
 // @Failure     403 {object} deniedJSON "missing hosts:read, or inventory:secrets for values"
 // @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "the id was used for something else"
 // @Failure     429 {object} errorJSON "rate limited"
-// @Failure     503 {object} errorJSON "busy with other reports for 10 seconds; try again"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/reports [post]
 func (h *HostsHandler) CreateHostReport(c *gin.Context) {
@@ -82,11 +85,7 @@ func (h *HostsHandler) CreateHostReport(c *gin.Context) {
 	}
 	req.HostTarget = restHostTarget(c)
 	res, err := h.ops.CreateHostReport.Do(c.Request.Context(), restCaller(c), &req)
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	c.JSON(http.StatusCreated, res)
+	writeOpResult(c, http.StatusAccepted, res, err)
 }
 
 // ListHostReports handles GET /projects/:pid/hosts/:hid/reports.

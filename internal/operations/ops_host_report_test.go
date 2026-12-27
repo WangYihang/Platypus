@@ -61,11 +61,25 @@ func reportFixture(t *testing.T) *fixture {
 func (f *fixture) makeReport(t *testing.T, c *Caller, req CreateHostReportRequest) *HostReportRow {
 	t.Helper()
 	req.HostTarget = HostTarget{Project: "A", HostID: f.hostA.ID}
-	row, err := f.svc.CreateHostReport.Do(context.Background(), c, &req)
+	ctx := context.Background()
+	task, err := f.svc.CreateHostReport.Do(ctx, c, &req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return row
+	if err := f.svc.bulk.wait(ctx, task.ID); err != nil {
+		t.Fatal(err)
+	}
+	list, err := f.svc.ListHostReports.Do(ctx, c, &ListHostReportsRequest{HostTarget: req.HostTarget})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range list.Reports {
+		if row.ID == task.ID {
+			return &row
+		}
+	}
+	t.Fatalf("no report: %+v", hostRows(t, f.db, task.ID))
+	return nil
 }
 
 func (f *fixture) readReport(t *testing.T, c *Caller, id string) *HostReport {
@@ -362,12 +376,9 @@ func TestHostReportsWaitForAPlace(t *testing.T) {
 		}
 		defer done()
 	}
-	_, making := f.svc.CreateHostReport.Do(context.Background(), f.callers["admin"], &CreateHostReportRequest{Host: f.hostA.ID})
-	_, reading := f.svc.GetHostReport.Do(context.Background(), f.callers["admin"], &StoredHostReportRequest{Host: f.hostA.ID, ID: "any"})
-	for _, err := range []error{making, reading} {
-		if KindOf(err) != apierror.CodeUnavailable || !strings.Contains(err.Error(), "other reports, try again") {
-			t.Errorf("busy: %v", err)
-		}
+	_, err := f.svc.GetHostReport.Do(context.Background(), f.callers["admin"], &StoredHostReportRequest{Host: f.hostA.ID, ID: "any"})
+	if KindOf(err) != apierror.CodeUnavailable || !strings.Contains(err.Error(), "other reports, try again") {
+		t.Errorf("busy: %v", err)
 	}
 }
 

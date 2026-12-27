@@ -23,6 +23,10 @@
     {
       "tag": "v2.2.0",
       "date": "2026-12-27"
+    },
+    {
+      "tag": "v2.8.0",
+      "date": "2026-12-27"
     }
   ],
   "features": {
@@ -73,6 +77,22 @@
       "alpine": "v2.0.0-rc.2",
       "darwin": "v2.0.0-rc.1",
       "windows": "v2.0.0-rc.2"
+    },
+    "ssh-tools": {
+      "debian": "v2.8.0",
+      "ubuntu": "v2.8.0",
+      "rhel": "v2.8.0",
+      "fedora": "v2.8.0",
+      "openeuler": "v2.8.0",
+      "anolis8": "v2.8.0",
+      "anolis23": "v2.8.0",
+      "opencloudos8": "v2.8.0",
+      "opencloudos9": "v2.8.0",
+      "suse": "v2.8.0",
+      "arch": "v2.8.0",
+      "alpine": "v2.8.0",
+      "darwin": "v2.8.0",
+      "windows": "v2.8.0"
     },
     "exec": {
       "debian": "v2.0.0-rc.1",

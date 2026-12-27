@@ -213,8 +213,9 @@ type Service struct {
 	bulk        *BulkTasks
 	market      MarketplaceIndex
 	included    func(pluginID string) string
-	// comparing and reporting limit comparisons and host reports.
-	comparing, reporting places
+	// comparing limits comparisons, reporting host reports.
+	comparing places
+	reporting reportMaker
 	// refreshing, firstPluginTurns, pluginTurns and collecting limit what
 	// connecting agents start.
 	refreshing, firstPluginTurns, pluginTurns, collecting turns
@@ -377,7 +378,7 @@ type Service struct {
 	ReadHostLists        *Op[ReadHostListsRequest, HostListsRead]
 
 	HostReportContents *Op[HostReportContentsRequest, HostReportContents]
-	CreateHostReport   *Op[CreateHostReportRequest, HostReportRow]
+	CreateHostReport   *Op[CreateHostReportRequest, BulkTaskView]
 	ListHostReports    *Op[ListHostReportsRequest, HostReportsPage]
 	GetHostReport      *Op[StoredHostReportRequest, HostReport]
 	DeleteHostReport   *Op[StoredHostReportRequest, Done]
@@ -779,7 +780,7 @@ func New(d Deps) *Service {
 		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter, readWait: readShownAfter,
 		enrollment: d.Enrollment, pki: d.PKI, ownHost: d.OwnHost,
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, checks: d.Checks, restores: d.Restores, now: time.Now, started: time.Now(),
-		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
+		comparing: newPlaces(maxComparisons, "comparisons"),
 	}
 	// Half of a line of hosts waits: one or two always do on a busy server.
 	crowded := func() bool { return s.db.PoolStats().Waiting() >= maxConnectWork/2 }
@@ -790,7 +791,7 @@ func New(d Deps) *Service {
 	if s.bulk == nil {
 		s.bulk = NewBulkTasks(d.DB, d.Links, d.Distributor)
 	}
-	s.upg = s.bulk.Upgrades
+	s.upg, s.reporting.places = s.bulk.Upgrades, s.bulk.hosts.reporting.places
 	s.chain = s.defaultChain()
 	s.registerProjects()
 	s.registerHosts()

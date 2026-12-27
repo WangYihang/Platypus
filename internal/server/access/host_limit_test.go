@@ -172,10 +172,7 @@ func (s *limitScene) nameTheOther(t *testing.T) {
 	exec(`UPDATE host_ssh_findings SET check_id = 'ssh_audit.shared_host_key', evidence = ? WHERE host_id = ?`,
 		"/etc/ssh/key: SHA256:x is also on 1 other host(s), such as "+name, s.here.host.ID)
 	// Somebody who sees both made the report.
-	w := s.do(http.MethodPost, "/api/v1/projects/"+s.here.id+"/hosts/"+s.here.host.ID+"/reports", s.sessionOf(t, s.root.ID), "{}")
-	var report struct{ ID string }
-	must(t, json.Unmarshal(w.Body.Bytes(), &report))
-	s.here.objects["reports/:rid"] = report.ID
+	s.here.objects["reports/:rid"] = s.makeReport(t, s.here, s.sessionOf(t, s.root.ID))
 }
 
 // routeQueries are what a route shows nothing without.

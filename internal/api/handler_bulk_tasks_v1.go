@@ -94,14 +94,16 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 // @Summary     List bulk tasks
 // @Description Newest first. Lists only the kinds of task the caller may run
 // @Description (exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade
-// @Description hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
+// @Description hosts:upgrade, plugin_install and plugin_upgrade plugins:manage, host_report hosts:read);
+// @Description others are left out.
 // @ID          bulk_task_list
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
-// @Param       kind   query string false "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash"
+// @Param       kind   query string false "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash, host_report"
 // @Param       active query bool   false "unfinished tasks only"
 // @Param       script_id query string false "only the runs of this script"
+// @Param       host_id query string false "only the tasks of this host"
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} BulkTasksResponse
@@ -113,7 +115,7 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 func listBulkTasks(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		res, err := ops.ListBulkTasks.Do(c.Request.Context(), restCaller(c), &operations.ListBulkTasksRequest{
-			Project: c.Param("pid"), Kind: c.Query("kind"), Active: c.Query("active"), Script: c.Query("script_id"), ListPage: listPage(c),
+			Project: c.Param("pid"), Kind: c.Query("kind"), Active: c.Query("active"), Script: c.Query("script_id"), Host: c.Query("host_id"), ListPage: listPage(c),
 		})
 		if err != nil {
 			writeError(c, err)

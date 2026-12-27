@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -155,4 +156,22 @@ func TestSpread(t *testing.T) {
 			t.Errorf("%d changes of way in 10 quiet minutes", after-before)
 		}
 	})
+}
+
+// A way that became slow is left after three answers, and the server is told
+// how slow the line was, not the smoothed time.
+func TestLeavesWithTheTimeOfTheLine(t *testing.T) {
+	const usual, slow = 20 * time.Millisecond, 300 * time.Millisecond
+	h := &watcher{r: New(Config{}), way: Way{RTT: usual}, begin: time.Now(), rtt: usual, last: lastRTTs{usual}}
+	for range slowOnes {
+		h.answered(slow)
+	}
+	if h.slow != slowOnes || h.rtt >= slow*2/3 {
+		t.Errorf("%d slow answers, smoothed %s", h.slow, h.rtt)
+	}
+	h.now, h.why = &Way{}, link.LeftSlow
+	var left *Left
+	if !errors.As(h.left(ErrBetter), &left) || left.Was.RTT != slow {
+		t.Errorf("left with %+v, want %s", left, slow)
+	}
 }

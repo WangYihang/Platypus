@@ -39,7 +39,8 @@
         "file_send": "发送文件",
         "file_restore": "恢复文件",
         "file_delete": "删除文件",
-        "file_trash": "移到回收站"
+        "file_trash": "移到回收站",
+        "host_report": "主机报告"
     },
     "title": {
         "unreadable": "服务端无法读取的命令",
@@ -57,9 +58,11 @@
         "file_send": "发送 {{name}} 到 {{path}}",
         "file_restore": "恢复 {{path}}",
         "file_delete": "删除 {{path}}",
-        "file_trash": "移到回收站：{{path}}"
+        "file_trash": "移到回收站：{{path}}",
+        "host_report": "生成主机报告"
     },
     "unknown": {
+        "report": "报告可能没有生成，可以重新生成。",
         "command": "命令可能已执行。",
         "other": "操作可能已经生效，也可能稍后才完成。",
         "serverStopped": "服务端中途停止了。",
@@ -70,6 +73,9 @@
         "checkHarmless": "检查不会更改任何内容，可以重新检查。"
     },
     "code": {
+        "report_too_large": "报告会超过 16 MiB。请减少章节后重新生成。",
+        "report_timeout": "报告未能在时限内生成。",
+        "report_failed": "服务端无法生成报告，原因见服务端日志。",
         "not_sent": "请求未能发送，没有执行任何操作。",
         "request_unreadable": "服务端已无法读取原请求的内容，未发送任何请求。请重新发起。",
         "busy": "另一个任务正在升级这个 agent。",
@@ -127,6 +133,7 @@
         "later_other": "{{count}} 台主机等待批准，任务结束后可以批准。"
     },
     "result": "结果",
+    "reportReady": "报告已生成。",
     "reported": "原始信息",
     "underSecond": "不到 1 秒",
     "printedNothing": "没有输出。",
@@ -147,6 +154,9 @@
         "stillRunning_other": "已取消。有 {{count}} 台主机已经开始，无法停止。"
     },
     "request": {
+        "includes": "包含",
+        "commands": "命令",
+        "values": "环境变量的值",
         "title": "请求内容",
         "command": "命令",
         "through": "执行方式",
@@ -198,6 +208,7 @@
         "command": "执行命令",
         "upgrade": "升级 agent",
         "plugin": "安装插件",
+        "report": "打开一台主机，可以生成报告。生成的结果会保留在这里。",
         "title": "还没有任务",
         "description": "在“主机”页选中主机后，可以{{ways}}。每台主机的结果会保留在这里。"
     },

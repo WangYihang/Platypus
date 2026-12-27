@@ -3,6 +3,7 @@ import type { Language } from "@/i18n";
 
 import { authFetch, authJSON } from "../auth";
 
+import type { BulkTask } from "./bulk";
 import { type PageOf, pagePath } from "./paging";
 import type * as api from "./schema.gen";
 
@@ -31,13 +32,17 @@ export function getHostReportContents(pid: string, hid: string): Promise<ReportC
     return authJSON<ReportContents>(`${base(pid, hid)}/report/contents`);
 }
 
-/** Makes and stores a report. Without sections it has all of them. */
+/** Starts the task that makes a report, which gets the id of the task. Without
+ *  sections it has all of them. The same id again makes no second report. */
 export function createHostReport(
     pid: string,
     hid: string,
-    opts: { sections?: readonly string[]; commands: boolean; values: boolean },
-): Promise<HostReport> {
-    return authJSON<HostReport>(`${base(pid, hid)}/reports`, { method: "POST", waitMs: WAIT.long, body: JSON.stringify(opts) });
+    opts: { id: string; sections?: readonly string[]; commands: boolean; values: boolean },
+): Promise<BulkTask> {
+    return authJSON<BulkTask>(`${base(pid, hid)}/reports`, {
+        method: "POST",
+        body: JSON.stringify(opts),
+    });
 }
 
 export async function listHostReports(pid: string, hid: string, cursor?: string): Promise<HostReportsPage> {

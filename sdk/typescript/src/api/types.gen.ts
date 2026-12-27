@@ -1980,7 +1980,7 @@ export interface BulkTaskView {
     /** Hosts is the number of hosts, Counts how many are in each state. */
     hosts: number;
     id: string;
-    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | "file_delete" | "file_trash" | (string & {});
+    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | "file_delete" | "file_trash" | "host_report" | (string & {});
     max_concurrency: number;
     /** NewHosts: it runs the script on hosts because they are new. */
     new_hosts?: boolean;
@@ -1999,7 +1999,8 @@ export interface BulkTaskView {
      * fingerprints and names (their comments), to add them user and keys, to
      * remove them last_way_in, to restore files of (a task) and of_kind. For a
      * file: name, path, size, sha256, owner and mode, and to restore of. To
-     * delete files or move them to the trash: paths and recursive.
+     * delete files or move them to the trash: paths and recursive. For a
+     * host report, which has the id of its task: sections, commands and values.
      */
     request?: Record<string, unknown>;
     /** RetryOf is the task this one repeats for some of its hosts. */
@@ -2468,6 +2469,11 @@ export interface CreateDisplayRequest {
 export interface CreateHostReportRequest {
     /** Commands: include commands, as the caller may see them. */
     commands?: boolean;
+    /**
+     * ID, a UUID chosen by the caller, names the task and the report. The same
+     * request with it again makes no second report.
+     */
+    id?: string;
     /** Sections to put in; all when empty. */
     sections?: string[];
     /**
@@ -4490,7 +4496,7 @@ export interface HostWorkItem {
     /** TaskID is there only for who may open the task. */
     task_id?: string;
     /** TaskKind is what a task does. */
-    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | "file_delete" | "file_trash" | (string & {});
+    task_kind?: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | "file_delete" | "file_trash" | "host_report" | (string & {});
     user_id: string;
     /** Username is empty for a user that was deleted. */
     username: string;

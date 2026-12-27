@@ -194,7 +194,7 @@ go on working as they are. [Upgrade them](#upgrading-agents) after the server: o
 
 **The database**: migration 000156 adds an index, and 000158 exchanges others. With 1,000 hosts and a year of data the server is ready after about a minute at most: see
 [how long it takes](#migrations-that-take-long). On PostgreSQL 000158 also adds the extension `pg_trgm`; if the user of the server may not create it, the log says what
-to run. Migration 000157 drops the list of agent upgrades from before v2.2.0, which no version shows any more. Migration 000159 adds four empty
+to run in `psql`, one command after the other. Migration 000157 drops the list of agent upgrades from before v2.2.0, which no version shows any more. Migration 000159 adds four empty
 columns to the sessions.
 
 **Back to v2.8.0**: it refuses to start on the database. Restore the backup from before the upgrade; what the server stored since then is lost.
@@ -369,7 +369,11 @@ or `start_period` first.
 **Migration 000158** exchanges some indexes. With 1,000 hosts and a year of data the server was ready after 13 seconds on
 PostgreSQL and 43 to 52 on SQLite, most of them for the check of all foreign keys. On PostgreSQL other servers went on: reads
 waited at most 0.8 seconds, but new commands of the shell history were stored only when it had ended. With the history of
-5,000 hosts PostgreSQL needs 45 seconds for the largest index alone.
+5,000 hosts PostgreSQL needs 45 seconds for the largest index alone. With 1.5 million commands and 2 GB on PostgreSQL
+the server was ready after 20 seconds.
+
+If the server is killed in the middle, PostgreSQL goes on with the statement that runs, for up to about 45 seconds. A server that is started
+again waits for that: it was ready after 39 seconds, and nothing was lost.
 
 With several replicas on PostgreSQL the others go on meanwhile: pages load,
 terminals and `/readyz` work and usage is stored. Most other changes, such as
