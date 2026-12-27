@@ -157,5 +157,8 @@ On a slow line (1.4 Mbit/s) and a slow computer, measured with v2.8.0:
 | Files of a host | 8.0 s | 3.4 s |
 | Alerts | 5.7 s | 2.3 s |
 
-The first terminal opens in 2.4 s there. With 1,000 hosts in the table, a click or a key is
-answered within about 0.3 s.
+The first terminal opens in 1.8 to 1.9 s there. With 1,000 hosts in the table, a click is shown after
+0.2 to 0.4 s, and a search of 8 keys takes about 0.9 s. The slowest single input was answered in 0.2 s.
+
+v2.9.0 was measured against v2.8.0 in the same way, and no page was slower. The topology of 5,000 hosts opens with a
+longest pause of 0.24 to 0.28 s, in v2.8.0 of 0.69 to 0.74 s.

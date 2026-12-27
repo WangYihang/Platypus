@@ -20,9 +20,27 @@ settings, is in the [changelog](../CHANGELOG.md).
 - **The first start can take a minute** with the data of 1,000 hosts, as [indexes are exchanged](upgrading.md#migrations-that-take-long).
 - **With PostgreSQL, look at the log once** after the upgrade. If it has `database.search_index_missing`, the user of the server may not create the extension
   `pg_trgm`. All works, but the search in the command history stays slow until you run in `psql`, one after the other, the commands that the log says.
-- **Then upgrade the agents.** The ones you have go on working. New ones say how much better the way is that a host changed to, and get their plugins compressed.
+- **Upgrade when little runs.** Open terminals end, and hosts on which a command runs at that moment end as *unknown*. A security scan started on the page of a host is broken off: start it again.
+  [What becomes of running work](upgrading.md#work-that-runs-during-the-upgrade).
+- **Do you use the API?** Some calls now answer before the work is done, such as a security scan, a host report and *Collect now*. [What to change](api.md#programs-from-before-v290).
+- **Then upgrade the agents**, all in one task. The ones you have go on working. New ones say how much better the way is that a host changed to, and get their plugins compressed.
 
 ## What is new since v2.8.0
+
+### Tasks
+
+What takes long is now a [task](hosts.md#tasks) of the server. Start it, leave the page or close the browser, and look at the result later.
+
+- **What is a task**: a security scan, a config audit, a [host report](host-report.md#while-it-is-made), [deleting several files](transfers.md#deleting-many-files) or a folder,
+  and on one host the upgrade of the agent and the installation or update of a plugin. Until now that was mostly work on many hosts.
+  *Collect now*, the check of installed files, and starting, stopping or restarting a service or container become a task when they take longer than two seconds or you leave the page.
+- **Where it is**: the status bar shows what runs, and *Activity → Tasks* lists all tasks, with the host, how far each is and how it ended. Who may see only some
+  hosts of a project sees only the tasks of those.
+- **Stop**: a scan and a deletion stop at the next step and say how far they got. Of a task on many hosts those that have not started are left out. A command that runs cannot be stopped.
+- **Retry**: possible for what failed or was offline, but not for an action on a service or container. A deletion that you stopped goes on where it stopped.
+- **When the server restarts**: scans, audits and the hosts that had not started go on afterwards. A deletion ends, and a retry goes on exactly where it stopped. A command or an action that ran at that
+  moment is *unknown*: it may have been done, and the server does not repeat it by itself.
+- **After a crash of the server** a deletion has no retry. The task says how many files were deleted at least, and has a link to the folder.
 
 ### Topology
 
@@ -38,18 +56,21 @@ settings, is in the [changelog](../CHANGELOG.md).
 - Thousands of new hosts are ready about three times sooner. After a restart with thousands of hosts, pages open much sooner.
 - Pages, sign-ins and commands wait less while many hosts connect or send their inventories.
 - With PostgreSQL the search in the command history finds a rare text in milliseconds.
+- Scheduled collections start one after another over half a minute. Many VMs on one machine no longer all work at the same moment.
 
-### Work in the background
+### Hosts behind other hosts
 
-- Installing or updating a plugin on one host is a [task](hosts.md#tasks). You approve its permissions first, as before.
-- *Collect now* and the check of installed files go on when you leave the page, which says since when they run.
-- Start, stop and restart of a container or service go on without the page, and the row says so. The dialog closes at once.
-- Deleting many files, or a folder, is [one task](transfers.md#deleting-many-files). It goes on when you leave the page, and one file that cannot be deleted no longer stops the others.
-- [Security scans and config audits](hosts.md#security-scans-and-config-audits) go on when you leave the page, when the host is offline for a while and when the server restarts.
+- In networks with hundreds of hosts, a [host that carries others](hosts-behind-hosts.md#what-to-know-before) and comes back within an hour is used again within minutes, before mostly after 30 to 50.
+- An [upgrade of many agents](hosts.md#upgrade-agents) begins with the hosts farthest from the server. A host that others go through waits for them, so their downloads are not cut.
+
+### Pages and files
+
+- Start, stop and restart of a service say when they failed, and why. Before, that was shown as done. A service that takes longer than 10 seconds to restart is looked at again before the page says how it ended.
+- In *Files*, you can select everything, also with Ctrl+A, and a range with Shift.
+- A host that was never scanned no longer shows numbers.
 - Removing a host, deleting a project and syncing the plugin directory go on when you leave the page. If something is left to do on a removed host, a message says what, until you close it.
 - A dialog that takes longer than 2 seconds offers *Continue in the background*. A message says how it ended.
 - When the server does not answer, the page says so after 30 seconds and no longer waits for ever.
-- Start, stop and restart of a service say when they failed. Before, that was shown as done.
 
 ### Texts and logo
 

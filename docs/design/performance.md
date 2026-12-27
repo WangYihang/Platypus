@@ -287,7 +287,7 @@ about all hosts must be written so that no plan is bad; `waitingSinceQuery` is t
 **The web UI with 5,000 hosts**, processor four times slower. The list draws only the rows in view, so it is as fast as with 1,000:
 with all 5,000 loaded the last page of 100 came after 1.0 to 1.5 s (1,000 hosts: 1.4 s), and a tick after 0.9 s. The overview's
 map took 3.5 to 4.3 s. The topology of 5,000 hosts, three runs each on one machine: 4.1 to 4.6 s with a pause of 2.2 to 2.6 s before, 1.9 to
-2.9 s with one of 0.7 to 0.9 s now. The hosts were sorted by name with `localeCompare`, which with options makes a new collator for each
+2.9 s with one of 0.7 to 0.9 s now. A later comparison of the releases, on another machine: a pause of 0.69 to 0.74 s with v2.8.0, 0.24 to 0.28 s with v2.9.0. The hosts were sorted by name with `localeCompare`, which with options makes a new collator for each
 comparison: 0.25 s for 5,000 names, 0.01 s with one for all (`byName`). This machine was slower than the one [below](#the-web-ui), so
 compare only the numbers of one paragraph.
 
@@ -518,7 +518,7 @@ a first visit, 3 s after that.
 The fonts are not in it: on a first visit they load after the page, and until
 then text is in a system font of the same size.
 
-Opening the first terminal takes 2.4 s there, and a text file of 300 kB
+Opening the first terminal takes 2.4 s there, with v2.9.0 1.8 to 1.9 s, and a text file of 300 kB
 4.4 s. The browser does not slow down the terminal's own connection, so what
 the line adds to each key is not in these numbers.
 
