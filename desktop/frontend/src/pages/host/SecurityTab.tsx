@@ -49,7 +49,7 @@ import Disclosure from "@/components/Disclosure";
 
 import FindingText, { DetailBlock, linkifyReference } from "./FindingText";
 import { HostActionButton, useHostContext } from "./HostContext";
-import { ScanRunning, useScan } from "./useScan";
+import { ScanError, ScanRunning, useScan } from "./useScan";
 import AgentUpgradeNotice from "./plugins/shared/AgentUpgradeNotice";
 import { agentPlatform } from "./useLatestAgent";
 
@@ -184,7 +184,7 @@ export default function SecurityTab({
             />
 
             <InlineError error={scanQuery.error} onRetry={() => void scanQuery.refetch()} />
-            <InlineError error={rescan.error} what={t("security:errors.scanFailed")} />
+            <ScanError error={rescan.error} what={t("security:errors.scanFailed")} feature={t("layout:views.security")} of={rescan.of} />
             <ScanRunning job={rescan.running} />
 
             {tooOld && (

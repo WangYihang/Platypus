@@ -8,11 +8,15 @@ vi.mock("@/lib/api/resumable_jobs", async (original) => ({
     listResumableJobs: vi.fn(),
 }));
 
+vi.mock("./UpgradeAgentButton", () => ({ UpgradeAgentButton: () => <button>Upgrade</button> }));
+
 import { ApiError } from "@/lib/apiError";
 import { type ResumableJob, listResumableJobs } from "@/lib/api/resumable_jobs";
+import { accessAs } from "@/testing/access";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
-import { ScanRunning, useScan } from "./useScan";
+import { HostContextProvider, type HostContextValue } from "./HostContext";
+import { ScanError, ScanRunning, useScan } from "./useScan";
 
 const list = vi.mocked(listResumableJobs);
 const start = vi.fn<(opts: { ids?: string[] }) => Promise<ResumableJob>>();
@@ -27,12 +31,12 @@ const job = (over: Partial<ResumableJob> = {}): ResumableJob => ({
 function Tab() {
     const scan = useScan(OF, "ids", start, onDone);
     return (
-        <>
+        <HostContextProvider value={{ access: accessAs("admin"), live: true, host: { id: "h1", build_version: "v2.1.0" } } as HostContextValue}>
             <button disabled={scan.busy} onClick={() => scan.start({ ids: ["one"] })}>scan</button>
             <p>only: {[...scan.only].join()}</p>
-            <p>{scan.error?.message}</p>
+            <ScanError error={scan.error} what="Not done" feature="Findings" of={scan.of} />
             <ScanRunning job={scan.running} />
-        </>
+        </HostContextProvider>
     );
 }
 
@@ -68,6 +72,16 @@ it("shows the scan that runs already in place of an error", async () => {
 it("says why the last one failed", async () => {
     list.mockResolvedValue([job({ state: "failed", error: "no disk" }), job({ id: "j0", state: "done" })]);
     renderWithQueryClient(<Tab />);
-    expect(await screen.findByText("no disk")).toBeInTheDocument();
+    expect(await screen.findByText(/no disk/i)).toBeInTheDocument();
     expect(screen.getByRole("button")).toBeEnabled();
+});
+
+it("offers the upgrade when the agent is too old for a scan", async () => {
+    list.mockResolvedValue([]);
+    start.mockRejectedValue(new ApiError(409, JSON.stringify({ code: "needs_agent_upgrade" })));
+    renderWithQueryClient(<Tab />);
+    await userEvent.click(screen.getByRole("button"));
+    expect(await screen.findByText("Findings needs a newer agent")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Upgrade/ })).toBeInTheDocument();
+    expect(screen.queryByText("Not done")).not.toBeInTheDocument();
 });

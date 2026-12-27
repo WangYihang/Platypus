@@ -663,6 +663,7 @@
         "unknown": "When it happened is not known."
     },
     "scan": {
+        "tooOld": "This agent cannot run a scan in the background. Upgrade it, then start the scan again.",
         "running": "The scan is running on the server, started {{time}}. You can leave this page.",
         "waiting": "The host is offline. The scan started {{time}} and goes on once the host is back."
     },

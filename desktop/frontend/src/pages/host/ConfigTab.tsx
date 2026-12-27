@@ -25,7 +25,7 @@ import {
 import StateView from "@/components/StateView";
 import InlineError from "@/components/InlineError";
 import { HostActionButton, useWhyNot } from "./HostContext";
-import { useScan } from "./useScan";
+import { ScanError, useScan } from "./useScan";
 import { useT } from "@/i18n";
 
 interface Props {
@@ -141,7 +141,7 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
             />
 
             <InlineError error={auditQuery.error} onRetry={() => void auditQuery.refetch()} />
-            <InlineError error={reaudit.error} what={t("host:config.failed")} />
+            <ScanError error={reaudit.error} what={t("host:config.failed")} feature={t("layout:views.config")} of={reaudit.of} />
 
             {hasNeverAudited && auditors.length === 0 && (
                 <StateView state="empty"

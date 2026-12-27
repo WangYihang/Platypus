@@ -19,6 +19,7 @@ export default function AgentUpgradeNotice({
     agentID,
     agentVersion,
     platform,
+    advice,
 }: {
     /** The view that does not work, e.g. "Environment". */
     feature: string;
@@ -32,6 +33,8 @@ export default function AgentUpgradeNotice({
     agentVersion?: string;
     /** The host's "os/arch". */
     platform?: string;
+    /** What to do, if not that the plugin is installed after the upgrade. */
+    advice?: string;
 }) {
     const t = useT();
     const upgrade = !hold || hold.needs_agent_upgrade;
@@ -69,7 +72,7 @@ export default function AgentUpgradeNotice({
             {upgrade &&
                 (missing
                     ? t("system:shared.heldBack.noAgent", { version: latest!, platform: platform! })
-                    : latest ? t("system:shared.heldBack.upgradeTo", { version: latest }) : t("system:shared.heldBack.upgrade"))}
+                    : advice ?? (latest ? t("system:shared.heldBack.upgradeTo", { version: latest }) : t("system:shared.heldBack.upgrade")))}
         </Alert>
     );
 }

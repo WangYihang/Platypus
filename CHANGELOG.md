@@ -19,6 +19,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- (web) A scan or an audit on an agent that is too old to run it in the background says so, with the button to upgrade the agent.
 - (web) **Messages of an action in the background name what it is done to**, such as “Restart nginx.service”. On a phone they are above the status bar, and the title of a task has two
   lines. The bar of a running task shows how much is done, and no longer looks finished.
 - (web, server) **Removing a host, deleting a project and syncing the plugin directory go on when you leave the page.** The dialog for a host can be left too; what is still on

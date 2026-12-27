@@ -5,6 +5,10 @@ import StateSign from "@/components/StateSign";
 import { type JobsOf, useResumableJobs } from "@/components/useResumableJobs";
 import { ApiError } from "@/lib/apiError";
 import type { ResumableJob } from "@/lib/api/resumable_jobs";
+import { useHostContext } from "./HostContext";
+import AgentUpgradeNotice from "./plugins/shared/AgentUpgradeNotice";
+import { agentPlatform } from "./useLatestAgent";
+import InlineError from "@/components/InlineError";
 import { qk } from "@/lib/queryKeys";
 import { fromNow } from "@/lib/time";
 import { useT } from "@/i18n";
@@ -25,12 +29,32 @@ export function useScan<Opts>(of: JobsOf, parts: string, start: (opts: Opts) => 
     });
     const failed = jobs[0]?.state === "failed" ? new Error(jobs[0].error) : null;
     return {
+        of,
         start: started.mutate,
         busy: started.isPending || !!running,
         running,
         only: new Set((running?.request as Record<string, string[] | undefined> | undefined)?.[parts]),
         error: started.error ?? (started.isPending ? null : failed),
     };
+}
+
+/** Why the scan did not run; an agent that is too old for it is offered the upgrade. */
+export function ScanError({ error, what, feature, of }: { error: unknown; what: string; feature: string; of: JobsOf }) {
+    const t = useT();
+    const { host } = useHostContext();
+    if (!(error instanceof ApiError && error.code === "needs_agent_upgrade")) return <InlineError error={error} what={what} />;
+    return (
+        <AgentUpgradeNotice
+            feature={feature}
+            pluginID={of.pluginID}
+            projectID={of.projectID}
+            hostID={host?.id ?? ""}
+            agentID={of.agentID}
+            agentVersion={host?.build_version}
+            platform={agentPlatform(host)}
+            advice={t("host:scan.tooOld")}
+        />
+    );
 }
 
 /** Says that a scan runs, since when, and that one need not wait for it. */
