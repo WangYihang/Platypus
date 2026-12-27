@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import { authFetch, authJSON } from "../auth";
 import type * as api from "./schema.gen";
 import type { Refine } from "./refine";
@@ -90,6 +91,6 @@ export async function exportProjectActivitiesBlob(
 ): Promise<Blob> {
     const p = buildActivityParams(opts);
     p.set("format", opts.format ?? "jsonl");
-    const r = await authFetch(`/api/v1/projects/${pid}/activities/export?${p.toString()}`);
+    const r = await authFetch(`/api/v1/projects/${pid}/activities/export?${p.toString()}`, { waitMs: WAIT.none });
     return r.blob();
 }

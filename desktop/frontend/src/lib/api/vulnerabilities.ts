@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import { type PageOf, pagePath } from "./paging";
 import type { Refine } from "./refine";
@@ -59,4 +60,4 @@ export async function listVulnerabilityHosts(
 
 /** Reads the packages of the host now; the server compares them within a minute. */
 export const refreshHostVulnerabilities = (pid: string, hid: string) =>
-    authJSON<HostVulnerabilityCheck>(`${base(pid)}/hosts/${hid}/vulnerabilities/refresh`, { method: "POST" });
+    authJSON<HostVulnerabilityCheck>(`${base(pid)}/hosts/${hid}/vulnerabilities/refresh`, { method: "POST", waitMs: WAIT.host });

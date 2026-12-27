@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import type * as api from "./schema.gen";
 
@@ -6,5 +7,5 @@ import type * as api from "./schema.gen";
 export type ServerInfo = api.ServerInfoResponse;
 
 export async function getServerInfo(): Promise<ServerInfo> {
-    return authJSON<ServerInfo>("/api/v1/info");
+    return authJSON<ServerInfo>("/api/v1/info", { waitMs: WAIT.ping });
 }

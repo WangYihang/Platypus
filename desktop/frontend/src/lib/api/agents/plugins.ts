@@ -6,6 +6,7 @@
 // agent must be connected at request time — `agent not connected`
 // surfaces as a 404.
 
+import { WAIT } from "../../answer";
 import { authJSON } from "../../auth";
 import { type BulkTask, postJSON } from "../bulk";
 import { type Page, pagePath } from "../paging";
@@ -29,6 +30,7 @@ export async function listPlugins(
 ): Promise<InstalledPlugin[]> {
     const r = await authJSON<{ plugins: InstalledPlugin[] }>(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins`,
+        { waitMs: WAIT.host },
     );
     return r.plugins ?? [];
 }
@@ -48,6 +50,7 @@ export async function enablePlugin(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/${encodeURIComponent(pluginID)}`,
         {
             method: "PATCH",
+            waitMs: WAIT.host,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ enabled }),
         },
@@ -75,6 +78,7 @@ export async function uninstallPlugin(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/${encodeURIComponent(pluginID)}`,
         {
             method: "DELETE",
+            waitMs: WAIT.host,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ purge_state: !!opts.purgeState }),
         },
@@ -89,13 +93,14 @@ const settingsPath = (pid: string, agentID: string, pluginID: string) =>
     `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/${encodeURIComponent(pluginID)}/settings`;
 
 export function getPluginSettings(pid: string, agentID: string, pluginID: string): Promise<PluginSettings> {
-    return authJSON(settingsPath(pid, agentID, pluginID));
+    return authJSON(settingsPath(pid, agentID, pluginID), { waitMs: WAIT.host });
 }
 
 /** Replaces all settings of the plugin; digest is that of the settings shown. */
 export function savePluginSettings(pid: string, agentID: string, pluginID: string, body: api.PluginSettingsRequest): Promise<PluginSettings> {
     return authJSON(settingsPath(pid, agentID, pluginID), {
         method: "PUT",
+        waitMs: WAIT.host,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
     });
@@ -168,6 +173,7 @@ export async function installFromMarketplace(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/install_marketplace`,
         {
             method: "POST",
+            waitMs: WAIT.long,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 plugin_id: args.pluginID,
@@ -196,6 +202,7 @@ export async function installFromSystem(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/install_system`,
         {
             method: "POST",
+            waitMs: WAIT.long,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 plugin_id: args.pluginID,
@@ -264,6 +271,7 @@ export async function installFromFiles(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins`,
         {
             method: "POST",
+            waitMs: WAIT.long,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 plugin_id: args.pluginID,
@@ -328,7 +336,7 @@ export async function startBulkInstall(
         selector: selector || undefined,
         ...build,
         async: true,
-    });
+    }, WAIT.long);
 }
 
 // ---------------------------------------------------------------------------
@@ -352,6 +360,7 @@ export async function previewPluginUpgrade(
 ): Promise<PluginUpgradePreview> {
     return authJSON<PluginUpgradePreview>(agentPluginPath(pid, agentID, pluginID, "upgrade_preview"), {
         method: "POST",
+        waitMs: WAIT.host,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ version }),
     });
@@ -381,6 +390,7 @@ export async function upgradePlugin(
 ): Promise<UpgradeResult> {
     return authJSON<UpgradeResult>(agentPluginPath(pid, agentID, pluginID, "upgrade"), {
         method: "POST",
+        waitMs: WAIT.long,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ version, build_sha256: buildSHA256, ...approvalBody(approve) }),
     });
@@ -465,6 +475,7 @@ export async function invokePluginRPC<Resp = unknown>(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/bulk/plugin_call`,
         {
             method: "POST",
+            waitMs: WAIT.host,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 agent_ids: [agentID],
@@ -535,7 +546,7 @@ export async function getPluginReport(pid: string, agentID: string, pluginID: st
         method: REPORT_METHOD,
         payload: btoa("{}"),
         timeout_ms: 30_000,
-    } satisfies api.BulkPluginCallRequest);
+    } satisfies api.BulkPluginCallRequest, WAIT.host);
     const [answer] = results;
     if (!answer?.ok) throw new Error(answer?.error);
     return JSON.parse(new TextDecoder().decode(base64Decode(answer.payload ?? "")));

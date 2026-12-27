@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import { ApiError } from "../apiError";
 import { authFetch } from "../auth";
 import { readLines } from "./ndjson";
@@ -23,6 +24,7 @@ export async function searchLogs(
 ): Promise<api.LogSearchEnd> {
     const response = await authFetch(`/api/v1/projects/${encodeURIComponent(pid)}/logs/search`, {
         method: "POST",
+        waitMs: WAIT.none,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(search),
         signal,

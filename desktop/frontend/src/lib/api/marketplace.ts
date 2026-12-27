@@ -4,6 +4,7 @@
 // mirror of the platypus-plugins index repo; the UI never talks to
 // the index directly.
 
+import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import { updateSetting } from "./settings";
 import type * as api from "./schema.gen";
@@ -62,6 +63,7 @@ export type MarketplaceBuild = api.MarketplaceBuildInfo;
 export function inspectMarketplacePlugin(pluginID: string, version: string): Promise<MarketplaceBuild> {
     return authJSON<MarketplaceBuild>(
         `/api/v1/marketplace/plugins/${encodeURIComponent(pluginID)}/versions/${encodeURIComponent(version)}`,
+        { waitMs: WAIT.host },
     );
 }
 
@@ -86,6 +88,7 @@ export async function turnOnOfficialDirectory(): Promise<number> {
 export async function refreshCatalog(): Promise<number> {
     const r = await authJSON<{ plugin_count: number }>("/api/v1/marketplace/refresh", {
         method: "POST",
+        waitMs: WAIT.host,
     });
     return r.plugin_count;
 }

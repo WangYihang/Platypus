@@ -1,6 +1,7 @@
 // Restoring a backup on a new server. Nobody is signed in: the server secret
 // starts an upload, whose key does the rest.
 
+import { fetchWithin } from "../answer";
 import { ApiError, statusOf } from "../apiError";
 import { refusedCredential } from "../auth";
 import { wait, waitFor } from "../retryWait";
@@ -20,9 +21,10 @@ export interface RestoreUpload {
 async function request(url: string, init: RequestInit, key?: string): Promise<Response> {
     const headers = new Headers(init.headers);
     if (key) headers.set("Authorization", `Bearer ${key}`);
-    const r = await fetch(url, { ...init, headers });
-    if (!r.ok) throw new ApiError(r.status, await r.text());
-    return r;
+    return fetchWithin(url, { ...init, headers }, async (r) => {
+        if (!r.ok) throw new ApiError(r.status, await r.text());
+        return r;
+    });
 }
 
 const path = (server: string) => `${normaliseURL(server)}/api/v1/setup/restore`;

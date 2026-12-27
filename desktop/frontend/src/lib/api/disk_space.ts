@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import { ApiError } from "../apiError";
 import { authFetch, authJSON } from "../auth";
 import { readLines } from "./ndjson";
@@ -43,6 +44,7 @@ export async function searchDiskSpace(
 ): Promise<DiskSpaceResult | undefined> {
     const response = await authFetch(`${base(pid, hid)}/search`, {
         method: "POST",
+        waitMs: WAIT.none,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mountpoint }),
         signal,

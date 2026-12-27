@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import type * as api from "./schema.gen";
 
@@ -13,4 +14,4 @@ export type Listener = api.InventoryListener;
 export type HostListeners = api.HostListeners;
 
 export const listHostListeners = (pid: string, hid: string) =>
-    authJSON<HostListeners>(`/api/v1/projects/${pid}/hosts/${hid}/listeners`);
+    authJSON<HostListeners>(`/api/v1/projects/${pid}/hosts/${hid}/listeners`, { waitMs: WAIT.host });

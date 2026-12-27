@@ -14,6 +14,7 @@ import {
     removeServer,
     setActiveServerId,
 } from "./servers";
+import { type RequestOptions, fetchWithin } from "./answer";
 import { codeRefused } from "./codeRefused";
 import { signInProof } from "./proof";
 import { t } from "@/i18n";
@@ -165,13 +166,11 @@ function dropPersisted(serverId: string): void {
 // --- HTTP primitives ------------------------------------------------
 
 async function postJSON<T>(url: string, body: unknown): Promise<T> {
-    const r = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+    const init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    return fetchWithin(url, init, async (r) => {
+        if (!r.ok) throw await errorOf(r);
+        return (await r.json()) as T;
     });
-    if (!r.ok) throw await errorOf(r);
-    return (await r.json()) as T;
 }
 
 /** What the server answers to a sign-in. */
@@ -423,10 +422,7 @@ export async function logout(): Promise<void> {
     try {
         // /logout sits behind RequireAuth — bearer carries the
         // session id. No body needed.
-        await fetch(url, {
-            method: "POST",
-            headers: { Authorization: "Bearer " + token },
-        });
+        await fetchWithin(url, { method: "POST", headers: { Authorization: "Bearer " + token } }, () => {});
     } catch {
         // ignore — local state is already cleared
     }
@@ -449,25 +445,34 @@ export class SessionExpiredError extends Error {
     }
 }
 
-export async function authFetch(path: string, init: RequestInit = {}): Promise<Response> {
+const asItIs = (r: Response) => r;
+
+/** The limit is for the answer to begin: whoever streams its body has none. */
+export async function authFetch(path: string, init: RequestOptions = {}): Promise<Response> {
+    return request(path, init, asItIs);
+}
+
+async function request<T>(path: string, init: RequestOptions, read: (r: Response) => T | Promise<T>): Promise<T> {
     const id = getActiveServerId();
     if (!id) throw new Error(t("common:error.notLoggedIn"));
-    const r = await send(id, path, init);
-
-    // Cross-server race guard: if the user switched while the fetch
-    // was in flight, reject so the caller doesn't merge a stale
-    // response into the new server's state.
-    const active = getActiveServerId();
-    if (active !== id) {
-        throw new StaleServerResponseError(id, active);
-    }
-    return refuseErrors(id, r);
+    return send(id, path, init, async (r) => {
+        // Cross-server race guard: if the user switched while the fetch
+        // was in flight, reject so the caller doesn't merge a stale
+        // response into the new server's state.
+        const active = getActiveServerId();
+        if (active !== id) throw new StaleServerResponseError(id, active);
+        await refuseErrors(id, r);
+        return read(r);
+    });
 }
 
 /** authFetch on this server, whichever is active: for work that goes on
  *  after the user switched to another. */
-export async function authFetchOn(serverId: string, path: string, init: RequestInit = {}): Promise<Response> {
-    return refuseErrors(serverId, await send(serverId, path, init));
+export async function authFetchOn(serverId: string, path: string, init: RequestOptions = {}): Promise<Response> {
+    return send(serverId, path, init, async (r) => {
+        await refuseErrors(serverId, r);
+        return r;
+    });
 }
 
 /** The setup is done, or needed: the pages follow (layout/RequireAuth). */
@@ -478,7 +483,7 @@ export function setMustSetUp(serverId: string, mustSetUp: boolean): void {
     emit();
 }
 
-async function refuseErrors(id: string, r: Response): Promise<Response> {
+async function refuseErrors(id: string, r: Response): Promise<void> {
     // 304 only answers a request that sent If-None-Match; the caller
     // that sent it handles it (see authJSONRevalidated).
     if (!r.ok && r.status !== 304) {
@@ -486,10 +491,9 @@ async function refuseErrors(id: string, r: Response): Promise<Response> {
         if (err.code === "second_factor_setup_required") setMustSetUp(id, true);
         throw err;
     }
-    return r;
 }
 
-async function send(id: string, path: string, init: RequestInit): Promise<Response> {
+async function send<T>(id: string, path: string, init: RequestOptions, read: (r: Response) => T | Promise<T>): Promise<T> {
     let session = sessions.get(id);
     if (!session) {
         // Cold path: try the persisted token before failing.
@@ -505,21 +509,20 @@ async function send(id: string, path: string, init: RequestInit): Promise<Respon
     headers.set("Authorization", "Bearer " + session.sessionToken);
     const proof = signInProof();
     if (proof && id === getActiveServerId()) headers.set("X-Platypus-Sign-In-Proof", proof);
-    const r = await fetch(session.serverURL + path, { ...init, headers });
-
-    if (r.status === 401) {
-        // Session revoked / idle-expired — there is no refresh dance
-        // anymore. Drop local state so the caller can route to
-        // /login cleanly.
-        forgetServer(id);
-        throw new SessionExpiredError(id);
-    }
-    return r;
+    return fetchWithin(session.serverURL + path, { ...init, headers }, async (r) => {
+        if (r.status === 401) {
+            // Session revoked / idle-expired — there is no refresh dance
+            // anymore. Drop local state so the caller can route to
+            // /login cleanly.
+            forgetServer(id);
+            throw new SessionExpiredError(id);
+        }
+        return read(r);
+    });
 }
 
-export async function authJSON<T>(path: string, init?: RequestInit): Promise<T> {
-    const r = await authFetch(path, init);
-    return r.json();
+export async function authJSON<T>(path: string, init: RequestOptions = {}): Promise<T> {
+    return request(path, init, (r) => r.json() as Promise<T>);
 }
 
 // Bodies kept per server and path for authJSONRevalidated, with the
@@ -536,10 +539,9 @@ const REVALIDATED_MAX = 100;
 export async function authJSONRevalidated<T>(path: string): Promise<T> {
     const key = `${getActiveServerId() ?? ""} ${path}`;
     const prev = revalidated.get(key);
-    const r = await authFetch(path, prev ? { headers: { "If-None-Match": prev.etag } } : {});
-    if (r.status === 304 && prev) return prev.body as T;
-    const body = (await r.json()) as T;
-    const etag = r.headers.get("ETag");
+    const { body, etag } = await request(path, prev ? { headers: { "If-None-Match": prev.etag } } : {}, async (r) =>
+        r.status === 304 && prev ? { body: prev.body as T, etag: prev.etag } : { body: (await r.json()) as T, etag: r.headers.get("ETag") },
+    );
     revalidated.delete(key);
     if (etag) revalidated.set(key, { etag, body });
     if (revalidated.size > REVALIDATED_MAX) revalidated.delete(revalidated.keys().next().value!);
@@ -577,7 +579,7 @@ export async function probeServer(url: string): Promise<PublicServerInfo> {
     const base = normaliseURL(url);
     let r: Response;
     try {
-        r = await fetch(base + "/api/v1/auth/info");
+        r = await fetchWithin(base + "/api/v1/auth/info", {}, asItIs);
     } catch (err) {
         throw new ProbeError(friendlyFetchError(err), err);
     }

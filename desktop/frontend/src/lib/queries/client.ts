@@ -1,5 +1,6 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 
+import { NoAnswerError } from "@/lib/answer";
 import { ApiError, isForbidden } from "@/lib/apiError";
 import { qk } from "@/lib/queryKeys";
 
@@ -21,8 +22,9 @@ export function newQueryClient(): QueryClient {
             queries: {
                 staleTime: 30_000,
                 refetchOnWindowFocus: true,
-                // A role that may not does not on the second try either.
-                retry: (failures, error) => failures < 1 && !isForbidden(error),
+                // A role that may not does not on the second try either, and
+                // after no answer the user has waited long enough.
+                retry: (failures, error) => failures < 1 && !isForbidden(error) && !(error instanceof NoAnswerError),
             },
         },
     });

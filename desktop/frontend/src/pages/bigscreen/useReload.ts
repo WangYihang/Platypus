@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 
+import { WAIT, fetchWithin } from "@/lib/answer";
 import type { Display } from "@/lib/api";
 import { buildOf } from "@/lib/build";
 
@@ -12,7 +13,7 @@ const HOUR = 3_600_000;
 
 /** Whether the server gives the page: without it a reload would leave the
  *  error of the browser on the wall, which never goes away. */
-const pageIsThere = () => fetch("/", { method: "HEAD", cache: "no-store" }).then((r) => r.ok, () => false);
+const pageIsThere = () => fetchWithin("/", { method: "HEAD", cache: "no-store", waitMs: WAIT.normal }, (r) => r.ok).catch(() => false);
 
 /** The time from now to the next night, at a random moment between 3 and 5. */
 export function untilNight(now: Date): number {

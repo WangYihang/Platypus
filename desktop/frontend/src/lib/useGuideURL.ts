@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useLanguage } from "@/i18n";
 
+import { fetchWithin } from "./answer";
 import type { Guide } from "./docsLinks";
 import { guideURL } from "./guideLinks";
 import { qk } from "./queryKeys";
@@ -9,9 +10,10 @@ import { defaultServerURL, getActiveServer, normaliseURL } from "./servers";
 
 // Public, as a guide is also linked before anyone signed in.
 async function getVersion(server: string): Promise<string> {
-    const r = await fetch(`${normaliseURL(server)}/api/v1/version`);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return ((await r.json()) as { version: string }).version;
+    return fetchWithin(`${normaliseURL(server)}/api/v1/version`, {}, async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return ((await r.json()) as { version: string }).version;
+    });
 }
 
 /** The address of a guide, in the language of the UI, for the version that

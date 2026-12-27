@@ -1,4 +1,5 @@
 // Fleet-wide inventory search and export (#464).
+import { WAIT } from "../answer";
 import { authFetch, authJSON } from "../auth";
 
 import type { PageOf } from "./paging";
@@ -102,6 +103,6 @@ export async function exportInventoryBlob(
     p.delete("limit");
     p.delete("offset");
     p.set("format", format);
-    const r = await authFetch(`${base(pid)}/${kind}/export?${p}`);
+    const r = await authFetch(`${base(pid)}/${kind}/export?${p}`, { waitMs: WAIT.none });
     return { blob: await r.blob(), truncated: r.headers.get("X-Inventory-Truncated") === "true" };
 }

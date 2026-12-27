@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import { type PageOf, pagePath } from "./paging";
 import type * as api from "./schema.gen";
@@ -72,12 +73,12 @@ export async function listHostContainerImages(
 export type ContainersRefreshed = api.ContainersRefreshed;
 
 export function refreshHostContainers(pid: string, hid: string): Promise<ContainersRefreshed> {
-    return authJSON<ContainersRefreshed>(`${hostPath(pid, hid)}/refresh`, { method: "POST" });
+    return authJSON<ContainersRefreshed>(`${hostPath(pid, hid)}/refresh`, { method: "POST", waitMs: WAIT.host });
 }
 
 /** The same, asked by a page that was opened: the activity log has no row for it. */
 export function refreshOpenedHostContainers(pid: string, hid: string): Promise<ContainersRefreshed> {
-    return authJSON<ContainersRefreshed>(`${hostPath(pid, hid)}/refresh?opened=true`, { method: "POST" });
+    return authJSON<ContainersRefreshed>(`${hostPath(pid, hid)}/refresh?opened=true`, { method: "POST", waitMs: WAIT.host });
 }
 
 export type ContainerAction = "start" | "stop" | "restart";
@@ -90,11 +91,11 @@ export function runContainerAction(
     action: ContainerAction,
     remove = false,
 ): Promise<api.ContainerActionResult> {
-    return authJSON<api.ContainerActionResult>(`${hostPath(pid, hid)}/${id}/${action}${remove ? "?delete=true" : ""}`, { method: "POST" });
+    return authJSON<api.ContainerActionResult>(`${hostPath(pid, hid)}/${id}/${action}${remove ? "?delete=true" : ""}`, { method: "POST", waitMs: WAIT.host });
 }
 
 export type ContainerLogs = api.ContainerLogs;
 
 export function getContainerLogs(pid: string, hid: string, id: string, lines: number, since = ""): Promise<ContainerLogs> {
-    return authJSON<ContainerLogs>(`${hostPath(pid, hid)}/${id}/logs?${query({ lines, since })}`);
+    return authJSON<ContainerLogs>(`${hostPath(pid, hid)}/${id}/logs?${query({ lines, since })}`, { waitMs: WAIT.host });
 }

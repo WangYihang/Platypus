@@ -75,11 +75,12 @@ const base = (pid: string) => `/api/v1/projects/${encodeURIComponent(pid)}`;
 const taskPath = (pid: string, id: string) => `${base(pid)}/bulk_tasks/${encodeURIComponent(id)}`;
 
 /** Sends a JSON body. */
-export function postJSON<T>(path: string, body: object): Promise<T> {
+export function postJSON<T>(path: string, body: object, waitMs?: number): Promise<T> {
     return authJSON<T>(path, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
+        waitMs,
     });
 }
 

@@ -3,6 +3,7 @@
 // again; that happens by itself unless something would be lost by it
 // (components/lazyPart), and the new page says why.
 
+import { WAIT, fetchWithin } from "./answer";
 import { toast } from "sonner";
 
 import { listWords } from "./listWords";
@@ -70,7 +71,7 @@ export function reloadWould(terminals: number): string | undefined {
 /** Whether the server answers at all. Without it a reload would only
  *  replace the page with the browser's error. */
 export const serverAnswers = () =>
-    fetch("/", { method: "HEAD", cache: "no-store" }).then(
+    fetchWithin("/", { method: "HEAD", cache: "no-store", waitMs: WAIT.ping }, () => {}).then(
         () => true,
         () => false,
     );

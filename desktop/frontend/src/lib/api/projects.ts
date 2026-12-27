@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import { authFetch, authJSON } from "../auth";
 import type { LogForwardLevel } from "./hostLogs";
 import type { RoleChoice } from "./users";
@@ -52,7 +53,7 @@ export async function setProjectLogForwardLevel(
 }
 
 export async function deleteProject(pid: string): Promise<void> {
-    await authFetch(`/api/v1/projects/${pid}`, { method: "DELETE" });
+    await authFetch(`/api/v1/projects/${pid}`, { method: "DELETE", waitMs: WAIT.host });
 }
 
 export async function listProjectMembers(pid: string): Promise<ProjectMember[]> {

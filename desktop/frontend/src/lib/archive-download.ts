@@ -4,6 +4,7 @@
 //
 // It returns the X-Transfer-Id, by which the WebSocket events name this download.
 
+import { WAIT } from "./answer";
 import { authFetch } from "./auth";
 import { DOWNLOAD_TRIES } from "./file-download";
 import { mayPass } from "./mayPass";
@@ -185,6 +186,7 @@ function start(opts: DownloadArchiveOptions): Promise<Response> {
     if (opts.compressionLevel) body.compression_level = opts.compressionLevel;
     return authFetch(`${projectPath(opts)}/agents/${encodeURIComponent(opts.agentId)}/fs/archive`, {
         method: "POST",
+        waitMs: WAIT.none,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
         signal: opts.signal,

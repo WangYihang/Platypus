@@ -1,5 +1,6 @@
 // Links that invite somebody or let a user set a new password.
 
+import { fetchWithin } from "../answer";
 import { ApiError } from "../apiError";
 import { authFetch, authJSON } from "../auth";
 import { withProof } from "../proof";
@@ -36,9 +37,10 @@ export async function deleteAccountLink(id: string): Promise<void> {
 
 // The rest is for the one who opens the link, on the server of the page.
 async function ask<T>(path: string, body: object): Promise<T> {
-    const r = await fetch(`${defaultServerURL()}/api/v1/auth/link${path}`, json(body));
-    if (!r.ok) throw new ApiError(r.status, await r.text());
-    return (await r.json()) as T;
+    return fetchWithin(`${defaultServerURL()}/api/v1/auth/link${path}`, json(body), async (r) => {
+        if (!r.ok) throw new ApiError(r.status, await r.text());
+        return (await r.json()) as T;
+    });
 }
 
 export const lookAtLink = (secret: string) => ask<LinkPurpose>("", { secret });

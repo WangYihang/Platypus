@@ -1,4 +1,5 @@
 // Hosts side by side, from what the server has stored about them (#473).
+import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 
 import type { PageOf } from "./paging";
@@ -61,6 +62,7 @@ export function readHostLists(
 ): Promise<{ hosts: { host_id: string; error?: string }[] }> {
     return authJSON(`${base(pid)}/read`, {
         method: "POST",
+        waitMs: WAIT.host,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ section, host_ids: hosts }),
     });

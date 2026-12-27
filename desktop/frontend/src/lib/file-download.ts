@@ -1,6 +1,7 @@
 // Downloads a file into memory, over one connection after the other: a server that is
 // restarted, or a host that is away for a moment, does not end it.
 
+import { WAIT } from "./answer";
 import { ApiError } from "./apiError";
 import { authFetchOn } from "./auth";
 import { mayPass } from "./mayPass";
@@ -77,7 +78,7 @@ class Version {
     /** Asks for the bytes that are missing, and takes them. */
     async ask(): Promise<void> {
         const headers: HeadersInit = this.shown ? { "X-Transfer-Id": this.#id, Range: `bytes=${this.got.size}-` } : {};
-        const r = await authFetchOn(this.serverId, this.url, { headers });
+        const r = await authFetchOn(this.serverId, this.url, { headers, waitMs: WAIT.none });
         if (this.shown) {
             this.onWait(false);
             this.shown.show("sending");

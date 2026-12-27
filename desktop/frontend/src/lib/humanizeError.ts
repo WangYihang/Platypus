@@ -1,6 +1,7 @@
 // Turns an error into a short text for a toast or a banner, by status, code and message.
 // What it does not know keeps its own message, cleaned; never empty.
 
+import { NoAnswerError } from "./answer";
 import { ApiError, deniedPermission } from "./apiError";
 import { codeRefused, codeRefusedText } from "./codeRefused";
 import { reasonText } from "./detailText";
@@ -71,6 +72,7 @@ export function humanizeError(e: unknown): string {
     }
 
     if (e instanceof ApiError) return apiErrorText(e);
+    if (e instanceof NoAnswerError) return e.message;
 
     // Specific named errors from auth.ts. We can't import the classes
     // here without a circular dep, so we duck-type by error name.

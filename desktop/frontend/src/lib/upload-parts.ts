@@ -3,6 +3,7 @@
 // (#565, docs/design/resumable-upload.md). The server says after every
 // part where the next one starts.
 
+import { WAIT } from "./answer";
 import { authFetchOn } from "./auth";
 import { mayPass } from "./mayPass";
 import { waitFor } from "./retryWait";
@@ -73,7 +74,7 @@ export function fsPath(c: { projectId: string; agentId: string }, suffix: string
 }
 
 async function call(c: Unsent, suffix: string, init: RequestInit = {}): Promise<UploadStatus> {
-    const r = await authFetchOn(c.serverId, fsPath(c, suffix), { ...init, signal: c.signal });
+    const r = await authFetchOn(c.serverId, fsPath(c, suffix), { ...init, signal: c.signal, waitMs: WAIT.none });
     return (await r.json()) as UploadStatus;
 }
 

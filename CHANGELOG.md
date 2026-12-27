@@ -45,6 +45,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.9.0)
 
+- (web) **The web UI no longer waits for ever.** When the line goes silent, a page says so after 30 seconds, or later where a host has longer for the work, and that a
+  change may still have happened. Nothing is sent a second time by itself. The status bar shows after about 10 seconds that the server does not answer. Uploads and downloads have no limit.
 - (web) **A service action that failed was shown as done.** *Start*, *stop*, *restart*, *enable* and *disable* of a service say now that they failed, with what the
   system answered, on Linux, macOS and Windows. The row also shows that an action is running.
 - (web) A click on "Load more" no longer jumps to the end of the list, past the new rows.

@@ -3,6 +3,7 @@
 
 import { toast } from "sonner";
 
+import { WAIT } from "@/lib/answer";
 import { fileBlob } from "@/lib/file-download";
 import { getActiveServerId } from "@/lib/servers";
 import { whileDownloading } from "@/lib/staleCode";
@@ -14,11 +15,12 @@ import { emitEvent } from "./runtime.web";
 
 // ---------- HTTP helpers ------------------------------------------------
 
+// A host does it.
 async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
-    return authFetch(path, init);
+    return authFetch(path, { waitMs: WAIT.host, ...init });
 }
 async function apiJSON<T>(path: string, init?: RequestInit): Promise<T> {
-    return authJSON<T>(path, init);
+    return authJSON<T>(path, { waitMs: WAIT.host, ...init });
 }
 
 function getServerURL(): string {

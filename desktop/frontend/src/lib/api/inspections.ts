@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import { authFetch, authJSON } from "../auth";
 import { postJSON } from "./bulk";
 import { MAX_PAGE_LIMIT, type Page, pagePath } from "./paging";
@@ -95,6 +96,6 @@ export async function listInspectionResults(
 
 /** Every result that matches, as CSV. */
 export async function exportInspectionResults(pid: string, runID: string, query: InspectionResultQuery): Promise<Blob> {
-    const r = await authFetch(`${runPath(pid, runID)}/results/export?${resultParams(query)}`);
+    const r = await authFetch(`${runPath(pid, runID)}/results/export?${resultParams(query)}`, { waitMs: WAIT.none });
     return r.blob();
 }

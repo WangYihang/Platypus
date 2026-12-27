@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import { type PageOf, pagePath } from "./paging";
 import type * as api from "./schema.gen";
@@ -105,5 +106,5 @@ export function refreshHostAuthEvents(
     pid: string,
     hid: string,
 ): Promise<{ new_events: number; warnings?: string[] }> {
-    return authJSON(`${hostPath(pid, hid)}/refresh`, { method: "POST" });
+    return authJSON(`${hostPath(pid, hid)}/refresh`, { method: "POST", waitMs: WAIT.host });
 }

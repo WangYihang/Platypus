@@ -5,6 +5,7 @@
 // instead of `finding`, `auditor` instead of `check`. That avoids the
 // two domains accidentally cross-pollinating in either direction.
 
+import { WAIT } from "../answer";
 import { statusOf } from "../apiError";
 import { authJSON } from "../auth";
 import type * as api from "./schema.gen";
@@ -80,6 +81,7 @@ export async function listAvailableAuditors(
     try {
         const j = await authJSON<{ auditors: AvailableAuditor[] }>(
             `/api/v1/projects/${pid}/hosts/${hid}/config-auditors`,
+            { waitMs: WAIT.host },
         );
         return j.auditors ?? [];
     } catch (err) {
@@ -120,6 +122,7 @@ export async function reauditHost(
         `/api/v1/projects/${pid}/hosts/${hid}/config-audit`,
         {
             method: "POST",
+            waitMs: WAIT.long,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(opts),
         },

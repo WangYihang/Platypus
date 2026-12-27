@@ -423,6 +423,7 @@
         "notConfigured": "此服务端尚未配置该功能：{{why}}。",
         "unavailable": "{{why}}。请稍后重试。",
         "timeout": "等待超时。操作可能已生效，请确认后再重试。",
+        "noAnswer": "服务端没有响应，请检查网络后重试。",
         "notFound": "该资源已不存在，请刷新后重试。",
         "conflictWith": "冲突：{{why}}。",
         "conflict": "冲突：该资源已被他人修改，请刷新后重试。",

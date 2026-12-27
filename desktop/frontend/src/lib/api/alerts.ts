@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import { postJSON } from "./bulk";
 import { type Page, fetchRest, MAX_PAGE_LIMIT, pagePath } from "./paging";
@@ -215,7 +216,7 @@ export function deleteAlertChannel(pid: string, id: string): Promise<{ deleted: 
 
 /** Sends a message without alerts and waits for the answer. */
 export function testAlertChannel(pid: string, id: string): Promise<{ ok: boolean; error?: string }> {
-    return postJSON(`${channelPath(pid, id)}/test`, {});
+    return postJSON(`${channelPath(pid, id)}/test`, {}, WAIT.host);
 }
 
 /** Messages about alerts held back for a while. */

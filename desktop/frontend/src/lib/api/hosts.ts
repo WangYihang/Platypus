@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import { statusOf } from "../apiError";
 import { authFetch, authJSON, authJSONRevalidated } from "../auth";
 import type { PolicyKind } from "../inventoryKinds";
@@ -231,12 +232,12 @@ export type RemovedHost = api.RemovedHost;
 
 /** The agent ends and stays stopped until somebody starts it on the host. */
 export function stopAgent(pid: string, hid: string): Promise<StoppedAgent> {
-    return authJSON(`/api/v1/projects/${pid}/hosts/${hid}/stop`, { method: "POST" });
+    return authJSON(`/api/v1/projects/${pid}/hosts/${hid}/stop`, { method: "POST", waitMs: WAIT.host });
 }
 
 /** The agent deletes its files if it can; the server refuses it from then on. */
 export function removeHost(pid: string, hid: string): Promise<RemovedHost> {
-    return authJSON(`/api/v1/projects/${pid}/hosts/${hid}/remove`, { method: "POST" });
+    return authJSON(`/api/v1/projects/${pid}/hosts/${hid}/remove`, { method: "POST", waitMs: WAIT.host });
 }
 
 export async function restoreHost(pid: string, hid: string): Promise<void> {
@@ -251,7 +252,7 @@ export async function getHost(pid: string, hid: string): Promise<Host> {
 
 // Server proxies the agent's SysInfo RPC. 404 when the agent is offline.
 export async function getHostSysInfo(pid: string, hid: string): Promise<HostSysInfo> {
-    return authJSON<HostSysInfo>(`/api/v1/projects/${pid}/hosts/${hid}/sysinfo`);
+    return authJSON<HostSysInfo>(`/api/v1/projects/${pid}/hosts/${hid}/sysinfo`, { waitMs: WAIT.host });
 }
 
 // --- Environment inventory + command history ---------------------
@@ -371,7 +372,7 @@ export async function refreshHostEnvironment(
 ): Promise<HostEnvResponse> {
     return authJSON<HostEnvResponse>(
         `/api/v1/projects/${pid}/hosts/${hid}/env/refresh`,
-        { method: "POST" },
+        { method: "POST", waitMs: WAIT.host },
     );
 }
 
@@ -392,7 +393,7 @@ export async function rotateHostControlProof(
 ): Promise<HostControlProof> {
     return authJSON<HostControlProof>(
         `/api/v1/projects/${pid}/hosts/${hid}/control-proof/rotate`,
-        { method: "POST" },
+        { method: "POST", waitMs: WAIT.host },
     );
 }
 
@@ -432,7 +433,7 @@ export async function refreshHostCommandHistory(
 ): Promise<{ recorded: number; warnings?: string[] }> {
     return authJSON<{ recorded: number; warnings?: string[] }>(
         `/api/v1/projects/${pid}/hosts/${hid}/command-history/refresh`,
-        { method: "POST" },
+        { method: "POST", waitMs: WAIT.host },
     );
 }
 
@@ -452,7 +453,7 @@ export async function listHostProcesses(
     if (opts.sort) params.set("sort", opts.sort);
     const qs = params.toString();
     const url = `/api/v1/projects/${pid}/hosts/${hid}/processes${qs ? `?${qs}` : ""}`;
-    return authJSON<HostProcessList>(url);
+    return authJSON<HostProcessList>(url, { waitMs: WAIT.host });
 }
 
 // Ad-hoc enrichment for an IP that didn't ride along on a richer
@@ -538,6 +539,7 @@ export async function triggerAgentUpgrade(
         `/api/v1/projects/${pid}/agents/${agentID}/upgrade`,
         {
             method: "POST",
+            waitMs: WAIT.long,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
         },
@@ -582,6 +584,7 @@ export async function listAvailableChecks(
     try {
         const j = await authJSON<{ checks: AvailableCheck[] }>(
             `/api/v1/projects/${pid}/hosts/${hid}/security-checks`,
+            { waitMs: WAIT.host },
         );
         return j.checks ?? [];
     } catch (err) {
@@ -637,6 +640,7 @@ export async function rescanHost(
         `/api/v1/projects/${pid}/hosts/${hid}/security-scan`,
         {
             method: "POST",
+            waitMs: WAIT.long,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(opts),
         },

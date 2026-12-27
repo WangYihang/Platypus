@@ -54,7 +54,7 @@ it("goes on with the byte it has not got, once the server and the host are back"
         .mockResolvedValueOnce(answer(7));
     expect(await read()).toBe(FILE);
     expect(ranges()).toEqual([null, "bytes=4-", "bytes=4-", "bytes=4-", "bytes=7-"]);
-    expect(fetches.mock.lastCall).toEqual(["s1", "/file", { headers: { "X-Transfer-Id": "ft-1", Range: "bytes=7-" } }]);
+    expect(fetches.mock.lastCall).toEqual(["s1", "/file", { headers: { "X-Transfer-Id": "ft-1", Range: "bytes=7-" }, waitMs: Infinity }]);
     expect(waits).toEqual([1_000, 2_000, 4_000, 1_000]); // what arrived begins the waits anew
     expect(onWait.mock.calls.map(([on]) => on as boolean)).toEqual([true, true, true, false, true, false]);
 });

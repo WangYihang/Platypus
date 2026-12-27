@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import { authJSON } from "../auth";
 import { type Page, type PageOf, pagePath } from "./paging";
 import type * as api from "./schema.gen";
@@ -51,5 +52,5 @@ export async function searchProjectSSHKeys(pid: string, opts: SSHKeySearchOpts):
 export type SSHAuditRefreshed = api.SSHAuditRefreshed;
 
 export function refreshHostSSHAudit(pid: string, hid: string): Promise<SSHAuditRefreshed> {
-    return authJSON<SSHAuditRefreshed>(`${hostPath(pid, hid)}/ssh-audit/refresh`, { method: "POST" });
+    return authJSON<SSHAuditRefreshed>(`${hostPath(pid, hid)}/ssh-audit/refresh`, { method: "POST", waitMs: WAIT.host });
 }

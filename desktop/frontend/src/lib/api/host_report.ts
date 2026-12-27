@@ -1,3 +1,4 @@
+import { WAIT } from "../answer";
 import type { Language } from "@/i18n";
 
 import { authFetch, authJSON } from "../auth";
@@ -36,7 +37,7 @@ export function createHostReport(
     hid: string,
     opts: { sections?: readonly string[]; commands: boolean; values: boolean },
 ): Promise<HostReport> {
-    return authJSON<HostReport>(`${base(pid, hid)}/reports`, { method: "POST", body: JSON.stringify(opts) });
+    return authJSON<HostReport>(`${base(pid, hid)}/reports`, { method: "POST", waitMs: WAIT.long, body: JSON.stringify(opts) });
 }
 
 export async function listHostReports(pid: string, hid: string, cursor?: string): Promise<HostReportsPage> {
@@ -47,7 +48,7 @@ export async function listHostReports(pid: string, hid: string, cursor?: string)
 }
 
 function readReport(pid: string, hid: string, id: string, query: Record<string, string>): Promise<Response> {
-    return authFetch(`${base(pid, hid)}/reports/${id}?${new URLSearchParams(query).toString()}`);
+    return authFetch(`${base(pid, hid)}/reports/${id}?${new URLSearchParams(query).toString()}`, { waitMs: WAIT.none });
 }
 
 /** The report as a page of its own, to look at. */
