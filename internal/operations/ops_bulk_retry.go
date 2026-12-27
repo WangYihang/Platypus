@@ -21,6 +21,9 @@ func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTask
 	states := req.States
 	if len(states) == 0 {
 		states = []string{storage.BulkFailed, storage.BulkOffline}
+		if s.bulk.kinds[t.Kind].retryKnown {
+			states = append(states, storage.BulkCancelled) // it goes on where it stopped
+		}
 	}
 	if err := checkBulkStates(states, retryableBulkStates); err != nil {
 		return nil, err

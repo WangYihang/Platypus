@@ -256,12 +256,13 @@ func cancelBulkTask(ops *operations.Service) gin.HandlerFunc {
 //
 // @Summary     Retry a bulk task
 // @Description Starts a new task (retry_of names the old one) on the hosts in the
-// @Description given states: failed and offline by default. On unknown hosts it may
+// @Description given states: failed and offline by default, for a deletion also cancelled. On unknown hosts it may
 // @Description have taken effect already, so they are repeated only when named. codes
 // @Description narrows it further. For a plugin task, confirm_scope_change with a
 // @Description scope_digest approves that change and repeats only the hosts waiting for
 // @Description it; without them the approval of the first task still counts. The same
-// @Description plugin build is sent again.
+// @Description plugin build is sent again. A task that deletes files or moves them to the
+// @Description trash is retried only once: retried_as names the task to go on from.
 // @Description Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 // @ID          bulk_task_retry
 // @Tags        bulk-tasks
@@ -274,7 +275,7 @@ func cancelBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Failure     400 {object} errorJSON "bad body or states"
 // @Failure     403 {object} deniedJSON
 // @Failure     404 {object} errorJSON
-// @Failure     409 {object} errorJSON "still running, already being retried, no such host, the command had environment values, or the plugin build is refused or gone"
+// @Failure     409 {object} errorJSON "still running, already being retried, a deletion that was retried before, no such host, the command had environment values, or the plugin build is refused or gone"
 // @Failure     429 {object} errorJSON
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/bulk_tasks/{id}/retry [post]

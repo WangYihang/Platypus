@@ -54,6 +54,8 @@ var (
 	ErrBulkTaskExists = errors.New("bulk_tasks: the id is taken")
 	// ErrBulkTaskRetrying: a retry of the same task is still running.
 	ErrBulkTaskRetrying = errors.New("bulk_tasks: a retry of this task is still running")
+	// ErrBulkTaskRetried: the task was retried before, and may be only once.
+	ErrBulkTaskRetried = errors.New("bulk_tasks: this task was retried already")
 )
 
 // BulkTask is one bulk operation on many hosts (bulk_tasks). Times are
@@ -78,6 +80,8 @@ type BulkTask struct {
 	// task of this kind may not run (that task's id is added): Create
 	// stores such a host as failed, code BulkCodeBusy. Not stored.
 	Exclusive string
+	// RetryOnce refuses a second retry of RetryOf, also after the first ended.
+	RetryOnce bool
 	// StopAfter, unless it is 0, cancels the queued hosts once that many
 	// failed or are unknown.
 	StopAfter int
@@ -148,7 +152,8 @@ func (db *DB) BulkTasks() *BulkTasksRepo { return &BulkTasksRepo{db: db.Pool} }
 // Create stores t with its hosts in that order: queued, or as State says for
 // one that will not run. It sets t.FinishedAt if none is left to run. secrets
 // is what the task needs and must never show; it is dropped at the end. A
-// retry while another of the same task runs is ErrBulkTaskRetrying, a run on new
+// retry while another of the same task runs is ErrBulkTaskRetrying, a second one
+// with RetryOnce ErrBulkTaskRetried, a run on new
 // hosts of which one is not ErrHostNotNew, an id that is taken ErrBulkTaskExists.
 func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string, hosts []*BulkTaskHost) error {
 	sealed := [3]string{t.Title, t.Request, secrets}
@@ -163,7 +168,7 @@ func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string,
 		if err := mayWrite(ctx, tx); err != nil {
 			return err
 		}
-		if err := checkOneRetry(ctx, tx, t.RetryOf); err != nil {
+		if err := checkOneRetry(ctx, tx, t); err != nil {
 			return err
 		}
 		if err := skipBusyHosts(ctx, tx, t, hosts); err != nil {
@@ -185,15 +190,18 @@ func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string,
 	return err
 }
 
-// checkOneRetry refuses a second retry of task id while one runs.
-func checkOneRetry(ctx context.Context, tx *sql.Tx, id string) error {
-	if id == "" {
+// checkOneRetry refuses a second retry of a task while one runs, or at all.
+func checkOneRetry(ctx context.Context, tx *sql.Tx, t *BulkTask) error {
+	if t.RetryOf == "" {
 		return nil
 	}
-	var busy int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM bulk_tasks
-		WHERE finished_at IS NULL AND retry_of = ?`, id).Scan(&busy); err != nil {
+	var retries, busy int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(*) - COUNT(finished_at) FROM bulk_tasks
+		WHERE retry_of = ?`, t.RetryOf).Scan(&retries, &busy); err != nil {
 		return err
+	}
+	if t.RetryOnce && retries > 0 {
+		return ErrBulkTaskRetried
 	}
 	if busy > 0 {
 		return ErrBulkTaskRetrying
@@ -234,6 +242,18 @@ func insertBulkHosts(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*Bulk
 		return err
 	}
 	return takeNewHosts(ctx, tx, t, hosts)
+}
+
+// RetriedAs is the newest retry of t, "" if there is none.
+func (r *BulkTasksRepo) RetriedAs(ctx context.Context, t *BulkTask) (string, error) {
+	var id string
+	// The time is for the index; the clocks of two servers may differ a little.
+	err := r.db.QueryRowContext(ctx, `SELECT id FROM bulk_tasks WHERE project_id = ? AND created_at >= ? AND retry_of = ?
+		ORDER BY created_at DESC LIMIT 1`, t.ProjectID, t.CreatedAt-time.Hour.Milliseconds(), t.ID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
 }
 
 // skipBusyHosts fails the hosts whose agent has unfinished work in

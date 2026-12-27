@@ -57,7 +57,7 @@ func insertFollowed(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*BulkT
 			return err
 		}
 	}
-	if err := checkOneRetry(ctx, tx, t.RetryOf); err != nil {
+	if err := checkOneRetry(ctx, tx, t); err != nil {
 		return err
 	}
 	if err := insertBulkTask(ctx, tx, t, sealed); err != nil {

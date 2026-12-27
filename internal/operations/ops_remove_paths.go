@@ -26,6 +26,8 @@ const (
 const (
 	// bulkCodeSomeLeft: not every path could be taken away.
 	bulkCodeSomeLeft = "some_left"
+	// bulkCodeConnectionLost: the host was gone before the next path was sent.
+	bulkCodeConnectionLost = "connection_lost"
 	// bulkCodeServerStopped: the server stopped and the work with it, where it
 	// can go on later.
 	bulkCodeServerStopped = "server_stopped"
@@ -109,18 +111,19 @@ func (s *Service) removePaths(ctx context.Context, c *Call, kind string, req *Re
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store task", Err: err}
 	}
-	// A second click gets the task of the first.
 	key := "paths/" + sha256Hex([]byte(c.Caller.UserID+"\n"+string(raw)))
-	running, err := s.db.BulkTasks().Pushing(ctx, kind, key, c.Host.ID)
-	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read tasks", Err: err}
-	}
-	if len(running) > 0 {
-		c.setMeta("task_id", running[0])
-		return s.bulkTaskNow(ctx, storage.AllHosts(), running[0])
+	if req.RetryOf == "" { // A second click gets the task of the first.
+		running, err := s.db.BulkTasks().Pushing(ctx, kind, key, c.Host.ID)
+		if err != nil {
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "read tasks", Err: err}
+		}
+		if len(running) > 0 {
+			c.setMeta("task_id", running[0])
+			return s.bulkTaskNow(ctx, storage.AllHosts(), running[0])
+		}
 	}
 	return s.startStoredTask(ctx, c, &BulkRequest{}, &storage.BulkTask{
-		Kind: kind, Title: TruncateForAudit(removalTitle(req.Paths), 256), BuildKey: key, RetryOf: req.RetryOf,
+		Kind: kind, Title: TruncateForAudit(removalTitle(req.Paths), 256), BuildKey: key, RetryOf: req.RetryOf, RetryOnce: true,
 	}, json.RawMessage(raw), taskHosts([]*storage.Host{c.Host}))
 }
 
@@ -258,7 +261,13 @@ func (r *pathRemoval) broken(err error) bulkOutcome {
 	out := callFailed(r.host.AgentID, err)
 	if r.did.Done+r.did.Left > 0 {
 		if out.state != storage.BulkUnknown {
-			out.state, out.code, out.err = storage.BulkFailed, bulkCodeSomeLeft, err.Error()
+			_, noPlugin := errors.AsType[*core.PluginMissingError](err)
+			if out.state == storage.BulkOffline || out.code == bulkCodeNotSent && !noPlugin {
+				out.code, out.err = bulkCodeConnectionLost, "the connection to the host was lost"
+			} else {
+				out.code, out.err = bulkCodeSomeLeft, err.Error()
+			}
+			out.state = storage.BulkFailed
 		}
 		out.result = r.result()
 	}

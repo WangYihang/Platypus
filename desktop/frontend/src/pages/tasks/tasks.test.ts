@@ -158,6 +158,12 @@ describe("retrying", () => {
         expect(choices[3]!.warning).toMatch(/may have run there already/);
     });
 
+    it("ticks the only choice for a single host, unless it may have run", () => {
+        const single = (counts: Record<string, number>) => retryChoices(task(counts, { hostname: "web-01" })).map((c) => c.ticked);
+        expect(single({ cancelled: 1 })).toEqual([true]);
+        expect(single({ unknown: 1 })).toEqual([false]);
+    });
+
     it("has nothing to offer while it runs or when all succeeded", () => {
         expect(retryChoices(task({ failed: 1, running: 1 }, { state: "running", can_retry: false }))).toEqual([]);
         expect(retryChoices(task({ succeeded: 2 }))).toEqual([]);

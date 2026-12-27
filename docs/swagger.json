@@ -11945,7 +11945,7 @@
         },
         "/api/v1/projects/{pid}/bulk_tasks/{id}/retry": {
             "post": {
-                "description": "Starts a new task (retry_of names the old one) on the hosts in the\ngiven states: failed and offline by default. On unknown hosts it may\nhave taken effect already, so they are repeated only when named. codes\nnarrows it further. For a plugin task, confirm_scope_change with a\nscope_digest approves that change and repeats only the hosts waiting for\nit; without them the approval of the first task still counts. The same\nplugin build is sent again.\nNeeds the permission for the kind of the task, as in the list: hosts:exec is that of commands.",
+                "description": "Starts a new task (retry_of names the old one) on the hosts in the\ngiven states: failed and offline by default, for a deletion also cancelled. On unknown hosts it may\nhave taken effect already, so they are repeated only when named. codes\nnarrows it further. For a plugin task, confirm_scope_change with a\nscope_digest approves that change and repeats only the hosts waiting for\nit; without them the approval of the first task still counts. The same\nplugin build is sent again. A task that deletes files or moves them to the\ntrash is retried only once: retried_as names the task to go on from.\nNeeds the permission for the kind of the task, as in the list: hosts:exec is that of commands.",
                 "consumes": [
                     "application/json"
                 ],
@@ -12009,7 +12009,7 @@
                         }
                     },
                     "409": {
-                        "description": "still running, already being retried, no such host, the command had environment values, or the plugin build is refused or gone",
+                        "description": "still running, already being retried, a deletion that was retried before, no such host, the command had environment values, or the plugin build is refused or gone",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -38375,6 +38375,10 @@
                 "request": {
                     "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart. For SSH keys:\nfingerprints and names (their comments), to add them user and keys, to\nremove them last_way_in, to restore files of (a task) and of_kind. For a\nfile: name, path, size, sha256, owner and mode, and to restore of. To\ndelete files or move them to the trash: paths and recursive. For a\nhost report, which has the id of its task: sections, commands and values.",
                     "type": "object"
+                },
+                "retried_as": {
+                    "description": "RetriedAs is the task that went on from this one, for files that are\ndeleted or moved to the trash: they are retried only once.",
+                    "type": "string"
                 },
                 "retry_of": {
                     "description": "RetryOf is the task this one repeats for some of its hosts.",

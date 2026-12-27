@@ -156,6 +156,7 @@
     "aDeletedUser": "已删除的用户",
     "took": "用时 {{time}}",
     "retryOf": "重试自之前的任务",
+    "retriedAs": "已由之后的任务重试",
     "cancel": {
         "open": "停止任务…",
         "title": "停止这个任务？",
@@ -454,6 +455,7 @@
             "cancelled": "任务已被取消",
             "forbidden": "发起任务的人已没有相应权限",
             "server_stopped": "服务端已停止",
+            "connection_lost": "与主机的连接已中断",
             "timeout": "已超过一小时的时限"
         }
     },

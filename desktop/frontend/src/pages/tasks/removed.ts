@@ -26,5 +26,5 @@ export function removedSentence(kind: BulkTaskKind, { removed, state, code = "",
     const gone = t(kind === "file_trash" ? "tasks:removed.trashed" : "tasks:removed.deleted", { done, total });
     if (state === "unknown") return t("tasks:removed.atLeast", { done, total });
     // It stopped between two of them.
-    return state === "cancelled" ? t("tasks:removed.stopped", { gone, why: word("tasks:removed.why", code, error) }) : gone;
+    return state === "cancelled" || code === "connection_lost" ? t("tasks:removed.stopped", { gone, why: word("tasks:removed.why", code, error) }) : gone;
 }

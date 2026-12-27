@@ -84,7 +84,10 @@ type BulkTaskView struct {
 	// NewHosts: it runs the script on hosts because they are new.
 	NewHosts bool `json:"new_hosts,omitempty"`
 	// RetryOf is the task this one repeats for some of its hosts.
-	RetryOf       string `json:"retry_of,omitempty"`
+	RetryOf string `json:"retry_of,omitempty"`
+	// RetriedAs is the task that went on from this one, for files that are
+	// deleted or moved to the trash: they are retried only once.
+	RetriedAs     string `json:"retried_as,omitempty"`
 	CreatedBy     string `json:"created_by"`
 	CreatedByName string `json:"created_by_name,omitempty"`
 	// HostUser is the user of the hosts that it runs as, because of the role of
@@ -208,7 +211,7 @@ type BulkTaskHostsPage struct {
 }
 
 // RetryBulkTaskRequest repeats a finished task on the hosts whose state
-// is one of States (failed and offline when empty; each may be narrowed
+// is one of States (failed and offline when empty, for a deletion also cancelled; each may be narrowed
 // by a code, as in a list) and, when Codes are given, whose code is one
 // of them.
 type RetryBulkTaskRequest struct {
@@ -305,7 +308,12 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 	kind := s.bulk.kinds[t.Kind]
 	v.Hostname, v.Percent, v.Items = t.Hostname, percentOf(t), itemsOf(t)
 	v.CanCancel = t.FinishedAt == 0 && (kind.cancel != nil && t.CancelledAt == 0 || t.Counts[storage.BulkQueued] > 0)
-	v.CanRetry = t.FinishedAt != 0 && kind.retry != nil && (!kind.retryKnown || t.Counts[storage.BulkUnknown] == 0)
+	v.CanRetry = t.FinishedAt != 0 && kind.retry != nil
+	if v.CanRetry && kind.retryKnown {
+		// Should this fail, the retry itself is refused.
+		v.RetriedAs, _ = s.db.BulkTasks().RetriedAs(ctx, t)
+		v.CanRetry = v.RetriedAs == "" && t.Counts[storage.BulkUnknown] == 0
+	}
 	for _, state := range storage.BulkStates {
 		v.Counts[state] = t.Counts[state]
 	}

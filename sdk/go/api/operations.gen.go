@@ -316,12 +316,13 @@ func (c *Client) BulkTaskRestore(ctx context.Context, pid string, id string) (*B
 
 // BulkTaskRetry: Retry a bulk task
 // Starts a new task (retry_of names the old one) on the hosts in the
-// given states: failed and offline by default. On unknown hosts it may
+// given states: failed and offline by default, for a deletion also cancelled. On unknown hosts it may
 // have taken effect already, so they are repeated only when named. codes
 // narrows it further. For a plugin task, confirm_scope_change with a
 // scope_digest approves that change and repeats only the hosts waiting for
 // it; without them the approval of the first task still counts. The same
-// plugin build is sent again.
+// plugin build is sent again. A task that deletes files or moves them to the
+// trash is retried only once: retried_as names the task to go on from.
 // Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 func (c *Client) BulkTaskRetry(ctx context.Context, pid string, id string, body *BulkTaskRetryRequest) (*BulkTaskView, error) {
 	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/retry", body: body})

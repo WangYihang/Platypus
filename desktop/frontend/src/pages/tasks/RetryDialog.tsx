@@ -1,8 +1,11 @@
 import { useState } from "react";
 
+import { useQueryClient } from "@tanstack/react-query";
+
 import CheckboxLabel from "@/components/CheckboxLabel";
 import FormDialog from "@/components/FormDialog";
 import { type BulkTask, retryBulkTask } from "@/lib/api";
+import { qk } from "@/lib/queryKeys";
 
 import TypedCount, { countTyped } from "@/pages/fleet/bulk/TypedCount";
 
@@ -23,6 +26,7 @@ export default function RetryDialog({
     onRetried: (next: BulkTask) => void;
 }) {
     const t = useT();
+    const qc = useQueryClient();
     const choices = retryChoices(task);
     const [ticked, setTicked] = useState(() => new Set(choices.filter((c) => c.ticked).map((c) => c.outcome)));
     const [typed, setTyped] = useState("");
@@ -46,7 +50,9 @@ export default function RetryDialog({
             destructive={command}
             onSubmit={async (here) => {
                 const states = outcomeStates(chosen.map((c) => c.outcome));
-                const next = await retryBulkTask(projectID, task.id, { states });
+                const next = await retryBulkTask(projectID, task.id, { states })
+                    // Also when it is refused: somebody else may have retried it.
+                    .finally(() => void qc.invalidateQueries({ queryKey: qk.bulkTask(projectID, task.id) }));
                 if (here()) onRetried(next);
             }}
             data-testid="retry-dialog"

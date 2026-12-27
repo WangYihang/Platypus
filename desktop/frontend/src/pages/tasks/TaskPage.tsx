@@ -175,6 +175,11 @@ function About({ project, task }: { project: Project; task: BulkTask }) {
                     {t("tasks:retryOf")}
                 </Link>
             )}
+            {task.retried_as && (
+                <Link to={taskHref(project.slug, task.retried_as)} className="underline underline-offset-2 hover:text-text-primary">
+                    {t("tasks:retriedAs")}
+                </Link>
+            )}
         </span>
     );
 }

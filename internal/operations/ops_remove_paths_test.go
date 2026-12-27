@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"slices"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -152,9 +154,9 @@ func (f *aHostWithFiles) put(path string) {
 	f.files = append(f.files, path)
 }
 
-func (f *aHostWithFiles) retry(svc *Service, id, state string) (*BulkTaskView, error) {
+func (f *aHostWithFiles) retry(svc *Service, id string, states ...string) (*BulkTaskView, error) {
 	return svc.RetryBulkTask.Do(context.Background(), f.callers["admin"], &RetryBulkTaskRequest{
-		BulkTaskRequest: BulkTaskRequest{Project: "A", ID: id}, States: []string{state},
+		BulkTaskRequest: BulkTaskRequest{Project: "A", ID: id}, States: states,
 	})
 }
 
@@ -204,7 +206,7 @@ func TestDeletePaths_ServerStops(t *testing.T) {
 	}
 	f.put("/srv/a")
 	f.said()
-	next, err := f.retry(f.svc, task.ID, storage.BulkCancelled)
+	next, err := f.retry(f.svc, task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,6 +217,60 @@ func TestDeletePaths_ServerStops(t *testing.T) {
 }
 
 // Who cancels before the first path loses none.
+// Two clicks at the same moment, and one when the retry has ended.
+func TestDeletePaths_RetriedOnce(t *testing.T) {
+	f := newHostWithFiles(t, "/srv/stays")
+	task, err := f.svc.DeletePaths.Do(t.Context(), f.callers["admin"], f.remove("/srv/stays"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.end(t, task.ID)
+	reached, goOn := f.blockAt("/srv/stays")
+	type answer struct {
+		task *BulkTaskView
+		err  error
+	}
+	answers := make(chan answer, 2)
+	for range 2 {
+		go func() {
+			next, err := f.retry(f.svc, task.ID)
+			answers <- answer{next, err}
+		}()
+	}
+	one, two := <-answers, <-answers
+	if one.err != nil {
+		one, two = two, one
+	}
+	if one.err != nil || KindOf(two.err) != apierror.CodeConflict {
+		t.Fatalf("two at once: %v, %v", one.err, two.err)
+	}
+	<-reached
+	close(goOn)
+	f.end(t, one.task.ID)
+	f.ask = func(string) {}
+	if again, err := f.retry(f.svc, task.ID); KindOf(err) != apierror.CodeConflict {
+		t.Errorf("after the retry: %+v, %v", again, err)
+	}
+	if v, err := f.svc.bulkTaskNow(t.Context(), storage.AllHosts(), task.ID); err != nil || v.CanRetry || v.RetriedAs != one.task.ID {
+		t.Errorf("the first: %+v, %v", v, err)
+	}
+	if next, err := f.retry(f.svc, one.task.ID); err != nil {
+		t.Errorf("a retry of the retry: %v", err)
+	} else {
+		f.end(t, next.ID)
+	}
+}
+
+func TestDeletePaths_ConnectionLost(t *testing.T) {
+	gone := &link.NotSentError{Err: errors.New("link: CallRPC open: cluster: agent not connected to that replica")}
+	r := &pathRemoval{host: &storage.Host{AgentID: "a"}, did: PathsRemoved{Total: 3, Done: 1}}
+	for _, err := range []error{gone, &core.ErrAgentNotConnected{AgentID: "a"}} {
+		if out := r.broken(err); out.state != storage.BulkFailed || out.code != bulkCodeConnectionLost || strings.Contains(out.err, "agent") {
+			t.Errorf("%v: %+v", err, out)
+		}
+	}
+}
+
 func TestDeletePaths_CancelledAtOnce(t *testing.T) {
 	f := newHostWithFiles(t, "/srv/a")
 	f.svc.bulk.probe = func(point string) error {

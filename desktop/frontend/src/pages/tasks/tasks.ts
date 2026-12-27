@@ -268,7 +268,8 @@ export function retryChoices(task: BulkTask): RetryChoice[] {
             warning: retryWarning(task.kind),
         },
     ];
-    return all.map((c) => ({ ...c, count: outcomeCount(task, c.outcome) })).filter((c) => c.count > 0);
+    // There is nothing to choose on a single host.
+    return all.map((c) => ({ ...c, ticked: c.ticked || (!!task.hostname && !c.warning), count: outcomeCount(task, c.outcome) })).filter((c) => c.count > 0);
 }
 
 /** Whether doing it once more does no harm. */

@@ -311,6 +311,8 @@ func (s *Service) createBulkTask(ctx context.Context, c *Call, req *BulkRequest,
 		return nil, &Error{Kind: apierror.CodeNotConfigured, Msg: "tasks are stored encrypted; set " + cryptobox.EnvVar, Err: err}
 	case errors.Is(err, storage.ErrBulkTaskRetrying):
 		return nil, Errorf(apierror.CodeConflict, "a retry of this task is still running")
+	case errors.Is(err, storage.ErrBulkTaskRetried):
+		return nil, Errorf(apierror.CodeConflict, "this task was retried already; go on from that retry")
 	case errors.Is(err, storage.ErrBulkTaskExists):
 		return nil, &Error{Kind: apierror.CodeConflict, Msg: "id was used before", Err: err}
 	case err != nil:

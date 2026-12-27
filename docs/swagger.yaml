@@ -4770,6 +4770,11 @@ definitions:
           delete files or move them to the trash: paths and recursive. For a
           host report, which has the id of its task: sections, commands and values.
         type: object
+      retried_as:
+        description: |-
+          RetriedAs is the task that went on from this one, for files that are
+          deleted or moved to the trash: they are retried only once.
+        type: string
       retry_of:
         description: RetryOf is the task this one repeats for some of its hosts.
         type: string
@@ -27922,12 +27927,13 @@ paths:
       - application/json
       description: |-
         Starts a new task (retry_of names the old one) on the hosts in the
-        given states: failed and offline by default. On unknown hosts it may
+        given states: failed and offline by default, for a deletion also cancelled. On unknown hosts it may
         have taken effect already, so they are repeated only when named. codes
         narrows it further. For a plugin task, confirm_scope_change with a
         scope_digest approves that change and repeats only the hosts waiting for
         it; without them the approval of the first task still counts. The same
-        plugin build is sent again.
+        plugin build is sent again. A task that deletes files or moves them to the
+        trash is retried only once: retried_as names the task to go on from.
         Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
       operationId: bulk_task_retry
       parameters:
@@ -27968,8 +27974,9 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: still running, already being retried, no such host, the command
-            had environment values, or the plugin build is refused or gone
+          description: still running, already being retried, a deletion that was retried
+            before, no such host, the command had environment values, or the plugin
+            build is refused or gone
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "429":

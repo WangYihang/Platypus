@@ -105,6 +105,12 @@ function percentOf({ removed, job, upgrade }: OnHost): number | undefined {
     return total ? Math.round((done / total) * 100) : undefined;
 }
 
+/** Files are deleted again only from where the last task ended. */
+function retryOf({ id, kind }: Pick<Task, "id" | "kind">, finished: boolean) {
+    const next = (kind === "file_delete" || kind === "file_trash") && tasks.find((t) => t.retry_of === id);
+    return { can_retry: finished && !NO_RETRY.includes(kind) && !next, ...(next && { retried_as: next.id }) };
+}
+
 const itemsOf = ({ removed: r }: OnHost) => r && { done: r.done + r.left, total: r.total };
 const isDone = (row: OnHost) => row.state !== "queued" && row.state !== "running";
 const countBy = (rows: OnHost[], of: (r: OnHost) => string) => Object.fromEntries([...Map.groupBy(rows, of)].map(([k, all]) => [k, all.length]));
@@ -113,7 +119,7 @@ export function viewOf({ who, hosts, work: _work, ...task }: Task): api.BulkTask
     const finished = hosts.every(isDone);
     return {
         ...task, created_by: who.id, created_by_name: who.name, hosts: hosts.length, max_concurrency: 16, state: finished ? "finished" : "running",
-        ...(hosts.length === 1 && { hostname: hosts[0]!.hostname, ...(["running", "cancelled"].includes(hosts[0]!.state) && { percent: percentOf(hosts[0]!), items: itemsOf(hosts[0]!) }) }), can_retry: finished && !NO_RETRY.includes(task.kind),
+        ...(hosts.length === 1 && { hostname: hosts[0]!.hostname, ...(["running", "cancelled"].includes(hosts[0]!.state) && { percent: percentOf(hosts[0]!), items: itemsOf(hosts[0]!) }) }), ...retryOf(task, finished),
         can_cancel: !finished && (STOPS.includes(task.kind) || hosts.some((r) => r.state === "queued")),
         counts: countBy(hosts, (r) => r.state), codes: countBy(hosts.filter((r) => r.code), (r) => r.code!), ...(finished && { finished_at_ms: Math.max(task.created_at_ms, ...hosts.map((r) => r.finished_at_ms ?? 0)) }),
     };

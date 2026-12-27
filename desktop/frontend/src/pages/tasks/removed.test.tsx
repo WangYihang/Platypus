@@ -34,6 +34,7 @@ it("says how far it got, and how it ended", () => {
 it("says after a lost end how many are gone at least, and leads to the folder", () => {
     expect(hostSentence("file_delete", host({ state: "unknown", code: "server_stopped", removed }))).toMatch(/^The server stopped meanwhile. At least 3 of 5 items are gone.*There is no retry/);
     expect(hostSentence("file_delete", host({ state: "cancelled", code: "server_stopped", removed }))).toBe("Deleted 3 of 5 items, then it stopped: the server stopped");
+    expect(hostSentence("file_delete", host({ state: "failed", code: "connection_lost", removed }))).toBe("Deleted 3 of 5 items, then it stopped: the connection to the host was lost");
     const task = { kind: "file_delete", counts: { unknown: 1 }, request: { paths: ["/srv/up loads/a"] } } as unknown as BulkTask;
     expect(retryChoices(task)).toEqual([]);
     expect(folderView(task)).toBe("files?file=%2Fsrv%2Fup%20loads%2F");

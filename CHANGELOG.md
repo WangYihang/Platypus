@@ -47,7 +47,7 @@ These calls no longer wait for their end, or answer in another way. [The guide](
   - **Upgrading the agent of one host, and installing, updating or rolling back a plugin on it.** You approve the permissions of a plugin first, as before. A host that already gets the same version gets no second task.
   - **Readings and actions**: *Collect now*, the check of installed files, and start, stop and restart of containers and services, once they take longer than two seconds or nobody waits for them.
 - (web, server) **Stop and retry tasks.** A scan or a deletion can be stopped: it ends at its next step and says how far it got. The retry of a deletion goes on exactly where it stopped, also after a restart of the server.
-  After a crash of the server there is no retry: the task says how many files were deleted at least, and has a link to the folder. After a restart of the server an audit goes on, a security scan begins again, and the end of an action is unknown.
+  After a crash of the server there is no retry: the task says how many files were deleted at least, and has a link to the folder. A deletion is retried only once, and goes on from the newer task: `retried_as`. After a restart of the server an audit goes on, a security scan begins again, and the end of an action is unknown.
 - (web) **Select many files in *Files***: all of the page, also with Ctrl+A, and a range with Shift. See the [keys](docs/keyboard.md#in-the-files-of-a-host).
 - (web) The task of a finished scan or audit says how many problems it found, by severity.
 - (deploy) **PostgreSQL beside the server with Docker Compose**: one line in `.env` and one secret file. Its settings follow from its memory, 2 GB unless you

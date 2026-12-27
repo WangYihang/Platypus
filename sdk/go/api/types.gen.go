@@ -1806,6 +1806,9 @@ type BulkTaskView struct {
 	// delete files or move them to the trash: paths and recursive. For a
 	// host report, which has the id of its task: sections, commands and values.
 	Request map[string]any `json:"request,omitzero"`
+	// RetriedAs is the task that went on from this one, for files that are
+	// deleted or moved to the trash: they are retried only once.
+	RetriedAs string `json:"retried_as,omitzero"`
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf   string `json:"retry_of,omitzero"`
 	Scheduled bool   `json:"scheduled,omitzero"`

@@ -2022,6 +2022,11 @@ export interface BulkTaskView {
      * host report, which has the id of its task: sections, commands and values.
      */
     request?: Record<string, unknown>;
+    /**
+     * RetriedAs is the task that went on from this one, for files that are
+     * deleted or moved to the trash: they are retried only once.
+     */
+    retried_as?: string;
     /** RetryOf is the task this one repeats for some of its hosts. */
     retry_of?: string;
     scheduled?: boolean;

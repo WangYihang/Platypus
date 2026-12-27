@@ -454,6 +454,7 @@ Windows 程序用系统的代码页或 UTF-8 输出，agent 根据字节判断�
 | `not_root`、`unsupported`、`no_security_list`、`interrupted`、`not_back` | 见[安装更新](inventory/software.md#安装更新)。 |
 | `not_writable`、`changed_since`、`still_there`、`no_user`、`no_key_file` | 见 [SSH 公钥](inventory/access.md#添加和移除公钥)。 |
 | `some_left` | 部分文件未能[删除](transfers.md#删除多个文件)。主机的结果页面列出这些文件和原因。 |
+| `connection_lost` | 删除文件时主机离线。主机恢复连接后重试，会从停止的位置继续。 |
 | `no_folder`、`no_owner`、`target_changed`、`file_gone` 等发送文件的代码 | 见[向多台主机发送同一个文件](transfers.md#向多台主机发送同一个文件)。 |
 | `request_unreadable` | 重新发起一个任务。原因是 [KEK](configuration.md#ca-的密钥加密密钥kek) 已更换，或插件文件已不存在。 |
 

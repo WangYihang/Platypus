@@ -172,6 +172,7 @@
     "aDeletedUser": "a deleted user",
     "took": "Took {{time}}",
     "retryOf": "Retry of an earlier task",
+    "retriedAs": "Continued by a retry",
     "cancel": {
         "open": "Stop task…",
         "title": "Stop this task?",
@@ -494,6 +495,7 @@
             "cancelled": "somebody cancelled the task",
             "forbidden": "who started it may no longer do this",
             "server_stopped": "the server stopped",
+            "connection_lost": "the connection to the host was lost",
             "timeout": "the time limit of one hour was over"
         }
     },
