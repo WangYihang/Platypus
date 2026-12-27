@@ -249,7 +249,7 @@
 |---|---|
 | `host.pending` | 有新主机等待批准 |
 | `host.approved` | 主机获得批准，包括人工批准和注册令牌自动批准 |
-| `bulk_task.ended` | 批量任务完成或被取消 |
+| `bulk_task.ended` | 任务完成或被取消 |
 | `terminal.opened` | 有人在已连接的主机上打开终端 |
 | `plugin.installed`、`plugin.upgraded` | 有人把插件发到主机，主机确认安装或升级 |
 | `enrollment_token.created` | 有人创建注册令牌或安装命令 |

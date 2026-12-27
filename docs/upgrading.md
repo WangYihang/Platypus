@@ -148,7 +148,7 @@ once:
    finish. What is still open then is cut. An upload or download in the
    browser [goes on](transfers.md#downloads-that-go-on) after the
    restart, and an archive of a folder starts again.
-   Hosts of a [bulk task](hosts.md#bulk-tasks) (a command, an agent
+   Hosts of a [task](hosts.md#tasks) (a command, an agent
    upgrade, a plugin install) still running then read `unknown`, and a
    retry of the task repeats them; those not started run on another
    replica, or after the restart (a command only if it was started with
@@ -549,7 +549,7 @@ Agents upgrade themselves from the server, one from its host page or many
 with a batch ([Bulk actions → Upgrade agents](hosts.md#upgrade-agents)),
 and only to a strictly newer version. A batch survives a restart of the
 server and is followed under *Activity → Tasks*
-([bulk tasks](hosts.md#bulk-tasks)).
+([tasks](hosts.md#tasks)).
 
 ### Which agents the server offers
 

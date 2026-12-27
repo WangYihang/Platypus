@@ -77,7 +77,7 @@ The keys go from every account of every host that is known to have them. **Also 
 hosts** finds keys that were added since the last collection. For somebody new, tick hosts under *Hosts* and
 choose **Add SSH keys…**: paste the content of the `.pub` file and name a user who exists on each host.
 
-Both need `hosts:exec` and become a [bulk task](../hosts.md#bulk-tasks), for at most 500 hosts and 20 keys. The page of the
+Both need `hosts:exec` and become a [task](../hosts.md#tasks), for at most 500 hosts and 20 keys. The page of the
 task lists each file. For Linux hosts whose agent runs as root.
 
 - A key is found by its fingerprint, in the files that sshd reads (`AuthorizedKeysFile`, also inside `Match User` and

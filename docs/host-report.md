@@ -21,7 +21,7 @@ v2.1.0 the notes on sections, and most findings, are in English.
 
 ## While it is made
 
-The server makes the report in the background, as a [task](hosts.md#bulk-tasks).
+The server makes the report in the background, as a [task](hosts.md#tasks).
 **Reports** shows it as *Being made*. You can leave the page or close the
 browser; who stays on it gets the report opened when it is ready.
 

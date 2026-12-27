@@ -51,7 +51,7 @@ the server, and exits non-zero after printing if validation fails.
 ### The CA key-encryption-key
 
 The server seals every project CA private key, and the stored commands
-of [bulk tasks](hosts.md#bulk-tasks), with a 32-byte key (the KEK). There
+of [tasks](hosts.md#tasks), with a 32-byte key (the KEK). There
 are three ways to give it one:
 
 - `PLATYPUS_CA_KEK`: 64 hex characters (`openssl rand -hex 32`).

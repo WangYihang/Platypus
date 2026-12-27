@@ -3,7 +3,7 @@
 **Status:** both are built, with the guides for [scripts](../scripts.md) and
 [updates](../inventory/software.md#installing-updates). What was decided is [at the end](#decisions), and [what is left for later](#left-for-later).
 
-One engine, the [bulk tasks](../hosts.md#bulk-tasks), for two things: a script that is written once
+One engine, the [tasks](../hosts.md#tasks), for two things: a script that is written once
 and can run by itself, and a button that installs the updates the server already lists.
 
 ## What exists, and what is missing

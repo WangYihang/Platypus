@@ -293,7 +293,7 @@ Under *Tell also when* you can choose more:
 |---|---|
 | `host.pending` | A new host waits for approval |
 | `host.approved` | A host is approved, by a person or by its enrollment token |
-| `bulk_task.ended` | A bulk task is done or was cancelled |
+| `bulk_task.ended` | A task is done or was cancelled |
 | `terminal.opened` | Someone opens a terminal on a connected host |
 | `plugin.installed`, `plugin.upgraded` | A host confirms a plugin that someone sent to it |
 | `enrollment_token.created` | Someone creates an enrollment token or an install command |

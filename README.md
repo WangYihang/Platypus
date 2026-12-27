@@ -30,8 +30,8 @@ information and receive alerts in the browser.
 | <img src="docs/screenshots/project-overview.webp" width="480" alt="The overview of a project: security findings, a host waiting for approval and offline hosts first, then the fleet's figures and recent activity"> | <img src="docs/screenshots/hosts-globe.webp" width="480" alt="A globe with groups of hosts, and a list of the places beside it"> |
 | **[Terminal](./docs/terminal.md)** | **[SSH audit](./docs/inventory/access.md#ssh-audit)** |
 | <img src="docs/screenshots/host-terminal.webp" width="480" alt="A terminal on a host with a few commands, open below the list of ports the host listens on"> | <img src="docs/screenshots/host-ssh.webp" width="480" alt="The SSH audit of a host: two findings above the effective settings of sshd"> |
-| **[Resource usage](./docs/hosts.md#usage)** | **[Bulk task](./docs/hosts.md#bulk-tasks)** |
-| <img src="docs/screenshots/host-usage.webp" width="480" alt="The usage of a host over 24 hours: CPU, memory, load and what it waited for"> | <img src="docs/screenshots/bulk-task.webp" width="480" alt="A bulk task: one command on seven hosts, with the outcome and exit code of each"> |
+| **[Resource usage](./docs/hosts.md#usage)** | **[Bulk task](./docs/hosts.md#tasks)** |
+| <img src="docs/screenshots/host-usage.webp" width="480" alt="The usage of a host over 24 hours: CPU, memory, load and what it waited for"> | <img src="docs/screenshots/bulk-task.webp" width="480" alt="A task: one command on seven hosts, with the outcome and exit code of each"> |
 
 The hosts, users and findings in the pictures are examples.
 

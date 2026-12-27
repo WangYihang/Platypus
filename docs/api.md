@@ -113,7 +113,7 @@ send a document in place of the fields above; the page has the same under *JSON*
   all private addresses unless you
   [narrow it](deploy-kubernetes.md#client-addresses).
 * New addresses end what the token has open from elsewhere, such as a terminal, a
-  tunnel or live events, within half a minute. A bulk task that runs goes on. If the token
+  tunnel or live events, within half a minute. A task that runs goes on. If the token
   was stolen, revoke it.
 * A try from elsewhere with the right token is in the activity log as
   `pat.wrong_address`, once an hour for each address. It may be the sign of a stolen token.
@@ -148,7 +148,7 @@ works for another day, so that you can change your scripts one by one. Choose up
 
 If somebody may have the secret, let it end at once, or press *End the old secret*
 (`DELETE /api/v1/account/pat/{id}/old_secret`). What was opened with it ends too, such as
-a terminal or a tunnel; a bulk task goes on. Two weeks before a token ends, its page
+a terminal or a tunnel; a task goes on. Two weeks before a token ends, its page
 says so. To renew it, choose another end with the new secret, or send `expires_in_days`,
 1 to 365 from now. Without it the end stays. A token without permissions gets no new end. The old secret never works longer than it
 would have.
@@ -259,7 +259,7 @@ else:
 
 A call for many hosts at once answers 200 or 202 when the call itself was fine.
 Each host then has its own result, with codes of its own
-([bulk actions](hosts.md#bulk-tasks)).
+([bulk actions](hosts.md#tasks)).
 
 The connection of agents, install scripts, the health probes and
 `/api/v1/mcp` have their own formats.
@@ -310,7 +310,7 @@ than you need it; `GET .../hosts` sends an `ETag` and answers 304 to
 
 ## Tasks that take long
 
-Commands, [scripts](scripts.md), [package updates](inventory/software.md#installing-updates), [SSH keys](inventory/access.md#adding-and-removing-keys), agent upgrades and plugin installs on many hosts are **bulk tasks**, and so is a [host report](host-report.md#api).
+Commands, [scripts](scripts.md), [package updates](inventory/software.md#installing-updates), [SSH keys](inventory/access.md#adding-and-removing-keys), agent upgrades and plugin installs on many hosts are **tasks**, and so is a [host report](host-report.md#api).
 Start one with `"async": true`; the answer is 202 with the task. It goes on when
 your script or the server stops.
 
@@ -324,7 +324,7 @@ api "$tasks/$task/hosts?state=failed,offline,unknown" | jq '.hosts'
 ```
 
 `unknown` means that the server cannot say whether the command ran.
-Canceling, retrying and all states are in [bulk tasks](hosts.md#bulk-tasks).
+Canceling, retrying and all states are in [tasks](hosts.md#tasks).
 
 Agent upgrades (`agent_upgrades`) always answer 202. A plugin job that runs for
 long on one host is a *resumable job* (`resumable-jobs`): poll it the same way.

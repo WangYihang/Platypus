@@ -190,7 +190,7 @@ its sentences.
 | alert, rule, channel | 告警, 规则, 渠道 | |
 | open, acknowledged, resolved | 未确认, 已确认, 已结束 | of an alert; a host that is back: 恢复在线 |
 | inventory | 主机资产 | |
-| bulk task | 批量任务 | |
+| task | 任务 | |
 | tag, note | 标签, 备注 | |
 | finding | 安全问题 | |
 | scan, check | 扫描, 检查项 | |

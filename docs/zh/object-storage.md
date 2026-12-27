@@ -55,7 +55,7 @@ objectStorage:
 | `releases/` | 你自己发布的 agent 版本，需自行上传。 |
 | `release-cache/` | 服务端下载的 agent 程序。 |
 | `plugin-artifacts/` | 来自插件市场的插件。 |
-| `bulk-builds/` | [批量任务](hosts.md#批量任务)用的插件。 |
+| `bulk-builds/` | [任务](hosts.md#任务)用的插件。 |
 | `bulk-files/` | [发送到多台主机](transfers.md#向多台主机发送同一个文件)的文件，存储前已加密。 |
 
 服务端会删除录像（你删除录像或它所在的项目时，或者到了保留时间），已经没有任务使用的 `bulk-builds/`，

@@ -12,7 +12,7 @@ by the owner's own automation with the [webhook and the API](../alert-webhook.md
 | Webhook, notification | [Channels](../alerts.md#kinds) per rule, eleven kinds, with repeats and a list of what failed |
 | Collect again | *Collect now*, by hand; else hourly for SSH and logins, daily for the rest |
 | Export of a host | [Host report](../host-report.md), by hand |
-| Commands and plugins on many hosts | [Bulk tasks](../hosts.md#bulk-tasks): confirmed, audited, cancel and retry |
+| Commands and plugins on many hosts | [Bulk tasks](../hosts.md#tasks): confirmed, audited, cancel and retry |
 | Checks on a schedule | [Inspections](../inspections.md) |
 | Disable a plugin | By hand, for admins |
 | Isolate a host | Nothing. It would need a firewall plugin that can write |

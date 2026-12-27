@@ -50,7 +50,7 @@ that you see: if somebody changed it meanwhile, nothing starts. To run a script 
 other hosts, tick them in the list of hosts, choose **Run command…** and then
 the script.
 
-A run is a [bulk task](hosts.md#bulk-tasks): it goes on without the page, keeps
+A run is a [task](hosts.md#tasks): it goes on without the page, keeps
 the first 16 KiB of what each host prints, and can be cancelled and retried.
 A retry runs the text of that run, not the present one.
 
@@ -120,7 +120,7 @@ Under `/api/v1/projects/{project_id}`, described in full in
 | `GET /scripts/{id}` | With the text |
 | `PATCH /scripts/{id}` | The same fields and the `revision` you read. 409 if it is no longer the present one |
 | `DELETE /scripts/{id}` | Keeps its runs |
-| `POST /scripts/{id}/run` | Starts a bulk task on the hosts of the script, or on `agent_ids`. With `revision` only if that is the present one |
+| `POST /scripts/{id}/run` | Starts a task on the hosts of the script, or on `agent_ids`. With `revision` only if that is the present one |
 | `GET /ready_scripts` | The ready-made scripts with their texts, in English and Chinese. `POST /scripts` makes the copy |
 | `GET /hosts/{host_id}/new_host_runs` | The scripts that ran on a host because it was new, and how each ended |
 | `GET /script_hosts` | How many hosts `interpreter`, `tag` and `not_tag` match, and how many are left out for their system |

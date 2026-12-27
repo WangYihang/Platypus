@@ -120,7 +120,7 @@ is not noticed. An archive of a folder cannot go on.
 ## One file to many hosts
 
 Tick hosts under *Hosts* and choose **Send file…**, or use **Bulk actions (N)** for a tag. The file goes to the same
-path on each of them: the same `nginx.conf` on 10 web hosts, say. It becomes a [bulk task](hosts.md#bulk-tasks), whose page
+path on each of them: the same `nginx.conf` on 10 web hosts, say. It becomes a [task](hosts.md#tasks), whose page
 says for each host what was done. For Linux hosts with an updated agent; needs `files:write`. The dialog names the other
 hosts and leaves them out.
 
@@ -157,13 +157,13 @@ hosts and leaves them out.
 
 ## Deleting many files
 
-Deleting several files in *Files*, or a folder, is one [task](hosts.md#bulk-tasks) of the server. So is moving several to the trash. You can go
+Deleting several files in *Files*, or a folder, is one [task](hosts.md#tasks) of the server. So is moving several to the trash. You can go
 on working or leave the page: a message says how it ended, and *Activity → Tasks* keeps the result.
 
 - One file that cannot be deleted does not stop the others. The result names it, with the reason.
 - **Retry…** is for what is left, not for files that came later under the same name as a deleted one.
 - When the host disconnects or the server restarts meanwhile, the task ends there and says how far it came. Retry it then.
-- A task takes up to an hour and 1000 files and folders, whatever is in the folders. **Cancel task…** stops it before the next one.
+- A task takes up to an hour and 1000 files and folders, whatever is in the folders. **Stop task…** stops it before the next one.
 - It also stops, within about 15 seconds, when who started it may no longer do this.
 - Each file has its own entry in the activity log.
 

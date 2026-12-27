@@ -41,7 +41,7 @@ plugin-index: https://plugins.example.com/index.json
 
 ### CA 的密钥加密密钥（KEK）
 
-服务端用一个 32 字节的密钥（KEK）加密每个项目的 CA 私钥，以及[批量任务](hosts.md#批量任务)中保存的命令。
+服务端用一个 32 字节的密钥（KEK）加密每个项目的 CA 私钥，以及[任务](hosts.md#任务)中保存的命令。
 提供 KEK 有三种方式：
 
 - `PLATYPUS_CA_KEK`：64 个十六进制字符（`openssl rand -hex 32`）。

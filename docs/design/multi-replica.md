@@ -246,7 +246,7 @@ on its next tick.
 A bulk command, an agent upgrade batch and a bulk plugin install or
 upgrade are stored in `bulk_tasks` with a row per host in
 `bulk_task_hosts` (migration 000072;
-[what users see](../hosts.md#bulk-tasks)). There is no leader for them:
+[what users see](../hosts.md#tasks)). There is no leader for them:
 every replica runs hosts of any task (`operations.BulkTasks`), and the
 database decides who gets a host.
 

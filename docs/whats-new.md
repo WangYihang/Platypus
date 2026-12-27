@@ -41,7 +41,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ### Work in the background
 
-- Installing or updating a plugin on one host is a [task](hosts.md#bulk-tasks). You approve its permissions first, as before.
+- Installing or updating a plugin on one host is a [task](hosts.md#tasks). You approve its permissions first, as before.
 - *Collect now* and the check of installed files go on when you leave the page, which says since when they run.
 - Start, stop and restart of a container or service go on without the page, and the row says so. The dialog closes at once.
 - Deleting many files, or a folder, is [one task](transfers.md#deleting-many-files). It goes on when you leave the page, and one file that cannot be deleted no longer stops the others.

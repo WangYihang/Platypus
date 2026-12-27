@@ -215,7 +215,7 @@ the same. With `hosts:manage` you choose:
   history and gets the new agent. The certificates of its old agent are revoked.
   The sessions, recordings, transfers and jobs of the new host move to X; its
   own tags, note and what was collected for it are deleted. The agent connects once
-  more, which ends open terminals and transfers. While a bulk task is not
+  more, which ends open terminals and transfers. While a task is not
   finished on the new host, the server refuses.
 - **Keep both**, if this machine is a copy of X, such as a cloned virtual
   machine or a restored image. You are not asked again.

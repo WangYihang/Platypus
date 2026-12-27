@@ -390,14 +390,14 @@ Production：2 台主机已批准
 
 ## event bulk_task.ended
 
-2 bulk tasks ended in Production
-[bulk task ended] exec: partial, 3 succeeded, 1 failed, by alice, 05:12 (UTC)
-[bulk task ended] agent_upgrade: succeeded, 40 succeeded, by alice, 05:12
+2 tasks ended in Production
+[task ended] exec: partial, 3 succeeded, 1 failed, by alice, 05:12 (UTC)
+[task ended] agent_upgrade: succeeded, 40 succeeded, by alice, 05:12
 (Open activity)
 
-Production：2 个批量任务已结束
-[批量任务已结束] 命令：部分成功，3 台成功，1 台失败，操作人：alice，05:12（UTC）
-[批量任务已结束] agent 升级：成功，40 台成功，操作人：alice，05:12
+Production：2 个任务已结束
+[任务已结束] 命令：部分成功，3 台成功，1 台失败，操作人：alice，05:12（UTC）
+[任务已结束] agent 升级：成功，40 台成功，操作人：alice，05:12
 (查看活动)
 
 ## event terminal.opened

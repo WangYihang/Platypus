@@ -37,7 +37,7 @@
     "event": "events",
     "delivery_id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
     "sent_at": "2026-12-22T05:12:09Z",
-    "text": "1 bulk task ended in Production",
+    "text": "1 task ended in Production",
     "project": {
       "id": "0197a1b0-7e61-7f0a-b2c3-d4e5f6071829",
       "name": "Production"

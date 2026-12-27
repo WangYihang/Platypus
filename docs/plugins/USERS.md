@@ -124,8 +124,7 @@ id and requested capabilities read from the manifest, and refuses a
 `.pub` whose key id is not the one the manifest names. **Review
 capabilities** opens the usual capability dialog; nothing is granted
 unless you tick it. An agent too old for the plugin is refused at
-once (HTTP 409 `needs_agent_upgrade`). Else the install becomes a [bulk
-task](../hosts.md#bulk-tasks), whose page opens and explains a failure, such as
+once (HTTP 409 `needs_agent_upgrade`). Else the install becomes a [task](../hosts.md#tasks), whose page opens and explains a failure, such as
 a bad signature or a key that conflicts with the one the agent pinned. When the install would widen the scope of a
 plugin the host already runs, the dialog shows the change and asks you
 to approve it (see [Approval](#upgrading-and-rolling-back)).
@@ -174,7 +173,7 @@ The endpoint is
 The server pushes the bytes through a `STREAM_TYPE_PLUGIN_MGMT`
 stream to the agent. The agent walks the install pipeline and
 streams progress back; the response body is the full progression, or with
-`"async": true` the [bulk task](../hosts.md#bulk-tasks) that installs it:
+`"async": true` the [task](../hosts.md#tasks) that installs it:
 
 ```json
 {
@@ -347,7 +346,7 @@ marketplace version or the same four files as **Install from files**,
 grant the capabilities once for all hosts, untick hosts you want to
 leave out and confirm. The server sends the build to four agents at a
 time (at most 500 per call). The install is a
-[bulk task](../hosts.md#bulk-tasks): its page under *Activity → Tasks*
+[task](../hosts.md#tasks): its page under *Activity → Tasks*
 shows what became of each host, it goes on after the tab is closed or
 the server restarts, and the hosts that missed out can be retried later.
 The REST route is
@@ -469,7 +468,7 @@ reports `needs_approval` and gets nothing. Hosts that run the same
 version with the same grants share a digest, so one review covers
 them. The activity log records `plugin.upgrade.bulk`.
 
-The upgrade is a [bulk task](../hosts.md#bulk-tasks) too. With
+The upgrade is a [task](../hosts.md#tasks) too. With
 `"async": true` the call answers 202 with it at once; the task's hosts
 then carry the same rows, and
 `POST /api/v1/projects/:pid/bulk_tasks/:id/retry` with
@@ -491,7 +490,7 @@ the upgrade is sent, with the change's digest. The fleet **Hosts** view
 shows a **Plugins** panel (from `GET .../plugins/updates`) with
 **Upgrade all** per plugin: it opens the bulk dialog with the hosts
 behind, asks for confirmation and leads to the page of the
-[bulk task](../hosts.md#bulk-tasks). Hosts whose change needs approval
+[task](../hosts.md#tasks). Hosts whose change needs approval
 are grouped there by digest; approve a group to upgrade just those
 hosts, as a new task.
 

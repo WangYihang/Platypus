@@ -63,7 +63,7 @@ The names are the same in the bucket and in the data directory:
 | `releases/` | Agent releases that you host yourself. You put them there. |
 | `release-cache/` | Agent programs that the server downloaded. |
 | `plugin-artifacts/` | Plugins from the marketplace. |
-| `bulk-builds/` | Plugins of [bulk tasks](hosts.md#bulk-tasks). |
+| `bulk-builds/` | Plugins of [tasks](hosts.md#tasks). |
 | `bulk-files/` | Files that are [sent to many hosts](transfers.md#one-file-to-many-hosts), encrypted before they are stored. |
 
 The server deletes recordings, when you delete them or their project or when

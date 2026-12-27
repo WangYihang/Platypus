@@ -46,8 +46,8 @@ var eventWords = map[string]eventWord{
 		amount{"%d host approved", "%d hosts approved", "%d 台主机已批准"},
 	},
 	storage.EventBulkTaskEnded: {
-		translate.Both("bulk task ended", "批量任务已结束"),
-		amount{"%d bulk task ended", "%d bulk tasks ended", "%d 个批量任务已结束"},
+		translate.Both("task ended", "任务已结束"),
+		amount{"%d task ended", "%d tasks ended", "%d 个任务已结束"},
 	},
 	storage.EventTerminalOpened: {
 		translate.Both("terminal opened", "打开了终端"),

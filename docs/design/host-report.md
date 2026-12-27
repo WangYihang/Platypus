@@ -221,7 +221,7 @@ server: with 600 000 failed logins in 30 days the report took 1.4 s on 3 fast
 cores, but 17 s with half a CPU, 512 MB and 500 reads a second, 13.5 s of
 that for the logins, whose rows are all read. If the answer got lost on a bad
 connection, the button waited for ever, and nobody knew whether there was a
-report. So a [bulk task](../hosts.md#bulk-tasks) of kind `host_report` with one host
+report. So a [task](../hosts.md#tasks) of kind `host_report` with one host
 makes it. That brings the state, the end after a restart, the retry, the live
 event and the list of tasks. The report has the id of its task. The caller may
 choose that id, so a request that is sent twice makes one report. An index with

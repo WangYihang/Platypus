@@ -342,6 +342,8 @@ never a reason: agents do not go by it. Older agents do not send these numbers.
 
 To zoom the map or topology in the overview, use the buttons, Ctrl or Cmd with the wheel, or two fingers.
 
+![The topology with a red line to one host: the text below says that its latency rose from 45 ms to 380 ms, and that 2 hosts are connected through it](screenshots/topology-slow.webp)
+
 ### The network in the past
 
 From v2.8.0, a bar under *Hosts → Topology* shows when hosts went offline (down), came back or
@@ -494,19 +496,21 @@ MySQL and mail servers begin without TLS: leave it off for them.
 - An application in a container may have other DNS servers and another network than its host.
 - Only TCP. For UDP, no answer means nothing.
 - The [targets of port forwarding](port-forwarding.md) do not limit it, because who may run commands can connect to anything anyway.
-- Every check is a [bulk task](#bulk-tasks), also for one host, and is recorded with its result. An older agent has to be upgraded first.
+- Every check is a [task](#tasks), also for one host, and is recorded with its result. An older agent has to be upgraded first.
 
-### Bulk tasks
+### Tasks
 
-A command, a connection check, an upgrade and an installation of a plugin on many hosts each become a **bulk task**. It
+A command, a connection check, an upgrade and an installation of a plugin on many hosts each become a **task**. It
 goes on when you close the page or the server restarts. *Activity → Tasks* lists all of them. [Deleting many files](transfers.md#deleting-many-files)
 of one host and making a [host report](host-report.md#while-it-is-made) are such tasks too, for their one host.
 
 What goes on in the background on the page of a host is in the same list, with the name of the host:
 
-- a security scan or a configuration audit, from its start. *Cancel task…* stops it at its next step;
+- a security scan or a configuration audit, from its start. *Stop task…* stops it at its next step;
 - *Collect now*, and starting, stopping or restarting a service or container, once it takes longer than two seconds
   or you leave the page.
+
+![The list of tasks: a scan of one host at 42%, a deletion that was stopped at 40%, and tasks on many hosts with their outcomes](screenshots/tasks.webp)
 
 What a schedule reads or scans is not listed. The result of these tasks is on the page of the host. If the server restarts, a
 scan goes on. An action is then `unknown`: the page of the host shows the present state, and there is no *Retry…*, as the host may
@@ -522,7 +526,7 @@ have changed since.
 | `succeeded` | The command ended with 0; the connection works; the agent has the new version and restarts; the plugin is installed |
 | `failed` | The command ended with another number (`exit_nonzero`), the agent reported an error (`agent_error`), or [the connection does not work](#check-a-connection). With any other code nothing was run, except in an [install of updates](inventory/software.md#installing-updates), a task for [SSH keys](inventory/access.md#adding-and-removing-keys) or [a file](transfers.md#one-file-to-many-hosts) |
 | `offline` | The agent was not connected. Nothing was sent |
-| `cancelled` | Nothing was sent: somebody cancelled, the host was archived, rejected or moved, or who started the task lost the permission (`forbidden`) |
+| `cancelled` | Nothing was sent: somebody cancelled, the host was archived, rejected or moved, or who started the task lost the permission (`forbidden`). A scan or deletion that was stopped says how far it got |
 | `unknown` | The server stopped (`server_stopped`), or no answer came (`no_reply`). **The command may have run**, and an upgrade or installation may still finish. Look at the host first |
 
 | Code with `failed` | What to do |
@@ -540,17 +544,17 @@ have changed since.
 | `no_folder`, `no_owner`, `target_changed`, `file_gone` and others of a sent file | See [one file to many hosts](transfers.md#one-file-to-many-hosts). |
 | `request_unreadable` | Start a new task. The [KEK](configuration.md#the-ca-key-encryption-key) changed, or the plugin is gone. |
 
-- **Cancel task…** leaves out the hosts that have not started. A command that runs cannot be stopped; a scan, and the deletion of many files, stop at their next step.
+- **Stop task…** leaves out the hosts that have not started. A command that runs cannot be stopped; a scan, and the deletion of many files, stop at their next step.
 - **Retry…** starts a new task for hosts that failed or were offline. Hosts with an **Unknown** result are not
   ticked, because the command may have run there. A command with environment values cannot be retried:
   the server deleted them.
 - Before each host the server checks again that who started the task still has the permission.
 - **Do not print secrets.** The output is kept as it came, not masked and not encrypted. Everybody
   who may run commands can read it. The command itself is encrypted with the [KEK](configuration.md#the-ca-key-encryption-key); without a KEK
-  there are no bulk tasks, and readings and actions are not listed here.
+  only scans, readings and actions of one host can be started, and of these only the scans are listed here.
 - Tasks are kept for ever. To delete them some days after they ended, set
   `bulk_tasks.retention_days` under *Admin → Server settings*.
-- AI agents cannot start or see bulk tasks ([MCP](mcp.md)).
+- AI agents cannot start or see tasks ([MCP](mcp.md)).
 
 ### Upgrade agents
 
