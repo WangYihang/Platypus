@@ -71,7 +71,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   PostgreSQL a tag took up to 7 s, now under 0.5 s, and a command on 500 hosts up to 17 s, now 3 s.
 - (agents) An upgrade of all hosts takes less of the server's CPU: it compresses the new agent once, not for every host.
 
-## v2.8.0 (Unreleased)
+## v2.8.0
 
 This release follows v2.2.0. The versions 2.3 to 2.7 were not released: what was made for them is here.
 
