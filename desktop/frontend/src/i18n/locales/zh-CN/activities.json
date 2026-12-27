@@ -131,6 +131,7 @@
         "host.report.create": "生成主机报告",
         "host.report.delete": "删除主机报告",
         "host.report.download": "下载主机报告",
+        "host.report.request": "请求生成主机报告",
         "host.restore": "恢复主机",
         "host.stop": "停止 agent",
         "host.tag.delete": "移除标签",

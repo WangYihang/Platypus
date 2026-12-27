@@ -16,7 +16,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { projectHref, scriptHref, taskHref } from "@/layout/nav";
+import { hostHref, projectHref, scriptHref, taskHref } from "@/layout/nav";
 import {
     type BulkTask,
     type BulkTaskHost,
@@ -48,6 +48,7 @@ import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
 import {
     HOST_OUTCOMES,
     isCommand,
+    harmless,
     kindLabel,
     hostOutcome,
     hostSentence,
@@ -251,7 +252,7 @@ function Warnings({ task }: { task: BulkTask }) {
         <>
             {unknown > 0 && (
                 <Alert tone="warning" title={t("tasks:unknown.title", { count: unknown })}>
-                    {[t("tasks:unknown.lostTouch"), unknownMeaning(task.kind), !isPackageKind(task.kind) && !isKeyKind(task.kind) && !isFileKind(task.kind) && t("tasks:unknown.check")].filter(Boolean).join(t("common:space"))}
+                    {[t("tasks:unknown.lostTouch"), unknownMeaning(task.kind), !isPackageKind(task.kind) && !harmless(task.kind) && t("tasks:unknown.check")].filter(Boolean).join(t("common:space"))}
                 </Alert>
             )}
             {stopped > 0 && (
@@ -304,6 +305,7 @@ function requestFacts(task: BulkTask): DataListItem[] {
         [t("tasks:request.keys"), mono(keyNames(task))],
         [t("tasks:request.user"), mono(r.user)],
         ...fileFacts(task),
+        [t("tasks:request.includes"), [r.commands && t("tasks:request.commands"), r.values && t("tasks:request.values")].filter(Boolean).join(t("common:comma"))],
         [t("tasks:request.updates"), isPackageKind(task.kind) && t(r.security_only ? "tasks:request.securityOnly" : "tasks:request.allUpdates")],
         [t("tasks:request.restart"), r.restart && t("tasks:request.restartIfNeeded")],
         [t("tasks:request.selector"), mono(task.selector)],
@@ -398,7 +400,12 @@ function TaskHosts({ project, task }: { project: Project; task: BulkTask }) {
                 total={total}
                 totalUnfiltered={task.hosts}
                 rowID={hostID}
-                rowHref={(h) => `?${hostParam(h.seq)}`}
+                // A report has the id of its task.
+                rowHref={(h) =>
+                    task.kind === "host_report" && h.state === "succeeded"
+                        ? `${hostHref(project.slug, h.host_id, "reports")}?report=${task.id}`
+                        : `?${hostParam(h.seq)}`
+                }
                 toolbar={<CopyHosts projectID={project.id} task={task} states={query} count={total} />}
                 empty={<StateView state="empty" title={t("tasks:noHosts")} />}
             />

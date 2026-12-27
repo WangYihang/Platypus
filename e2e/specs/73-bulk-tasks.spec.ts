@@ -270,9 +270,7 @@ test("a file goes to two hosts, and the old one comes back where it was replaced
 });
 
 test.describe("roles", () => {
-    test("a viewer is offered no task and no bulk action", async ({ page }) => {
-        const asked: string[] = [];
-        page.on("request", (r) => r.url().includes("/bulk_tasks") && asked.push(r.url()));
+    test("a viewer is offered no bulk action, and of the tasks only the reports", async ({ page }) => {
         await fakeFleet(page);
         await loginAsMember(page, "viewer");
         await page.goto("/projects/default/hosts?tag=env%3Dprod");
@@ -282,11 +280,12 @@ test.describe("roles", () => {
         await page.getByRole("checkbox", { name: "Select web-fra-01" }).click();
         await expect(page.getByTestId("selection-bar").getByRole("button")).toHaveText(["Open", "Compare", "Clear"]);
         await page.goto("/projects/default/activity/events");
-        await expect(page.getByRole("link", { name: "Events", exact: true })).toBeVisible();
-        await expect(page.getByRole("link", { name: "Tasks", exact: true })).toHaveCount(0);
-        await page.goto(`${TASKS}/task-command`);
-        await expect(page.getByText("You need permission to run shell commands and interactive sessions on hosts")).toBeVisible();
-        expect(asked).toEqual([]);
+        await page.getByRole("link", { name: "Tasks", exact: true }).click();
+        await expect(page).toHaveURL(/activity\/tasks/);
+        // The server lists no command of an admin to them.
+        const kinds = page.getByTestId("tasks-table");
+        await expect(kinds).toBeVisible();
+        await expect(kinds.getByText("Command", { exact: true })).toHaveCount(0);
     });
 
     test("an operator runs commands and is offered no other change", async ({ page }) => {

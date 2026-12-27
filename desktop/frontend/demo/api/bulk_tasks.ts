@@ -23,7 +23,7 @@ export type Task = Pick<api.BulkTaskView, "id" | "kind" | "title" | "request" | 
     work: Work;
 };
 export type Work = (h: Host, request: Record<string, unknown>, row: OnHost) => Promise<Partial<OnHost>>;
-type New = Pick<Task, "kind" | "title" | "request" | "selector" | "retry_of" | "script_id" | "scheduled" | "work"> & { project_id?: string };
+type New = Pick<Task, "kind" | "title" | "request" | "selector" | "retry_of" | "script_id" | "scheduled" | "work"> & { id?: string; project_id?: string };
 
 const tasks: Task[] = [];
 const encode = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
@@ -53,7 +53,7 @@ function add(who: Person, at: number, hosts: Host[], more: New): Task {
 
 async function run(task: Task, row: OnHost) {
     const h = hostOfRow(row);
-    if (!h.online) return void Object.assign(row, { state: "offline" });
+    if (!h.online && task.kind !== "host_report") return void Object.assign(row, { state: "offline" });
     await new Promise((resolve) => setTimeout(resolve, latency(h) * (1 + row.seq / 4)));
     // It may have been cancelled in between.
     if (row.state !== "queued") return;
@@ -125,7 +125,7 @@ export const bulkTaskRoutes: Routes = {
         return start(agents, { kind: "exec", title: [request.command, ...(request.args ?? [])].join(" "), request, selector, work: execute });
     },
     [`GET ${P}/bulk_tasks`]: ({ at, query }): api.BulkTasksResponse => {
-        const { items, next_cursor } = page(tasksIn(at.project).filter((t) => lets(query, "kind", t.kind) && lets(query, "script_id", t.script_id)).map(viewOf).filter((t) => !query.has("active") || t.state === "running"), query);
+        const { items, next_cursor } = page(tasksIn(at.project).filter((t) => lets(query, "kind", t.kind) && lets(query, "script_id", t.script_id) && (!query.has("host_id") || t.hosts.some((row) => row.host_id === query.get("host_id")))).map(viewOf).filter((t) => !query.has("active") || t.state === "running"), query);
         return { tasks: items, next_cursor };
     },
     [`GET ${P}/bulk_tasks/:task`]: ({ at }) => viewOf(taskOf(at.task)),

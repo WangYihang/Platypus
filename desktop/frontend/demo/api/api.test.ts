@@ -58,12 +58,13 @@ describe("the pages agree with the host", () => {
     });
 });
 
+const finished = (id: string) => vi.waitFor(async () => {
+    const task = await get<api.BulkTaskView>(`/bulk_tasks/${id}`);
+    expect(task.state).toBe("finished");
+    return task;
+}, { timeout: 5000 });
+
 describe("one command on many hosts", () => {
-    const finished = (id: string) => vi.waitFor(async () => {
-        const task = await get<api.BulkTaskView>(`/bulk_tasks/${id}`);
-        expect(task.state).toBe("finished");
-        return task;
-    }, { timeout: 5000 });
     const run = (hosts: Host[], command: string) => get<api.BulkTaskView>("/agents/bulk/exec", { method: "POST", body: JSON.stringify({ agent_ids: hosts.map((h) => h.agentID), command, shell: true }) });
 
     it("runs in the shell of each, and says which have no such command or do not answer", async () => {
@@ -82,7 +83,12 @@ describe("one command on many hosts", () => {
 });
 
 describe("a report", () => {
-    const make = (options: object) => get<api.HostReportRow>("/hosts/host-api-01/reports", { method: "POST", body: JSON.stringify({ commands: false, values: false, ...options }) });
+    const make = async (options: object) => {
+        const id = crypto.randomUUID();
+        await get("/hosts/host-api-01/reports", { method: "POST", body: JSON.stringify({ id, commands: false, values: false, ...options }) });
+        await finished(id);
+        return (await get<api.HostReportsPage>("/hosts/host-api-01/reports")).reports.find((r) => r.id === id)!;
+    };
     const read = async (id: string, format: string) => (await fetch(`${SERVER}${PROJECT}/hosts/host-api-01/reports/${id}?format=${format}`)).text();
 
     it("has only the chosen sections, and commands only when asked for", async () => {

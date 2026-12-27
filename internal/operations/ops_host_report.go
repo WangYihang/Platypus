@@ -46,6 +46,11 @@ type CreateHostReportRequest struct {
 	// Values: include the values of environment variables. Needs
 	// inventory:secrets.
 	Values bool `json:"values,omitempty"`
+	// ID, a UUID chosen by the caller, names the task and the report. The same
+	// request with it again makes no second report.
+	ID string `json:"id,omitempty"`
+	// RetryOf is the task this one repeats (bulk_task_retry).
+	RetryOf string `json:"-"`
 }
 
 func (r *CreateHostReportRequest) scope() Scope { return Scope{Host: &r.HostTarget} }

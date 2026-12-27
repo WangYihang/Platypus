@@ -96,6 +96,7 @@ export const TASK_NEEDS: Record<BulkTaskKind, (typeof TASKS)[number]> = {
     ssh_key_restore: "hosts:exec",
     file_send: "files:write",
     file_restore: "files:write",
+    host_report: "hosts:read",
 };
 
 /** Whether its title is a line that was typed, and not the name of a script. */
@@ -122,6 +123,8 @@ export function taskTitle(task: BulkTask): string {
         case "file_send":
         case "file_restore":
             return fileTitle(task.kind, task.title);
+        case "host_report":
+            return t("tasks:title.host_report");
         default:
             return t("tasks:title.pluginUpgrade", { plugin: task.title });
     }
@@ -130,6 +133,7 @@ export function taskTitle(task: BulkTask): string {
 /** Why nobody knows how it ended, and what that means. */
 export function unknownMeaning(kind: BulkTaskKind): string {
     if (kind === "connect_check") return t("tasks:unknown.checkHarmless");
+    if (kind === "host_report") return t("tasks:unknown.report");
     if (isPackageKind(kind)) return t("tasks:updates.unknown");
     if (isKeyKind(kind)) return t("tasks:keys.unknown");
     if (isFileKind(kind)) return t("tasks:file.unknown");
@@ -139,6 +143,12 @@ export function unknownMeaning(kind: BulkTaskKind): string {
 // codeMeaning says what a code means where the server's own text does not say
 // enough to a person.
 const codeMeaning = (code: string) => word("tasks:code", code, "");
+
+/** Why a task that ended did not do its one host. */
+export function whyNot(task: BulkTask): string {
+    const [code = ""] = Object.keys(task.codes ?? {});
+    return task.counts.unknown ? hostSentence(task.kind, { state: "unknown", code } as BulkTaskHost) : codeMeaning(code);
+}
 
 /** What became of a host, in a sentence; empty when its state says it all. */
 export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
@@ -157,6 +167,7 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
         case "cancelled":
             return outcome(h);
         default:
+            if (kind === "host_report" && h.state === "succeeded") return t("tasks:reportReady");
             if (isPackageKind(kind)) return packageSentence(kind, h) || answer(h);
             if (isKeyKind(kind)) return keySentence(kind, h);
             return isFileKind(kind) ? fileSentence(h) : outcome(h);
@@ -219,16 +230,18 @@ export function retryChoices(task: BulkTask): RetryChoice[] {
         {
             outcome: "unknown",
             label: t("tasks:retry.unknown"),
-            // Asking once more does no harm.
-            ticked: task.kind === "connect_check" || isKeyKind(task.kind) || isFileKind(task.kind),
+            ticked: harmless(task.kind),
             warning: retryWarning(task.kind),
         },
     ];
     return all.map((c) => ({ ...c, count: outcomeCount(task, c.outcome) })).filter((c) => c.count > 0);
 }
 
+/** Whether doing it once more does no harm. */
+export const harmless = (kind: BulkTaskKind) => kind === "connect_check" || kind === "host_report" || isKeyKind(kind) || isFileKind(kind);
+
 function retryWarning(kind: BulkTaskKind): string | undefined {
-    if (kind === "connect_check" || isPackageKind(kind) || isKeyKind(kind) || isFileKind(kind)) return undefined;
+    if (harmless(kind) || isPackageKind(kind)) return undefined;
     return kind === "exec" ? t("tasks:retry.unknownCommand") : t("tasks:retry.unknownOther");
 }
 

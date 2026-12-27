@@ -490,7 +490,8 @@ MySQL and mail servers begin without TLS: leave it off for them.
 ### Bulk tasks
 
 A command, a connection check, an upgrade and an installation of a plugin on many hosts each become a **bulk task**. It
-goes on when you close the page or the server restarts. *Activity → Tasks* lists all of them.
+goes on when you close the page or the server restarts. *Activity → Tasks* lists all of them. A [host report](host-report.md#while-it-is-made)
+is made by such a task too, for its one host.
 
 ![Page of a finished bulk command: how many hosts succeeded, failed, were offline or are unknown, and each host's exit code and output](screenshots/bulk-task.webp)
 
@@ -508,6 +509,7 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 | Code with `failed` | What to do |
 |---|---|
 | `not_sent` | Retry. |
+| `report_too_large`, `report_timeout`, `report_failed` | See [host report](host-report.md#while-it-is-made). |
 | `busy` | Another task is upgrading this agent, another program installs packages on the host, or another task changes its SSH keys. Wait. |
 | `incompatible` | Upgrade the agent, or use another version of the plugin. |
 | `needs_approval` | The plugin wants to do more than before. Look at what, then approve it. Or nobody could [sign in by SSH](inventory/access.md#adding-and-removing-keys) after the removal of a key. The page shows such hosts as **Needs approval**. |

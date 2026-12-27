@@ -45,7 +45,8 @@
         "ssh_key_remove": "Remove SSH keys",
         "ssh_key_restore": "Restore SSH keys",
         "file_send": "Send file",
-        "file_restore": "Restore file"
+        "file_restore": "Restore file",
+        "host_report": "Host report"
     },
     "title": {
         "unreadable": "A command this server cannot read",
@@ -61,9 +62,11 @@
         "ssh_key_remove": "Remove SSH key: {{keys}}",
         "ssh_key_restore": "Restore SSH key files: {{keys}}",
         "file_send": "Send {{name}} to {{path}}",
-        "file_restore": "Restore {{path}}"
+        "file_restore": "Restore {{path}}",
+        "host_report": "Make a host report"
     },
     "unknown": {
+        "report": "The report may not be there: make it again.",
         "command": "The command may have run.",
         "other": "It may have taken effect, or may still finish.",
         "serverStopped": "The server stopped meanwhile.",
@@ -75,6 +78,9 @@
         "checkHarmless": "A check changes nothing: ask again."
     },
     "code": {
+        "report_too_large": "The report would be larger than 16 MiB. Make one with fewer sections.",
+        "report_timeout": "The report was not ready in time.",
+        "report_failed": "The server could not make the report. The cause is in its log.",
         "not_sent": "It could not be sent, so nothing ran.",
         "request_unreadable": "The server can no longer read what was asked for. Nothing was sent; start it again.",
         "busy": "Another task was already upgrading this agent.",
@@ -139,6 +145,7 @@
         "later_other": "{{count}} hosts wait for an approval, which you can give once the task has finished."
     },
     "result": "the result",
+    "reportReady": "The report is ready.",
     "reported": "Reported",
     "underSecond": "under 1s",
     "printedNothing": "It printed nothing.",
@@ -161,6 +168,9 @@
         "stillRunning_other": "Cancelled. {{count}} hosts had started already and cannot be stopped."
     },
     "request": {
+        "includes": "Includes",
+        "commands": "commands",
+        "values": "environment values",
         "title": "What was asked for",
         "command": "Command",
         "through": "Run through",
@@ -213,6 +223,7 @@
         "command": "run a command on them",
         "upgrade": "upgrade their agents",
         "plugin": "install a plugin",
+        "report": "Open a host and create a report. What becomes of it is kept here.",
         "title": "No tasks yet",
         "description": "Select hosts under Hosts to {{ways}}. What becomes of it on each host is kept here."
     },

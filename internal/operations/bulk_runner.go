@@ -76,6 +76,9 @@ type bulkKind struct {
 	category string
 	// act, if set, is what others with a terminal on a host are told of.
 	act string
+	// stored: it works on what the server has and asks no agent, so an
+	// archived or rejected host is as good as any.
+	stored bool
 	// prepare turns a stored task into the work to do on each host. An
 	// error other than errNotNow says that it never will.
 	prepare func(ctx context.Context, t *storage.BulkTask, secrets string) (*bulkWork, error)
@@ -184,11 +187,14 @@ const (
 func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distributor) *BulkTasks {
 	b := &BulkTasks{
 		db: db, links: links, authz: authz.New(db), Runner: "local/" + uuid.NewString(),
-		Upgrades: NewAgentUpgrades(db, links, dist), hosts: &Service{db: db, links: links},
+		Upgrades: NewAgentUpgrades(db, links, dist), hosts: &Service{db: db, links: links, authz: authz.New(db), now: time.Now},
 		pumps: map[string]chan struct{}{}, notices: map[string]bool{}, arriving: map[string]int64{}, updatePoll: 3 * time.Second, updateBack: 10 * time.Minute,
 		probe: func(string) error { return nil }, installs: BulkInstallConcurrency,
 	}
 	b.hosts.bulk = b
+	b.hosts.chain = b.hosts.defaultChain()
+	b.hosts.reporting.places = newPlaces(maxHostReports, "reports")
+	b.hosts.registerHostReport()
 	b.packages, b.sshKeysNow = b.collectPackages, b.collectSSHKeys
 	b.kinds = map[string]bulkKind{
 		bulkKindExec:           execBulkKind(links),
@@ -203,6 +209,7 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 		bulkKindSSHKeyRestore:  b.sshKeyKind(),
 		bulkKindFileSend:       b.fileKind(),
 		bulkKindFileRestore:    b.fileKind(),
+		bulkKindHostReport:     b.reportKind(),
 	}
 	return b
 }
@@ -213,6 +220,9 @@ func (b *BulkTasks) create(ctx context.Context, t *storage.BulkTask, secrets str
 	if err == nil {
 		b.after(ctx, t, t.FinishedAt != 0)
 		return nil
+	}
+	if errors.Is(err, storage.ErrBulkTaskExists) {
+		return err // The other task goes on.
 	}
 	// The commit may have gone through all the same. The caller is told
 	// it failed, so nothing of it should run.
@@ -512,6 +522,7 @@ func (b *BulkTasks) hostNow(ctx context.Context, t *storage.BulkTask, h *storage
 		return nil, &out
 	case err != nil || !reached[h.HostID] || host.ProjectID != t.ProjectID || host.AgentID != h.AgentID:
 		return nil, bulkCancelled(bulkCodeHostGone, fmt.Sprintf("agent %s not in project %s", h.AgentID, t.ProjectID))
+	case b.kinds[t.Kind].stored:
 	case host.ArchivedAt != nil:
 		return nil, bulkCancelled(bulkCodeHostArchived, "the host is archived")
 	case host.ApprovalStatus == storage.HostApprovalRejected:

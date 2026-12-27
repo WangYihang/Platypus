@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -40,11 +41,12 @@ func TestHostReportOverREST(t *testing.T) {
 	create := func(tok string, body any) string {
 		t.Helper()
 		w := probeReqWithPath(r, "POST", base, tok, body)
-		var row operations.HostReportRow
-		if err := json.Unmarshal(w.Body.Bytes(), &row); err != nil || w.Code != 201 || row.ID == "" {
+		var task operations.BulkTaskView
+		if err := json.Unmarshal(w.Body.Bytes(), &task); err != nil || w.Code != 202 || task.ID == "" {
 			t.Fatalf("create: %d %s", w.Code, w.Body)
 		}
-		return base + "/" + row.ID
+		waitForReport(t, db, task.ID)
+		return base + "/" + task.ID
 	}
 	full := create(tok, gin.H{"commands": true, "values": true})
 
@@ -123,6 +125,19 @@ func TestHostReportOverREST(t *testing.T) {
 	}
 	if len(list.Reports) != 1 || list.Total != 1 || list.Reports[0].CanDelete || !list.Reports[0].Values {
 		t.Errorf("list: %+v", list)
+	}
+}
+
+func waitForReport(t *testing.T, db *storage.DB, id string) {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		task, err := db.BulkTasks().Get(context.Background(), storage.AllHosts(), id)
+		if err != nil || time.Now().After(end) {
+			t.Fatalf("report: %+v %v", task, err)
+		}
+		if task.FinishedAt != 0 {
+			return
+		}
 	}
 }
 

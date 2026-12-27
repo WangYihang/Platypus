@@ -5,7 +5,6 @@ import ConfigTab from "../ConfigTab";
 import InfoTab from "../InfoTab";
 import SystemLog from "../logs/SystemLog";
 import ProcessesTab from "../ProcessesTab";
-import ReportsTab from "../ReportsTab";
 import SecurityTab from "../SecurityTab";
 import TimelineTab from "../TimelineTab";
 import type { HostViewKey } from "../views";
@@ -41,6 +40,7 @@ const DesktopTab = lazyPart(withTexts(() => import("../DesktopTab"), "desktop", 
 const SSHToolsTab = lazyPart(withTexts(() => import("../SSHToolsTab"), "activities", "sshTools"));
 const PortForwardingTab = lazyPart(withTexts(() => import("../PortForwardingTab"), "tunnels"));
 const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
+const ReportsTab = lazyPart(withTexts(() => import("../ReportsTab"), "host", "plugins", "tasks"));
 const ReachabilityView = lazyPart(withTexts(() => import("../ReachabilityView"), "hosts", "plugins", "tasks"));
 // Large views that not every visit opens: not part of every page of a host.
 export const loadFiles = withTexts(() => import("../FilesTab"), "drop", "files", "host", "transfers");

@@ -13,6 +13,16 @@
 页面、PDF 和 HTML 使用你在网页界面中选择的语言，中文或英文。来自主机的内容保持原样。
 v2.1.0 之前生成的报告中，章节的说明和大部分安全问题仍是英文。
 
+## 生成过程
+
+服务端在后台以[任务](hosts.md#批量任务)的形式生成报告，**报告**列表中显示为*正在生成*。可以离开该页面或关闭浏览器。
+如果停留在该页面，报告生成后会自动打开。
+
+生成一份报告通常需要一到两秒。服务端性能较低且主机上失败的登录很多时，需要更长时间。每次只生成一份，其他请求依次等待。
+
+如果未能生成报告，列表中会注明原因，点击**重试**可按相同的选择重新生成。可能的原因有：服务端在生成过程中停止、报告过大，
+或请求者已失去相应权限（以生成报告时的权限为准）。
+
 ## PDF 报告
 
 PDF 有封面和目录，正文分为四章：
@@ -94,7 +104,7 @@ PDF 所用字体不支持的字符同样以编码显示，例如表情符号和�
 
 之后收紧策略不会改变已保存的报告。不应继续保留的报告需手动删除。
 
-报告超过 16 MiB 时不会生成，并会说明原因，此时请减少所选章节。列表和文本在远小于此大小时即会被截断。
+报告超过 16 MiB 时不会生成，列表中会注明原因，此时请减少所选章节。列表和文本在远小于此大小时即会被截断。
 
 ## 报告的保留时间
 
@@ -118,17 +128,22 @@ PDF 所用字体不支持的字符同样以编码显示，例如表情符号和�
 | 路由 | |
 |---|---|
 | `GET report/contents` | 当前生成的报告将包含的内容：各章节的状态、数据的采集时间、缺少的内容 |
-| `POST reports` | 生成报告：`{"sections": [...], "commands": true, "values": true}`，都是可选的。返回 `201` 和它在列表中的条目 |
+| `POST reports` | 生成报告：`{"sections": [...], "commands": true, "values": true}`，均为可选。返回 `202` 和一个种类为 `host_report` 的[任务](api.md#耗时较长的任务)。报告的 ID 与任务相同，任务中的主机状态变为 `succeeded` 后即可读取 |
 | `GET reports` | 报告列表，最新的在前，[分页返回](api.md#列表和分页) |
 | `GET reports/{rid}` | 报告内容；`format` 是 `html`（默认）、`pdf` 或 `json`；`lang` 是 `en-US`（默认）或 `zh-CN`，用于 PDF 和 HTML。`download=true` 会把这次访问记为下载 |
 | `DELETE reports/{rid}` | 删除报告 |
+
+`POST reports` 还接受 `"id"`，即自行选择的 UUID，用作任务和报告的 ID。如果没有收到响应，请使用相同的 ID 重新发送相同的请求：
+服务端会返回同一个任务，不会生成第二份报告。`GET /api/v1/projects/{pid}/bulk_tasks?kind=host_report&host_id={hid}`
+列出一台主机的此类任务。未生成报告的任务带有以下代码之一：`report_too_large`、`report_timeout`（30 分钟）、`report_failed`、
+`server_stopped` 或 `forbidden`。
 
 章节的名称是 `findings`、`alerts`、`config`、`ssh`、`logins`、`autostart`、`containers`、`environment`、
 `history`、`processes`、`listeners`、`services` 和 `packages`。JSON 的结构见 OpenAPI 说明（`docs/swagger.yaml`），
 `schema_version` 是它的版本。
 
-活动日志会记录 `host.report.create`，其中有章节、选项和隐藏了多少处机密信息；还会记录 `host.report.view`、
-`host.report.download` 和 `host.report.delete`。生成报告和导出一样有频率限制。一个服务端每次只生成或打开一份，
-其他请求最多等 10 秒，之后返回 `503`。
+活动日志在请求生成报告时记录 `host.report.request`，在生成报告时记录 `host.report.create`，后者包含章节、选项和脱敏的机密信息数量；还会记录 `host.report.view`、
+`host.report.download` 和 `host.report.delete`。生成报告和导出一样有频率限制。一个服务端每次只生成或打开一份。
+打开报告的请求最多等待 10 秒，之后返回 `503`。
 
 为什么这样设计，见[设计文档](../design/host-report.md)。

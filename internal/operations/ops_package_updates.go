@@ -134,7 +134,7 @@ func linuxHosts(c *Call, why string) []*storage.BulkTaskHost {
 func (s *Service) startStoredTask(
 	ctx context.Context, c *Call, req *BulkRequest, t *storage.BulkTask, request any, hosts []*storage.BulkTaskHost,
 ) (*BulkTaskView, error) {
-	if s.links == nil || s.bulk == nil {
+	if s.links == nil && !s.bulk.kinds[t.Kind].stored {
 		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
 	raw, err := json.Marshal(request)

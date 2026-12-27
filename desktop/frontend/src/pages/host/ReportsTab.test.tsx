@@ -8,12 +8,23 @@ vi.mock("@/lib/api", async (importOriginal) => ({
     deleteHostReport: vi.fn(),
     downloadHostReport: vi.fn(),
     getHostReportPage: vi.fn(),
+    listBulkTasks: vi.fn(),
     listHostReports: vi.fn(),
+    retryBulkTask: vi.fn(),
 }));
 vi.mock("@/lib/saveBlob", () => ({ saveBlob: vi.fn() }));
 
-import { type HostReport, deleteHostReport, downloadHostReport, getHostReportPage, listHostReports } from "@/lib/api";
-import { setLanguage } from "@/i18n";
+import {
+    type BulkTask,
+    type HostReport,
+    deleteHostReport,
+    downloadHostReport,
+    getHostReportPage,
+    listBulkTasks,
+    listHostReports,
+    retryBulkTask,
+} from "@/lib/api";
+import { loadTexts, setLanguage } from "@/i18n";
 import { nth } from "@/lib/list";
 import { saveBlob } from "@/lib/saveBlob";
 import ReportsTab from "./ReportsTab";
@@ -34,21 +45,31 @@ const report = (id: string, more: Partial<HostReport> = {}): HostReport => ({
     ...more,
 });
 
-function open(url = "/") {
+const task = (id: string, more: Partial<BulkTask> = {}) =>
+    ({ id, kind: "host_report", state: "running", counts: { running: 1 }, created_at_ms: Date.now(), created_by_name: `asker-${id}`, ...more }) as BulkTask;
+const done = (id: string) => task(id, { state: "finished", counts: { succeeded: 1 } });
+const tasks = (...items: BulkTask[]) => vi.mocked(listBulkTasks).mockResolvedValue({ items });
+const reports = (...items: HostReport[]) => vi.mocked(listHostReports).mockResolvedValue({ items, total: items.length, retention_days: 0 });
+
+function open(url = "/", state?: object) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-            <MemoryRouter initialEntries={[url]}>
+        <QueryClientProvider client={client}>
+            <MemoryRouter initialEntries={[{ pathname: "/", search: url.slice(1), state }]}>
                 <ReportsTab projectID="p1" hostID="h1" active />
             </MemoryRouter>
         </QueryClientProvider>,
     );
+    return client;
 }
 
 const names = () => screen.getAllByRole("button", { name: /^(Download|下载) / }).map((b) => b.getAttribute("aria-label") ?? b.textContent?.trim());
 
 afterEach(() => setLanguage("en-US"));
-beforeEach(() => {
+beforeEach(async () => {
+    await loadTexts("tasks");
     vi.clearAllMocks();
+    tasks();
     vi.mocked(downloadHostReport).mockResolvedValue({ blob, filename: "report-web.pdf" });
     vi.mocked(listHostReports).mockResolvedValue({
         items: [report("r1", { commands: true, values: true, can_delete: true }), report("r2")],
@@ -59,6 +80,44 @@ beforeEach(() => {
 });
 
 describe("ReportsTab", () => {
+    it("shows a report that is being made, and opens it for who waited here", async () => {
+        tasks(task("new"));
+        reports(report("old"));
+        const client = open("/", { report: "new" });
+        await screen.findByText("Being made");
+        expect(screen.getByText("asker-new")).toBeTruthy();
+        expect(listBulkTasks).toHaveBeenCalledWith("p1", { kinds: ["host_report"], host: "h1" }, undefined);
+        tasks(done("new"));
+        reports(report("new"), report("old"));
+        void client.invalidateQueries({ queryKey: ["bulkTasks"] });
+        await screen.findByTitle("Report");
+        expect(getHostReportPage).toHaveBeenCalledWith("p1", "h1", "new", "en-US");
+    });
+
+    it("opens nothing for who came later", async () => {
+        tasks(done("new"));
+        reports(report("new"));
+        open();
+        await screen.findByText("author-new");
+        expect(screen.queryByText("Being made")).toBeNull();
+        expect(getHostReportPage).not.toHaveBeenCalled();
+    });
+
+    it("says why the last report was not made, and makes it again", async () => {
+        const stopped = task("lost", { state: "finished", counts: { unknown: 1 }, codes: { server_stopped: 1 } });
+        tasks(stopped, task("older", { state: "finished", counts: { failed: 1 }, codes: { report_failed: 1 } }));
+        reports();
+        vi.mocked(retryBulkTask).mockResolvedValue(task("again"));
+        open();
+        await screen.findByText(/^The server stopped meanwhile/);
+        expect(screen.getAllByText("Not made")).toHaveLength(1);
+        tasks(task("again"), stopped);
+        fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+        await screen.findByText("Being made");
+        expect(retryBulkTask).toHaveBeenCalledWith("p1", "lost", { states: ["failed", "cancelled", "unknown"] });
+        expect(screen.queryByText("Not made")).toBeNull();
+    });
+
     it("lists the reports and what is in them", async () => {
         open();
         await screen.findByText("author-r1");

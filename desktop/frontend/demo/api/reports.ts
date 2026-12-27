@@ -3,6 +3,7 @@ import type * as api from "@/lib/api/schema.gen";
 import type { Host } from "../world/host";
 import { world } from "../world/current";
 import { iso, now } from "../world/time";
+import { addTask, viewOf } from "./bulk_tasks";
 import { page } from "./pages";
 import { HOST, Refusal, type Routes, hostOf, notFound } from "./server";
 import type { Options } from "./report_data";
@@ -13,11 +14,11 @@ interface Report {
 }
 const reports: Report[] = [];
 
-async function make(h: Host, options: Options, who = world.visitor, at = now()): Promise<api.HostReportRow> {
+async function make(h: Host, options: Options, who = world.visitor, at = now(), id = `report-${reports.length + 1}`): Promise<api.HostReportRow> {
     const { reportOn } = await import("./report_data");
     const data = await reportOn(h, options, who, at);
     const sections = data.sections.filter((s) => s.state === "included").map((s) => s.section);
-    const row = { id: `report-${reports.length + 1}`, host_id: h.id, sections, section_ids: data.sections.filter((s) => s.state === "included").map((s) => s.section), commands: options.commands, values: options.values, created_at_ms: Math.round(at * 1000), created_by: who.id, created_by_name: who.name, can_delete: true, size_bytes: JSON.stringify(data).length };
+    const row = { id, host_id: h.id, sections, section_ids: data.sections.filter((s) => s.state === "included").map((s) => s.section), commands: options.commands, values: options.values, created_at_ms: Math.round(at * 1000), created_by: who.id, created_by_name: who.name, can_delete: true, size_bytes: JSON.stringify(data).length };
     reports.unshift({ row, data });
     return row;
 }
@@ -53,7 +54,15 @@ export const reportRoutes: Routes = {
         const { items, total, next_cursor } = page(reports.filter((r) => r.row.host_id === hostOf(c).id).map((r) => r.row), c.query);
         return { reports: items, total, next_cursor, retention_days: 0 };
     },
-    [`POST ${HOST}/reports`]: async (c) => make(hostOf(c), await c.json<Options>()),
+    // A task makes it, which has its id.
+    [`POST ${HOST}/reports`]: async (c): Promise<api.BulkTaskView> => {
+        const { id, ...options } = await c.json<Options & { id: string }>();
+        const task = addTask(world.visitor, [hostOf(c)], {
+            id, kind: "host_report", title: "", request: options,
+            work: async (h) => (await make(h, options, world.visitor, now(), id), { state: "succeeded" }),
+        });
+        return viewOf(task);
+    },
     [`GET ${HOST}/reports/:report`]: async (c) => {
         await earlier(hostOf(c));
         const { data } = reportOf(c.at.report);

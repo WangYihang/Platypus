@@ -1753,7 +1753,7 @@ type BulkTaskView struct {
 	// Hosts is the number of hosts, Counts how many are in each state.
 	Hosts int64  `json:"hosts"`
 	ID    string `json:"id"`
-	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, host_report
 	Kind           string `json:"kind"`
 	MaxConcurrency int64  `json:"max_concurrency"`
 	// NewHosts: it runs the script on hosts because they are new.
@@ -1771,7 +1771,8 @@ type BulkTaskView struct {
 	// security_only, and for an install check_id and restart. For SSH keys:
 	// fingerprints and names (their comments), to add them user and keys, to
 	// remove them last_way_in, to restore files of (a task) and of_kind. For a
-	// file: name, path, size, sha256, owner and mode, and to restore of.
+	// file: name, path, size, sha256, owner and mode, and to restore of. For a
+	// host report, which has the id of its task: sections, commands and values.
 	Request map[string]any `json:"request,omitzero"`
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf   string `json:"retry_of,omitzero"`
@@ -2288,6 +2289,9 @@ type CreateDisplayRequest struct {
 type CreateHostReportRequest struct {
 	// Commands: include commands, as the caller may see them.
 	Commands *bool `json:"commands,omitzero"`
+	// ID, a UUID chosen by the caller, names the task and the report. The same
+	// request with it again makes no second report.
+	ID *string `json:"id,omitzero"`
 	// Sections to put in; all when empty.
 	Sections []string `json:"sections,omitzero"`
 	// Values: include the values of environment variables. Needs
@@ -4213,7 +4217,7 @@ type HostWorkItem struct {
 	// TaskID is there only for who may open the task.
 	TaskID string `json:"task_id,omitzero"`
 	// TaskKind is what a task does.
-	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, host_report
 	TaskKind string `json:"task_kind,omitzero"`
 	UserID   string `json:"user_id"`
 	// Username is empty for a user that was deleted.

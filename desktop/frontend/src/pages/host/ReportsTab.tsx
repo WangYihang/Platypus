@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Download, Eye, FileText, Trash2 } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Download, Eye, FileText, RotateCw, Trash2 } from "lucide-react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -9,9 +9,11 @@ import DataTable, { type ServerColumn } from "@/components/DataTable";
 import IconButton from "@/components/IconButton";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
     REPORT_FORMATS,
+    type BulkTask,
     type HostReport,
     type HostReportsPage,
     type ReportFormat,
@@ -19,16 +21,20 @@ import {
     downloadHostReport,
     getHostReportPage,
     listHostReports,
+    retryBulkTask,
 } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { humanizeError } from "@/lib/humanizeError";
-import { usePagedList } from "@/lib/queries/paged";
+import { type PagedList, usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { saveBlob } from "@/lib/saveBlob";
 import { clockTime } from "@/lib/time";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
+import { whyNot } from "@/pages/tasks/tasks";
+
 import type { PluginUIProps } from "./plugins/registry";
+import { type Row, shownTasks, useReportTasks } from "./reportTasks";
 import { language, t, translated, useLanguage, useT } from "@/i18n";
 import { personName } from "@/lib/personName";
 
@@ -54,7 +60,40 @@ function useDownload(projectID: string, hostID: string) {
     return { saving, download };
 }
 
-// ReportsTab is the reports made on a host, or the one named in the URL.
+// TaskState says how far a report is that is not there yet.
+function TaskState({ task }: { task: BulkTask }) {
+    const t = useT();
+    const making = task.state === "running" || !!task.counts.succeeded;
+    return (
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Badge tone={making ? "info" : "danger"} dot className="text-sm font-normal">
+                {t(making ? "host:reports.making" : "host:reports.failed")}
+            </Badge>
+            {!making && whyNot(task)}
+        </span>
+    );
+}
+
+// Again makes the report of a task that made none.
+function Again({ projectID, task }: { projectID: string; task: BulkTask }) {
+    const t = useT();
+    const client = useQueryClient();
+    const navigate = useNavigate();
+    const retry = useMutation({
+        mutationFn: () => retryBulkTask(projectID, task.id, { states: ["failed", "cancelled", "unknown"] }),
+        onSuccess: (next) => void navigate(".", { replace: true, state: { report: next.id } }),
+        onError: (e) => toast.error(humanizeError(e)),
+        onSettled: () => client.invalidateQueries({ queryKey: qk.bulkTasks(projectID) }),
+    });
+    return (
+        <Button size="sm" variant="outline" className="md:ml-auto md:flex" loading={retry.isPending} onClick={() => retry.mutate()}>
+            <RotateCw /> {t("host:reports.again")}
+        </Button>
+    );
+}
+
+// ReportsTab is the reports made on a host and those being made, or the one
+// named in the URL.
 export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIProps, "projectID" | "hostID" | "active">) {
     const t = useT();
     const client = useQueryClient();
@@ -65,40 +104,55 @@ export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIP
     const page = usePagedList<HostReport, HostReportsPage>(qk.hostReports(projectID, hostID), (cursor) =>
         listHostReports(projectID, hostID, cursor),
     );
+    const tasks = useReportTasks(projectID, hostID, active);
+    // Who asked for a report and stayed here has it opened.
+    const awaited = (useLocation().state as { report?: string } | null)?.report;
+    const ready = active && !opened && page.items?.some((r) => r.id === awaited);
+    useEffect(() => {
+        if (ready && awaited) setParams({ report: awaited }, { replace: true });
+    }, [ready, awaited, setParams]);
+    const rows = useMemo(
+        () => page.items && ([...shownTasks(tasks ?? [], page.items, page.isFetching).map((task) => ({ task, id: task.id })), ...page.items] as unknown as PagedList<Row>["items"]),
+        [page.items, page.isFetching, tasks],
+    );
     const columns = useMemo(
-        (): ServerColumn<HostReport>[] => [
+        (): ServerColumn<Row>[] => [
             {
                 id: "created",
                 header: t("host:reports.made"),
                 primary: true,
-                cell: (r) => (
-                    <>
-                        {clockTime(r.created_at_ms)}{" "}
-                        <RelativeTime value={new Date(r.created_at_ms)} className="block text-xs font-normal text-text-secondary" />
-                    </>
-                ),
+                cell: (r) => {
+                    const at = ("task" in r ? r.task : r).created_at_ms;
+                    return (
+                        <>
+                            {clockTime(at)} <RelativeTime value={new Date(at)} className="block text-xs font-normal text-text-secondary" />
+                        </>
+                    );
+                },
             },
-            { id: "by", header: t("host:reports.by"), phone: "left", className: secondary, cell: (r) => personName(t, r.created_by_name, "—") },
+            { id: "by", header: t("host:reports.by"), phone: "left", className: secondary, cell: (r) => personName(t, ("task" in r ? r.task : r).created_by_name, "—") },
             {
                 id: "contents",
                 header: t("host:reports.contents"),
                 phone: "below",
                 className: `whitespace-normal ${secondary}`,
-                cell: (r) => contentsOf(r),
+                cell: (r) => ("task" in r ? <TaskState task={r.task} /> : contentsOf(r)),
             },
             {
                 id: "size",
                 header: t("host:reports.size"),
                 phone: "right",
                 className: secondary,
-                cell: (r) => formatBytes(r.size_bytes),
+                cell: (r) => ("task" in r ? null : formatBytes(r.size_bytes)),
             },
             {
                 id: "actions",
                 header: t("host:reports.actions"),
                 actions: true,
                 phone: "beside",
-                cell: (r) => (
+                cell: (r) => "task" in r ? (
+                    r.task.state === "finished" && !r.task.counts.succeeded && !r.task.codes?.report_too_large && <Again projectID={projectID} task={r.task} />
+                ) : (
                     <span className="flex items-center gap-1 md:justify-end">
                         <Button size="sm" variant="outline" onClick={() => setParams({ report: r.id })}>
                             <Eye /> {t("host:reports.open")}
@@ -115,7 +169,7 @@ export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIP
                 ),
             },
         ],
-        [download, saving, setParams, t],
+        [download, projectID, saving, setParams, t],
     );
     const days = page.first?.retention_days;
 
@@ -124,13 +178,13 @@ export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIP
     }
     return (
         <>
-            <DataTable<HostReport>
+            <DataTable<Row>
                 mode="server"
                 id="host-reports"
                 noun="report"
                 state={FIXED_TABLE}
                 columns={columns}
-                page={page}
+                page={{ ...page, items: rows }}
                 total={page.first?.total}
                 rowID={(r) => r.id}
                 empty={

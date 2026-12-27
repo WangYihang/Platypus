@@ -28,8 +28,8 @@ type ListBulkTasksRequest struct {
 	// Active, a boolean as the query string gives it, lists unfinished
 	// tasks only.
 	Active string
-	// Script lists the runs of this script only.
-	Script string
+	// Script lists the runs of this script only, Host the tasks of this host.
+	Script, Host string
 	ListPage
 }
 
@@ -40,7 +40,7 @@ func (r *ListBulkTasksRequest) scope() Scope { return Scope{Project: r.Project} 
 type BulkTaskView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore,file_send,file_restore"`
+	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install,ssh_key_add,ssh_key_remove,ssh_key_restore,file_send,file_restore,host_report"`
 	// Title says in one line what the task does.
 	Title string `json:"title"`
 	// State is running until every host has an outcome, then finished.
@@ -88,7 +88,8 @@ type BulkTaskView struct {
 	// security_only, and for an install check_id and restart. For SSH keys:
 	// fingerprints and names (their comments), to add them user and keys, to
 	// remove them last_way_in, to restore files of (a task) and of_kind. For a
-	// file: name, path, size, sha256, owner and mode, and to restore of.
+	// file: name, path, size, sha256, owner and mode, and to restore of. For a
+	// host report, which has the id of its task: sections, commands and values.
 	Request json.RawMessage `json:"request,omitempty" swaggertype:"object"`
 }
 
@@ -217,7 +218,7 @@ func (s *Service) listBulkTasks(ctx context.Context, c *Call, req *ListBulkTasks
 	if err != nil {
 		return nil, err
 	}
-	f := storage.BulkTaskFilter{ProjectID: c.Resource.ProjectID, ScriptID: req.Script, PageOpts: page}
+	f := storage.BulkTaskFilter{ProjectID: c.Resource.ProjectID, ScriptID: req.Script, HostID: req.Host, PageOpts: page}
 	if req.Active != "" {
 		if f.Active, err = strconv.ParseBool(req.Active); err != nil {
 			return nil, Errorf(apierror.CodeInvalidArgument, "active must be true or false")
@@ -504,6 +505,8 @@ func (s *Service) retryOnAgents(ctx context.Context, caller *Caller, t *storage.
 		return s.retryFileTask(ctx, caller, t, agents)
 	case bulkKindAgentUpgrade:
 		return s.retryUpgradeBatch(ctx, caller, t, agents)
+	case bulkKindHostReport:
+		return s.retryHostReport(ctx, caller, t, agents)
 	case bulkKindConnect:
 		return s.retryBulkConnect(ctx, caller, t, agents)
 	default:

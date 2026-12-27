@@ -50,6 +50,8 @@ var (
 	// ErrBulkTaskSealed: a stored request cannot be opened with the
 	// server's key-encryption key.
 	ErrBulkTaskSealed = errors.New("bulk_tasks: the stored request cannot be opened with this server's key")
+	// ErrBulkTaskExists: there is a task with this id.
+	ErrBulkTaskExists = errors.New("bulk_tasks: the id is taken")
 	// ErrBulkTaskRetrying: a retry of the same task is still running.
 	ErrBulkTaskRetrying = errors.New("bulk_tasks: a retry of this task is still running")
 )
@@ -143,7 +145,7 @@ func (db *DB) BulkTasks() *BulkTasksRepo { return &BulkTasksRepo{db: db.Pool} }
 // one that will not run. It sets t.FinishedAt if none is left to run. secrets
 // is what the task needs and must never show; it is dropped at the end. A
 // retry while another of the same task runs is ErrBulkTaskRetrying, a run on new
-// hosts of which one is not ErrHostNotNew.
+// hosts of which one is not ErrHostNotNew, an id that is taken ErrBulkTaskExists.
 func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string, hosts []*BulkTaskHost) error {
 	sealed := [3]string{t.Title, t.Request, secrets}
 	for i, text := range sealed {
@@ -163,12 +165,7 @@ func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string,
 		if err := skipBusyHosts(ctx, tx, t, hosts); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO bulk_tasks
-			(id, project_id, kind, title, request, secrets, build_key, selector, max_concurrency, retry_of, created_by, token_id, created_at,
-				script_id, scheduled, stop_after, new_hosts, host_user)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			t.ID, t.ProjectID, t.Kind, sealed[0], sealed[1], sealed[2], t.BuildKey, t.Selector, t.MaxConcurrency,
-			t.RetryOf, t.CreatedBy, t.TokenID, t.CreatedAt, t.ScriptID, boolInt(t.Scheduled), t.StopAfter, boolInt(t.NewHosts), t.HostUser); err != nil {
+		if err := insertBulkTask(ctx, tx, t, sealed); err != nil {
 			return err
 		}
 		if err := insertBulkHosts(ctx, tx, t, hosts); err != nil {
@@ -196,6 +193,23 @@ func checkOneRetry(ctx context.Context, tx *sql.Tx, id string) error {
 	}
 	if busy > 0 {
 		return ErrBulkTaskRetrying
+	}
+	return nil
+}
+
+// insertBulkTask stores t with its title, request and secrets as sealed.
+func insertBulkTask(ctx context.Context, tx *sql.Tx, t *BulkTask, sealed [3]string) error {
+	n, err := execCount(ctx, tx, `INSERT INTO bulk_tasks
+		(id, project_id, kind, title, request, secrets, build_key, selector, max_concurrency, retry_of, created_by, token_id, created_at,
+			script_id, scheduled, stop_after, new_hosts, host_user)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+		t.ID, t.ProjectID, t.Kind, sealed[0], sealed[1], sealed[2], t.BuildKey, t.Selector, t.MaxConcurrency,
+		t.RetryOf, t.CreatedBy, t.TokenID, t.CreatedAt, t.ScriptID, boolInt(t.Scheduled), t.StopAfter, boolInt(t.NewHosts), t.HostUser)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrBulkTaskExists
 	}
 	return nil
 }
@@ -346,6 +360,8 @@ type BulkTaskFilter struct {
 	Active bool
 	// ScriptID, when set, lists the runs of that script only.
 	ScriptID string
+	// HostID, when set, lists the tasks with that host in reach only.
+	HostID string
 	PageOpts
 }
 
@@ -364,6 +380,11 @@ func (r *BulkTasksRepo) List(ctx context.Context, reach HostReach, f BulkTaskFil
 	if f.ScriptID != "" {
 		q += ` AND script_id = ? AND script_id <> ''`
 		args = append(args, f.ScriptID)
+	}
+	if f.HostID != "" {
+		in, inArgs := bulkHostsIn(reach, "one")
+		q += ` AND EXISTS (SELECT 1 FROM bulk_task_hosts one WHERE one.task_id = bulk_tasks.id AND one.host_id = ?` + in + `)`
+		args = append(append(args, f.HostID), inArgs...)
 	}
 	after, afterArgs, err := afterKeyID(f.Cursor, "created_at", "id", keyInt)
 	if err != nil {

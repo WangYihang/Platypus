@@ -19,6 +19,20 @@ The page, the PDF and the HTML are in the language of your web UI, English or
 Chinese. What comes from the host stays as it is. In reports made before
 v2.1.0 the notes on sections, and most findings, are in English.
 
+## While it is made
+
+The server makes the report in the background, as a [task](hosts.md#bulk-tasks).
+**Reports** shows it as *Being made*. You can leave the page or close the
+browser; who stays on it gets the report opened when it is ready.
+
+A report takes a second or two, and longer on a slow server when many logins
+failed on the host. One is made at a time; the next ones wait for it.
+
+If no report came out of it, the list says why, and **Try again** starts it
+again with the same choice. That is so when the server stopped meanwhile, when
+the report would be too large, or when who asked for it has lost the permission:
+what counts are the permissions at the time it is made.
+
 ## The PDF
 
 It has a cover, a table of contents and numbered chapters:
@@ -129,7 +143,7 @@ downloaded it could see.
 A policy that becomes stricter does not change reports that are stored.
 Delete those that should no longer be there.
 
-A report of more than 16 MiB is refused with that reason; leave out some
+A report of more than 16 MiB is not made, and the list says so; leave out some
 sections then. Lists and texts are cut long before.
 
 ## How long reports are kept
@@ -159,20 +173,28 @@ All under `/api/v1/projects/{pid}/hosts/{hid}`:
 | Route | |
 |---|---|
 | `GET report/contents` | what a report made now would have: the sections with their state, age and what is missing |
-| `POST reports` | makes a report: `{"sections": [...], "commands": true, "values": true}`, all optional. Answers `201` with its entry in the list |
+| `POST reports` | makes a report: `{"sections": [...], "commands": true, "values": true}`, all optional. Answers `202` with a [task](api.md#tasks-that-take-long) of kind `host_report`. The report has the id of the task, and is there once the host of the task is `succeeded` |
 | `GET reports` | the list, the newest first, [paged](api.md#lists-and-paging) |
 | `GET reports/{rid}` | the report; `format` is `html` (the default), `pdf` or `json`; `lang` is `en-US` (the default) or `zh-CN`, for PDF and HTML. `download=true` records it as a download |
 | `DELETE reports/{rid}` | deletes it |
+
+`POST reports` also takes `"id"`, a UUID of your choice, for the task and the
+report. If the answer got lost, send the same request with the same id again: it
+answers with the same task and makes no second report. `GET
+/api/v1/projects/{pid}/bulk_tasks?kind=host_report&host_id={hid}` lists the
+tasks of a host. One that made no report has the code `report_too_large`,
+`report_timeout` (30 minutes), `report_failed`, `server_stopped` or `forbidden`.
 
 The sections are `findings`, `alerts`, `config`, `ssh`, `logins`,
 `autostart`, `containers`, `environment`, `history`, `processes`,
 `listeners`, `services` and `packages`. The shape of the JSON is in the
 OpenAPI spec (`docs/swagger.yaml`); `schema_version` is its version.
 
-The activity log has `host.report.create`, with the sections, the options
-and how many secrets were masked, and `host.report.view`,
+The activity log has `host.report.request` when somebody asks for a report, and
+`host.report.create` when it is made, with the sections, the options
+and how many secrets were masked. It also has `host.report.view`,
 `host.report.download` and `host.report.delete`. Making reports is rate
-limited like exports. A server makes or opens one at a time; another one waits
+limited like exports. A server makes or opens one at a time. Opening one waits
 up to 10 seconds and then gets `503`.
 
 Why it is made this way: [design](design/host-report.md).

@@ -390,8 +390,9 @@
         "partShown": "Showing the first {{n}} of {{all}} processes, as the agent sorts them by {{sort}}. It returns no more, so sort by what you look for."
     },
     "report": {
+        "noAnswer": "The server did not answer. Try again: this does not make a second report.",
         "title": "Report on {{host}}",
-        "what": "What the server has stored about this host, in one document. Nothing is asked of the host. The report is kept under Reports and never changes.",
+        "what": "What the server has stored about this host, in one document. Nothing is asked of the host. The report is made in the background, is kept under Reports and never changes.",
         "create": "Create report",
         "theSections": "the sections",
         "commands": "Include commands",
@@ -422,6 +423,9 @@
         }
     },
     "reports": {
+        "making": "Being made",
+        "failed": "Not made",
+        "again": "Try again",
         "made": "Made",
         "by": "By",
         "contents": "Contents",

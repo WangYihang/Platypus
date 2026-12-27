@@ -11239,7 +11239,7 @@
         },
         "/api/v1/projects/{pid}/bulk_tasks": {
             "get": {
-                "description": "Newest first. Lists only the kinds of task the caller may run\n(exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade\nhosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.",
+                "description": "Newest first. Lists only the kinds of task the caller may run\n(exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade\nhosts:upgrade, plugin_install and plugin_upgrade plugins:manage, host_report hosts:read);\nothers are left out.",
                 "produces": [
                     "application/json"
                 ],
@@ -11259,7 +11259,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore",
+                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, host_report",
                         "name": "kind",
                         "in": "query"
                     },
@@ -11273,6 +11273,12 @@
                         "type": "string",
                         "description": "only the runs of this script",
                         "name": "script_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only the tasks of this host",
+                        "name": "host_id",
                         "in": "query"
                     },
                     {
@@ -20320,7 +20326,7 @@
                 ]
             },
             "post": {
-                "description": "Stores one document with what the server has stored about the host, and answers\nwith its entry in the list. Nothing is read from the agent, so it works for an\noffline or archived host. Each section needs the permission of its view; one the\ncaller may not see, left out or has no data is still named. Long lists are cut,\nwith their total and order. Commands and values of environment variables are only\nin it when asked for; secrets in them are masked by pattern, whatever the host's\npolicy. A report never changes. Recorded in the activity log. Rate limited.",
+                "description": "Answers at once with a bulk task of kind host_report, which makes one document with what\nthe server has stored about the host. The report has the id of the task and is there once\nthe task succeeded. One is made at a time; others wait. It is made with the permissions\nthat the caller has then. With an id chosen by the caller, a repeated request answers\nwith the same task. Nothing is read from the agent, so it works for an\noffline or archived host. Each section needs the permission of its view; one the\ncaller may not see, left out or has no data is still named. Long lists are cut,\nwith their total and order. Commands and values of environment variables are only\nin it when asked for; secrets in them are masked by pattern, whatever the host's\npolicy. A report never changes. Recorded in the activity log. Rate limited.",
                 "consumes": [
                     "application/json"
                 ],
@@ -20359,14 +20365,14 @@
                     }
                 ],
                 "responses": {
-                    "201": {
-                        "description": "Created",
+                    "202": {
+                        "description": "Accepted",
                         "schema": {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReportRow"
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
                         }
                     },
                     "400": {
-                        "description": "unknown section, or the report would be larger than 16 MiB",
+                        "description": "unknown section, or id is not a UUID",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -20383,14 +20389,14 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
-                    "429": {
-                        "description": "rate limited",
+                    "409": {
+                        "description": "the id was used for something else",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
-                    "503": {
-                        "description": "busy with other reports for 10 seconds; try again",
+                    "429": {
+                        "description": "rate limited",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -37997,7 +38003,8 @@
                         "ssh_key_remove",
                         "ssh_key_restore",
                         "file_send",
-                        "file_restore"
+                        "file_restore",
+                        "host_report"
                     ]
                 },
                 "max_concurrency": {
@@ -38011,7 +38018,7 @@
                     "type": "string"
                 },
                 "request": {
-                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart. For SSH keys:\nfingerprints and names (their comments), to add them user and keys, to\nremove them last_way_in, to restore files of (a task) and of_kind. For a\nfile: name, path, size, sha256, owner and mode, and to restore of.",
+                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart. For SSH keys:\nfingerprints and names (their comments), to add them user and keys, to\nremove them last_way_in, to restore files of (a task) and of_kind. For a\nfile: name, path, size, sha256, owner and mode, and to restore of. For a\nhost report, which has the id of its task: sections, commands and values.",
                     "type": "object"
                 },
                 "retry_of": {
@@ -38597,6 +38604,10 @@
                 "commands": {
                     "description": "Commands: include commands, as the caller may see them.",
                     "type": "boolean"
+                },
+                "id": {
+                    "description": "ID, a UUID chosen by the caller, names the task and the report. The same\nrequest with it again makes no second report.",
+                    "type": "string"
                 },
                 "sections": {
                     "description": "Sections to put in; all when empty.",
@@ -42138,7 +42149,8 @@
                         "ssh_key_remove",
                         "ssh_key_restore",
                         "file_send",
-                        "file_restore"
+                        "file_restore",
+                        "host_report"
                     ]
                 },
                 "user_id": {

@@ -78,6 +78,7 @@ export function humanizeError(e: unknown): string {
         if (e.name === "SessionExpiredError") {
             return t("common:error.sessionExpired");
         }
+        if (e.name === "TimeoutError") return t("common:error.timeout"); // AbortSignal.timeout
         if (e.name === "StaleServerResponseError") {
             return t("common:error.serverSwitched");
         }

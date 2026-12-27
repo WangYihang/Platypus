@@ -6,9 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
-
-	"github.com/google/uuid"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -86,8 +83,12 @@ func (s *Service) registerHostReport() {
 	}
 	s.HostReportContents = define(s, Spec{Name: "get_host_report_contents", Action: authz.HostsRead, Reach: ReachHost}, s.hostReportContents)
 	s.CreateHostReport = define(s, Spec{
-		Name: "create_host_report", Action: authz.HostsRead, Reach: ReachHost, SideEffect: Additive, RateLimited: true, Audit: audit("host.report.create"),
+		Name: "create_host_report", Action: authz.HostsRead, Reach: ReachHost, SideEffect: Additive, RateLimited: true, Audit: audit("host.report.request"),
 	}, s.createHostReport)
+	// The part of its task, which asks for the permission again.
+	s.reporting.make = define(s, Spec{
+		Name: "make_host_report", Action: authz.HostsRead, Reach: ReachHost, SideEffect: Additive, Audit: audit("host.report.create"),
+	}, s.makeAndStoreReport)
 	s.ListHostReports = define(s, Spec{Name: "list_host_reports", Action: authz.HostsRead, Reach: ReachHost}, s.listHostReports)
 	s.GetHostReport = define(s, Spec{Name: "get_host_report", Action: authz.HostsRead, Reach: ReachHost, Audit: audit("host.report.view")}, s.getHostReport)
 	s.DeleteHostReport = define(s, Spec{
@@ -95,19 +96,10 @@ func (s *Service) registerHostReport() {
 	}, s.deleteHostReport)
 }
 
-func (s *Service) createHostReport(ctx context.Context, c *Call, req *CreateHostReportRequest) (*HostReportRow, error) {
+// makeAndStoreReport makes the report req.ID and stores it.
+func (s *Service) makeAndStoreReport(ctx context.Context, c *Call, req *CreateHostReportRequest) (*Done, error) {
 	c.setMeta("commands", req.Commands)
 	c.setMeta("values", req.Values)
-	for _, name := range req.Sections {
-		if !slices.Contains(reportSectionNames(), name) {
-			return nil, Errorf(apierror.CodeInvalidArgument, "section must be one of %s", strings.Join(reportSectionNames(), ", "))
-		}
-	}
-	done, err := s.reporting.take(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer done()
 	report, included, err := s.makeHostReport(ctx, c, req)
 	if err != nil {
 		return nil, err
@@ -116,20 +108,18 @@ func (s *Service) createHostReport(ctx context.Context, c *Call, req *CreateHost
 	if err != nil {
 		return nil, err
 	}
-	stored := &storage.HostReport{
-		ID: uuid.NewString(), ProjectID: c.Host.ProjectID, HostID: c.Host.ID, CreatedAtMs: s.now().UnixMilli(),
+	if err := s.db.HostReports().Create(ctx, &storage.HostReport{
+		ID: req.ID, ProjectID: c.Host.ProjectID, HostID: c.Host.ID, CreatedAtMs: s.now().UnixMilli(),
 		CreatedBy: c.Caller.UserID, CreatedByName: report.GeneratedBy, Commands: req.Commands, Values: req.Values,
 		Sections: included, Format: hostReportFormat, Payload: payload,
-	}
-	if err := s.db.HostReports().Create(ctx, stored); err != nil {
+	}); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store report", Err: err}
 	}
-	c.setMeta("report_id", stored.ID)
+	c.setMeta("report_id", req.ID)
 	c.setMeta("sections", included)
 	c.setMeta("redaction", string(report.Redaction))
 	c.setMeta("masked_values", report.MaskedValues)
-	row := hostReportRow(c, stored, true)
-	return &row, nil
+	return &Done{}, nil
 }
 
 func encodeHostReport(r *HostReport, limit int) ([]byte, error) {

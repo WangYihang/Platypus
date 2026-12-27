@@ -19,6 +19,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- (server, web) **A host report is made in the background**, by a task. The dialog closes at once, and *Reports* shows the report as being made, then the report, or why there
+  is none and a button to try again. Before, the button waited for the report: up to 17 s, measured on a slow server with many failed logins, and for ever if a bad
+  connection lost the answer. Several reports wait for each other and no longer get `503`. **API**: `POST .../hosts/{hid}/reports` answers `202` with a bulk task of
+  kind `host_report`, no longer `201` with the report. The report has the id of the task, which the caller may choose with `id`. `GET .../bulk_tasks` takes
+  `host_id`. *Activity → Tasks* is now open to everybody with `hosts:read`, for the reports. The activity log has the new `host.report.request`. See
+  [host report](docs/host-report.md#while-it-is-made).
 - (web) **The topology shows why it changes.** The connection that failed is red with a cross before any host moves; then the hosts go one after another to
   their new places, and the others stay where they are. A line below the picture says what happened last, why, and where the hosts went, and the
   details of a host say why it is connected as it is.
