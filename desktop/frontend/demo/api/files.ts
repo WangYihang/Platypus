@@ -2,6 +2,7 @@ import type * as api from "@/lib/api/schema.gen";
 import { type V2FileEntry } from "@/platform/App.web";
 
 import { DIR_SIZE, type Node, bytesOf, nameOf } from "../world/files";
+import { changed } from "../world/changes";
 import { world } from "../world/current";
 import type { Host } from "../world/host";
 import { inside } from "../world/paths";
@@ -59,21 +60,30 @@ function read(c: Call) {
 
 const TRASH = "/tmp/.platypus-trash";
 
+/** So that one sees how it goes on, and can stop it. */
+const ONE_TAKES = 250;
+
 /** A task that takes paths away one after another and goes on after a failure. */
 function removal(c: Call, kind: "file_delete" | "file_trash", paths: string[], take: (h: Host, path: string, i: number) => void) {
-    const work: Work = async (h) => {
+    const work: Work = async (h, _request, row) => {
         const failures: api.PathFailure[] = [];
-        paths.forEach((path, i) => {
+        const removed: api.PathsRemoved = { total: paths.length, done: 0, left: 0, failures, ...(kind === "file_trash" && { trash: TRASH }) };
+        row.removed = removed;
+        for (const [i, path] of paths.entries()) {
+            await new Promise((r) => setTimeout(r, ONE_TAKES));
+            if (row.state !== "running") return {}; // stopped
             try {
                 take(h, path, i);
+                removed.done++;
             } catch (err) {
                 failures.push({ path, error: err instanceof Error ? err.message : String(err) });
+                removed.left++;
             }
-        });
-        const removed = { total: paths.length, done: paths.length - failures.length, left: failures.length, failures, ...(kind === "file_trash" && { trash: TRASH }) };
+            changed();
+        }
         return failures.length > 0 ? { state: "failed", code: "some_left", removed } : { state: "succeeded", removed };
     };
-    const title = paths.length > 1 ? `${paths[0]} +${paths.length - 1}` : paths[0]!;
+    const title = paths.length > 1 ? `${paths.length} in ${paths[0]!.slice(0, paths[0]!.lastIndexOf("/") + 1)}` : paths[0]!;
     return viewOf(addTask(world.visitor, [liveHost(c)], { kind, title, request: { paths }, work }));
 }
 

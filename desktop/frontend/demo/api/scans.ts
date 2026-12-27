@@ -12,7 +12,7 @@ import { hash } from "../world/random";
 import { DAY, HOUR, OPENED, now } from "../world/time";
 import { PASSWORD, SMB1 } from "../world/systems/windows";
 import { fleet, hostsIn } from "../world/world";
-import { addTask } from "./bulk_tasks";
+import { addTask, pastTask } from "./bulk_tasks";
 import { type Found, bySeverity, countSeverities, textsOf } from "./findings";
 import { MDS, openToMDS } from "./hardware";
 import { has, lets, page } from "./pages";
@@ -185,6 +185,14 @@ function startScan(plugin: string, method: string, again: (h: Host) => unknown) 
         });
         return job;
     };
+}
+
+// The latest of one host was asked for by hand.
+for (const project of world.projects) {
+    const h = hostsIn(project.id).find((x) => x.linux);
+    for (const [kind, scans] of [["security_scan", security], ["config_audit", config]] as const) {
+        if (h) pastTask(world.visitor, scans.of(h)[0]!.at, [h], { kind, title: "", request: {}, work: async () => ({ state: "succeeded" }) });
+    }
 }
 
 export const scanRoutes: Routes = {

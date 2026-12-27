@@ -7,12 +7,12 @@ import type { Host } from "../world/host";
 import { packagesOf } from "../world/packages";
 import { HOUR, MINUTE, now } from "../world/time";
 import { hostByID, hostsIn } from "../world/world";
-import { collectNow, collectedAt } from "./audits";
+import { collectedAt, readAgain } from "./audits";
 import { countSeverities } from "./findings";
 import { hasTag } from "./host_tags";
 import { has, lets, page } from "./pages";
 import { expectedOn } from "./problems";
-import { type Call, HOST, P, type Routes, liveHost } from "./server";
+import { type Call, HOST, P, type Routes } from "./server";
 
 type Severity = NonNullable<api.VulnerableHost["severity"]>;
 /** One of a package, on every host with that version. */
@@ -130,8 +130,5 @@ export const vulnerabilityRoutes: Routes = {
         const { items, next_cursor } = page(wanted, c.query);
         return { hosts: items.map(({ host, installed, fixed, pro, severity, expected }) => ({ host_id: host.id, hostname: host.facts.name, installed, fixed, pro, severity, expected })), next_cursor };
     },
-    [`POST ${HOST}/vulnerabilities/refresh`]: (c) => {
-        collectNow(liveHost(c));
-        return checkOf(liveHost(c));
-    },
+    [`POST ${HOST}/vulnerabilities/refresh`]: readAgain,
 };

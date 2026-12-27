@@ -2,6 +2,7 @@ import type * as api from "@/lib/api/schema.gen";
 
 import type { Host } from "../world/host";
 import { DAY, iso, now } from "../world/time";
+import { readAgain } from "./audits";
 import { chosenHosts, lets, page, within } from "./pages";
 import { HOST, P, type Routes, hostOf } from "./server";
 
@@ -81,7 +82,7 @@ function summary(h: Host): api.AuthEventsSummary {
 export const loginRoutes: Routes = {
     [`GET ${HOST}/auth-events`]: (c): api.HostAuthEvents => ({ host_id: hostOf(c).id, coverage: coverage(hostOf(c)), ...search(logins(hostOf(c)), c.query) }),
     [`GET ${HOST}/auth-events/summary`]: (c) => summary(hostOf(c)),
-    [`POST ${HOST}/auth-events/refresh`]: () => ({ new_events: 0 }),
+    [`POST ${HOST}/auth-events/refresh`]: readAgain,
     [`GET ${P}/inventory/auth-events/search`]: ({ at, query }): api.AuthEventSearchResult => {
         return search(chosenHosts({ at, query }).flatMap(logins).sort((a, b) => b.ts_us - a.ts_us), query);
     },

@@ -3,6 +3,7 @@ import type * as api from "@/lib/api/schema.gen";
 import { logins } from "../world/accounts";
 import type { Host } from "../world/host";
 import { outside } from "../world/paths";
+import { readAgain } from "./audits";
 import { chosenHosts, has, lets, page, within } from "./pages";
 import { HOST, P, type Routes, hostOf } from "./server";
 
@@ -30,6 +31,6 @@ function search(hosts: Host[], query: URLSearchParams): api.HistorySearchResult 
 
 export const historyRoutes: Routes = {
     [`GET ${HOST}/command-history`]: (c) => search([hostOf(c)], c.query),
-    [`POST ${HOST}/command-history/refresh`]: (c) => ({ recorded: typedOn(hostOf(c)).length }),
+    [`POST ${HOST}/command-history/refresh`]: readAgain,
     [`GET ${P}/inventory/command-history/search`]: (c) => search(chosenHosts(c), c.query),
 };

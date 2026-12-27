@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import "../worlds/shop/open";
 import { hostByID } from "../world/world";
@@ -15,7 +15,10 @@ const logs = async (query: string) => ((await (await ask(`${base}/logs?${query}`
 
 describe("a container", () => {
     it("stops, says so, and starts again", async () => {
-        expect(await (await ask(`${base}/stop`, { method: "POST" })).json()).toEqual({ state: "exited" });
+        vi.useFakeTimers({ toFake: ["setTimeout"] });
+        const [stopped] = await Promise.all([ask(`${base}/stop`, { method: "POST" }), vi.runAllTimersAsync()]);
+        vi.useRealTimers();
+        expect(await stopped.json()).toEqual({ state: "exited" });
         expect((await logs("lines=1"))[0]!.text).toContain("SIGTERM");
         await ask(`${base}/start`, { method: "POST" });
         expect(shop.state).toBe("running");

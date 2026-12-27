@@ -4,8 +4,8 @@ import type { Container, Host } from "../world/host";
 import { packageOf } from "../world/packages";
 import { hex } from "../world/random";
 import { GB, HOUR, iso } from "../world/time";
-import { collectNow, collected } from "./audits";
-import { countSeverities } from "./findings";
+import { act } from "./at_work";
+import { collectNow, collected, readAgain } from "./audits";
 import { type Call, HOST, type Routes, hostOf, liveHost, notFound } from "./server";
 
 export const imageID = (image: string) => hex(image, 64);
@@ -55,16 +55,18 @@ function logs(c: Call): api.ContainerLogs {
     return { lines: lines.map((l) => ({ time: iso(l.at), text: l.message, ...(l.priority < 5 && { stderr: true }) })), incomplete: false, too_large: false, masked_values: 0 };
 }
 
-const doing = (stop: boolean, start: boolean) => (c: Call): api.ContainerActionResult => {
+const doing = (action: "start" | "stop" | "restart") => (c: Call): Promise<api.ContainerActionResult> => {
     const [host, found] = containerOf(c);
-    if (stop) host.stopContainer(found);
-    if (start) host.startContainer(found);
-    collectNow(host);
-    return { state: found.state };
+    return act(host, { kind: "container", target: host.containerID(found), action }, found.name, () => {
+        if (action !== "start") host.stopContainer(found);
+        if (action !== "stop") host.startContainer(found);
+        collectNow(host);
+        return { state: found.state };
+    });
 };
 
 export const containerRoutes: Routes = {
-    [`POST ${HOST}/containers/refresh`]: (c): api.ContainersRefreshed => ({ ...collected(hostOf(c)), containers: hostOf(c).containers.length, images: images(hostOf(c)).length, findings: countSeverities([]) }),
+    [`POST ${HOST}/containers/refresh`]: readAgain,
     [`GET ${HOST}/containers`]: (c) => containers(hostOf(c)),
     [`GET ${HOST}/containers/list`]: (c) => containerList(hostOf(c), c.query),
     [`GET ${HOST}/containers/images`]: (c) => {
@@ -72,7 +74,7 @@ export const containerRoutes: Routes = {
         return { ...collected(hostOf(c)), images: all, total: all.length } satisfies api.HostContainerImages;
     },
     [`GET ${HOST}/containers/:container/logs`]: logs,
-    [`POST ${HOST}/containers/:container/start`]: doing(false, true),
-    [`POST ${HOST}/containers/:container/stop`]: doing(true, false),
-    [`POST ${HOST}/containers/:container/restart`]: doing(true, true),
+    [`POST ${HOST}/containers/:container/start`]: doing("start"),
+    [`POST ${HOST}/containers/:container/stop`]: doing("stop"),
+    [`POST ${HOST}/containers/:container/restart`]: doing("restart"),
 };

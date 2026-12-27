@@ -7,6 +7,7 @@ import type { Host, LogLine } from "../world/host";
 import { hash } from "../world/random";
 import { DAY, OPENED, now } from "../world/time";
 import { hostByID } from "../world/world";
+import { act } from "./at_work";
 import { listeners } from "./listeners";
 import { caps, cronJobs, firewall, installedPackages, upgradable, users } from "./plugin_lists";
 import { databases, webServers } from "./plugin_reports";
@@ -52,7 +53,7 @@ export function unitAction(h: Host, name: string, action: string): string | unde
     return works ? undefined : `Job for ${service.name} failed because the control process exited with error code.`;
 }
 
-const act: Method = (h, { name, action }) => {
+const unitAct: Method = (h, { name, action }) => {
     const error = unitAction(h, String(name), String(action));
     return error ? { error } : {};
 };
@@ -92,7 +93,7 @@ const METHODS: Record<string, Method> = {
     [`${id("disk-linux")} list_filesystems`]: filesystems,
     [`${id("mounts-linux")} list_mounts`]: mounts,
     [`${id("systemd-linux")} list_units`]: units,
-    [`${id("systemd-linux")} unit_action`]: act,
+    [`${id("systemd-linux")} unit_action`]: unitAct,
     [`${id("journald-linux")} query`]: query,
     [`${id("net-linux")} list_connections`]: (h) => ({ connections: connections(h) }),
     [`${id("pkg-linux")} list_installed`]: installedPackages,
@@ -121,7 +122,11 @@ async function call(agent: string, body: api.BulkPluginCallRequest): Promise<api
     const method = METHODS[name] ?? (await methods())[name];
     if (!host?.online) return { agent_id: agent, ok: false, error: "agent is offline" };
     if (!method) return { agent_id: agent, ok: false, error: `${body.plugin_id} ${body.method}: not part of the demo` };
-    return { agent_id: agent, ok: true, payload: encode(method(host, decode(body.payload ?? ""))) };
+    const asked = decode(body.payload ?? "");
+    const answer = () => method(host, asked);
+    if (body.method !== "unit_action") return { agent_id: agent, ok: true, payload: encode(answer()) };
+    const [target, action] = [String(asked.name), String(asked.action) as api.Acting["action"]];
+    return { agent_id: agent, ok: true, payload: encode(await act(host, { kind: "service", target, action }, target, answer)) };
 }
 
 export const pluginRoutes: Routes = {

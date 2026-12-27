@@ -6,7 +6,7 @@ import { logins, uidOf } from "../world/accounts";
 import { textOf } from "../world/files";
 import type { Container, Host, Process } from "../world/host";
 import { hex } from "../world/random";
-import { collected, collectedAt } from "./audits";
+import { collectedAt, readAgain } from "./audits";
 import { elsewhere } from "./environment_elsewhere";
 import { csvOf } from "./csv";
 import { chosenHosts, lets, page } from "./pages";
@@ -79,7 +79,7 @@ function search(c: Call): api.EnvSearchResult {
 
 export const environmentRoutes: Routes = {
     [`GET ${HOST}/env`]: (c) => view(hostOf(c)),
-    [`POST ${HOST}/env/refresh`]: (c) => ({ ...collected(hostOf(c)), ...view(hostOf(c)) }),
+    [`POST ${HOST}/env/refresh`]: readAgain,
     [`GET ${P}/inventory/env/search`]: search,
     [`GET ${P}/inventory/env/export`]: (c) => csvOf(found(c), ["hostname", "source", "process", "path", "user", "name", "value"], c.query),
 };

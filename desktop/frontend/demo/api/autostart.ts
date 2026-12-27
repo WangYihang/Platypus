@@ -4,8 +4,8 @@ import { logins, uidOf } from "../world/accounts";
 import { cronOf } from "../world/cron";
 import { textOf } from "../world/files";
 import type { Host } from "../world/host";
-import { collected } from "./audits";
-import { type Found, countSeverities, finding } from "./findings";
+import { collected, readAgain } from "./audits";
+import { type Found, finding } from "./findings";
 import { has, lets, page } from "./pages";
 import { HOST, type Routes, hostOf } from "./server";
 
@@ -65,5 +65,5 @@ export const autostartRoutes: Routes = {
         const { items, ...more } = page(all, query);
         return { ...collected(hostOf(c)), entries: items, ...more, commands_searched: true, redaction: "none" };
     },
-    [`POST ${HOST}/autostart/refresh`]: (c) => ({ ...collected(hostOf(c)), entries: entriesOf(hostOf(c)).length, findings: countSeverities(found(hostOf(c))) }),
+    [`POST ${HOST}/autostart/refresh`]: readAgain,
 };

@@ -6,7 +6,7 @@ import type { Host } from "../world/host";
 import { DAY, GB, HOUR, KB, OPENED, iso, now } from "../world/time";
 import { linuxIn, perProject } from "../world/world";
 import { USER } from "./about";
-import { collectedAt } from "./audits";
+import { collectedAt, readAgain } from "./audits";
 import { textsOf } from "./findings";
 import { hasTag } from "./host_tags";
 import { page } from "./pages";
@@ -98,7 +98,7 @@ const saved = (fields: api.SaveBackupCheckRequest) => ({ ...fields, updated_at_u
 
 export const backupRoutes: Routes = {
     [`GET ${HOST}/backups`]: (c) => ofHost(hostOf(c)),
-    [`POST ${HOST}/backups/refresh`]: (c) => ofHost(hostOf(c)),
+    [`POST ${HOST}/backups/refresh`]: readAgain,
     [`GET ${HOST}/backups/:check`]: (c): api.BackupFiles => {
         const check = checkOf(c);
         const { items, next_cursor } = page(matching(hostOf(c), check.path ?? "").map(({ path, file }) => ({ path, size: file.size, made_at_unix: file.mtime })), c.query);

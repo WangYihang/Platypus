@@ -6,8 +6,8 @@ import type { Host } from "../world/host";
 import { world } from "../world/current";
 import { hex } from "../world/random";
 import { hostsIn } from "../world/world";
-import { collected } from "./audits";
-import { type Found, countSeverities, finding } from "./findings";
+import { collected, readAgain } from "./audits";
+import { type Found, finding } from "./findings";
 import { logins } from "./logins";
 import { chosenHosts, has, lets, page } from "./pages";
 import { HOST, P, type Routes, hostOf } from "./server";
@@ -96,12 +96,7 @@ async function audit(h: Host): Promise<api.HostSSHAudit> {
 export const sshRoutes: Routes = {
     [`GET ${HOST}/ssh-audit`]: (c) => audit(hostOf(c)),
     [`GET ${HOST}/ssh-keys`]: (c): api.HostSSHKeys => ({ ...collected(hostOf(c)), redaction: "none", keys: keysOf(hostOf(c)).filter((k) => lets(c.query, "kind", k.kind)) }),
-    [`POST ${HOST}/ssh-audit/refresh`]: (c): api.SSHAuditRefreshed => {
-        const h = hostOf(c);
-        const keys = keysOf(h);
-        const authorized = keys.filter((k) => k.kind === "authorized").length;
-        return { ...collected(h), accounts: accounts(h).length, authorized_keys: authorized, host_keys: keys.length - authorized, findings: countSeverities(sshFindings(h)) };
-    },
+    [`POST ${HOST}/ssh-audit/refresh`]: readAgain,
     [`GET ${P}/inventory/ssh-keys/search`]: ({ at, query }): api.SSHKeySearchResult => {
         const found = chosenHosts({ at, query }).flatMap(keysOf).filter((k) => has(query, k.comment, k.fingerprint, k.user) && lets(query, "kind", k.kind) && lets(query, "user", k.user) && lets(query, "fingerprint", k.fingerprint) && lets(query, "key_type", k.key_type));
         const { items, next_cursor } = page(found, query);

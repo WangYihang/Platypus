@@ -85,10 +85,25 @@ for (const project of world.projects) {
     for (const { who, at, command, tag } of project.tasks) {
         pastTask(who, at, hosts.filter((h) => (tag ? hasTag(h, tag) : h.linux)), { kind: "exec", title: command, request: { command, shell: true, timeout_ms: 30_000 }, selector: tag && `tag:${tag}`, work: execute });
     }
+    // Of what is done on the page of one host. Nothing else on the hosts tells of these.
+    const [first] = hosts.filter((h) => h.linux);
+    const docker = hosts.find((h) => h.containers.length > 0);
+    const past = (h: Host | undefined, day: number, time: string, kind: Task["kind"], title: string, end: Partial<OnHost>) =>
+        h && pastTask(world.visitor, world.clock.workday(day, time), [h], { kind, title, request: {}, work: async () => end });
+    past(first, 2, "11:20:16", "file_delete", "38 in /tmp/", { state: "succeeded", removed: { total: 38, done: 38, left: 0 } });
+    past(first, 3, "15:41:09", "inventory_read", "services", { state: "succeeded" });
+    past(first, 4, "10:07:52", "service_action", `enable ${first?.services[0]?.name}`, { state: "succeeded" });
+    past(docker, 5, "14:33:28", "container_action", `restart ${docker?.containers[0]?.name}`, { state: "failed", code: "timeout", error: "the host did not answer in time" });
 }
 
 const NO_RETRY = ["service_action", "container_action"];
-const SCANS = ["security_scan", "config_audit"];
+/** What can be stopped while it runs. */
+const STOPS = ["security_scan", "config_audit", "file_delete", "file_trash"];
+
+function percentOf({ removed, job, upgrade }: OnHost): number | undefined {
+    const [done, total] = removed ? [removed.done + removed.left, removed.total] : job ? [job.done, job.total] : [upgrade?.bytes_done ?? 0, upgrade?.bytes_total ?? 0];
+    return total ? Math.round((done / total) * 100) : undefined;
+}
 
 const isDone = (row: OnHost) => row.state !== "queued" && row.state !== "running";
 const countBy = (rows: OnHost[], of: (r: OnHost) => string) => Object.fromEntries([...Map.groupBy(rows, of)].map(([k, all]) => [k, all.length]));
@@ -97,8 +112,8 @@ export function viewOf({ who, hosts, work: _work, ...task }: Task): api.BulkTask
     const finished = hosts.every(isDone);
     return {
         ...task, created_by: who.id, created_by_name: who.name, hosts: hosts.length, max_concurrency: 16, state: finished ? "finished" : "running",
-        hostname: hosts.length === 1 ? hosts[0]!.hostname : undefined, can_retry: finished && !NO_RETRY.includes(task.kind),
-        can_cancel: !finished && (SCANS.includes(task.kind) || hosts.some((r) => r.state === "queued")),
+        ...(hosts.length === 1 && { hostname: hosts[0]!.hostname, percent: ["running", "cancelled"].includes(hosts[0]!.state) ? percentOf(hosts[0]!) : undefined }), can_retry: finished && !NO_RETRY.includes(task.kind),
+        can_cancel: !finished && (STOPS.includes(task.kind) || hosts.some((r) => r.state === "queued")),
         counts: countBy(hosts, (r) => r.state), codes: countBy(hosts.filter((r) => r.code), (r) => `${r.state}:${r.code}`), ...(finished && { finished_at_ms: Math.max(task.created_at_ms, ...hosts.map((r) => r.finished_at_ms ?? 0)) }),
     };
 }
@@ -148,7 +163,7 @@ export const bulkTaskRoutes: Routes = {
     },
     [`POST ${P}/bulk_tasks/:task/cancel`]: ({ at }) => {
         const task = taskOf(at.task);
-        for (const row of task.hosts) if (row.state === "queued" || (SCANS.includes(task.kind) && row.state === "running")) row.state = "cancelled";
+        for (const row of task.hosts) if (row.state === "queued" || (STOPS.includes(task.kind) && row.state === "running")) Object.assign(row, { state: "cancelled", code: "cancelled", finished_at_ms: Date.now() });
         task.cancelled_at_ms = Date.now();
         return viewOf(task);
     },

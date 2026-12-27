@@ -32,7 +32,7 @@ test("finds it by the page Disk space, and deletes it in the file browser", asyn
     await files.getByText(BACKUP).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await page.getByRole("dialog").or(page.getByRole("alertdialog")).getByRole("button", { name: /Delete/ }).click();
-    await expect(files.getByText(BACKUP)).toBeHidden();
+    await expect(files.getByText(BACKUP)).toHaveCount(0);
     await page.getByRole("link", { name: "Disks", exact: true }).click();
     await expect(page.getByRole("row", { name: /\/srv/ })).toContainText("69%");
 });

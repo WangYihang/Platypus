@@ -6,7 +6,6 @@ import { alertChannelRoutes } from "./alert_channels";
 import { alertMuteRoutes } from "./alert_mutes";
 import { alertRuleRoutes } from "./alert_rules";
 import { alertRoutes } from "./alerts";
-import { collecting } from "./audits";
 import { autostartRoutes } from "./autostart";
 import { backupRoutes } from "./backups";
 import { bulkTaskRoutes } from "./bulk_tasks";
@@ -57,6 +56,6 @@ import { vulnerabilityRoutes } from "./vulnerabilities";
 import type { Routes } from "./server";
 
 /** The first route that fits answers, so a named one comes before one with a parameter. */
-export const routes: Routes = noted(collecting({
+export const routes: Routes = noted({
     ...projectRoutes, ...hostRoutes, ...usageRoutes, ...collectedRoutes, ...containerRoutes, ...credentialRoutes, ...networkSecurityRoutes, ...sshRoutes, ...sshToolRoutes, ...autostartRoutes, ...scanRoutes, ...fileIntegrityRoutes, ...loginRoutes, ...logSearchRoutes, ...historyRoutes, ...changeRoutes, ...timelineRoutes, ...diskSpaceRoutes, ...pluginRoutes, ...alertRuleRoutes, ...alertChannelRoutes, ...alertRoutes, ...alertMuteRoutes, ...fileRoutes, ...uploadRoutes, ...recordingRoutes, ...sessionRoutes, ...topologyRoutes, ...activityRoutes, ...inspectionRoutes, ...backupRoutes, ...compareRoutes, ...desktopRoutes, ...displayRoutes, ...dropRoutes, ...developerRoutes, ...environmentRoutes, ...hardwareRoutes, ...neighbourRoutes, ...packageAuditRoutes, ...hostLogRoutes, ...preparationRoutes, ...problemRoutes, ...vulnerabilityRoutes, ...packageUpdateRoutes, ...accessRoutes, ...accountTokenRoutes, ...adminRoutes, ...bulkTaskRoutes, ...scriptRoutes, ...enrollmentRoutes, ...marketplaceRoutes, ...projectSettingRoutes, ...reportRoutes, ...tunnelRoutes,
-}));
+});

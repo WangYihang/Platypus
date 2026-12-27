@@ -5,9 +5,10 @@ import type * as api from "@/lib/api/schema.gen";
 
 import type { Host } from "../world/host";
 import { now } from "../world/time";
-import { type Found, bySeverity, countSeverities, finding } from "./findings";
+import { readNow } from "./at_work";
+import { type Found, bySeverity, finding } from "./findings";
 import { lets, page } from "./pages";
-import { HOST, type Routes, hostOf, liveHost } from "./server";
+import { type Call, HOST, type Routes, hostOf, liveHost } from "./server";
 
 const refreshed = new Map<string, number>();
 
@@ -16,13 +17,14 @@ export const collectedAt = (h: Host) => Math.max(h.lastSeen() - 30 - (h.seed * 1
 
 export const collectNow = (h: Host) => void refreshed.set(h.id, now());
 
-/** The same routes, of which those that collect again need the host, and move the time. */
-export function collecting(routes: Routes): Routes {
-    const again = Object.entries(routes).filter(([route]) => route.startsWith(`POST ${HOST}/`) && route.endsWith("/refresh"));
-    return { ...routes, ...Object.fromEntries(again.map(([route, answer]): [string, Routes[string]] => [route, (c) => {
-        collectNow(liveHost(c));
-        return answer(c);
-    }])) };
+/** What the server calls a reading whose path is another word. */
+const READS: Record<string, string> = { env: "environment" };
+
+/** Answers the refresh of what is collected. */
+export function readAgain(c: Call): Promise<Response> {
+    const h = liveHost(c);
+    const path = c.path.split("/").at(-2)!;
+    return readNow(h, READS[path] ?? path.replaceAll("-", "_"), () => collectNow(h));
 }
 export const collected = (h: Host) => ({ host_id: h.id, collected: true, collected_at_unix: collectedAt(h), incomplete: false });
 
@@ -67,6 +69,6 @@ export function auditRoutes<T extends Item>(audit: Audit<T>): Routes {
                 JSON.stringify(i).toLowerCase().includes(q) && lets(query, "type", type(i)) && lets(query, "user", i.user) && lets(query, "flag", ...(i.flags ?? []).map((f) => f.flag)) && (!query.has("flagged") || !!i.flags?.length);
             return { ...collected(hostOf(c)), ...page(items(hostOf(c)).filter(wanted), query), redaction: "none" };
         },
-        [`POST ${base}/refresh`]: (c): api.AuditRefreshed => ({ ...collected(hostOf(c)), items: items(hostOf(c)).length, findings: countSeverities(foundBy(audit, hostOf(c))) }),
+        [`POST ${base}/refresh`]: readAgain,
     };
 }

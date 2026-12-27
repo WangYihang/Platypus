@@ -8,6 +8,7 @@ import { hash, hex } from "../world/random";
 import { DAY, HOUR, OPENED, iso, now } from "../world/time";
 import { fleet, hostsIn, projectOf } from "../world/world";
 import { USER, VERSION } from "./about";
+import { actionsOn, readingSince } from "./at_work";
 import { collectedAt } from "./audits";
 import { placeID } from "./places";
 import { preparing } from "./preparation";
@@ -130,7 +131,7 @@ const annotations = (h: Host): api.HostAnnotationsResult => ({ can_edit: true, n
 const KINDS: [kind: api.InventoryKindStatus["kind"], plugin: string][] = [
     ["environment", "env"], ["command_history", "command-history"], ["ssh_audit", "ssh-audit"], ["auth_events", "logins"], ["autostart", "autostart"], ["containers", "containers"], ["credential_files", "credential-files"],
     ["network_security", "net-security"], ["package_audit", "pkg-audit"], ["hardware", "hardware"], ["developer_tools", "devtools"], ["git_repositories", "git-repos"], ["file_integrity", "files"], ["neighbours", "neighbours"],
-    ["services", "systemd"], ["backups", "files"],
+    ["services", "systemd"], ["backups", "files"], ["vulnerabilities", "pkg"],
 ];
 
 /** What is collected on the systems other than Linux. */
@@ -139,9 +140,9 @@ const ELSEWHERE: Record<Host["os"], string[]> = { linux: [], windows: ["environm
 function inventoryStatus(h: Host): api.InventoryStatusResult {
     const kind = (name: api.InventoryKindStatus["kind"], plugin: string): api.InventoryKindStatus => ({
         kind: name, plugin_id: `com.platypus.sys-${plugin}-${h.os}`, auto_collect: true, consecutive_failures: 0, interval_seconds: 3600, last_trigger: "schedule",
-        last_attempt_unix: collectedAt(h), last_success_unix: collectedAt(h), next_run_unix: collectedAt(h) + 3600,
+        reading_since_unix: readingSince(h, name), last_attempt_unix: collectedAt(h), last_success_unix: collectedAt(h), next_run_unix: collectedAt(h) + 3600,
     });
-    return { host_id: h.id, online: h.online, policy_mode: "full", schedule_interval_seconds: 3600, reads: [], actions: [], kinds: KINDS.filter(([name]) => h.linux || ELSEWHERE[h.os].includes(name)).map(([name, plugin]) => kind(name, plugin)) };
+    return { host_id: h.id, online: h.online, policy_mode: "full", schedule_interval_seconds: 3600, reads: [], actions: actionsOn(h), kinds: KINDS.filter(([name]) => h.linux || ELSEWHERE[h.os].includes(name)).map(([name, plugin]) => kind(name, plugin)) };
 }
 
 const proof = (h: Host): api.HostControlProofResponse => ({ host_id: h.id, project_id: h.project.id, issued_at: "", last_error: "", path: "", token: "", updated_at_unix: 0, written_at: "" });

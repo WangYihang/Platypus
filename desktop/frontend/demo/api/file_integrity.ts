@@ -8,7 +8,7 @@ import { now } from "../world/time";
 import { type Change, DEFAULTS, Watched } from "../world/watched";
 import { fleet, linuxIn, projectOf } from "../world/world";
 import { USER } from "./about";
-import { collected } from "./audits";
+import { collected, readAgain } from "./audits";
 import { countSeverities } from "./findings";
 import { has, lets, page } from "./pages";
 import { type Call, HOST, P, type Routes, hostOf, notFound } from "./server";
@@ -103,7 +103,7 @@ const watch = ({ at }: Call): api.FileWatchView => ({ defaults: DEFAULTS, entrie
 
 export const fileIntegrityRoutes: Routes = {
     [`GET ${BASE}`]: (c) => summary(hostOf(c)),
-    [`POST ${BASE}/refresh`]: (c) => summary(hostOf(c)),
+    [`POST ${BASE}/refresh`]: readAgain,
     [`GET ${BASE}/files`]: (c) => files(hostOf(c), c.query),
     [`GET ${BASE}/changes`]: (c): api.FileChanges => {
         const h = hostOf(c);
