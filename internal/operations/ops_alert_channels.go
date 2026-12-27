@@ -84,7 +84,7 @@ type AlertChannelsPage struct {
 	// absent in the list of the server's.
 	ServerChannels []ServerChannelView `json:"server_channels,omitempty"`
 	// OldBotSettings, in the list of the server's: these settings of the Feishu
-	// bot that v2.3.0 removed are still there. They do nothing.
+	// bot that v2.8.0 removed are still there. They do nothing.
 	OldBotSettings []string `json:"old_bot_settings,omitempty"`
 	// TimeZone is that of a new channel that names none, absent when nobody
 	// chose one for the server; then it is UTC.

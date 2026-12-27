@@ -15,7 +15,7 @@ What an upgrade costs depends on how the server runs:
 | Single binary (systemd) | A restart. Expect a few seconds of downtime. |
 | Docker Compose | A container restart. Expect a few seconds of downtime, plus the image pull if you did not pull first. |
 | Kubernetes, one replica | A pod restart. Expect downtime while the new pod starts and passes `/readyz`, usually 10 to 30 s. |
-| Kubernetes, several replicas | A rolling update with no downtime: requests are served throughout and agents move to the replicas still running. [To v2.3.0](#from-v220-to-v230) all replicas stop first. |
+| Kubernetes, several replicas | A rolling update with no downtime: requests are served throughout and agents move to the replicas still running. [To v2.8.0](#several-replicas-to-v280) all replicas stop first. |
 
 The first three have downtime because only one server holds the agent
 links and serves the API. Agents reconnect on their own when the server
@@ -34,10 +34,8 @@ Whatever the deployment:
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
 
-**Going back.** Always make the backup: a migration cannot be undone. From v2.3.0 [to v2.2.0](#from-v220-to-v230) you need it. From v2.8.0 [to v2.7.0](#from-v270-to-v280), from v2.7.0
-[to v2.6.0](#from-v260-to-v270), from v2.6.0
-[to v2.5.0](#from-v250-to-v260), after its join keys are revoked, from v2.5.0
-[to v2.4.0](#from-v240-to-v250), from v2.4.0 [to v2.3.0](#from-v230-to-v240) and from v2.2.0 [to v2.1.0](#from-v210-to-v220) you do not need it unless the data
+**Going back.** Always make the backup: a migration cannot be undone. From v2.8.0 [to v2.2.0](#the-data-and-back-to-v220) you need it. From v2.2.0
+[to v2.1.0](#from-v210-to-v220) you do not need it unless the data
 is damaged: start the old version on the same database, and nothing is lost. To
 go back between other versions, restore the backup. The version to start is the
 one in the command (`PLATYPUS_VERSION=` of the script, the image of `docker run`,
@@ -185,144 +183,37 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again. The upgrade ends open terminals; their tabs
 stay, with a button for a new one.
 
-## From v2.7.0 to v2.8.0
+## From v2.2.0 to v2.8.0
 
-The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does them. The agents go on working as they are.
+The versions 2.3 to 2.7 were not released. The [usual steps](#upgrading-the-server) are enough with one server, and
+[one command](#with-one-command) does them. **With several replicas, stop them all first**, see [below](#several-replicas-to-v280).
 
-**Pages that are open** stay as they are during this upgrade: load them again once. From v2.8.0 on the status bar offers it.
+The hosts stay enrolled, and the agents go on working as they are. [Upgrade them](#upgrading-agents) after the server: [SSH tools](ssh-tools.md),
+[join keys](join-key.md), [direct copies](command-line.md#large-files-directly), [settings for plugins](plugins/USERS.md#settings-and-secrets), STUN and
+the reasons in [the network in the past](hosts.md#the-network-in-the-past) need new ones, and with an older one the page asks for the folder of
+[dropped files](transfers.md#drag-files-in). For SSH tools and direct copies, `platypus-cli` has to be new as well.
 
-**`GET /api/v1/info`** has the numbers of hosts and sessions over all projects only for global administrators. For others the fields are absent.
-
-**Look at *Admin → Server status* after the upgrade.** It now checks [more than the disk and the backup](observability.md#server-status-in-the-web-ui), so it may name
-problems that were there before.
-
-**With several replicas**, update them one after the other. An older replica says nothing of itself, so its row is *not known* until it is new.
-
-**The database**: migration 000155 adds a column to the alert channels and two to the replicas; other data stays as it is.
-
-**Back to v2.7.0**: start the old version on the same database, SQLite or PostgreSQL. Nothing is lost.
-
-## From v2.6.0 to v2.7.0
-
-The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does them. The agents go on working as they are, but
-[upgrade them](#upgrading-agents) after the server: [settings for plugins](plugins/USERS.md#settings-and-secrets) and
-[direct copies](command-line.md#large-files-directly) need new ones. For direct copies, `platypus-cli` has to be new as well.
-
-**Presets and install links** cannot name a secret in `plugin_specs` any more. Take such references out, and fill in the settings of the plugin on the
-host. If a preset still has one, the server makes no install link with it.
-
-**Terminals that are open** can still hold up this upgrade for 20 s, and their tabs close, as v2.6.0 is what stops. From v2.7.0 on they end at once and their tabs stay.
-
-**Direct copies are off.** To use them, turn them on under *Admin → Server settings → Direct copies*, then under *Settings → Direct copies* of the
-project. They need the port of the server open for UDP, [as from v2.5.0](#from-v240-to-v250), or STUN servers in the server settings.
-
-**With several replicas**, update them one after the other. Until all are new, save no settings of plugins: an older replica does not send them to the
-hosts that are connected to it.
-
-**The database**: migration 000152 adds a table, and 000153 and 000154 a column each; other data stays as it is.
-
-**Back to v2.6.0**: start the old version on the same database, SQLite or PostgreSQL. Nothing is lost. Plugins get no settings and secrets while the old
-version runs, and copies go through the server. An agent that is not restarted keeps the secrets it has in memory. If that is not wanted, revoke them before you go back.
-People who were [deleted](permissions.md#delete-a-user) appear in the list of users of v2.6.0, as `ada (deleted 1f3a9c2b)`. They have no password and no project: leave them as they are.
-
-## From v2.5.0 to v2.6.0
-
-The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does them. One thing changes by itself: an install command
-on a host that already has an agent, also with another data directory, adds no second host.
-
-**[Join keys](join-key.md) are off.** To use them, turn them on in the project under *Settings → General → Join keys*. For new hosts to find the others in
-their network, [hosts behind other hosts](hosts-behind-hosts.md#turn-it-on) has to be on too, for the server and the project.
-[Upgrade the agents](#upgrading-agents) first: only an agent of v2.6.0 answers new hosts, and only such a program can join with a key.
-
-**Keys outlive the person who made them**, as images depend on them. *Hosts → Enrollment → Join keys* lists all of a project. The dialogs that
-remove a member, change their role or limit their hosts name the keys of that person.
-
-**With several replicas**, update them one after the other. Make no join keys until all are new.
-
-**The database**: migration 000151 adds a column and two tables; other data stays as it is.
-
-**Back to v2.5.0**: revoke all join keys first, then start the old version on the same database. Hosts that have joined stay. The old version takes a key that
-is not revoked for an install token that needs no approval: its end and number of hosts still count, but not its allowed networks, its tags or the switch of the project.
-
-## From v2.4.0 to v2.5.0
-
-The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does them. The agents go on working as they are, but
-[upgrade them](#upgrading-agents) after the server: [SSH tools](ssh-tools.md) and STUN need new ones, and with an older one the page asks for
-the folder of [dropped files](transfers.md#drag-files-in). For SSH tools, `platypus-cli` has to be new as well.
-
-**SSH tools are on in every project.** Who has `hosts:exec` can then connect with their own `ssh`, `scp` and VS Code to hosts with a new agent, as the same
-user as in a terminal. A shell is recorded as terminals are; `scp`, VS Code and commands without a terminal
-[are not](ssh-tools.md#what-is-recorded-and-what-is-not). To keep them out, turn them off under *Settings → SSH tools* of the project after the server is
-upgraded and before its agents are. By the API it is `PUT /api/v1/projects/{pid}/ssh_policy` with `{"enabled": false}`.
-
-**Open the port for UDP too**, 9443 by default, in the firewall and where the port is published. Agents then ask your server for their
-[public address](hosts.md#the-public-address) in place of a website. If it stays closed nothing breaks.
-
-- **Compose**: [one command](#with-one-command) does not change your Compose file. Add a line to `ports`, then run `docker compose up -d`:
-
-  ```yaml
-      ports:
-        - "9443:9443"
-        - "9443:9443/udp"
-  ```
-
-- **`docker run`**: add `-p 9443:9443/udp`.
-- **Helm**: set `service.stun` to `true`, if your `Service` can take TCP and UDP. An Ingress carries no UDP.
-- **systemd**: only the firewall.
-
-To have no UDP port, set [`--stun-listen=off`](configuration.md). To have no agent ask a website, turn off *Ask websites* under *Admin → Server settings →
-Public address of hosts*; agents from before v2.5.0 ask them all the same.
-
-**Behind a proxy in `--trusted-proxy`**, `egress_ip` of a host is now its own address, no longer that of the proxy. Change scripts that compare it.
-
-**With several replicas**, update them one after the other. Until all are new, drop no files and use no SSH tools: an older replica
-knows neither SSH tools nor the user whom a dropped file belongs to.
-
-**The database**: migrations 000148 to 000150 add columns; other data stays as it is.
-
-**Back to v2.4.0**: start the old version on the same database, SQLite or PostgreSQL. Nothing is lost. Let uploads of dropped files end before, or
-cancel them: the old version would go on with them as the user of the agent. SSH tools end; what `platypus-cli ssh setup` wrote is taken out with
-`platypus-cli ssh setup --remove`.
-
-## From v2.3.0 to v2.4.0
-
-The [usual steps](#upgrading-the-server) are enough, also as a rolling update with several replicas. The hosts stay enrolled, and their agents
-reconnect by themselves. **From v2.2.0** the step [to v2.3.0](#from-v220-to-v230) counts as well: stop all replicas first.
-
-**Old access tokens.** In the REST API, a few tokens made before v2.0.0 could do more than their permissions say. Now each token can do what it
-says, and one without permissions reads only what every signed-in user may. Before the upgrade, look at *Account → Tokens*: v2.3.0 calls them older tokens
-there. Add the permissions that a token needs, or revoke it.
-
-**Gone from the API**: signing in with the secret of the first start (`POST /api/v1/auth/token`), the field `scopes_enforced` of a token and the
-warning `scopes_bind`. A script that signs in like this needs an [access token](api.md#tokens). The secret still makes the first administrator.
-
-**A disk that fills up can alert at once.** The new rule [Disk filling up](alerts.md#rules) is on in all projects. No channel sends these alerts until you
-choose the rule in it. *High usage* is on in new projects only; yours keep what they have.
-
-**The network in the past** begins with the upgrade: from then on the server keeps [through whom each host was connected](hosts.md#the-network-in-the-past). When hosts
-were online is known for the time before, too. Why a host took another way is known once its agent has v2.4.0.
-
-**Old plugins**: an agent of v2.4.0 does not run a plugin whose signature does not cover `plugin.yaml`. Only agents that came from v2.0.0-rc.1 can still have
-one. The server replaces those that belong to it; one of somebody else has to be signed and installed again.
-
-**The database**: migration 000147 adds columns to the table of sessions.
-
-**Back to v2.3.0**: start it on the same database. The old tokens can then do as much as before.
-
-## From v2.2.0 to v2.3.0
-
-The [usual steps](#upgrading-the-server) are enough with one server, and [one command](#with-one-command) does them. The agents go on working as they are.
+### Before the upgrade to v2.8.0
 
 **The Feishu bot of the server is gone.** If you set `--feishu-webhook`, that group gets no message about hosts after the upgrade until you
 [add a channel for all projects](notifications.md#move-to-a-channel) with the same address. This is done once, by hand, in the web UI. The other old
 settings of the bot do nothing either. The server starts with them, and its log and *Admin → Server channels* name them until you remove them.
 
+**Old access tokens.** In the REST API, a few tokens made before v2.0.0 could do more than their permissions say. Now each token can do what it
+says, and one without permissions reads only what every signed-in user may. Look at *Account → Tokens*: v2.2.0 calls them older tokens
+there. Add the permissions that a token needs, or revoke it.
+
+**Presets and install links** cannot name a secret in `plugin_specs` any more. Take such references out, and fill in the settings of the plugin on the
+host. If a preset still has one, the server makes no install link with it.
+
 **Did the address of the server change**, such as the name of a Cloudflare quick tunnel, and are all hosts offline? Upgrade the server first, then
 [give the hosts the new address](agent-link.md#the-server-gets-a-new-address): one install command on each host replaces an agent of v2.2.0 or older that such a
-command started on Linux. One that a service or container starts needs the new address in `PLATYPUS_SERVER` once, by hand; the command says so. With v2.3.0 agents this
+command started on Linux. One that a service or container starts needs the new address in `PLATYPUS_SERVER` once, by hand; the command says so. With v2.8.0 agents this
 is not needed again if the server has a second address.
 
-**Several replicas: this is not a rolling upgrade.** The migrations [remove what v2.2.0 uses](#the-two-release-rule), so its replicas are not ready
+### Several replicas to v2.8.0
+
+**This is not a rolling upgrade.** The migrations [remove what v2.2.0 uses](#the-two-release-rule), so its replicas are not ready
 any more once the first new one has started. Make a dump, stop all replicas, then upgrade as usual:
 
 ```bash
@@ -333,16 +224,70 @@ kubectl -n platypus get pods --watch   # until none of the server is left
 `helm upgrade` starts them again. With Argo CD, pause the Application first. A replica of v2.2.0 that still runs answers `/readyz` with 503 and
 `schema needs a server that knows version 144`, also in its log: stop it. The agents reconnect by themselves.
 
+### After the upgrade to v2.8.0
+
+**SSH tools are on in every project.** Who has `hosts:exec` can then connect with their own `ssh`, `scp` and VS Code to hosts with a new agent, as the same
+user as in a terminal. A shell is recorded as terminals are; `scp`, VS Code and commands without a terminal
+[are not](ssh-tools.md#what-is-recorded-and-what-is-not). To keep them out, turn them off under *Settings → SSH tools* of the project after the server is
+upgraded and before its agents are. By the API it is `PUT /api/v1/projects/{pid}/ssh_policy` with `{"enabled": false}`.
+
+**Open the port for UDP too**, 9443 by default, in the firewall and where the port is published. Agents then ask your server for their
+[public address](hosts.md#the-public-address) in place of a website, and direct copies need it. If it stays closed nothing breaks.
+
+- **Compose**: [one command](#with-one-command) does not change your Compose file. Add a line to `ports`, then run `docker compose up -d`:
+
+  ```yaml
+      ports:
+        - "9443:9443"
+        - "9443:9443/udp"
+  ```
+
+  With `PLATYPUS_BIND` or `PLATYPUS_PORT` in `.env`, the line is `"${PLATYPUS_BIND:-0.0.0.0}:${PLATYPUS_PORT:-9443}:9443/udp"`.
+
+- **`docker run`**: add `-p 9443:9443/udp`.
+- **Helm**: set `service.stun` to `true`, if your `Service` can take TCP and UDP. An Ingress carries no UDP.
+- **systemd**: only the firewall.
+
+To have no UDP port, set [`--stun-listen=off`](configuration.md). To have no agent ask a website, turn off *Ask websites* under *Admin → Server settings →
+Public address of hosts*; agents from before v2.8.0 ask them all the same.
+
+**Pages and terminals that are open**: load the pages again once. Terminals can still hold up this upgrade for 20 s, and their tabs close, as v2.2.0 is what stops.
+From v2.8.0 on terminals end at once and their tabs stay, and the status bar offers to load the page again.
+
+**Look at *Admin → Server status*.** It now checks [more than the backup](observability.md#server-status-in-the-web-ui), so it may name
+problems that were there before.
+
+**A disk that fills up can alert at once.** The new rule [Disk filling up](alerts.md#rules) is on in all projects. No channel sends these alerts until you
+choose the rule in it. *High usage* is on in new projects only; yours keep what they have.
+
 **Alert channels**: the time zone of the weekly summary is now that of the channel, for all times in its messages; the one you chose is kept. In the API it is
 `time_zone` of the channel; `weekly_summary.time_zone` is refused. Channels that tell of hosts online and offline now [say more about them](alerts.md#hosts-online-and-offline),
 without IP addresses, names of people and notes. To switch this on in a channel also needs `hosts:read` and `inventory:read`.
 
-**The log of a plugin** needs `hosts:logs`; `plugins:read` no longer gives it. Give it to access tokens and roles of your own that read this log. The
-built-in roles have both or neither.
+**Off until you turn them on**: [join keys](join-key.md), which outlive the person who made them, as images depend on them, and
+[direct copies](command-line.md#large-files-directly). An install command on a host that already has an agent, also with another data directory, adds no second host.
 
-**The database**: migrations 000141 to 000146 add tables and columns, build the table of channels anew and remove that of the bot.
+### Scripts and the API in v2.8.0
 
-**Back to v2.2.0**: it refuses to start on the database. Restore the backup; what the server stored since then is lost.
+- **Signing in with the secret of the first start** (`POST /api/v1/auth/token`) is gone, as are the field `scopes_enforced` of a token and the
+  warning `scopes_bind`. Such a script needs an [access token](api.md#tokens). The secret still makes the first administrator.
+- **The log of a plugin** needs `hosts:logs`; `plugins:read` no longer gives it. Give it to access tokens and roles of your own that read this log. The
+  built-in roles have both or neither.
+- **`GET /api/v1/info`** has the numbers of hosts and sessions over all projects only for global administrators. For others the fields are absent.
+- **Behind a proxy in `--trusted-proxy`**, `egress_ip` of a host is now its own address, no longer that of the proxy.
+
+### The data, and back to v2.2.0
+
+**The network in the past** begins with the upgrade: from then on the server keeps [through whom each host was connected](hosts.md#the-network-in-the-past). When hosts
+were online is known for the time before, too. Why a host took another way is known once its agent has v2.8.0.
+
+**Old plugins**: an agent of v2.8.0 does not run a plugin whose signature does not cover `plugin.yaml`. Only agents that came from v2.0.0-rc.1 can still have
+one. The server replaces those that belong to it; one of somebody else has to be signed and installed again.
+
+**The database**: migrations 000141 to 000155 add tables and columns, build the table of channels anew and remove that of the bot.
+
+**Back to v2.2.0**: it refuses to start on the database. Restore the backup; what the server stored since then is lost, also hosts that joined since. What `platypus-cli ssh setup` wrote is
+taken out with `platypus-cli ssh setup --remove`.
 
 ## From v2.1.0 to v2.2.0
 
@@ -421,7 +366,7 @@ goes on.
 
 See [deploy-kubernetes: upgrading](deploy-kubernetes.md#upgrading) for
 the commands. With several replicas the chart sets up a rolling update
-with no downtime, except [to v2.3.0](#from-v220-to-v230):
+with no downtime, except [to v2.8.0](#several-replicas-to-v280):
 
 * **One pod at a time.** The StatefulSet replaces the highest ordinal
   first and waits for each new pod to be Ready before it replaces the

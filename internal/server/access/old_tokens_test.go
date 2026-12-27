@@ -58,7 +58,7 @@ func TestOldTokensDoWhatTheySay(t *testing.T) {
 	if w := s.do(http.MethodPost, path+"/secret", owner, `{"old_secret_seconds":3600}`); w.Code != http.StatusOK {
 		t.Errorf("a new secret without permissions: %d %s", w.Code, w.Body)
 	}
-	// Renewed, a token is no old one for a server of v2.3.0 either.
+	// Renewed, a token is no old one for a server of v2.2.0 either.
 	if w := s.do(http.MethodPost, "/api/v1/account/pat/"+tokenIDOf(t, old)+"/secret", owner, newEnd); w.Code != http.StatusOK {
 		t.Errorf("a new end: %d %s", w.Code, w.Body)
 	}

@@ -68,7 +68,7 @@ func TestRestoreOfAnEdition(t *testing.T) {
 		t.Errorf("the open edition: %v", err)
 	}
 	if !bytes.Contains(plain, []byte(`"format": 2`)) {
-		t.Error("v2.7.0 would take the backup")
+		t.Error("v2.2.0 would take the backup")
 	}
 	if _, err := backup.Create(t.Context(), src, backup.CreateOptions{}, &strings.Builder{}); !errors.Is(err, storage.ErrOtherEdition) {
 		t.Errorf("the open edition makes a backup of the other: %v", err)

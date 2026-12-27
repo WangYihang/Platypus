@@ -295,7 +295,7 @@ they are.
 **The signature has to cover `plugin.yaml`.** The CLI, the server and the
 agent refuse a plugin whose signature covers the wasm only
 (`manifest_not_signed`); its author has to sign it again. An agent from
-v2.4.0 on does not run one that was installed long ago either: its log says so at
+v2.8.0 on does not run one that was installed long ago either: its log says so at
 start (`plugin.load.failed`), and the plugin is no longer in the list of the host.
 
 ## Publisher key pinning

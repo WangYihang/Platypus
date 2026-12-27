@@ -1,6 +1,6 @@
 # Secrets of the project for plugins (#602)
 
-**Status: built**, for the version after v2.6.0. For authors of plugins: [configuration](../plugins/CONFIG_AUTHORING.md).
+**Status: built**, for v2.8.0. For authors of plugins: [configuration](../plugins/CONFIG_AUTHORING.md).
 
 **In one sentence: on a host's *Plugins* page somebody opens the settings of a plugin and chooses a secret of the project by its name; the
 server sends the value to that plugin on that host, and the agent keeps it in memory only.**

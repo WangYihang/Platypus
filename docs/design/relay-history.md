@@ -1,6 +1,6 @@
 # How the network changed
 
-**Status: built for v2.4.0 (#678).** Hosts connect through
+**Status: built for v2.8.0 (#678).** Hosts connect through
 others ([mesh.md](mesh.md)), and the topology shows only the present way of each. At 3 a.m.
 20 hosts went offline together; in the morning all are back and nobody sees that they were
 all behind gw-01. This keeps the ways of the past and shows them.

@@ -6,7 +6,7 @@ type Found = { ip?: string; source?: string; by?: string };
 
 // foundAddresses are the public addresses of one family with how each was
 // found: as the agent says now, else as the server stored them. An agent from
-// before v2.5 says none.
+// before v2.8 says none.
 export function foundAddresses(host: Host, info: HostSysInfo | null, v6: boolean): Found[] {
     const all: Found[] = info?.public_addresses?.length ? info.public_addresses : host.public_addresses ?? [];
     return all.filter((a) => a.ip && a.ip.includes(":") === v6);

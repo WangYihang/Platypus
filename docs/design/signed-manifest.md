@@ -63,7 +63,7 @@ The website's build also verifies in JavaScript; it gets the same comparison, an
 | | Signed the old way | Signed the new way |
 |---|---|---|
 | **rc.1 agent** | As today | Installs and runs; the agent does not compare the hash, the server has done it |
-| **New agent, already installed** | Up to v2.3.0 it keeps running, with a warning at start. From v2.4.0 on it does not run: the agent logs why, and the server sends its own plugins again | Compared at every load |
+| **New agent, already installed** | Up to v2.2.0 it keeps running, with a warning at start. From v2.8.0 on it does not run: the agent logs why, and the server sends its own plugins again | Compared at every load |
 | **New agent, install or upgrade** | Refused, `manifest_not_signed` | Compared |
 | **New server, install or upgrade** | Refused, `manifest_not_signed`, before anything is sent | Compared |
 

@@ -1,59 +1,122 @@
 # What is new in 2.8.0
 
-What the next release has for you, if you come from v2.7.0. Every change, with its routes and
+What the next release has for you, if you come from v2.2.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
-- **From an older version**: read this page of each version that you skip as well:
-  [v2.7.0](https://github.com/WangYihang/Platypus/blob/v2.7.0/docs/whats-new.md#before-you-upgrade),
-  [v2.6.0](https://github.com/WangYihang/Platypus/blob/v2.6.0/docs/whats-new.md#before-you-upgrade),
-  [v2.5.0](https://github.com/WangYihang/Platypus/blob/v2.5.0/docs/whats-new.md#before-you-upgrade),
-  [v2.4.0](https://github.com/WangYihang/Platypus/blob/v2.4.0/docs/whats-new.md#before-you-upgrade) and
-  [v2.3.0](https://github.com/WangYihang/Platypus/blob/v2.3.0/docs/whats-new.md#before-you-upgrade).
+- **v2.8.0 follows v2.2.0.** The versions 2.3 to 2.7 were not released; what was made for them is on this page.
+- **From v2.1.0 or older**: read
+  [what v2.2.0 brought](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/whats-new.md#before-you-upgrade)
+  as well.
 - **From version 1**: version 2 is a different program, and there is no upgrade. The
   last part of this page is for you.
 
 ## Before you upgrade
 
-[Upgrading](upgrading.md#from-v270-to-v280) has the steps, and how to go back.
+[Upgrading](upgrading.md#from-v220-to-v280) has the steps, and how to go back.
 
-- **Back up first**, as always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
-- **The agents of v2.7.0 go on working as they are**, and nothing here needs new ones.
+- **Back up first**, always: v2.2.0 cannot use the database afterwards, so the backup is the only way
+  back. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
+- **With several replicas, stop them all first.** This release cannot run beside v2.2.0.
+- **Do you use `--feishu-webhook`?** The Feishu bot of the server is gone. The server starts with the old settings and only
+  warns about them, and that group gets no messages until you add a channel once, by hand, under *Admin → Server channels*.
+  [The steps](notifications.md#move-to-a-channel) take a few minutes. Have the address of the bot at hand.
+- **[SSH tools](ssh-tools.md) are on in every project after the upgrade.** Who may open a terminal can then also use `ssh`, `scp` and VS Code with
+  the hosts whose agent is upgraded. Not all of that [is recorded](ssh-tools.md#what-is-recorded-and-what-is-not): a shell is, but `scp`, VS Code and commands
+  without a terminal are not. If every session must be recorded, turn SSH tools off in the project before you upgrade its agents.
+- **Open the port of the server for UDP too**, 9443 by default, so that agents learn their public address from your server and need not ask a website.
+  [The steps](upgrading.md#from-v220-to-v280) take a minute. If it stays closed, hosts work as before.
+- **Then upgrade the agents.** The ones you have go on working, but many things on this page need new ones. SSH tools and direct copies also need a new `platypus-cli`.
 - **No desktop app to download yet.** Use the web UI, or
   [build the app](../desktop/README.md#build) from the source.
 
-### What is different without your doing
+### If you have scripts or access tokens
 
+- **Access tokens from before v2.0.0**: a few of them could do more than their permissions say, and now cannot. *Account → Tokens* of
+  v2.2.0 calls them older tokens. Add the permissions they need, or revoke them.
+- **Scripts that sign in with the secret of the first start** need an [access token](api.md#tokens) now.
+- **Tokens and roles of your own that read the log of a plugin** need `hosts:logs` in place of `plugins:read`.
+- **Scripts that set the weekly summary**: its time zone is now `time_zone` of the channel, and `weekly_summary.time_zone` is refused.
 - **`GET /api/v1/info` tells the numbers of hosts and sessions only to global administrators.** For others the fields are absent. If a program of yours reads
   them, give it a token of a global administrator for all projects, or let it count the hosts of its projects.
-
-## What is new since v2.7.0
-
-### Is the server well?
-
-- [*Admin → Server status* answers in one sentence](observability.md#server-status-in-the-web-ui), and has a row each for the database, the file storage, the
-  disks, the backup, the alert channels, the TLS certificate, security updates and the replicas.
-- A row that is not well says since when, why, and what to do. What the server cannot know is *not known*, never good.
-- The status bar of every page tells administrators how many problems there are, in place of the notices for the disk and the backup.
-
-### After an upgrade
-
-- The status bar offers to load the page again when the server was updated since. It asks first if that would close a terminal, stop a transfer or lose changes.
-- The status bar shows the version of the server. For administrators it leads to *Admin → Server status*.
-
-## What is new in 2.7.0
-
-v2.7.0 follows v2.6.0. [Upgrading](upgrading.md#from-v260-to-v270) has the steps. Settings for plugins and direct copies need new agents,
-and direct copies also a new `platypus-cli` and the port of the server, 9443 by default, open for UDP.
-
 - **A preset or an install link cannot name a secret** in `plugin_specs`: the server refuses it. Until now the reference went to the agent as text and did nothing.
-- **A stop or restart of the server ends terminals at once**, and remote desktops, SSH connections and tunnels, also with a long
-  `PLATYPUS_SHUTDOWN_GRACE`. Only requests, commands and transfers [use that time](upgrading.md#what-the-server-does-on-sigterm).
 
-### Several hosts at once
+### What is different without your doing
+
+- **The rule *Disk filling up* is on in all projects**, so a disk can alert right after the upgrade. No channel sends it until you choose the rule there.
+- **The rule *High usage* is on in new projects.** The projects that you have keep what they have.
+- **Channels that tell of hosts online and offline say more**: usage, failed services, open alerts and what was done through
+  Platypus before. IP addresses, names of people and notes are left out until you switch them on in the channel.
+- **Hosts that go offline together are one message**, so it can come up to 90 seconds later. A host that goes alone is told as soon as before.
+- **After a stop of the server the topology, the host list and the overview say *Reconnecting***, and *Offline* only for hosts that are not back a minute after the first one.
+- **A stop or restart of the server ends terminals at once**, and remote desktops and tunnels, also with a long
+  `PLATYPUS_SHUTDOWN_GRACE`. Only requests, commands and transfers [use that time](upgrading.md#what-the-server-does-on-sigterm).
+- **The project overview starts with a flat map** of the area where the hosts are, or with the topology if they are all in one place.
+- **The log of a host is in the panel at the bottom** of its page, no longer on the page *Logs*.
+- **The server listens on UDP 9443** and tells agents the address they come from, nothing else. `--stun-listen=off` turns it off.
+- **A host can show another public address than before**, or more than one, each with how it was found.
+- **Behind a proxy in `--trusted-proxy`, the egress IP** of a host is its own address, no longer that of the proxy.
+- **`/readyz` stays `200` when the disk of the server is full**, with the status `degraded`. If you watch it,
+  [watch the status too](observability.md#health-checks).
+
+## What is new since v2.2.0
+
+### Your own SSH tools
+
+- [Use `ssh`, `scp`, `rsync`, `git` and VS Code](ssh-tools.md) on your computer with every host of a project, Windows hosts too. `platypus-cli ssh setup`
+  writes the hosts into your SSH configuration; then it is `ssh web-01`.
+- The host needs no SSH server and no open port, and you need no key.
+- You work as [the same user](ssh-tools.md#who-you-are-on-the-host) as in a terminal of Platypus, with the same permission.
+- `ssh -L` reaches [the ports of the host itself](ssh-tools.md#ports-of-the-host).
+- The page of a host has the commands, and shows who connected and what they ran.
+
+### Files
+
+- [Drag files and folders](transfers.md#drag-files-in) onto a terminal, a remote desktop or the page *Files*, up to 1,000 at once.
+  On a terminal they go to the folder that the shell is in, on a desktop to the downloads folder. They belong to the user who works there.
+  The page shows the folder and the user before you let go. Where it cannot be sure, it asks.
+- [`platypus-cli cp` can copy a large file directly](command-line.md#large-files-directly) between your computer and a host, if that is faster than through
+  the server. If the direct way breaks, the copy goes on through the server. An admin turns it on, for the server and then for a project. The server still
+  decides who may copy what, and logs each copy.
+- [A download in the browser goes on](transfers.md#downloads-that-go-on) after a restart or a broken connection. An archive of a folder starts again.
+
+### Add hosts
+
+- [See how a new host is prepared](hosts.md#a-new-host): a bar shows which parts are ready, the current step and the time left.
+  A terminal or page that you open too early waits and goes on by itself. If a plugin cannot be installed, the page says why and has *Retry*.
+- With a [join key](join-key.md), a new host joins its project by itself: `platypus-agent join <key>`, or the key in a file of an image. It needs no server
+  address, and nobody has to approve it. It finds a host of the project in its network and enrolls through it, or uses the server's address if the key has one.
+  **It is off by default.** Turn it on in each project under *Settings → General → Join keys*. For the search in the network, also turn on
+  [hosts behind other hosts](hosts-behind-hosts.md#turn-it-on), for the server and the project. The hosts that answer, and the new ones, need an agent of v2.8.0.
+- A join key ends after 30 days or 100 hosts, unless you choose otherwise. **Keys stay valid when the person who made them leaves.** The dialogs that remove a
+  member, change their role or limit their hosts show that person's keys, so that you can revoke them.
+
+### Hosts
 
 - [Open hosts in tabs](hosts.md#several-hosts-at-once). Each keeps its page, its filters and its remote desktop, and shows whether the host is offline and how many
-  alerts are open.
-- Put two hosts side by side to compare them. Both show the same page, and their charts have the same scale.
+  alerts are open. Put two hosts side by side to compare them: both show the same page, and their charts have the same scale.
+- [How the network changed](hosts.md#the-network-in-the-past): a bar under *Hosts → Topology* shows when hosts went offline, came back or took another
+  way. Drag it to see the network at that time, play it, or read the changes in words with their reason. It tells you, for example, that 20 hosts went
+  offline together because all were connected through the same one.
+- [When a disk will be full](hosts.md#when-a-disk-will-be-full): *Usage* and *Disk space* say it for a disk that has grown steadily and will be full within
+  14 days. The rule alerts 7 days before, and the [weekly summary](alerts.md#weekly-summary) lists these disks.
+- [The log of the agent and of each plugin](observability.md#agent-log-forwarding) is beside the terminals, so you can read it while you work.
+- [The timeline](host-timeline.md) says in words what was done, such as *Open terminal*.
+- [The public address](hosts.md#the-public-address) comes from the connection of the agent or from your server where possible. Only if both say nothing
+  does an agent ask a website, and you can turn that off.
+
+### Overview and big screen
+
+- [The big screen](big-screen.md) shows a project in large numbers: the map, the open alerts and the usage in turns.
+- [A display on a wall](big-screen.md#a-display-on-a-wall) opens it with a link and does not sign in. The link reads nothing else, and shows names of
+  hosts only if you choose it.
+- [The project overview](hosts.md#the-project-overview) lists each place beside the map, those with a problem first.
+
+### Messages
+
+- [Messages about a host](alerts.md#hosts-online-and-offline) say what is known of it when it goes offline or comes back.
+- [Channels for all projects](alerts.md#for-all-projects), for every kind of service, also with alerts from a chosen severity on.
+- [A template of your own](alerts.md#a-template-of-your-own) for these messages, with a preview.
+- [A time zone](alerts.md#channels) for each channel.
 
 ### Settings and secrets for plugins
 
@@ -62,36 +125,36 @@ and direct copies also a new `platypus-cli` and the port of the server, 9443 by 
 - The plugin gets the value, and whoever controls the host can read it. The dialog shows which addresses the plugin may reach.
 - If you replace or revoke a secret, the plugins that use it hear of it at once.
 
-### Large files
-
-- [`platypus-cli cp` can copy a large file directly](command-line.md#large-files-directly) between your computer and a host, if that is faster than through
-  the server. If the direct way breaks, the copy goes on through the server.
-- An admin turns it on, for the server and then for a project. The server still decides who may copy what, and logs each copy.
-
-### Restarts of the server
-
-- A stop no longer waits for open terminals. The tab of a terminal [stays and says why it ended](upgrading.md#what-the-server-does-on-sigterm), and opens a new one
-  once the server and the host are back.
-- [A download in the browser goes on](transfers.md#downloads-that-go-on) after a restart or a broken connection. An archive of a folder starts again.
-
 ### People
 
 - [Everybody can be deleted](permissions.md#delete-a-user), also who has made a project or sent a file. All access ends at once, and the history keeps the name, as *ada (deleted)*.
+- When somebody stops the agent, or restarts or removes the host while your terminal is open, the terminal says who it was.
+- The line about what a colleague does to a host says how it ended, and then goes.
 
-## What is new in 2.6.0
+### Running the server
 
-v2.6.0 follows v2.5.0. [Upgrading](upgrading.md#from-v250-to-v260) has the steps.
+- [*Admin → Server status* answers in one sentence](observability.md#server-status-in-the-web-ui) whether the server is well, and has a row each for the database,
+  the file storage, the disks, the backup, the alert channels, the TLS certificate, security updates and the replicas. A row that is not well says since when, why, and
+  what to do. What the server cannot know is *not known*, never good. The status bar of every page tells administrators how many problems there are.
+- The status bar shows the version of the server, and offers to load the page again when the server was updated since. It asks first if that would close a
+  terminal, stop a transfer or lose changes.
+- [The server can get a new address](agent-link.md#the-server-gets-a-new-address), such as when the name of a Cloudflare quick tunnel changed. The web UI
+  asks whether to use it, and an install command gives it to the hosts, which keep their records. With a second address, hosts stay connected when one is lost.
+- [The server warns before its own disk is full](database.md#when-the-disk-of-the-server-is-full), and shows what takes the space.
+  When it is full, hosts stay online and every page says what to do.
+- **Adding many hosts at once is faster with PostgreSQL**: while up to 1,000 enrol, others can go on working.
+- A stop no longer waits for open terminals, and [ends in time](upgrading.md#what-the-server-does-on-sigterm) with hundreds of hosts too. The tab of a terminal stays and
+  says why it ended, and opens a new one once the server and the host are back.
+- Rows of the activity log are written later if the database is busy, and
+  [a metric](observability.md) counts any that are lost.
 
-### Hosts that join by themselves
+### What is gone
 
-- With a [join key](join-key.md), a new host joins its project by itself: `platypus-agent join <key>`, or the key in a file of an image. It needs no server
-  address, and nobody has to approve it. It finds a host of the project in its network and enrolls through it, or uses the server's address if the key has one.
-- **It is off by default.** Turn it on in each project under *Settings → General → Join keys*. For the search in the network, also turn on
-  [hosts behind other hosts](hosts-behind-hosts.md#turn-it-on), for the server and the project.
-- The hosts that answer, and the new ones, need an agent of v2.6.0.
-- A key ends after 30 days or 100 hosts, unless you choose otherwise. Make, list and revoke keys under *Hosts → Enrollment → Join keys*.
-- **Keys stay valid when the person who made them leaves.** The dialogs that remove a member, change their role or limit their hosts show that person's
-  keys, so that you can revoke them.
+- The Feishu bot of the server, and signing in with the secret of the first start. That secret still makes the first administrator.
+- Two settings for the life of a sign-in that had no effect since v2.0.0.
+- Plugins whose signature does not cover `plugin.yaml`, on agents of v2.8.0. Only agents that came from v2.0.0-rc.1 can have one.
+- The guides for v2.0.0 and its release candidates. From these, upgrade to v2.2.0 first.
+- As long as version 2 is young, a minor version may remove parts of the API. [The changelog names each](api.md#what-stays-stable).
 
 ## If you know version 1
 

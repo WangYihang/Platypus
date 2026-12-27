@@ -521,7 +521,7 @@ export interface AlertChannelsPage {
     next_cursor?: string;
     /**
      * OldBotSettings, in the list of the server's: these settings of the Feishu
-     * bot that v2.3.0 removed are still there. They do nothing.
+     * bot that v2.8.0 removed are still there. They do nothing.
      */
     old_bot_settings?: string[];
     /**
@@ -4270,7 +4270,7 @@ export interface HostResponse {
     protocol_version?: number;
     /**
      * All public addresses with how they were found; the first of a family is
-     * the one above. Absent for agents from before v2.3.
+     * the one above. Absent for agents from before v2.8.
      */
     public_addresses?: HostPublicAddress[];
     /** legacy single-family field */
@@ -6160,7 +6160,7 @@ export interface PastLink {
     /**
      * Way is how the host reached the server: directly, through the host via,
      * through another one that you do not see or that is gone, or unknown, for
-     * links from before v2.4.0.
+     * links from before v2.8.0.
      */
     way: "direct" | "host" | "another" | "unknown" | (string & {});
     /**

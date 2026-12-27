@@ -7,7 +7,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// oldKeys are settings that are gone. The two of v2.3.0 had no effect: how long
+// oldKeys are settings that are gone. The two of v2.2.0 had no effect: how long
 // a sign-in lasts is not a setting.
 var oldKeys = []string{"auth.access_token_ttl", "auth.refresh_token_ttl"}
 

@@ -326,7 +326,7 @@ This is only a tenth, so it does not make the library small. The 21 calls do. It
 then change without breaking a promise. The 29 get a mark in the API description, `x-web-ui`, which the generators read.
 
 **The mark has to come before v2.0.0.** The API guide promised then that nothing in the description is removed or renamed
-within 2.x. Since v2.4.0 a minor version may remove what the changelog names.
+within 2.x. Since v2.8.0 a minor version may remove what the changelog names.
 
 ## What stays stable
 

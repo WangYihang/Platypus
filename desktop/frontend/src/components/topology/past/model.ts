@@ -8,7 +8,7 @@ import { waitForServer } from "./stops";
 
 /** In place of the host between, if the reader may not see it. */
 export const HIDDEN = "?";
-/** The server did not keep the way of a link from before v2.4.0. */
+/** The server did not keep the way of a link from before v2.8.0. */
 export const UNKNOWN = "??";
 
 /** One link of a host; times in ms. */

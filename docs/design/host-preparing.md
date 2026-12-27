@@ -1,6 +1,6 @@
 # A new host while its plugins are installed (#677)
 
-**Status: built** for v2.3.0, as agreed with the owner: a bar with milestones, the current step,
+**Status: built** for v2.8.0, as agreed with the owner: a bar with milestones, the current step,
 and the log in the panel at the bottom with a channel for each plugin, as in VS Code.
 
 ## Before

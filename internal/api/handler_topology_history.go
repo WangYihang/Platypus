@@ -29,7 +29,7 @@ type pastLink struct {
 	HostID string `json:"host_id"`
 	// Way is how the host reached the server: directly, through the host via,
 	// through another one that you do not see or that is gone, or unknown, for
-	// links from before v2.4.0.
+	// links from before v2.8.0.
 	Way string `json:"way" enums:"direct,host,another,unknown"`
 	Via string `json:"via,omitempty"`
 	// Why the agent made this link: it had started, the old link had ended or was

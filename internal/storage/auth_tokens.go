@@ -87,7 +87,7 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	// scopes_enforced is for a server before v2.4.0 on the same database.
+	// scopes_enforced is for a server before v2.8.0 on the same database.
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO auth_tokens (
 			token_id, kind, secret_hash, user_id,

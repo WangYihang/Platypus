@@ -237,7 +237,7 @@
     },
     "serverChannels": {
         "oldBot": "The Feishu bot of the server is gone",
-        "oldBotWhat": "Since v2.3.0 the server does not send through the settings {{settings}} any more. Add a Feishu channel here with the same webhook URL, and tick “Tell when a host goes online or offline”. Then remove the settings.",
+        "oldBotWhat": "Since v2.8.0 the server does not send through the settings {{settings}} any more. Add a Feishu channel here with the same webhook URL, and tick “Tell when a host goes online or offline”. Then remove the settings.",
         "title": "Channels of the server",
         "inProject": "An administrator of the server set these up for all projects. They are told of this one too.",
         "subtitle": "Where messages about all projects go, also about those made later",

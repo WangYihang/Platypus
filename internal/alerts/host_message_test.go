@@ -29,7 +29,7 @@ func exampleFacts() (now time.Time, offline, online *hostFacts) {
 		NoticedHost: storage.NoticedHost{ID: "h1", Name: "web-fra-01", At: gone.UnixMilli()},
 		host: &storage.Host{
 			ID: "h1", OS: "linux", Platform: "ubuntu", PlatformVersion: "24.04", Arch: "x86_64", KernelVersion: "6.8.0-49-generic", MachineType: "vm",
-			ProductVendor: "Amazon EC2", ProductName: "c5.xlarge", NumCPU: 4, MemTotalBytes: 8 << 30, BuildVersion: "v2.3.0",
+			ProductVendor: "Amazon EC2", ProductName: "c5.xlarge", NumCPU: 4, MemTotalBytes: 8 << 30, BuildVersion: "v2.8.0",
 			BootTimeUnix: gone.Add(-41*24*time.Hour - time.Hour).Unix(), PrimaryIP: "10.0.3.21", PublicIPv4: "203.0.113.8",
 		},
 		usage: &hostUsage{
@@ -47,12 +47,12 @@ func exampleFacts() (now time.Time, offline, online *hostFacts) {
 		NoticedHost: storage.NoticedHost{ID: "h2", Name: "db-ams-02", Online: true, At: back.UnixMilli()},
 		host: &storage.Host{
 			ID: "h2", OS: "linux", Platform: "ubuntu", PlatformVersion: "24.04", Arch: "x86_64", KernelVersion: "6.8.0-51-generic", MachineType: "bare_metal",
-			ProductVendor: "Dell Inc.", ProductName: "PowerEdge R650", NumCPU: 8, MemTotalBytes: 32 << 30, BuildVersion: "v2.3.0",
+			ProductVendor: "Dell Inc.", ProductName: "PowerEdge R650", NumCPU: 8, MemTotalBytes: 32 << 30, BuildVersion: "v2.8.0",
 			BootTimeUnix: back.Add(-time.Minute).Unix(), PublicIPv4: "198.51.100.23", LatencyMS: &ms,
 		},
 		before: &storage.HostBefore{
 			LastSeenAt: back.Add(-6 * time.Minute), BootTimeUnix: back.Add(-1000 * time.Hour).Unix(), OS: "linux", Platform: "ubuntu", PlatformVersion: "24.04",
-			KernelVersion: "6.8.0-49-generic", BuildVersion: "v2.3.0", PublicIPv4: "198.51.100.7", NumCPU: 8, MemTotalBytes: 32<<30 - 4<<20,
+			KernelVersion: "6.8.0-49-generic", BuildVersion: "v2.8.0", PublicIPv4: "198.51.100.7", NumCPU: 8, MemTotalBytes: 32<<30 - 4<<20,
 		},
 		usage: &hostUsage{at: back, cpu: 8, load: math.NaN(), memory: 31, swap: math.NaN(), memoryUsed: 10_650_000_000, memoryInstalled: 32 << 30},
 		steps: []storage.HostStep{

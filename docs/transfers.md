@@ -41,7 +41,7 @@ desktop does the same without a mouse, but takes no folders.
   you see another host, but the files go to the host that the terminal is of;
 - the terminal is in a container, or on Windows or macOS;
 - the desktop does not run as a person. The page then lists who is signed in on the host;
-- the agent is older than v2.5.0.
+- the agent is older than v2.8.0.
 
 If the folder that you type does not exist, the page says so before the upload creates it. To find out, it needs `files:read`; without, it says that
 it could not check.
