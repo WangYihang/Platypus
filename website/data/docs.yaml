@@ -35,7 +35,7 @@ corrections:
 sidebar:
   - title: Start
     zh: 入门
-    pages: [install.md, quickstart.md, whats-new.md, configuration.md, backup.md, upgrading.md]
+    pages: [install.md, quickstart.md, comparison.md, whats-new.md, configuration.md, backup.md, upgrading.md]
   - title: Deploy
     zh: 部署
     pages: [deploy-compose.md, deploy-kubernetes.md, database.md, object-storage.md, observability.md, performance.md]

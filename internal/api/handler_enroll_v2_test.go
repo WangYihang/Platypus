@@ -245,6 +245,20 @@ func TestEnrollV2_WrongServerKey(t *testing.T) {
 	}
 }
 
+// A server that cannot read its key at the moment says so. The key that the
+// install command pins may well be right.
+func TestEnrollV2_KeyNotRead(t *testing.T) {
+	r := gin.New()
+	RegisterV2AgentEnrollRoute(r, NewEnrollV2Handler(nil, pki.New(nil), func(link.KeyID) (link.StaticKey, error) {
+		return link.StaticKey{}, context.DeadlineExceeded
+	}))
+	csrPEM, _ := generateEd25519CSR(t)
+	w, _ := postSealedEnroll(t, r, testEnrollServerKey.Public, "platypus.test", &v2pb.EnrollRequest{Pat: "p", CsrPem: csrPEM})
+	if w.Code != http.StatusServiceUnavailable || strings.Contains(w.Body.String(), "another server") {
+		t.Fatalf("status = %d; want 503 and nothing about another server; body = %s", w.Code, w.Body.String())
+	}
+}
+
 // A hostname the server does not answer for is refused with 403.
 func TestEnrollV2_HostNotAllowed(t *testing.T) {
 	r, pat, _ := enrollV2TestSetup(t)

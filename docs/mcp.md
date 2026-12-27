@@ -4,9 +4,20 @@ Claude Code, Codex, Cursor and other AI clients can look at your hosts: which ar
 files, [inventory](host-inventory.md) and alerts. If you allow it, they can also run commands. They connect over the
 [Model Context Protocol](https://modelcontextprotocol.io) (MCP), at `/api/v1/mcp` of your server.
 
+The client need not run on the hosts. This helps when
+
+- signing in to an AI tool on the host is not practical, or no token should be kept there, as on a server that several people share;
+- the host cannot reach the model, or has [no internet access](hosts-behind-hosts.md);
+- rules of your organisation do not allow AI tools on production hosts;
+- the host is too small for the AI tool, or the tool does not support its system or processor;
+- a question is about many hosts at once, such as "which disks are nearly full?".
+
+**What it reads goes to the provider of the model.** Where rules forbid that, this does not help, unless the client uses a
+model of your own. The Platypus agent has to be allowed on the host as well.
+
 A client uses a token and acts as you, so it can never do more than you can. The [activity log](#activity-log) has every call.
 
-**What it reads goes to the provider of the model.** Files, command history, logins and command lines can hold
+Files, command history, logins and command lines can hold
 passwords. So start with *Look at hosts*, and read the [security notes](#security-notes) before you allow more.
 
 ## Connecting an agent
@@ -57,7 +68,7 @@ The page fills these in for you.
 | [Codex](https://developers.openai.com/codex/mcp) | the variable `PLATYPUS_CODEX_TOKEN` | Yes, on Linux in bash, zsh and fish |
 | [Cursor](https://cursor.com/docs/context/mcp), called Grok Build since November 2026 | `~/.cursor/mcp.json` | **Not tested yet** |
 | [VS Code](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) (GitHub Copilot) | `~/.copilot/mcp-config.json` | **Not tested yet** |
-| [Claude app](https://support.claude.com/en/articles/11175166) (claude.ai, desktop, phone) | at Anthropic | **Not tested yet** |
+| [Claude app](https://support.claude.com/en/articles/11175166) (claude.ai; its desktop and phone apps use the same connector) | at Anthropic | Yes, on claude.ai |
 
 The commands for Windows (PowerShell) and for macOS are **not tested yet**
 either.
@@ -125,6 +136,22 @@ method, and send it as `Authorization: Bearer`. Anthropic's servers connect, not
 your computer. So the server has to be reachable from the internet, on port 443
 and with a trusted certificate, and **Anthropic keeps the token**. In a Team or
 Enterprise plan only an owner can add it, and everybody who uses it acts as you.
+
+### Cloud agents
+
+These agents run on the machines of their provider. So the server has to be reachable from the internet, and the
+provider keeps the token. Their documentation describes a server of your own with a token; **we have not tested them**.
+
+Our advice for all of them, not a statement of the vendors: give the server a [trusted certificate](#certificate-not-trusted).
+
+| Cloud agent | Where to set it up | Good to know |
+|---|---|---|
+| [Claude Code in the cloud](https://code.claude.com/docs/en/mcp#how-connectors-reach-claude-code) | As a connector on claude.ai, see [Claude app](#claude-app) | It does not get the servers of the Claude Code on your computer |
+| [Cursor's cloud agents](https://cursor.com/docs/cloud-agent/capabilities) (Grok Build) | In the MCP menu of [the web app](https://cursor.com/agents), as HTTP | They do not read `~/.cursor/mcp.json` |
+| [GitHub Copilot's cloud agent](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/configure-mcp-servers) | In the settings of the repository; the token as an Agents secret with a name that begins with `COPILOT_MCP_` | **It uses the tools without asking you first**: start with *Look at hosts* |
+
+According to [OpenAI's documentation](https://developers.openai.com/plugins/build/auth), ChatGPT cannot send a key of
+one's own to an MCP server. Whether Codex in the cloud can is not documented, and we did not try it.
 
 ### Other clients
 

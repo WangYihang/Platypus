@@ -20,15 +20,16 @@ sponsors:
   name: 你的名字
 # 等级由 scripts/sponsors.ts 计算。
 levels:
-  h: 赞助等级
+  h: 展示方式
+  note: 金额不限，展示方式随金额而定。
   items:
-    - { h: 每月 100 美元, p: 在首页和本页的最前面显示大尺寸 Logo，使用带皇冠和全息反光的金色卡片，卡片随鼠标转动。 }
-    - { h: 每月 25 美元, p: 在首页和本页显示中等尺寸 Logo，使用带钻石的银色卡片，卡片随鼠标转动。 }
-    - { h: 每月 5 美元, p: 在首页和本页显示名称和小头像，头像带旋转的铜色光环。 }
-    - { h: 每月不到 5 美元, p: 在首页和本页显示名称和小头像，不含链接。 }
+    - { h: 金色卡片, p: 在首页和本页的最前面显示大尺寸 Logo，卡片带皇冠和全息反光，随鼠标转动。 }
+    - { h: 银色卡片, p: 在首页和本页显示中等尺寸 Logo，卡片带钻石，随鼠标转动。 }
+    - { h: 铜色光环, p: 在首页和本页显示名称和小头像，头像带旋转的铜色光环。 }
+    - { h: 名称和头像, p: 在首页和本页显示名称和小头像，不含链接。 }
   rules:
-    - 名称、头像和 Logo 取自 Open Collective 上的个人或组织资料。前三个等级链接到资料中填写的网站。
-    - 一次性捐款从捐款当天起按 12 个月平摊：一次性捐款 300 美元，相当于一年内每月 25 美元。按年付款的金额同样除以 12。网站每天自动更新一次，变动通常在一天内显示。
+    - 名称、头像和 Logo 取自 Open Collective 上的个人或组织资料。金色卡片、银色卡片和铜色光环链接到资料中填写的网站。
+    - 一次性捐款从捐款当天起按 12 个月平摊，按年付款的金额同样除以 12。网站每天自动更新一次，变动通常在一天内显示。
     - 赞助结束后，名称和头像保留在首页和本页的“往期赞助者”中，Logo 展示位和链接随之撤下。
     - '如需匿名，请登录 Open Collective，并在捐款时选择 <a href="https://documentation.opencollective.com/giving-to-collectives/contributing">Incognito</a>（匿名），此时仅公开金额。'
     - 项目有权谢绝赞助，或不展示不合适的名称、Logo 或链接。赞助者不参与决定开发内容。
@@ -40,6 +41,6 @@ other:
     - h: 报告问题
       p: '请写明操作步骤、实际结果和所用版本。<a href="{repository}/issues/new/choose">在 GitHub 上提交问题</a>。安全漏洞请<a href="{repository}/blob/main/SECURITY.md">私下报告</a>。'
     - h: 在 Windows 和 macOS 上测试
-      p: 'agent 提供 Windows 版和 macOS 版，但这两个系统上均尚无测试记录。需要测试的内容见 <a href="{repository}/issues/489">issue 489</a>，测试结果也可在其中提交。已有的测试结果见<a href="/platforms/">兼容性</a>。'
+      p: 'agent 和远程桌面已在 Windows Server 2022 上测试，尚未在 Windows 10 和 11 上测试；macOS 上尚无测试记录。需要测试的内容见 <a href="{repository}/issues/489">issue 489</a>，测试结果也可在其中提交。已有的测试结果见<a href="/platforms/">兼容性</a>。'
     - h: 翻译
       p: '网页界面提供中文和英文，本站的大部分页面也有中文版。文本位于代码仓库中：<a href="{repository}/tree/main/desktop/frontend/src/i18n/locales">网页界面</a>、<a href="{repository}/tree/main/website/src/i18n">网站</a>和<a href="{repository}/tree/main/docs/zh">文档</a>。欢迎通过 <a href="{repository}/blob/main/CONTRIBUTING.md">pull request</a> 提交修改或新的翻译。'

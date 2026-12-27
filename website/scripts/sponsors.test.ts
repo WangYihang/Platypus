@@ -18,10 +18,13 @@ test("months end where the calendar says", () => {
     assert.equal(addMonths("2027-12-15", 1), "2028-01-15");
 });
 
-test("the texts have the levels in the same order", () => {
+test("the texts have every level, and no sum of money", () => {
     for (const lang of ["en", "zh"]) {
-        const { levels } = load(read(`website/src/i18n/sponsor.${lang}.yaml`)) as { levels: { items: { h: string }[] } };
-        assert.deepEqual(levels.items.slice(0, LEVELS.length).map((x) => Number(/\d+/.exec(x.h)?.[0])), LEVELS);
+        const text = read(`website/src/i18n/sponsor.${lang}.yaml`);
+        const { levels } = load(text) as { levels: { items: unknown[] } };
+        // The last one is for less than the lowest level.
+        assert.equal(levels.items.length, LEVELS.length + 1);
+        assert.doesNotMatch(text, /USD|dollar|美元|\$\s?\d/i);
     }
 });
 

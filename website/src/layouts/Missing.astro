@@ -2,6 +2,7 @@
 // The page for an address that does not exist, in both languages; the words are
 // in src/i18n/pages.*.yaml.
 import Base from "./Base.astro";
+import Logo from "../components/Logo.astro";
 import { langOf } from "../lib/i18n.ts";
 import { words } from "../lib/words.ts";
 import { BASE } from "../../site.config.ts";
@@ -11,6 +12,7 @@ const { missing: t } = words("pages", langOf(Astro.url.pathname.slice(BASE.lengt
 <Base title={t.title} description={t.description} index={false}>
   <div class="wrap page">
     <div class="page-head">
+      <div style="margin-bottom: 8px"><Logo size={80} /></div>
       <h1>{t.h1}</h1>
       <p class="lead" set:html={t.p} />
     </div>

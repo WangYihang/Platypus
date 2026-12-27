@@ -15,6 +15,7 @@
 *.minisig binary
 *.xdb    binary
 *.gz     binary
+*.desktop binary
 
 # Windows-native files that genuinely want CRLF.
 *.bat    text eol=crlf

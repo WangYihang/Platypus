@@ -12,6 +12,7 @@ import { SCREENSHOT_DIR, ZH_SCREENSHOT_DIR } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/inventory";
 import { busyDisplay, busyProject, fakeOverview } from "../fixtures/overview";
+import { SAVED, fakeRecordings, playAt } from "../fixtures/recordings";
 import { fakeTasks } from "../fixtures/tasks";
 import { fakeTransfers } from "../fixtures/transfers";
 
@@ -200,6 +201,14 @@ test("bulk task", async ({ page }) => {
     await shoot(page, "bulk-task", page.getByTestId("task-hosts-table").getByRole("link", { name: "web-fra-01" }));
 });
 
+test("desktop recording", async ({ page }) => {
+    await fakeRecordings(page);
+    await page.goto(`${PROJECT}/activity/recordings`);
+    await page.getByRole("row", { name: /metrics-fra-01/ }).getByRole("button", { name: "Preview" }).click();
+    await playAt(page, SAVED);
+    await shoot(page, "desktop-recording", page.getByTestId("pointer-mark"), page.getByTestId("key-strip").getByText("Ctrl+S"));
+});
+
 test("host environment", async ({ page, inventory }) => {
     await inventory.fake();
     await page.setViewportSize({ width: 1440, height: 1300 }); // down to the variables
@@ -280,6 +289,35 @@ test("SSH tools", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${HOST}/ssh-tools`);
     await shoot(page, "ssh-tools-host", page.getByText("ssh web-fra-01", { exact: true }), page.getByText("localhost:8080"));
+});
+
+test("AI clients", async ({ page }) => {
+    const at = (days: number, hours = 0) => new Date(Date.now() + days * 86_400_000 + hours * 3_600_000).toISOString();
+    const token = (name: string, scopes: string[], more: object) => ({
+        token_id: name, name, scopes, revoked: false, all_projects: true, scopes_enforced: true, created_at: at(-9), expires_at: at(21, 1), ...more,
+    });
+    const read = ["hosts:read", "files:read", "inventory:read", "inventory:history", "plugins:read"];
+    const permission = (slug: string, setting?: string) => ({ slug, held: true, on: setting !== "--mcp-allow-secret-values" && setting !== "--mcp-allow-actions", setting });
+    await page.route("**/api/v1/account/mcp", (r) => r.fulfill({ json: {
+        enabled: true, url: "https://platypus.example.com", settings: { exec: true, actions: false, secret_values: false },
+        permissions: [...read.map((slug) => permission(slug)), permission("hosts:exec", "--mcp-allow-exec"), permission("inventory:secrets", "--mcp-allow-secret-values")],
+        presets: [{ id: "look", scopes: ["hosts:read"] }, { id: "read", scopes: read }, { id: "run", scopes: [...read, "hosts:exec"] }],
+    } }));
+    let names = ["Daily inspection", "Incident helper", "Staging deploys"];
+    await page.route(/\/account\/pat(\?.*)?$/, (r) => r.fulfill({ json: { tokens: [
+        token(names[0]!, ["hosts:read"], { mcp_client: "cloud-agent/1.4.0", last_used_at: at(0, -0.1) }),
+        token(names[1]!, read, { mcp_client: "cloud-agent/1.4.0", last_used_at: at(0, -5) }),
+        token(names[2]!, [...read, "hosts:exec"], { mcp_client: "cloud-agent/1.3.2", last_used_at: at(-1), all_projects: false, projects: ["staging"] }),
+    ] } }));
+    await page.setViewportSize({ width: 1120, height: 700 });
+    await page.goto("/account/ai-agents");
+    await shoot(page, "ai-agents", page.getByRole("row", { name: /Staging deploys/ }), page.getByTestId("mcp-settings"));
+    // The names are data, so the Chinese picture needs its own.
+    names = ["巡检 agent", "故障排查 agent", "预发布环境 agent"];
+    await page.reload();
+    await expect(page.getByRole("row", { name: /预发布环境 agent/ })).toBeVisible();
+    await speak(page, "zh-CN");
+    await picture(page, path.join(ZH_SCREENSHOT_DIR, "ai-agents.webp"));
 });
 
 test("transfers on a phone", async ({ page }) => {

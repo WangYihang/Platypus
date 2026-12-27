@@ -1,4 +1,11 @@
-# Platypus
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/wordmark-on-dark.svg">
+    <img src="docs/brand/wordmark.svg" height="48" alt="Platypus">
+  </picture>
+</h1>
+
+Every host within reach.
 
 [![GitHub stars](https://img.shields.io/github/stars/WangYihang/Platypus.svg)](https://github.com/WangYihang/Platypus/stargazers)
 [![GitHub license](https://img.shields.io/github/license/WangYihang/Platypus.svg)](./LICENSE)

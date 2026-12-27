@@ -287,6 +287,10 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
 
 ### Fixed (v2.3.0)
 
+- (server) **With PostgreSQL, new hosts no longer slow the server down for everybody.** Storing the login events of a host read those of all hosts while
+  nothing else could be written. When 1,000 hosts enrolled within 3 minutes, a sign-in took up to 15 s; now 2 s. SQLite was not affected.
+- (hosts) An enrolment that the server cannot check at the moment, as its database is too busy, is refused with 503 *the server could not read its key*. It
+  said 421 *the install command pins another server's key*, which was wrong.
 - (server) **A full disk of the server no longer shows every host as offline**: a host whose agent is connected is online
   whether the database takes writes or not, and nobody is told that hosts went offline because the server could not write. The web UI
   says on every page that the disk is full, to administrators with how much is free and what to do. The log has one line for it,
@@ -307,7 +311,7 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
 - (hosts) The list of pages of a new host says *Preparing* beside those whose plugin is being installed, not *Needs plugin*.
 - (hosts) The dialog of *Upgrade* on the page of a host stays open when the answer of the agent arrives. It closed by itself.
 
-## v2.2.0 (2026-12-25)
+## v2.2.0 (2026-12-27)
 
 ### Added (v2.2.0)
 
@@ -509,6 +513,9 @@ Only a few old tokens (below) need a step of yours. Hosts stay enrolled and agen
 
 ### Fixed (v2.2.0)
 
+- (server) **The server no longer stops answering when many hosts connect at once.** Storing a check of file integrity could need a second connection
+  to the database while all others (30 by default) waited for it to end; nothing went on until it was given up, after up to two minutes. It needs one
+  connection now. PostgreSQL and SQLite were affected, since v2.0.0.
 - (terminal, api, scripts) In the first seconds of a new host, while its plugins are being installed, a terminal said that
   the agent is too old. The server now installs the plugins for terminals, commands and files first, and these wait up to
   8 seconds for them, also in bulk tasks and scheduled scripts. If they are not there by then, the error is
