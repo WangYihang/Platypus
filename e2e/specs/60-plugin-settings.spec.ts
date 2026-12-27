@@ -37,7 +37,9 @@ test("a plugin gets a secret by its name, and only the plugin shows its value", 
     await expect(review).toContainText("This plugin can be given secrets of the project");
     await review.getByRole("checkbox", { name: "HTTP requests" }).click();
     await review.getByRole("button", { name: "Install", exact: true }).click();
-    await page.getByRole("dialog", { name: "Install from files" }).getByRole("button", { name: "Close" }).first().click();
+    // It goes on as a task, whose page opens.
+    await expect(page.getByRole("cell", { name: "Succeeded" })).toBeVisible();
+    await page.goto(`/projects/default/hosts/${BASELINE_HOST_ID}/plugins`);
 
     const row = page.getByRole("listitem").filter({ hasText: PLUGIN });
     const open = async () => {

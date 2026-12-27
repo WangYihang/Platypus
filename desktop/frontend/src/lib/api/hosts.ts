@@ -356,7 +356,9 @@ export type InventoryStatus = api.InventoryStatusResult;
 export type Acting = api.Acting;
 
 export async function getInventoryStatus(pid: string, hid: string): Promise<InventoryStatus> {
-    return authJSON<InventoryStatus>(`/api/v1/projects/${pid}/hosts/${hid}/inventory/status`);
+    const status = await authJSON<InventoryStatus>(`/api/v1/projects/${pid}/hosts/${hid}/inventory/status`);
+    // A server before v2.9.0 says nothing of these.
+    return { ...status, reads: status.reads ?? [], actions: status.actions ?? [] };
 }
 
 export async function getHostEnvironment(

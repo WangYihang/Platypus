@@ -1022,6 +1022,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             online: host.online,
             schedule_interval_seconds: DAY,
             policy_mode: "full",
+            reads: [],
+            actions: [],
             kinds: [
                 kind("environment", sys("env-linux")[0], false),
                 kind("command_history", sys("command-history-linux")[0], false),
