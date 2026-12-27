@@ -278,21 +278,22 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 
 	// Resumable plugin jobs: the runner drives segmented plugin
 	// work in the background and fires schedules; ConfigAudit results
-	// land in host_config_audits when a job completes.
+	// and security scans are stored as such when a job completes.
 	resumableInv := resumable.NewRPCInvoker(agentLinkSvc)
 	resumableRunner := resumable.New(db, resumableInv, resumableInv,
 		resumable.WithLogger(log.L),
 		api.ResumableRelay(cl.bus),
 		resumable.WithConfig(resumable.Config{DefaultPause: cfg.ResumablePause}))
-	resumableRunner.RegisterCompletionHook(resumable.ConfigAuditPluginID, resumable.ConfigAuditMethod,
-		operations.ConfigAuditCompletionHook(db))
+	operations.StoreFinishedScans(resumableRunner, db)
 	hostsH.WithHostJobs(resumableRunner)
 	// Wake an agent's waiting jobs the moment its link reconnects.
 	agentLinkH.WithAgentConnectHook(resumableRunner.WakeAgent)
 	// Each firing of a schedule starts its jobs through the start
 	// operation as the schedule's creator, so it is authorized again:
 	// a creator who lost access gets the schedule disabled.
-	resumableRunner.SetScheduledStart(operations.New(operations.Deps{DB: db, Resumable: resumableRunner}).ScheduledStart)
+	jobOps := operations.New(operations.Deps{DB: db, Resumable: resumableRunner})
+	resumableRunner.SetScheduledStart(jobOps.ScheduledStart)
+	resumableRunner.SetMayRun(jobOps.JobMayRun)
 	cl.elector.Add("resumable-runner", resumableRunner.Run)
 	api.RegisterV1ResumableJobRoutes(rest, api.NewResumableJobsHandler(db, resumableRunner), rbac)
 	api.RegisterV1SecurityFindingsRoutes(rest, api.NewSecurityFindingsHandler(db), rbac)

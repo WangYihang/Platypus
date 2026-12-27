@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import "./open";
 
@@ -73,6 +73,9 @@ it("ends the finding of the automatic logon", async () => {
     const { host, run } = on("line-02");
     expect(latestFindings(host).map((f) => f.id)).toEqual(["windows.autologon.password"]);
     await run('Remove-ItemProperty "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon" -Name DefaultPassword');
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
     await serve(scanRoutes)(`${SERVER}/api/v1/projects/plant/hosts/${host.id}/security-scan`, { method: "POST" });
+    vi.runAllTimers();
+    vi.useRealTimers();
     expect(latestFindings(host)).toEqual([]);
 });

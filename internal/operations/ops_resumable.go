@@ -7,13 +7,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/storage"
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // Resumable plugin jobs and their schedules. Reading needs hosts:read.
@@ -207,10 +205,6 @@ func validPause(ms int64) bool {
 }
 
 func (s *Service) startResumableJob(ctx context.Context, c *Call, req *StartResumableJobRequest) (*ResumableJob, error) {
-	runner, err := s.needRunner()
-	if err != nil {
-		return nil, err
-	}
 	if req.AgentID == "" || req.PluginID == "" || req.Method == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "agent_id, plugin_id and method are required")
 	}
@@ -222,11 +216,20 @@ func (s *Service) startResumableJob(ctx context.Context, c *Call, req *StartResu
 		return nil, err
 	}
 	c.setTarget("agent", req.AgentID, host.Hostname)
-	job, err := runner.Start(ctx, resumable.StartRequest{
-		ProjectID: c.Resource.ProjectID, HostID: host.ID, AgentID: req.AgentID,
-		PluginID: req.PluginID, Method: req.Method, Request: req.Request,
-		Pause: time.Duration(req.PauseMs) * time.Millisecond, CreatedBy: c.Caller.UserID, ScheduleID: req.ScheduleID,
+	return s.startJob(ctx, c, resumable.StartRequest{
+		AgentID: req.AgentID, PluginID: req.PluginID, Method: req.Method, Request: req.Request,
+		Pause: time.Duration(req.PauseMs) * time.Millisecond, ScheduleID: req.ScheduleID,
 	})
+}
+
+// startJob starts req on the host of c, as its caller.
+func (s *Service) startJob(ctx context.Context, c *Call, req resumable.StartRequest) (*ResumableJob, error) {
+	runner, err := s.needRunner()
+	if err != nil {
+		return nil, err
+	}
+	req.ProjectID, req.HostID, req.CreatedBy = c.Resource.ProjectID, c.Host.ID, c.Caller.UserID
+	job, err := runner.Start(ctx, req)
 	switch {
 	case errors.Is(err, storage.ErrActiveJobExists):
 		return nil, &Error{Kind: apierror.CodeAlreadyRunning, Msg: err.Error(), Err: &ActiveJobError{JobID: s.activeJobID(ctx, req)}}
@@ -269,7 +272,7 @@ func (s *Service) agentInProject(ctx context.Context, c *Call, agentID string) (
 }
 
 // activeJobID names the active job a start collided with, or "".
-func (s *Service) activeJobID(ctx context.Context, req *StartResumableJobRequest) string {
+func (s *Service) activeJobID(ctx context.Context, req resumable.StartRequest) string {
 	jobs, err := s.db.ResumableJobs().List(ctx, storage.AllHosts(), storage.ResumableJobFilter{
 		AgentID: req.AgentID, PluginID: req.PluginID, Method: req.Method, Limit: 20,
 	})
@@ -380,37 +383,4 @@ func (s *Service) deleteResumableSchedule(ctx context.Context, c *Call, req *Res
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "delete schedule", Err: err}
 	}
 	return &Done{}, nil
-}
-
-// ConfigAuditCompletionHook persists a finished resumable config_audit
-// job into host_config_audits exactly like the config_audit operation
-// does (including the partial-audit merge), so the Config tab shows
-// segmented audits without changes. The job's host and project were
-// authorized when it was started.
-func ConfigAuditCompletionHook(db *storage.DB) resumable.CompletionHook {
-	return func(ctx context.Context, job *storage.ResumableJob) error {
-		var resp v2pb.ConfigAuditResponse
-		if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(job.Result, &resp); err != nil {
-			return err
-		}
-		var req v2pb.ConfigAuditRequest
-		_ = (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal([]byte(job.RequestJSON), &req)
-
-		// The audit spans the whole job, not just its last segment.
-		resp.StartedAtUnix = job.CreatedAt / 1000
-		if job.FinishedAt > job.CreatedAt {
-			resp.ElapsedMs = uint64(job.FinishedAt - job.CreatedAt)
-		}
-		audit, leaks := BuildConfigAuditRows(job.ProjectID, job.HostID, &resp)
-		if len(req.GetAuditorIds()) > 0 || len(req.GetCategories()) > 0 {
-			prev, prevLeaks, err := db.ConfigAudits().LatestForHost(ctx, job.HostID)
-			switch {
-			case err == nil:
-				audit, leaks = MergePartialAudit(audit, leaks, prev, prevLeaks, &resp)
-			case !errors.Is(err, storage.ErrNotFound):
-				return err
-			}
-		}
-		return db.ConfigAudits().Save(ctx, audit, leaks)
-	}
 }

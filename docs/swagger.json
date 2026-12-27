@@ -15433,7 +15433,7 @@
                 ]
             },
             "post": {
-                "description": "Looks for secrets and unsafe settings now, saves the result and answers\nit. Naming auditors or categories runs only those and keeps what the\nothers found last. Needs hosts:scan.",
+                "description": "Starts a resumable job that looks for secrets and unsafe settings, and answers\nit: get_resumable_job says how it goes, and get_config_audit has the result once\nit is done. Naming auditors or categories runs only those and keeps what the\nothers found last. Needs hosts:scan.",
                 "consumes": [
                     "application/json"
                 ],
@@ -15472,10 +15472,10 @@
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "OK",
+                    "202": {
+                        "description": "Accepted",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.auditResponse"
+                            "$ref": "#/definitions/internal_api.ResumableJobResponse"
                         }
                     },
                     "403": {
@@ -15490,16 +15490,10 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
-                    "502": {
-                        "description": "the agent failed or lacks the plugin",
+                    "409": {
+                        "description": "an audit runs already, or the agent needs an upgrade (needs_agent_upgrade)",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    },
-                    "504": {
-                        "description": "no answer in time",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
+                            "$ref": "#/definitions/internal_api.activeJobJSON"
                         }
                     }
                 },
@@ -20790,7 +20784,7 @@
                 ]
             },
             "post": {
-                "description": "Runs the checks now, saves the result and answers it. Naming checks or\ncategories runs only those and keeps what the others found last. Needs\nhosts:scan.",
+                "description": "Starts a resumable job with the checks, and answers it: get_resumable_job says\nhow it goes, and get_security_scan has the result once it is done. Naming checks or\ncategories runs only those and keeps what the others found last. Needs\nhosts:scan.",
                 "consumes": [
                     "application/json"
                 ],
@@ -20829,10 +20823,10 @@
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "OK",
+                    "202": {
+                        "description": "Accepted",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.scanResponse"
+                            "$ref": "#/definitions/internal_api.ResumableJobResponse"
                         }
                     },
                     "403": {
@@ -20848,21 +20842,9 @@
                         }
                     },
                     "409": {
-                        "description": "a Windows host whose agent is too old for the checks (needs_agent_upgrade)",
+                        "description": "a scan runs already, or the agent needs an upgrade (needs_agent_upgrade)",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    },
-                    "502": {
-                        "description": "the agent failed or lacks the plugin",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
-                        }
-                    },
-                    "504": {
-                        "description": "no answer in time",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
+                            "$ref": "#/definitions/internal_api.activeJobJSON"
                         }
                     }
                 },

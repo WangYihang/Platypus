@@ -91,12 +91,14 @@ type RPCInvoker struct {
 }
 
 // NewRPCInvoker returns an RPCInvoker with the built-in typed adapters
-// (currently ConfigAudit) registered.
+// registered.
 func NewRPCInvoker(svc *core.AgentLinkService) *RPCInvoker {
 	return &RPCInvoker{
 		Svc: svc,
 		Typed: map[AdapterKey]TypedAdapter{
-			{PluginID: ConfigAuditPluginID, Method: ConfigAuditMethod}: ConfigAuditAdapter{},
+			{PluginID: ConfigAuditPluginID, Method: ConfigAuditMethod}:          ConfigAuditAdapter{},
+			{PluginID: SecurityPluginID("linux"), Method: SecurityScanMethod}:   SecurityScanAdapter{},
+			{PluginID: SecurityPluginID("windows"), Method: SecurityScanMethod}: SecurityScanAdapter{},
 		},
 	}
 }
@@ -235,6 +237,51 @@ func (ConfigAuditAdapter) ParseResponse(resp *v2pb.RpcResponse) (*SegmentResult,
 		return nil, fmt.Errorf("config_audit: marshal result: %w", err)
 	}
 	return &SegmentResult{Result: b, Continuation: fromProto(ca.GetContinuation())}, nil
+}
+
+// --- SecurityScan typed adapter ---
+
+// SecurityScanMethod is the entry point of the security plugins.
+const SecurityScanMethod = "security_scan"
+
+// SecurityPluginID is the plugin with the security checks of a system.
+func SecurityPluginID(goos string) string {
+	if goos == "windows" {
+		return "com.platypus.sys-security-windows"
+	}
+	return "com.platypus.sys-security"
+}
+
+// SecurityScanAdapter runs a security_scan, which is always one segment. The
+// stored request is a SecurityScanRequest in protojson.
+type SecurityScanAdapter struct{}
+
+// BuildRequest implements TypedAdapter.
+func (SecurityScanAdapter) BuildRequest(req []byte, _ string) (*v2pb.RpcRequest, error) {
+	var scan v2pb.SecurityScanRequest
+	if len(req) > 0 {
+		if err := protojson.Unmarshal(req, &scan); err != nil {
+			return nil, fmt.Errorf("security_scan request: %w", err)
+		}
+	}
+	return &v2pb.RpcRequest{Payload: &v2pb.RpcRequest_SecurityScan{SecurityScan: &scan}}, nil
+}
+
+// ParseResponse implements TypedAdapter.
+func (SecurityScanAdapter) ParseResponse(resp *v2pb.RpcResponse) (*SegmentResult, error) {
+	scan := resp.GetSecurityScan()
+	if scan == nil {
+		return nil, &PluginError{Msg: "agent returned empty scan response"}
+	}
+	// Nothing ran, so nothing is known: such as before the plugin is installed.
+	if scan.GetError() != "" && len(scan.GetChecks())+len(scan.GetFindings()) == 0 {
+		return nil, &PluginError{Msg: scan.GetError()}
+	}
+	b, err := resultMarshal.Marshal(scan)
+	if err != nil {
+		return nil, fmt.Errorf("security_scan: marshal result: %w", err)
+	}
+	return &SegmentResult{Result: b}, nil
 }
 
 func fromProto(c *v2pb.PluginContinuation) *Continuation {

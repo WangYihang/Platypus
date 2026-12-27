@@ -19,6 +19,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- (web, server) **Security scans and config audits go on without the page.** Each is a [job of the server](docs/plugins/RESUMABLE_JOBS.md): it goes on when the
+  browser is closed, when the host was offline and after a restart of the server, and the page says since when it runs. **API**: `POST …/hosts/{hid}/security-scan` and
+  `…/config-audit` answer 202 with the job, or 409 `already_running` with the one that runs, no longer with the result: read that with `GET` when the job is `done`. Both need an
+  agent with the feature `plugin_continuation`. The activity is written at the start, with `job_id`.
 - (web) **Upgrading the agent of one host is a bulk task of one host.** The page no longer waits up to 5 minutes: it opens the task, which goes on when the
   browser is closed.
 - (web) **A dialog no longer holds the page while the server works.** After about 2 seconds it offers *Continue in the background*: the dialog closes, the
@@ -49,6 +53,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.9.0)
 
+- (server) A security scan or config audit whose page was closed was thrown away, and two clicks ran two at once.
+- (server) A job on a host checks before each step whether who started it may still do that.
 - (web) **The web UI no longer waits for ever.** When the line goes silent, a page says so after 30 seconds, or later where a host has longer for the work, and that a
   change may still have happened. Nothing is sent a second time by itself. The status bar shows after about 10 seconds that the server does not answer. Uploads and downloads have no limit.
 - (web) **A service action that failed was shown as done.** *Start*, *stop*, *restart*, *enable* and *disable* of a service say now that they failed, with what the

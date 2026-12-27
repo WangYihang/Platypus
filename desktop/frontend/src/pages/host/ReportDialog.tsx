@@ -26,6 +26,7 @@ import {
     refreshHostSSHAudit,
     rescanHost,
 } from "@/lib/api";
+import { finishedJob } from "@/lib/api/resumable_jobs";
 import { hostName } from "@/lib/hostName";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
@@ -40,8 +41,8 @@ async function readList(pid: string, hid: string, section: string) {
 
 // How to get a section's data from the host now. Alerts are always current.
 const REFRESH: Record<string, (pid: string, hid: string, section: string) => Promise<unknown>> = {
-    findings: (pid, hid) => rescanHost(pid, hid),
-    config: (pid, hid) => reauditHost(pid, hid),
+    findings: (pid, hid) => rescanHost(pid, hid).then((job) => finishedJob(pid, job)),
+    config: (pid, hid) => reauditHost(pid, hid).then((job) => finishedJob(pid, job)),
     ssh: refreshHostSSHAudit,
     logins: refreshHostAuthEvents,
     autostart: refreshHostAutostart,

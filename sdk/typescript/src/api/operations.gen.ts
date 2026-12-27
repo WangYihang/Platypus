@@ -371,11 +371,12 @@ export class Operations {
 
     /**
      * Audit the configuration files of a host
-     * Looks for secrets and unsafe settings now, saves the result and answers
-     * it. Naming auditors or categories runs only those and keeps what the
+     * Starts a resumable job that looks for secrets and unsafe settings, and answers
+     * it: get_resumable_job says how it goes, and get_config_audit has the result once
+     * it is done. Naming auditors or categories runs only those and keeps what the
      * others found last. Needs hosts:scan.
      */
-    configAudit(pid: string, hid: string, body?: t.ReauditRequest): Promise<t.AuditResponse> {
+    configAudit(pid: string, hid: string, body?: t.ReauditRequest): Promise<t.ResumableJobResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/config-audit`, { body });
     }
 
@@ -3398,11 +3399,12 @@ export class Operations {
 
     /**
      * Scan a host for security problems
-     * Runs the checks now, saves the result and answers it. Naming checks or
+     * Starts a resumable job with the checks, and answers it: get_resumable_job says
+     * how it goes, and get_security_scan has the result once it is done. Naming checks or
      * categories runs only those and keeps what the others found last. Needs
      * hosts:scan.
      */
-    securityScan(pid: string, hid: string, body?: t.RescanRequest): Promise<t.ScanResponse> {
+    securityScan(pid: string, hid: string, body?: t.RescanRequest): Promise<t.ResumableJobResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/security-scan`, { body });
     }
 

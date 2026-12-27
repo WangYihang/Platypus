@@ -27,7 +27,7 @@ import (
 type HostsHandler struct {
 	db       *storage.DB
 	svc      *core.AgentLinkService
-	hostJobs HostJobCanceller
+	hostJobs HostJobs
 	settings *settings.Registry
 	dist     *core.Distributor
 	// rbac is that of the routes, set when they are registered.
@@ -36,10 +36,12 @@ type HostsHandler struct {
 	ops *operations.Service
 }
 
-// HostJobCanceller cancels a host's background jobs. The resumable
-// runner implements it; archiving a host calls it so a paused job does
-// not wait forever for an agent that will not return under that host.
-type HostJobCanceller = operations.HostJobCanceller
+// HostJobs starts the resumable jobs of scans and cancels those of an archived
+// host (*resumable.Runner).
+type HostJobs interface {
+	operations.HostJobCanceller
+	operations.ResumableRunner
+}
 
 func NewHostsHandler(db *storage.DB) *HostsHandler {
 	h := &HostsHandler{db: db}
@@ -53,7 +55,7 @@ func (h *HostsHandler) buildOps() {
 	if h.rbac != nil {
 		deps = h.rbac.deps(h.svc)
 	}
-	deps.HostJobs, deps.Settings, deps.Distributor = h.hostJobs, h.settings, h.dist
+	deps.HostJobs, deps.Resumable, deps.Settings, deps.Distributor = h.hostJobs, h.hostJobs, h.settings, h.dist
 	h.ops = operations.New(deps)
 }
 
@@ -82,9 +84,8 @@ func (h *HostsHandler) WithDistributor(dist *core.Distributor) *HostsHandler {
 	return h
 }
 
-// WithHostJobs attaches the canceller archiving uses for the host's
-// running or paused resumable jobs. Optional.
-func (h *HostsHandler) WithHostJobs(c HostJobCanceller) *HostsHandler {
+// WithHostJobs attaches what runs the resumable jobs of the hosts. Optional.
+func (h *HostsHandler) WithHostJobs(c HostJobs) *HostsHandler {
 	h.hostJobs = c
 	h.buildOps()
 	return h

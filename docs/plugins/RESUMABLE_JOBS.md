@@ -35,7 +35,7 @@ segment 2 response  {"hits": [...]}          <- no marker: the job is done
 The server sends the `continuation` object on **every** segment, with
 an empty token on the first one. Its presence means "the caller drives
 continuation, you may stop early". A request without it comes from a
-one-shot caller (the plain plugin-call or config-audit endpoints) that
+one-shot caller (the plain plugin-call endpoint) that
 never sends a next segment. In that case the plugin must finish the
 work in that one call, or report truncation in its own result.
 
@@ -100,6 +100,9 @@ snake_case and lowerCamelCase spellings are the same.
   10,000 segments fails, so a plugin bug cannot loop forever.
 - **Server restart:** jobs are stored in the database. After a restart,
   the runner re-runs the interrupted segment from the last token.
+- **Permission:** each segment first asks whether who started the job may still
+  do so on this host. If not, the job fails and the host is not asked. That is about
+  the user: a job goes on when the token that started it has expired.
 
 ## Agent requirements
 
@@ -134,7 +137,7 @@ runs a command is [shortened](../permissions.md#commands-in-the-activity-log). C
 `rpc:invoke`. Starting a job and creating a schedule need it too and, for
 a method of a system plugin, the permission of the matching operation
 ([permissions](../permissions.md#calling-a-plugin-by-id-and-method)):
-`hosts:scan` for `config_audit`. A schedule whose creator no longer
+`hosts:scan` for `config_audit` and `security_scan`. A schedule whose creator no longer
 holds them is disabled when it fires.
 
 | Method   | Path                                                 | Purpose                                            |
@@ -155,16 +158,17 @@ The pair `com.platypus.sys-config-audit` / `config_audit` goes through
 the typed `ConfigAudit` RPC. The stored request is the protojson form
 of `ConfigAuditRequest`, for example `{"auditor_ids": ["webapp.config"]}`.
 When the job completes, the server saves the final result in
-`host_config_audits`, exactly like a one-shot audit, so the Config audit view
+`host_config_audits`, so the Config audit view
 shows it. The audit's start time and elapsed time cover the whole job.
+`POST /projects/{pid}/hosts/{hid}/config-audit` starts this job, also for some
+auditors only, needs `hosts:scan` alone, and answers `202` with the job.
 
 Since sys-config-audit 3.1.0 the plugin spreads a large audit over
 segments. Each segment stops after 30 s or 50,000 directory entries,
 whichever comes first (`segment.max_ms` / `segment.max_entries` in the
 plugin config), saves its queue in host_kv under `cfgaudit.*` keys and
 returns the cumulative result with a continuation token. The pause
-between segments is the server's. A one-shot audit (no `continuation`
-in the request) still runs in a single call under the same caps.
+between segments is the server's.
 
 Each `AuditorResult` carries a `coverage` block (roots, derived app
 dirs, dirs excluded / truncated / unreadable, processes, segments,
@@ -172,3 +176,9 @@ notes). An auditor that did not cover its whole scope reports status
 `truncated`, which the UI shows as "incomplete", never as clean. The
 plugin needs the `kv` capability to resume; without it a segmented
 audit ends after its first segment with status `truncated`.
+
+## Security scan
+
+`POST /projects/{pid}/hosts/{hid}/security-scan` does the same with `security_scan` of
+`com.platypus.sys-security`, or `com.platypus.sys-security-windows` for a host with Windows. The scan
+is one segment, and its result is saved in `host_security_scans`.

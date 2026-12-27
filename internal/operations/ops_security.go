@@ -10,8 +10,8 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
-	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
+	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -21,7 +21,7 @@ import (
 // and the checks the agent offers (hosts:read), and the project's
 // cross-host findings list (hosts:read).
 
-// SecurityScanRequest runs a security scan. Empty CheckIDs and
+// SecurityScanRequest starts a security scan. Empty CheckIDs and
 // Categories run every check; otherwise the scan is partial and is
 // merged with the host's previous one.
 type SecurityScanRequest struct {
@@ -123,45 +123,14 @@ func (s *Service) securityAgent(c *Call) (string, error) {
 	return agentID, nil
 }
 
-func (s *Service) securityScan(ctx context.Context, c *Call, req *SecurityScanRequest) (*SecurityScanResult, error) {
+func (s *Service) securityScan(ctx context.Context, c *Call, req *SecurityScanRequest) (*ResumableJob, error) {
 	agentID, err := s.securityAgent(c)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.callAgent(ctx, c, agentID, &v2pb.RpcRequest{
-		Payload: &v2pb.RpcRequest_SecurityScan{SecurityScan: &v2pb.SecurityScanRequest{
-			CheckIds: req.CheckIDs, Categories: req.Categories, PerCheckTimeoutMs: req.PerCheckTimeoutMs,
-		}},
-	}, false)
-	if err != nil {
-		return nil, err
-	}
-	src := resp.GetSecurityScan()
-	if src == nil {
-		return nil, Errorf(apierror.CodeUpstream, "agent returned empty scan response")
-	}
-	// As in configAudit.
-	if src.GetError() != "" && len(src.GetChecks())+len(src.GetFindings()) == 0 {
-		return nil, AgentError(src.GetError())
-	}
-	scan, findings := buildStorageRows(c.Resource.ProjectID, c.Host.ID, src)
-	// A partial scan keeps the other checks' state from the previous
-	// one, so re-running one check does not clear the rest.
-	if len(req.CheckIDs) > 0 || len(req.Categories) > 0 {
-		prev, prevFindings, err := s.db.SecurityScans().LatestForHost(ctx, c.Host.ID)
-		switch {
-		case err == nil:
-			scan, findings = mergePartialScan(scan, findings, prev, prevFindings, src)
-		case !errors.Is(err, storage.ErrNotFound):
-			log.L.Warn("security_scan: load prior scan for merge failed", "host_id", c.Host.ID, "error", err.Error())
-		}
-	}
-	c.setMeta("finding_count", len(findings))
-	if err := s.db.SecurityScans().Save(ctx, scan, findings); err != nil {
-		log.L.Warn("security_scan: persist failed", "host_id", c.Host.ID, "error", err.Error())
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "persist scan", Err: err}
-	}
-	return s.withInventory(ctx, c.visible(), c.Host.ID, &SecurityScanResult{Scan: scan, Findings: findings})
+	return s.startScan(ctx, c, agentID, resumable.SecurityPluginID(c.Host.OS), resumable.SecurityScanMethod, &v2pb.SecurityScanRequest{
+		CheckIds: req.CheckIDs, Categories: req.Categories, PerCheckTimeoutMs: req.PerCheckTimeoutMs,
+	})
 }
 
 func (s *Service) getSecurityScan(ctx context.Context, c *Call, req *GetSecurityScanRequest) (*SecurityScanResult, error) {

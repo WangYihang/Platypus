@@ -66,12 +66,14 @@ export async function getResumableJob(pid: string, jobID: string): Promise<Resum
     );
 }
 
-export async function startResumableJob(pid: string, target: JobTarget): Promise<ResumableJob> {
-    return authJSON<ResumableJob>(`${base(pid)}/resumable-jobs`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(target),
-    });
+const LOOK_EVERY_MS = 1000;
+
+/** Waits until a job is done. Throws why, if it fails or cannot go on. */
+export async function finishedJob(pid: string, job: ResumableJob): Promise<void> {
+    for (let now = job; now.state !== "done"; now = await getResumableJob(pid, job.id)) {
+        if (now.state !== "running") throw new Error(now.error || now.state);
+        await new Promise((r) => setTimeout(r, LOOK_EVERY_MS));
+    }
 }
 
 export async function cancelResumableJob(pid: string, jobID: string): Promise<ResumableJob> {

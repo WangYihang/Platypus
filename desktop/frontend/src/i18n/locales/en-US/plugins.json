@@ -92,8 +92,6 @@
     },
     "jobs": {
         "title": "Background jobs",
-        "alreadyRunning": "A job is already running for this agent",
-        "run": "Run in background",
         "cadence": "Schedule cadence",
         "every": {
             "once": "once",

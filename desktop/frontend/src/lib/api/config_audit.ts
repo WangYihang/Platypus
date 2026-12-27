@@ -8,6 +8,7 @@
 import { WAIT } from "../answer";
 import { statusOf } from "../apiError";
 import { authJSON } from "../auth";
+import type { ResumableJob } from "./resumable_jobs";
 import type * as api from "./schema.gen";
 import type { Refine } from "./refine";
 
@@ -109,20 +110,16 @@ export async function getHostConfigAudit(
     }
 }
 
-// reauditHost POSTs to the same path. Triggers a fresh agent audit,
-// persists the result server-side, and returns it. Throws on 4xx/5xx
-// — callers surface humanizeError(err) inline rather than clobbering
-// the cached read.
+// reauditHost starts the job of an audit; getHostConfigAudit has the result once it is done.
 export async function reauditHost(
     pid: string,
     hid: string,
     opts: ReauditHostOpts = {},
-): Promise<HostConfigAudit> {
-    return authJSON<HostConfigAudit>(
+): Promise<ResumableJob> {
+    return authJSON<ResumableJob>(
         `/api/v1/projects/${pid}/hosts/${hid}/config-audit`,
         {
             method: "POST",
-            waitMs: WAIT.long,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(opts),
         },

@@ -92,8 +92,6 @@
     },
     "jobs": {
         "title": "后台任务",
-        "alreadyRunning": "这个 agent 上已经有一个任务在运行",
-        "run": "在后台运行",
         "cadence": "定时运行的频率",
         "every": {
             "once": "一次",

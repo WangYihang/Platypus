@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 
 
-import ResumableJobsPanel from "../../components/ResumableJobsPanel";
+import ResumableJobsPanel from "@/components/ResumableJobsPanel";
 import { space } from "../../layout/theme";
 import {
     AuditorResult,
@@ -25,6 +25,7 @@ import {
 import StateView from "@/components/StateView";
 import InlineError from "@/components/InlineError";
 import { HostActionButton, useWhyNot } from "./HostContext";
+import { useScan } from "./useScan";
 import { useT } from "@/i18n";
 
 interface Props {
@@ -39,8 +40,7 @@ interface Props {
 // when watching for a rescan triggered from elsewhere.
 const CONFIG_REFRESH_KEY = "builtin-config";
 
-// The audit runs as a server-driven resumable job when started from
-// the background panel: long audits are split into segments (#404).
+// The audit runs as a resumable job: long ones are split into segments (#404).
 const CONFIG_AUDIT_PLUGIN_ID = "com.platypus.sys-config-audit";
 
 // The audit for secrets in configuration files. The list of auditors comes from the agent,
@@ -78,41 +78,21 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
             active && effectiveMs > 0 ? effectiveMs : false,
     });
 
-    // Track which auditor ids are mid-rerun so the per-row spinner
-    // lights up just on those rows. An empty set means "no partial
-    // active"; we use the mutation's isPending flag to know whether
-    // a full re-audit is running.
-    const [runningSet, setRunningSet] = useState<Set<string>>(new Set());
-
-    const reaudit = useMutation({
-        mutationFn: (vars: { auditor_ids?: string[] }) =>
-            reauditHost(projectID, hostID, vars),
-        onMutate: (vars) => {
-            setRunningSet(vars.auditor_ids ? new Set(vars.auditor_ids) : new Set());
-        },
-        onSettled: () => {
-            setRunningSet(new Set());
-        },
-        onSuccess: (fresh) => {
-            queryClient.setQueryData(qk.hostConfigAudit(projectID, hostID), fresh);
-            void queryClient.invalidateQueries({
-                queryKey: qk.hostConfigAudits(projectID, hostID, 10),
-            });
-            void queryClient.invalidateQueries({ queryKey: qk.hosts(projectID) });
-        },
-    });
-
-    // A background (segmented) audit persists its final result into
-    // the same audit history, so refresh the views when one finishes.
-    const onBackgroundAuditDone = useCallback(() => {
+    const onDone = useCallback(() => {
         void queryClient.invalidateQueries({ queryKey: qk.hostConfigAudit(projectID, hostID) });
         void queryClient.invalidateQueries({
             queryKey: qk.hostConfigAudits(projectID, hostID, 10),
         });
         void queryClient.invalidateQueries({ queryKey: qk.hosts(projectID) });
     }, [queryClient, projectID, hostID]);
+    const reaudit = useScan(
+        { projectID, agentID, pluginID: CONFIG_AUDIT_PLUGIN_ID, method: "config_audit", active },
+        "auditor_ids",
+        (opts: { auditor_ids?: string[] }) => reauditHost(projectID, hostID, opts),
+        onDone,
+    );
 
-    // The job is a generic plugin call that runs an audit.
+    // A schedule is a generic plugin call that runs an audit.
     const whyNotRun = useWhyNot("rpc:invoke", "hosts:scan");
     const whyNotStop = useWhyNot("rpc:invoke");
 
@@ -131,7 +111,7 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
         return map;
     }, [audit]);
 
-    const isAnyRunning = reaudit.isPending;
+    const isAnyRunning = reaudit.busy;
     const hasNeverAudited =
         !audit && !auditQuery.isLoading && !auditQuery.isFetching;
 
@@ -140,7 +120,7 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
             <Header
                 audit={audit}
                 isAnyRunning={isAnyRunning}
-                onReauditAll={() => reaudit.mutate({})}
+                onReauditAll={() => reaudit.start({})}
             />
 
             <MetaStrip
@@ -158,7 +138,6 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
                 active={active}
                 whyNotRun={whyNotRun}
                 whyNotStop={whyNotStop}
-                onJobDone={onBackgroundAuditDone}
             />
 
             <InlineError error={auditQuery.error} onRetry={() => void auditQuery.refetch()} />
@@ -174,7 +153,7 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
                 needs="hosts:scan"
                             type="button"
                             size="sm"
-                            onClick={() => reaudit.mutate({})}
+                            onClick={() => reaudit.start({})}
                             loading={isAnyRunning}
                         >
                             {t("host:config.runFirst")}
@@ -187,9 +166,9 @@ export function ConfigTab({ projectID, hostID, agentID, active }: Props) {
                 <CoveragePanel
                     auditors={auditors}
                     lastResults={lastResults}
-                    runningSet={runningSet}
+                    runningSet={reaudit.only}
                     isAnyRunning={isAnyRunning}
-                    onRerun={(id) => reaudit.mutate({ auditor_ids: [id] })}
+                    onRerun={(id) => reaudit.start({ auditor_ids: [id] })}
                 />
             )}
 

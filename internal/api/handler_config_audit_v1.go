@@ -3,11 +3,9 @@ package api
 import (
 	"encoding/json"
 	"net/http"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -126,16 +124,16 @@ type reauditRequest struct {
 }
 
 // ReauditHost handles POST /projects/:pid/hosts/:hid/config-audit.
-// Triggers a fresh ConfigAudit RPC against the connected agent,
-// merges with any prior audit (so a partial re-run keeps the other
-// auditors' leaks), persists the result, and returns it. The
-// config_audit operation needs hosts:scan, like a security scan: the
+// Starts a job that audits the host and stores the result, merged with
+// the prior audit (so a partial re-run keeps the other auditors' leaks).
+// The config_audit operation needs hosts:scan, like a security scan: the
 // call drives agent work (filesystem walks, /proc reads) and writes a
 // row that shows up on aggregation pages.
 //
 // @Summary     Audit the configuration files of a host
-// @Description Looks for secrets and unsafe settings now, saves the result and answers
-// @Description it. Naming auditors or categories runs only those and keeps what the
+// @Description Starts a resumable job that looks for secrets and unsafe settings, and answers
+// @Description it: get_resumable_job says how it goes, and get_config_audit has the result once
+// @Description it is done. Naming auditors or categories runs only those and keeps what the
 // @Description others found last. Needs hosts:scan.
 // @ID          config_audit
 // @Tags        security
@@ -144,31 +142,13 @@ type reauditRequest struct {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Param       body body reauditRequest false "What to run; everything without it"
-// @Success     200 {object} auditResponse
+// @Success     202 {object} ResumableJobResponse
 // @Failure     403 {object} deniedJSON "missing hosts:scan"
 // @Failure     404 {object} errorJSON "no such host in the project, or its agent is offline"
-// @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
-// @Failure     504 {object} errorJSON "no answer in time"
+// @Failure     409 {object} activeJobJSON "an audit runs already, or the agent needs an upgrade (needs_agent_upgrade)"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/config-audit [post]
 func (h *HostsHandler) ReauditHost(c *gin.Context) {
-	start := time.Now()
-	pid := c.Param("pid")
-	hid := c.Param("hid")
-	log.L.Info("http_config_audit_enter", "project_id", pid, "host_id", hid)
-
-	var leakCount int
-	var persisted bool
-	defer func() {
-		log.L.Info("http_config_audit_exit",
-			"project_id", pid, "host_id", hid,
-			"status", c.Writer.Status(),
-			"leak_count", leakCount,
-			"persisted", persisted,
-			"elapsed_ms", time.Since(start).Milliseconds(),
-		)
-	}()
-
 	var body reauditRequest
 	_ = c.ShouldBindJSON(&body)
 	res, err := h.ops.ConfigAudit.Do(c.Request.Context(), restCaller(c), &operations.ConfigAuditRequest{
@@ -179,8 +159,7 @@ func (h *HostsHandler) ReauditHost(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	leakCount, persisted = len(res.Leaks), true
-	c.JSON(http.StatusOK, toAuditResponse(res.Audit, res.Leaks))
+	c.JSON(http.StatusAccepted, toResumableJobResponse(res.Job, false))
 }
 
 // GetConfigAudit handles GET /projects/:pid/hosts/:hid/config-audit

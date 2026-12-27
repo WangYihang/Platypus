@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
-import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     AlertTriangle,
     BookOpen,
@@ -19,6 +19,7 @@ import Mono from "../../components/Mono";
 import { font, palette, radius, space } from "../../layout/theme";
 import {
     AvailableCheck,
+    type Host,
     HostSecurityScan,
     SecurityCheckResult,
     SecurityFinding,
@@ -48,6 +49,7 @@ import Disclosure from "@/components/Disclosure";
 
 import FindingText, { DetailBlock, linkifyReference } from "./FindingText";
 import { HostActionButton, useHostContext } from "./HostContext";
+import { ScanRunning, useScan } from "./useScan";
 import AgentUpgradeNotice from "./plugins/shared/AgentUpgradeNotice";
 import { agentPlatform } from "./useLatestAgent";
 
@@ -61,6 +63,10 @@ interface Props {
 // Persistence key for the scan-refetch-interval picker. Default
 // "Off"; rescans are explicit so we don't poll by default.
 const SECURITY_REFRESH_KEY = "builtin-security";
+
+// The plugins with the checks (SecurityPluginID in internal/resumable).
+const PLUGIN = "com.platypus.sys-security";
+const WINDOWS_PLUGIN = "com.platypus.sys-security-windows";
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 
@@ -87,6 +93,28 @@ interface RowModel {
     findings: SecurityFinding[];
 }
 
+/** The scan of the host, and what is read again after it. */
+function useSecurityScan({ projectID, hostID, agentID, active }: Props, host?: Host) {
+    const queryClient = useQueryClient();
+    const onDone = useCallback(() => {
+        for (const queryKey of [
+            qk.hostSecurityScan(projectID, hostID),
+            qk.hostSecurityScans(projectID, hostID, 10),
+            qk.hosts(projectID),
+            qk.host(projectID, hostID),
+            ["projectSecurityFindings", projectID],
+        ]) {
+            void queryClient.invalidateQueries({ queryKey });
+        }
+    }, [queryClient, projectID, hostID]);
+    return useScan(
+        { projectID, agentID, pluginID: host?.os === "windows" ? WINDOWS_PLUGIN : PLUGIN, method: "security_scan", active },
+        "check_ids",
+        (opts: { check_ids?: string[] }) => rescanHost(projectID, hostID, opts),
+        onDone,
+    );
+}
+
 // The security checks of a host: all that the agent has, also before the first scan, with
 // the results of the last one. Running a single check keeps the results of the others, and
 // only that row shows as running.
@@ -97,7 +125,6 @@ export default function SecurityTab({
     active,
 }: Props) {
     const t = useT();
-    const queryClient = useQueryClient();
     const { host } = useHostContext();
 
     const { effectiveMs, chooseInterval } = useRefreshInterval(
@@ -122,45 +149,16 @@ export default function SecurityTab({
             active && effectiveMs > 0 ? effectiveMs : false,
     });
 
-    // Track which check ids are currently running so the per-row
-    // spinner only lights up on the targeted rows. `null` means
-    // "all checks running" (full re-scan).
-    const [runningSet, setRunningSet] = useState<Set<string> | null>(null);
-
-    const rescan = useMutation({
-        mutationFn: (vars: { check_ids?: string[] }) =>
-            rescanHost(projectID, hostID, vars),
-        onMutate: (vars) => {
-            setRunningSet(vars.check_ids ? new Set(vars.check_ids) : null);
-        },
-        onSettled: () => {
-            setRunningSet(new Set());
-        },
-        onSuccess: (fresh) => {
-            queryClient.setQueryData(qk.hostSecurityScan(projectID, hostID), fresh);
-            void queryClient.invalidateQueries({
-                queryKey: qk.hostSecurityScans(projectID, hostID, 10),
-            });
-            void queryClient.invalidateQueries({ queryKey: qk.hosts(projectID) });
-            void queryClient.invalidateQueries({ queryKey: qk.host(projectID, hostID) });
-            void queryClient.invalidateQueries({
-                queryKey: ["projectSecurityFindings", projectID],
-            });
-        },
-    });
-
+    const rescan = useSecurityScan({ projectID, hostID, agentID, active }, host);
     const scan = scanQuery.data;
     const available = checksQuery.data;
 
-    const rows = useMemo(
-        () => buildRows(available, scan, runningSet),
-        [available, scan, runningSet],
-    );
+    const rows = buildRows(available, scan, rescan.only);
 
     const counts: SeverityCounts =
         scan?.severity_counts ?? { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
 
-    const isAnyRunning = rescan.isPending;
+    const isAnyRunning = rescan.busy;
 
     // First-load state: no checklist source available yet (agent
     // offline + never scanned). Show the placeholder empty state with
@@ -176,7 +174,7 @@ export default function SecurityTab({
                 scan={scan}
                 counts={counts}
                 isAnyRunning={isAnyRunning}
-                onRescanAll={() => rescan.mutate({})}
+                onRescanAll={() => rescan.start({})}
             />
 
             <MetaStrip
@@ -187,11 +185,12 @@ export default function SecurityTab({
 
             <InlineError error={scanQuery.error} onRetry={() => void scanQuery.refetch()} />
             <InlineError error={rescan.error} what={t("security:errors.scanFailed")} />
+            <ScanRunning job={rescan.running} />
 
             {tooOld && (
                 <AgentUpgradeNotice
                     feature={t("layout:views.security")}
-                    pluginID="com.platypus.sys-security-windows"
+                    pluginID={WINDOWS_PLUGIN}
                     projectID={projectID}
                     hostID={hostID}
                     agentID={agentID}
@@ -210,7 +209,7 @@ export default function SecurityTab({
                 needs="hosts:scan"
                             type="button"
                             size="sm"
-                            onClick={() => rescan.mutate({})}
+                            onClick={() => rescan.start({})}
                             loading={isAnyRunning}
                         >
                             {t("security:rescan.first")}
@@ -226,7 +225,7 @@ export default function SecurityTab({
             {rows.length > 0 && (
                 <Checklist
                     rows={rows}
-                    onRerunOne={(id) => rescan.mutate({ check_ids: [id] })}
+                    onRerunOne={(id) => rescan.start({ check_ids: [id] })}
                     isAnyRunning={isAnyRunning}
                 />
             )}
@@ -633,7 +632,7 @@ function FindingDetail({ f }: { f: SecurityFinding }) {
 function buildRows(
     available: AvailableCheck[] | null | undefined,
     scan: HostSecurityScan | null | undefined,
-    runningSet: Set<string> | null,
+    runningSet: Set<string>,
 ): RowModel[] {
     const checkResults = new Map<string, SecurityCheckResult>();
     if (scan?.checks) {
@@ -675,7 +674,7 @@ function buildRows(
             // — flipping every row's icon during a full scan made
             // the table flicker, since the scan typically finishes
             // before the next paint.
-            const running = runningSet !== null && runningSet.has(meta.id);
+            const running = runningSet.has(meta.id);
 
             let status: RowStatus;
             if (running) {

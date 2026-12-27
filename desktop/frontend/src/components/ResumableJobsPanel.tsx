@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, ChevronDown, ChevronRight, Play, Trash2, X } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronRight, Trash2, X } from "lucide-react";
 
 import GatedButton from "@/components/GatedButton";
 import { Button } from "@/components/ui/button";
@@ -15,14 +15,13 @@ import {
     deleteResumableSchedule,
     getResumableJob,
     isActiveJob,
-    listResumableJobs,
     listResumableSchedules,
     progressPercent,
-    startResumableJob,
 } from "../lib/api/resumable_jobs";
 import { qk } from "../lib/queryKeys";
 import { fromNow } from "../lib/time";
 import { Badge } from "@/components/ui/badge";
+import { useResumableJobs } from "@/components/useResumableJobs";
 import OptionSelect from "@/components/OptionSelect";
 import InlineError from "@/components/InlineError";
 import StateView from "@/components/StateView";
@@ -34,21 +33,16 @@ interface Props {
     agentID: string;
     pluginID: string;
     method: string;
-    /** Request sent with every new job / schedule (a JSON object). */
+    /** Request sent with every new schedule (a JSON object). */
     request?: Record<string, unknown>;
     title?: string;
     /** Gate network work on visibility, like the host tabs do. */
     active: boolean;
-    /** Why the caller may not start or schedule this job. */
+    /** Why the caller may not schedule this job. */
     whyNotRun?: string;
     /** Why the caller may not cancel a job or delete a schedule. */
     whyNotStop?: string;
-    /** Called once when a job this panel saw running reaches "done". */
-    onJobDone?: (job: ResumableJob) => void;
 }
-
-const POLL_MS = 2000;
-const JOB_LIMIT = 5;
 
 const stateTone: Record<ResumableJobState, "neutral" | "success" | "warning" | "danger" | "info"> = {
     running: "info",
@@ -62,9 +56,9 @@ const stateTone: Record<ResumableJobState, "neutral" | "success" | "warning" | "
 const EVERY_OPTIONS: ScheduleEvery[] = ["hourly", "daily", "weekly"];
 
 // ResumableJobsPanel is the generic UI for server-driven, segmented
-// plugin jobs (see docs/plugins/RESUMABLE_JOBS.md): start a job in the
-// background, watch its progress, cancel it, inspect the latest
-// cumulative result, and keep an optional recurring schedule. It is
+// plugin jobs (see docs/plugins/RESUMABLE_JOBS.md): watch the progress of
+// one, cancel it, inspect the latest cumulative result, and keep an
+// optional recurring schedule. The surface around it starts them. It is
 // keyed by (agent, plugin, method), so any plugin surface can mount it.
 export default function ResumableJobsPanel({
     projectID,
@@ -76,7 +70,6 @@ export default function ResumableJobsPanel({
     active,
     whyNotRun,
     whyNotStop,
-    onJobDone,
 }: Props) {
     const t = useT();
     const heading = title ?? t("plugins:jobs.title");
@@ -84,20 +77,7 @@ export default function ResumableJobsPanel({
     const jobsKey = qk.resumableJobs(projectID, agentID, pluginID, method);
     const schedulesKey = qk.resumableSchedules(projectID, agentID);
 
-    const jobsQuery = useQuery({
-        queryKey: jobsKey,
-        queryFn: () =>
-            listResumableJobs(projectID, {
-                agent_id: agentID,
-                plugin_id: pluginID,
-                method,
-                limit: JOB_LIMIT,
-            }),
-        enabled: active,
-        refetchOnWindowFocus: false,
-        refetchInterval: (q) =>
-            active && (q.state.data ?? []).some((j) => isActiveJob(j.state)) ? POLL_MS : false,
-    });
+    const { query: jobsQuery, jobs } = useResumableJobs({ projectID, agentID, pluginID, method, active });
 
     const schedulesQuery = useQuery({
         queryKey: schedulesKey,
@@ -107,30 +87,9 @@ export default function ResumableJobsPanel({
         select: (list) => list.filter((s) => s.plugin_id === pluginID && s.method === method),
     });
 
-    const jobs = jobsQuery.data ?? [];
-    const running = jobs.find((j) => isActiveJob(j.state));
-
-    // Fire onJobDone once per job we watched go from active to done.
-    const seenActive = useRef(new Set<string>());
-    const jobsData = jobsQuery.data;
-    useEffect(() => {
-        for (const j of jobsData ?? []) {
-            if (isActiveJob(j.state)) {
-                seenActive.current.add(j.id);
-            } else if (seenActive.current.has(j.id)) {
-                seenActive.current.delete(j.id);
-                if (j.state === "done") onJobDone?.(j);
-            }
-        }
-    }, [jobsData, onJobDone]);
-
     const invalidateJobs = () => queryClient.invalidateQueries({ queryKey: jobsKey });
     const target = { agent_id: agentID, plugin_id: pluginID, method, request };
 
-    const start = useMutation({
-        mutationFn: () => startResumableJob(projectID, target),
-        onSuccess: () => void invalidateJobs(),
-    });
     const cancel = useMutation({
         mutationFn: (jobID: string) => cancelResumableJob(projectID, jobID),
         onSuccess: () => void invalidateJobs(),
@@ -147,7 +106,7 @@ export default function ResumableJobsPanel({
     });
 
     const [expanded, setExpanded] = useState<string | null>(null);
-    const mutationError = start.error ?? cancel.error ?? schedule.error ?? unschedule.error;
+    const mutationError = cancel.error ?? schedule.error ?? unschedule.error;
     // A schedule the server stopped (its creator lost access) stays
     // listed with the reason until someone deletes it.
     const schedules = (schedulesQuery.data ?? []).filter((s) => s.enabled || s.disabled_reason);
@@ -156,17 +115,6 @@ export default function ResumableJobsPanel({
         <section aria-label={heading} className="grid gap-2 rounded-lg border border-border p-3">
             <div className="flex flex-wrap items-center gap-2">
                 <strong className="grow text-sm font-semibold">{heading}</strong>
-                <GatedButton
-                    why={whyNotRun}
-                    type="button"
-                    size="sm"
-                    onClick={() => start.mutate()}
-                    disabled={!!running}
-                    loading={start.isPending}
-                    title={running ? t("plugins:jobs.alreadyRunning") : undefined}
-                >
-                    <Play /> {t("plugins:jobs.run")}
-                </GatedButton>
                 <OptionSelect
                     aria-label={t("plugins:jobs.cadence")}
                     size="sm"

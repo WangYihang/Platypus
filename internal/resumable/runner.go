@@ -82,10 +82,11 @@ func (c Config) withDefaults() Config {
 	return c
 }
 
-// CompletionHook runs once a job reaches state done, with the job's
-// final result loaded. Typed consumers use it to persist the result in
-// their own tables (e.g. ConfigAudit → host_config_audits). An error
-// is recorded on the job but does not change its state.
+// CompletionHook runs with the final result of a job right before the job
+// is stored as done, so who sees it done finds what the hook stored. After a
+// crash in between it runs again. Typed consumers use it to persist the
+// result in their own tables (e.g. ConfigAudit → host_config_audits). An
+// error is recorded on the job but does not change its state.
 type CompletionHook func(ctx context.Context, job *storage.ResumableJob) error
 
 // StartRequest describes a job to start.
@@ -128,6 +129,19 @@ type Runner struct {
 
 	// scheduled starts a schedule's jobs; nil starts them directly.
 	scheduled ScheduledStart
+
+	// mayRun is asked before each segment; nil allows all.
+	mayRun func(ctx context.Context, job *storage.ResumableJob) error
+}
+
+// ErrNotAllowed marks a job whose creator may no longer run it: it fails.
+var ErrNotAllowed = errors.New("the user who started this may no longer do it")
+
+// SetMayRun makes the runner ask fn before each segment. Call it at startup,
+// before Run. An error that is not an ErrNotAllowed leaves the job for the next
+// tick.
+func (r *Runner) SetMayRun(fn func(ctx context.Context, job *storage.ResumableJob) error) {
+	r.mayRun = fn
 }
 
 // ScheduledStart starts one job of a schedule, as its creator: one who may no
@@ -480,20 +494,7 @@ func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
 	if !storage.IsActiveResumableState(job.State) || job.NextRunAt > r.clock.Now().UnixMilli() {
 		return
 	}
-	// A job started before the agent was checked (or an agent since
-	// downgraded) fails here with the reason, not mid-way on a
-	// request shape the agent rejects.
-	if err := r.checkAgentSupport(parent, job.AgentID); errors.Is(err, ErrNeedsAgentUpgrade) {
-		nowMs := r.clock.Now().UnixMilli()
-		job.State = storage.ResumableStateFailed
-		job.Error = err.Error()
-		job.UpdatedAt = nowMs
-		job.FinishedAt = nowMs
-		if _, uerr := repo.UpdateActive(parent, job, false); uerr != nil {
-			r.logger.Warn("save segment", "job_id", job.ID, "error", uerr.Error())
-		}
-		r.logger.Info("job.refused", "job_id", job.ID, "agent_id", job.AgentID, "reason", err.Error())
-		metrics.ResumableSegment("refused", true)
+	if !r.allowed(parent, job) {
 		return
 	}
 
@@ -573,6 +574,9 @@ func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
 		}
 	}
 
+	if job.State == storage.ResumableStateDone {
+		r.runHook(parent, job)
+	}
 	updated, err := repo.UpdateActive(parent, job, withResult)
 	if err != nil {
 		r.logger.Warn("save segment", "job_id", job.ID, "error", err.Error())
@@ -588,9 +592,33 @@ func (r *Runner) runSegment(parent, segCtx context.Context, id string) {
 		"plugin_id", job.PluginID, "method", job.Method, "state", job.State,
 		"segments", job.Segments, "progress_done", job.ProgressDone,
 		"progress_total", job.ProgressTotal, "error", job.Error)
-	if job.State == storage.ResumableStateDone {
-		r.runHook(parent, job)
+}
+
+// allowed reports whether a job may go on. One whose creator may no longer run
+// it, and one whose agent is too old for it, fails here with the reason.
+func (r *Runner) allowed(ctx context.Context, job *storage.ResumableJob) bool {
+	var err error
+	if r.mayRun != nil {
+		err = r.mayRun(ctx, job)
 	}
+	if err == nil {
+		err = r.checkAgentSupport(ctx, job.AgentID)
+	}
+	if err == nil {
+		return true
+	}
+	if !errors.Is(err, ErrNeedsAgentUpgrade) && !errors.Is(err, ErrNotAllowed) {
+		r.logger.Warn("check job", "job_id", job.ID, "error", err.Error())
+		return false
+	}
+	now := r.clock.Now().UnixMilli()
+	job.State, job.Error, job.UpdatedAt, job.FinishedAt = storage.ResumableStateFailed, err.Error(), now, now
+	if _, uerr := r.db.ResumableJobs().UpdateActive(ctx, job, false); uerr != nil {
+		r.logger.Warn("save segment", "job_id", job.ID, "error", uerr.Error())
+	}
+	r.logger.Info("job.refused", "job_id", job.ID, "agent_id", job.AgentID, "reason", err.Error())
+	metrics.ResumableSegment("refused", true)
+	return false
 }
 
 // segmentOutcome classifies an InvokeSegment error for metrics.
@@ -616,10 +644,7 @@ func (r *Runner) runHook(ctx context.Context, job *storage.ResumableJob) {
 	}
 	if err := log.Guard("a job's completion hook", func() error { return h(ctx, job) }); err != nil {
 		r.logger.Warn("completion hook", "job_id", job.ID, "error", err.Error())
-		if _, uerr := r.db.ExecContext(ctx,
-			`UPDATE resumable_jobs SET error = ? WHERE id = ?`, "completion hook: "+err.Error(), job.ID); uerr != nil {
-			r.logger.Warn("record hook error", "job_id", job.ID, "error", uerr.Error())
-		}
+		job.Error = "completion hook: " + err.Error()
 	}
 }
 

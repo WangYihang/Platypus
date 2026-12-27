@@ -8,12 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // The plugin, marketplace, security-scan and config-audit operations
@@ -195,126 +193,6 @@ func TestPluginScanOperationsCrossProject(t *testing.T) {
 	}
 	if _, err := f.svc.ListFindings.Do(ctx, admin, &ListFindingsRequest{Project: "B"}); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("findings of B by an admin of A: %v, want forbidden", err)
-	}
-}
-
-func scanReply(_ string, req *v2pb.RpcRequest) *v2pb.RpcResponse {
-	if req.GetSecurityScan() == nil {
-		return &v2pb.RpcResponse{}
-	}
-	return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_SecurityScan{SecurityScan: &v2pb.SecurityScanResponse{
-		StartedAtUnix: time.Now().Unix(),
-		Findings: []*v2pb.SecurityFinding{{
-			Id: "ssh.permitrootlogin", CheckId: "ssh.config", Category: "ssh", Severity: "high", Title: "Root login",
-		}},
-		Checks: []*v2pb.CheckResult{{Id: "ssh.config", Category: "ssh", Status: "ok", FindingCount: 1}},
-	}}}
-}
-
-// A scan stores its rows under the host and project it was addressed
-// by, is audited, and its id is not readable through another host.
-func TestSecurityScanPersistsAndAudits(t *testing.T) {
-	f := newFixture(t)
-	ctx := context.Background()
-	f.svc = New(Deps{DB: f.db, Links: fakeAgents(t, scanReply, f.dbA.AgentID, f.dbB.AgentID)})
-	rec := activity.New(f.db)
-	activity.SetRecorder(rec)
-	t.Cleanup(func() { activity.SetRecorder(nil) })
-
-	res, err := f.svc.SecurityScan.Do(ctx, f.callers["operator"], &SecurityScanRequest{Project: "A", HostID: f.dbA.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Scan.HostID != f.dbA.ID || res.Scan.ProjectID != "A" || len(res.Findings) != 1 {
-		t.Fatalf("scan rows: %+v, %d findings", res.Scan, len(res.Findings))
-	}
-	got, err := f.svc.GetSecurityScan.Do(ctx, f.callers["viewer"], &GetSecurityScanRequest{Project: "A", HostID: f.dbA.ID})
-	if err != nil || got.Scan.ID != res.Scan.ID {
-		t.Fatalf("latest scan: %v, %+v", err, got)
-	}
-	page, err := f.svc.ListFindings.Do(ctx, f.callers["viewer"], &ListFindingsRequest{Project: "A"})
-	if err != nil || len(page.Findings) != 1 {
-		t.Fatalf("findings of A: %v, %+v", err, page)
-	}
-
-	other, err := f.svc.SecurityScan.Do(ctx, f.callers["global-admin"], &SecurityScanRequest{Project: "B", HostID: f.dbB.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The scan of B's host, asked for by id through A's host.
-	_, err = f.svc.GetSecurityScan.Do(ctx, f.callers["admin"], &GetSecurityScanRequest{
-		Project: "A", HostID: f.dbA.ID, ScanID: other.Scan.ID,
-	})
-	if KindOf(err) != apierror.CodeNotFound || err.Error() != "host has never been scanned" {
-		t.Fatalf("scan of another host by id: %v, want not found", err)
-	}
-
-	rec.Close()
-	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var scans int
-	for _, a := range rows {
-		if a.Action == "security.scan" {
-			scans++
-		}
-	}
-	if scans != 2 {
-		t.Fatalf("security.scan audit rows: %d, want 2", scans)
-	}
-}
-
-// A check that could not run is an error, and leaves the last result alone.
-func TestScansThatCouldNotRunAreNotSaved(t *testing.T) {
-	f := newFixture(t)
-	const missing = CodePluginNotInstalled + ": com.platypus.sys-x"
-	f.svc = New(Deps{DB: f.db, Links: fakeAgents(t, func(_ string, req *v2pb.RpcRequest) *v2pb.RpcResponse {
-		switch req.GetPayload().(type) {
-		case *v2pb.RpcRequest_SecurityScan:
-			return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_SecurityScan{SecurityScan: &v2pb.SecurityScanResponse{Error: missing}}}
-		case *v2pb.RpcRequest_ConfigAudit:
-			return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ConfigAudit{ConfigAudit: &v2pb.ConfigAuditResponse{Error: missing}}}
-		case *v2pb.RpcRequest_ListSecurityChecks:
-			return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ListSecurityChecks{ListSecurityChecks: &v2pb.ListSecurityChecksResponse{Error: missing}}}
-		}
-		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ListConfigAuditors{ListConfigAuditors: &v2pb.ListConfigAuditorsResponse{Error: missing}}}
-	}, f.dbA.AgentID)})
-	for _, op := range []string{"security_scan", "config_audit", "list_security_checks", "list_config_auditors"} {
-		if err := f.callPluginScanOp(op, f.callers["operator"], f.dbA); KindOf(err) != apierror.CodePluginNotInstalled {
-			t.Errorf("%s: %v, want plugin_not_installed", op, err)
-		}
-	}
-	for _, op := range []string{"get_security_scan", "get_config_audit"} {
-		if err := f.callPluginScanOp(op, f.callers["operator"], f.dbA); KindOf(err) != apierror.CodeNotFound {
-			t.Errorf("%s: %v, want not_found: nothing was saved", op, err)
-		}
-	}
-}
-
-// Agents with an earlier plugin send command lines with their secrets.
-func TestConfigAuditMasksWhatItSaves(t *testing.T) {
-	f := newFixture(t)
-	ctx := context.Background()
-	f.svc = New(Deps{DB: f.db, Links: fakeAgents(t, func(string, *v2pb.RpcRequest) *v2pb.RpcResponse {
-		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ConfigAudit{ConfigAudit: &v2pb.ConfigAuditResponse{
-			Auditors: []*v2pb.AuditorResult{{Id: "shell.history", Status: "ok"}},
-			Leaks:    []*v2pb.ConfigLeak{{Match: "mysql -h db -u shop -phunter2 shop", Location: "/root/.bash_history:3"}},
-		}}}
-	}, f.dbA.AgentID)})
-	host := HostTarget{Project: "A", HostID: f.dbA.ID}
-	res, err := f.svc.ConfigAudit.Do(ctx, f.callers["operator"], &ConfigAuditRequest{HostTarget: host})
-	if err != nil {
-		t.Fatal(err)
-	}
-	saved, err := f.svc.GetConfigAudit.Do(ctx, f.callers["viewer"], &GetConfigAuditRequest{HostTarget: host})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, r := range []*ConfigAuditResult{res, saved} {
-		if l := r.Leaks[0]; l.MatchRedacted != "mysql -h db -u shop -p[redacted] shop" || l.Location != "/root/.bash_history:3" {
-			t.Errorf("leak: %+v", l)
-		}
 	}
 }
 

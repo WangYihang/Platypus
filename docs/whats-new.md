@@ -39,6 +39,13 @@ settings, is in the [changelog](../CHANGELOG.md).
 - Pages, sign-ins and commands wait less while many hosts connect or send their inventories.
 - With PostgreSQL the search in the command history finds a rare text in milliseconds.
 
+### Work in the background
+
+- [Security scans and config audits](hosts.md#security-scans-and-config-audits) go on when you leave the page, when the host is offline for a while and when the server restarts.
+- A dialog that takes longer than 2 seconds offers *Continue in the background*. A message says how it ended.
+- When the server does not answer, the page says so after 30 seconds and no longer waits for ever.
+- Start, stop and restart of a service say when they failed. Before, that was shown as done.
+
 ### Texts and logo
 
 - The Chinese texts of the web UI, the messages, the reports and the guides have one formal style and one word for each thing. An alert that ended is 已结束, no longer 已恢复.

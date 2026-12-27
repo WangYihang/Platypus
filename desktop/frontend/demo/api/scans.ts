@@ -13,7 +13,7 @@ import { fleet, hostsIn } from "../world/world";
 import { type Found, bySeverity, countSeverities, textsOf } from "./findings";
 import { MDS, openToMDS } from "./hardware";
 import { has, lets, page } from "./pages";
-import { HOST, P, type Call, type Routes, hostOf, liveHost, notFound } from "./server";
+import { HOST, P, type Call, type Routes, Refusal, hostOf, liveHost, notFound } from "./server";
 import { sshSetting } from "./ssh";
 
 interface Hit extends Found {
@@ -148,17 +148,40 @@ async function findings({ at, query }: Call): Promise<api.FindingsPageResponse> 
     return { findings: items, ...more };
 }
 
+/** A scan takes a while: its job runs until then, and only then its result is there. */
+const TAKES = 6;
+const jobs: api.ResumableJobResponse[] = [];
+
+function startScan(plugin: string, method: string, again: (h: Host) => unknown) {
+    return async (c: Call): Promise<api.ResumableJobResponse> => {
+        const h = liveHost(c);
+        const at = now() * 1000;
+        const request = c.body ? await c.json<Record<string, unknown>>() : {};
+        if (jobs.some((j) => j.host_id === h.id && j.method === method && j.state === "running")) throw new Refusal(409, "already_running", "a scan runs already");
+        const job: api.ResumableJobResponse = {
+            id: `${method}-${h.id}-${at}`, project_id: h.project.id, host_id: h.id, agent_id: h.agentID, plugin_id: plugin, method, request, state: "running",
+            progress: { done: 0, total: 0 }, segments: 0, pause_ms: 5000, created_at_ms: at, updated_at_ms: at, next_run_at_ms: at,
+        };
+        jobs.unshift(job);
+        setTimeout(() => {
+            again(h);
+            Object.assign(job, { state: "done", segments: 1, finished_at_ms: now() * 1000 });
+        }, TAKES * 1000);
+        return job;
+    };
+}
+
 export const scanRoutes: Routes = {
-    [`GET ${P}/resumable-jobs`]: () => ({ jobs: [] }),
+    [`GET ${P}/resumable-jobs`]: ({ query }) => ({ jobs: jobs.filter((j) => j.agent_id === query.get("agent_id") && j.method === query.get("method")) }),
     [`GET ${P}/resumable-job-schedules`]: () => ({ schedules: [] }),
     [`GET ${P}/security-findings/summary`]: ({ at }) => summary(at.project),
     [`GET ${P}/security-findings`]: findings,
     [`GET ${HOST}/security-checks`]: async (c) => ({ checks: await available(checksFor(liveHost(c))) }),
     [`GET ${HOST}/security-scan`]: (c) => scanView(hostOf(c), security.asked(c, c.query.get("scan_id"))),
-    [`POST ${HOST}/security-scan`]: (c) => scanView(liveHost(c), security.again(hostOf(c))),
+    [`POST ${HOST}/security-scan`]: startScan("com.platypus.sys-security", "security_scan", security.again),
     [`GET ${HOST}/security-scans`]: (c) => ({ scans: security.of(hostOf(c)).map((s): api.ScanSummaryResponse => ({ id: s.id, started_at_unix: s.at, elapsed_ms: s.took, severity_counts: countSeverities(s.hits) })) }),
     [`GET ${HOST}/config-auditors`]: async (c) => (liveHost(c), { auditors: await available(AUDITORS) }),
     [`GET ${HOST}/config-audit`]: (c) => auditView(hostOf(c), config.asked(c, c.query.get("audit_id"))),
-    [`POST ${HOST}/config-audit`]: (c) => auditView(liveHost(c), config.again(hostOf(c))),
+    [`POST ${HOST}/config-audit`]: startScan("com.platypus.sys-config-audit", "config_audit", config.again),
     [`GET ${HOST}/config-audits`]: (c) => ({ audits: config.of(hostOf(c)).map((s): api.AuditSummaryResponse => ({ id: s.id, started_at_unix: s.at, elapsed_ms: s.took, risk_counts: risks(s) })) }),
 };

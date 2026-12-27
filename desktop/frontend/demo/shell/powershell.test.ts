@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import "../worlds/shop/open";
 
@@ -35,7 +35,10 @@ it("closes the finding of the story", async () => {
     const url = `${SERVER}/api/v1/projects/office`;
     expect(latestFindings(host).map((f) => f.id)).toEqual(["windows.smb1.server_on"]);
     await run("Set-SmbServerConfiguration -EnableSMB1Protocol $false");
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
     await fetch(`${url}/hosts/${host.id}/security-scan`, { method: "POST" });
+    vi.runAllTimers();
+    vi.useRealTimers();
     expect(latestFindings(host)).toEqual([]);
     const { entries } = (await (await fetch(`${url}/agents/${host.agentID}/fs/list?path=${encodeURIComponent("C:\\Accounting\\")}`)).json()) as { entries: { name: string }[] };
     expect(entries.map((e) => e.name)).toEqual(["Backup", "Invoices", "Scans"]);

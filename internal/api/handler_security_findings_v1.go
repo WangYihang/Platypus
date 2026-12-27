@@ -7,11 +7,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -283,13 +281,13 @@ type rescanRequest struct {
 }
 
 // RescanHost handles POST /projects/:pid/hosts/:hid/security-scan.
-// Triggers a fresh SecurityScan RPC against the connected agent,
-// persists the result, and returns it. The security_scan operation
-// needs hosts:scan: the call drives agent work (file walks, /proc
+// Starts a job that scans the host and stores the result. The
+// security_scan operation needs hosts:scan: the call drives agent work (file walks, /proc
 // reads) and writes a row the hosts list shows.
 //
 // @Summary     Scan a host for security problems
-// @Description Runs the checks now, saves the result and answers it. Naming checks or
+// @Description Starts a resumable job with the checks, and answers it: get_resumable_job says
+// @Description how it goes, and get_security_scan has the result once it is done. Naming checks or
 // @Description categories runs only those and keeps what the others found last. Needs
 // @Description hosts:scan.
 // @ID          security_scan
@@ -299,32 +297,13 @@ type rescanRequest struct {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Param       body body rescanRequest false "What to run; everything without it"
-// @Success     200 {object} scanResponse
+// @Success     202 {object} ResumableJobResponse
 // @Failure     403 {object} deniedJSON "missing hosts:scan"
 // @Failure     404 {object} errorJSON "no such host in the project, or its agent is offline"
-// @Failure     409 {object} errorJSON "a Windows host whose agent is too old for the checks (needs_agent_upgrade)"
-// @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
-// @Failure     504 {object} errorJSON "no answer in time"
+// @Failure     409 {object} activeJobJSON "a scan runs already, or the agent needs an upgrade (needs_agent_upgrade)"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/security-scan [post]
 func (h *HostsHandler) RescanHost(c *gin.Context) {
-	start := time.Now()
-	pid := c.Param("pid")
-	hid := c.Param("hid")
-	log.L.Info("http_security_scan_enter", "project_id", pid, "host_id", hid)
-
-	var findingCount int
-	var persisted bool
-	defer func() {
-		log.L.Info("http_security_scan_exit",
-			"project_id", pid, "host_id", hid,
-			"status", c.Writer.Status(),
-			"finding_count", findingCount,
-			"persisted", persisted,
-			"elapsed_ms", time.Since(start).Milliseconds(),
-		)
-	}()
-
 	var body rescanRequest
 	_ = c.ShouldBindJSON(&body)
 	res, err := h.ops.SecurityScan.Do(c.Request.Context(), restCaller(c), &operations.SecurityScanRequest{
@@ -335,8 +314,7 @@ func (h *HostsHandler) RescanHost(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	findingCount, persisted = len(res.Findings), true
-	c.JSON(http.StatusOK, toScanResponse(res.Scan, res.Findings))
+	c.JSON(http.StatusAccepted, toResumableJobResponse(res.Job, false))
 }
 
 // GetSecurityScan handles GET /projects/:pid/hosts/:hid/security-scan

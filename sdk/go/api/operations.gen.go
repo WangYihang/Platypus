@@ -441,11 +441,12 @@ func (c *Client) CompareHosts(ctx context.Context, pid string, host []string, se
 }
 
 // ConfigAudit: Audit the configuration files of a host
-// Looks for secrets and unsafe settings now, saves the result and answers
-// it. Naming auditors or categories runs only those and keeps what the
+// Starts a resumable job that looks for secrets and unsafe settings, and answers
+// it: get_resumable_job says how it goes, and get_config_audit has the result once
+// it is done. Naming auditors or categories runs only those and keeps what the
 // others found last. Needs hosts:scan.
-func (c *Client) ConfigAudit(ctx context.Context, pid string, hid string, body *ReauditRequest) (*AuditResponse, error) {
-	return call[AuditResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/config-audit", body: body})
+func (c *Client) ConfigAudit(ctx context.Context, pid string, hid string, body *ReauditRequest) (*ResumableJobResponse, error) {
+	return call[ResumableJobResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/config-audit", body: body})
 }
 
 // ContainerLogsQuery is what ContainerLogs can be asked for.
@@ -4548,11 +4549,12 @@ func (c *Client) SecondFactorCoverage(ctx context.Context) (*SecondFactorCoverag
 }
 
 // SecurityScan: Scan a host for security problems
-// Runs the checks now, saves the result and answers it. Naming checks or
+// Starts a resumable job with the checks, and answers it: get_resumable_job says
+// how it goes, and get_security_scan has the result once it is done. Naming checks or
 // categories runs only those and keeps what the others found last. Needs
 // hosts:scan.
-func (c *Client) SecurityScan(ctx context.Context, pid string, hid string, body *RescanRequest) (*ScanResponse, error) {
-	return call[ScanResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/security-scan", body: body})
+func (c *Client) SecurityScan(ctx context.Context, pid string, hid string, body *RescanRequest) (*ResumableJobResponse, error) {
+	return call[ResumableJobResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/security-scan", body: body})
 }
 
 // SetDesktopPolicy: Change the remote desktop settings of a project

@@ -3,6 +3,7 @@ import { statusOf } from "../apiError";
 import { authFetch, authJSON, authJSONRevalidated } from "../auth";
 import type { PolicyKind } from "../inventoryKinds";
 import { fetchRest, MAX_PAGE_LIMIT, type Page, type PageOf, pagePath } from "./paging";
+import type { ResumableJob } from "./resumable_jobs";
 import type * as api from "./schema.gen";
 import type { Refine } from "./refine";
 
@@ -594,20 +595,16 @@ export async function getHostSecurityScan(
     }
 }
 
-// rescanHost POSTs to the same path. Triggers an agent RPC, persists
-// the result server-side, and returns it. Throws on 4xx/5xx —
-// callers should surface humanizeError(err) inline rather than
-// clobbering the cached read.
+// rescanHost starts the job of a scan; getHostSecurityScan has the result once it is done.
 export async function rescanHost(
     pid: string,
     hid: string,
     opts: RescanHostOpts = {},
-): Promise<HostSecurityScan> {
-    return authJSON<HostSecurityScan>(
+): Promise<ResumableJob> {
+    return authJSON<ResumableJob>(
         `/api/v1/projects/${pid}/hosts/${hid}/security-scan`,
         {
             method: "POST",
-            waitMs: WAIT.long,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(opts),
         },

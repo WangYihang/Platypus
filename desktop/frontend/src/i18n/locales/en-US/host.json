@@ -658,6 +658,10 @@
         "after": "It happened after {{at}}.",
         "unknown": "When it happened is not known."
     },
+    "scan": {
+        "running": "Running on the server, started {{time}}. You can leave this page.",
+        "waiting": "The host is offline. The scan started {{time}} and goes on once the host is back."
+    },
     "config": {
         "background": "Background audit",
         "failed": "Audit failed",

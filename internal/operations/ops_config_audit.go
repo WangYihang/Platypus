@@ -20,7 +20,7 @@ import (
 // of the security scans: run one on a host (hosts:scan), read the
 // stored ones and the auditors the agent offers (hosts:read).
 
-// ConfigAuditRequest runs a config audit. Empty AuditorIDs and
+// ConfigAuditRequest starts a config audit. Empty AuditorIDs and
 // Categories run every auditor; otherwise the audit is partial and is
 // merged with the host's previous one.
 type ConfigAuditRequest struct {
@@ -66,44 +66,14 @@ func (s *Service) registerConfigAudit() {
 	s.ListConfigAuditors = define(s, Spec{Name: "list_config_auditors", Action: authz.HostsRead, Reach: ReachHost}, s.listConfigAuditors)
 }
 
-func (s *Service) configAudit(ctx context.Context, c *Call, req *ConfigAuditRequest) (*ConfigAuditResult, error) {
+func (s *Service) configAudit(ctx context.Context, c *Call, req *ConfigAuditRequest) (*ResumableJob, error) {
 	agentID, err := s.liveAgent(c, "live config audit not configured")
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.callAgent(ctx, c, agentID, &v2pb.RpcRequest{
-		Payload: &v2pb.RpcRequest_ConfigAudit{ConfigAudit: &v2pb.ConfigAuditRequest{
-			AuditorIds: req.AuditorIDs, Categories: req.Categories, PerAuditorTimeoutMs: req.PerAuditorTimeoutMs,
-		}},
-	}, false)
-	if err != nil {
-		return nil, err
-	}
-	src := resp.GetConfigAudit()
-	if src == nil {
-		return nil, Errorf(apierror.CodeUpstream, "agent returned empty audit response")
-	}
-	// Nothing ran, so nothing is known: such as before the plugin is installed.
-	if src.GetError() != "" && len(src.GetAuditors())+len(src.GetLeaks()) == 0 {
-		return nil, AgentError(src.GetError())
-	}
-	resumable.MaskConfigAudit(src)
-	audit, leaks := BuildConfigAuditRows(c.Resource.ProjectID, c.Host.ID, src)
-	if len(req.AuditorIDs) > 0 || len(req.Categories) > 0 {
-		prev, prevLeaks, err := s.db.ConfigAudits().LatestForHost(ctx, c.Host.ID)
-		switch {
-		case err == nil:
-			audit, leaks = MergePartialAudit(audit, leaks, prev, prevLeaks, src)
-		case !errors.Is(err, storage.ErrNotFound):
-			log.L.Warn("config_audit: load prior audit for merge failed", "host_id", c.Host.ID, "error", err.Error())
-		}
-	}
-	c.setMeta("leak_count", len(leaks))
-	if err := s.db.ConfigAudits().Save(ctx, audit, leaks); err != nil {
-		log.L.Warn("config_audit: persist failed", "host_id", c.Host.ID, "error", err.Error())
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "persist audit", Err: err}
-	}
-	return &ConfigAuditResult{Audit: audit, Leaks: leaks}, nil
+	return s.startScan(ctx, c, agentID, resumable.ConfigAuditPluginID, resumable.ConfigAuditMethod, &v2pb.ConfigAuditRequest{
+		AuditorIds: req.AuditorIDs, Categories: req.Categories, PerAuditorTimeoutMs: req.PerAuditorTimeoutMs,
+	})
 }
 
 // MaskStoredConfigAudits masks what earlier versions stored as agents sent
@@ -241,7 +211,7 @@ func coverageRow(c *v2pb.AuditCoverage) *auditCoverageJSON {
 
 // BuildConfigAuditRows turns a ConfigAuditResponse into the rows to
 // persist, with fresh ids so concurrent audits of one host cannot
-// collide. Shared with the resumable config-audit job's completion.
+// collide.
 func BuildConfigAuditRows(projectID, hostID string, src *v2pb.ConfigAuditResponse) (*storage.ConfigAudit, []*storage.ConfigLeak) {
 	auditID := uuid.NewString()
 	auditorsJSON := []byte("[]")
@@ -275,8 +245,7 @@ func BuildConfigAuditRows(projectID, hostID string, src *v2pb.ConfigAuditRespons
 }
 
 // MergePartialAudit folds a partial audit (only the targeted auditors
-// ran) into the prior one, like mergePartialScan. Shared with the
-// resumable config-audit job's completion.
+// ran) into the prior one, like mergePartialScan.
 func MergePartialAudit(
 	freshAudit *storage.ConfigAudit,
 	freshLeaks []*storage.ConfigLeak,

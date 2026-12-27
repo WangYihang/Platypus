@@ -10,7 +10,6 @@ vi.mock("../lib/api/resumable_jobs", async (importOriginal) => {
         ...real,
         listResumableJobs: vi.fn(),
         getResumableJob: vi.fn(),
-        startResumableJob: vi.fn(),
         cancelResumableJob: vi.fn(),
         listResumableSchedules: vi.fn(),
         createResumableSchedule: vi.fn(),
@@ -27,7 +26,6 @@ import {
     listResumableJobs,
     listResumableSchedules,
     progressPercent,
-    startResumableJob,
 } from "../lib/api/resumable_jobs";
 import ResumableJobsPanel from "./ResumableJobsPanel";
 import { pickOption } from "@/testing/dialogs";
@@ -35,7 +33,6 @@ import { pickOption } from "@/testing/dialogs";
 const mocked = {
     list: vi.mocked(listResumableJobs),
     get: vi.mocked(getResumableJob),
-    start: vi.mocked(startResumableJob),
     cancel: vi.mocked(cancelResumableJob),
     listSchedules: vi.mocked(listResumableSchedules),
     createSchedule: vi.mocked(createResumableSchedule),
@@ -62,7 +59,7 @@ function job(over: Partial<ResumableJob> = {}): ResumableJob {
     };
 }
 
-function renderPanel(onJobDone = vi.fn(), why: { whyNotRun?: string; whyNotStop?: string } = {}) {
+function renderPanel(why: { whyNotRun?: string; whyNotStop?: string } = {}) {
     const client = new QueryClient({
         defaultOptions: {
             queries: { retry: false, refetchOnWindowFocus: false },
@@ -79,12 +76,11 @@ function renderPanel(onJobDone = vi.fn(), why: { whyNotRun?: string; whyNotStop?
             pluginID="com.platypus.sys-config-audit"
             method="config_audit"
             active
-            onJobDone={onJobDone}
             {...why}
         />,
         { wrapper: Wrapper },
     );
-    return { ...utils, client, onJobDone };
+    return { ...utils, client };
 }
 
 beforeEach(() => {
@@ -102,29 +98,24 @@ describe("progressPercent", () => {
 });
 
 describe("ResumableJobsPanel", () => {
-    it("says why the caller may not start or cancel a job", async () => {
+    it("says why the caller may not schedule or cancel a job", async () => {
         mocked.list.mockResolvedValue([job()]);
-        renderPanel(undefined, { whyNotRun: "No scans", whyNotStop: "No calls" });
+        renderPanel({ whyNotRun: "No scans", whyNotStop: "No calls" });
         const cancel = await screen.findByRole("button", { name: "Cancel" });
         expect(cancel).toBeDisabled();
         expect(cancel.parentElement).toHaveAttribute("title", "No calls");
-        for (const name of ["Run in background", "Schedule"]) {
-            const button = screen.getByRole("button", { name });
-            expect(button).toBeDisabled();
-            expect(button.parentElement).toHaveAttribute("title", "No scans");
-        }
+        const schedule = screen.getByRole("button", { name: "Schedule" });
+        expect(schedule).toBeDisabled();
+        expect(schedule.parentElement).toHaveAttribute("title", "No scans");
         expect(screen.getByRole("button", { name: "Show result" })).toBeEnabled();
     });
 
-    it("shows progress of a running job and disables a second start", async () => {
+    it("shows progress of a running job", async () => {
         mocked.list.mockResolvedValue([job()]);
         renderPanel();
         expect(await screen.findByText("running")).toBeTruthy();
         expect(screen.getByText(/40 \/ 100 · \/srv/)).toBeTruthy();
         expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("40");
-        expect(
-            (screen.getByRole("button", { name: /Run in background/ }) as HTMLButtonElement).disabled,
-        ).toBe(true);
         expect(mocked.list).toHaveBeenCalledWith("p1", {
             agent_id: "a1",
             plugin_id: "com.platypus.sys-config-audit",
@@ -139,26 +130,12 @@ describe("ResumableJobsPanel", () => {
         expect(await screen.findByText("waiting for the host")).toBeInTheDocument();
         expect(screen.getByRole("progressbar")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
-        expect(screen.getByRole("button", { name: /Run in background/ })).toBeDisabled();
     });
 
-    it("starts and cancels jobs", async () => {
-        // Empty first, then the started job once the list refetches.
-        mocked.list.mockResolvedValueOnce([]).mockResolvedValue([job()]);
-        mocked.start.mockResolvedValue(job());
-        renderPanel();
-        await screen.findByText("No background jobs yet.");
-        await userEvent.click(screen.getByRole("button", { name: /Run in background/ }));
-        await waitFor(() =>
-            expect(mocked.start).toHaveBeenCalledWith("p1", {
-                agent_id: "a1",
-                plugin_id: "com.platypus.sys-config-audit",
-                method: "config_audit",
-                request: undefined,
-            }),
-        );
-
+    it("cancels a job", async () => {
+        mocked.list.mockResolvedValue([job()]);
         mocked.cancel.mockResolvedValue(job({ state: "cancelled" }));
+        renderPanel();
         await userEvent.click(await screen.findByRole("button", { name: /Cancel/ }));
         await waitFor(() => expect(mocked.cancel).toHaveBeenCalledWith("p1", "j1"));
     });
@@ -174,18 +151,6 @@ describe("ResumableJobsPanel", () => {
         await userEvent.click(screen.getByRole("button", { name: "Show result" }));
         const pre = await screen.findByLabelText("Latest result");
         expect(pre.textContent).toContain('"id": "l1"');
-    });
-
-    it("calls onJobDone once when a watched job finishes", async () => {
-        mocked.list.mockResolvedValue([job()]);
-        const { client, onJobDone } = renderPanel();
-        await screen.findByText("running");
-        mocked.list.mockResolvedValue([job({ state: "done", segments: 3 })]);
-        await client.invalidateQueries();
-        await screen.findByText("done");
-        expect(onJobDone).toHaveBeenCalledTimes(1);
-        await client.invalidateQueries();
-        expect(onJobDone).toHaveBeenCalledTimes(1);
     });
 
     it("creates and deletes schedules for this plugin only", async () => {

@@ -502,14 +502,14 @@ type Service struct {
 	MarketplaceStatus   *Op[MarketplaceStatusRequest, MarketplaceStatus]
 	RefreshMarketplace  *Op[RefreshMarketplaceRequest, MarketplaceRefreshed]
 
-	SecurityScan       *Op[SecurityScanRequest, SecurityScanResult]
+	SecurityScan       *Op[SecurityScanRequest, ResumableJob]
 	GetSecurityScan    *Op[GetSecurityScanRequest, SecurityScanResult]
 	ListSecurityScans  *Op[HostHistoryRequest, SecurityScans]
 	ListSecurityChecks *Op[GetHostRequest, SecurityChecks]
 	ListFindings       *Op[ListFindingsRequest, FindingsPage]
 	FindingsSummary    *Op[ProjectRequest, storage.FindingsSummary]
 
-	ConfigAudit        *Op[ConfigAuditRequest, ConfigAuditResult]
+	ConfigAudit        *Op[ConfigAuditRequest, ResumableJob]
 	GetConfigAudit     *Op[GetConfigAuditRequest, ConfigAuditResult]
 	ListConfigAudits   *Op[HostHistoryRequest, ConfigAudits]
 	ListConfigAuditors *Op[GetHostRequest, ConfigAuditors]

@@ -29705,8 +29705,9 @@ paths:
       consumes:
       - application/json
       description: |-
-        Looks for secrets and unsafe settings now, saves the result and answers
-        it. Naming auditors or categories runs only those and keeps what the
+        Starts a resumable job that looks for secrets and unsafe settings, and answers
+        it: get_resumable_job says how it goes, and get_config_audit has the result once
+        it is done. Naming auditors or categories runs only those and keeps what the
         others found last. Needs hosts:scan.
       operationId: config_audit
       parameters:
@@ -29730,10 +29731,10 @@ paths:
       produces:
       - application/json
       responses:
-        "200":
-          description: OK
+        "202":
+          description: Accepted
           schema:
-            $ref: '#/definitions/internal_api.auditResponse'
+            $ref: '#/definitions/internal_api.ResumableJobResponse'
         "403":
           description: missing hosts:scan
           schema:
@@ -29742,14 +29743,10 @@ paths:
           description: no such host in the project, or its agent is offline
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
-        "502":
-          description: the agent failed or lacks the plugin
+        "409":
+          description: an audit runs already, or the agent needs an upgrade (needs_agent_upgrade)
           schema:
-            $ref: '#/definitions/internal_api.errorJSON'
-        "504":
-          description: no answer in time
-          schema:
-            $ref: '#/definitions/internal_api.errorJSON'
+            $ref: '#/definitions/internal_api.activeJobJSON'
       security:
       - BearerAuth: []
       summary: Audit the configuration files of a host
@@ -33484,7 +33481,8 @@ paths:
       consumes:
       - application/json
       description: |-
-        Runs the checks now, saves the result and answers it. Naming checks or
+        Starts a resumable job with the checks, and answers it: get_resumable_job says
+        how it goes, and get_security_scan has the result once it is done. Naming checks or
         categories runs only those and keeps what the others found last. Needs
         hosts:scan.
       operationId: security_scan
@@ -33509,10 +33507,10 @@ paths:
       produces:
       - application/json
       responses:
-        "200":
-          description: OK
+        "202":
+          description: Accepted
           schema:
-            $ref: '#/definitions/internal_api.scanResponse'
+            $ref: '#/definitions/internal_api.ResumableJobResponse'
         "403":
           description: missing hosts:scan
           schema:
@@ -33522,17 +33520,9 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: a Windows host whose agent is too old for the checks (needs_agent_upgrade)
+          description: a scan runs already, or the agent needs an upgrade (needs_agent_upgrade)
           schema:
-            $ref: '#/definitions/internal_api.errorJSON'
-        "502":
-          description: the agent failed or lacks the plugin
-          schema:
-            $ref: '#/definitions/internal_api.errorJSON'
-        "504":
-          description: no answer in time
-          schema:
-            $ref: '#/definitions/internal_api.errorJSON'
+            $ref: '#/definitions/internal_api.activeJobJSON'
       security:
       - BearerAuth: []
       summary: Scan a host for security problems

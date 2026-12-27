@@ -413,6 +413,12 @@ The agent runs [as a Windows service](agent-link.md#as-a-windows-service) when a
   not matter. Members of domain groups are not looked up.
 - Of a password in the registry only that there is one leaves the host.
 
+## Security scans and config audits
+
+Both run on the server, also when you leave the page: *Security* and *Config audit* say since when, and show the
+result once it is there. While one runs, the host gets no second one of the same kind, whoever asks for it. When the host
+goes offline or the server restarts, the scan continues afterwards. If who started it loses the permission `hosts:scan`, it ends with an error.
+
 ## Refreshing a page
 
 Pages update by themselves. The refresh button in the top bar loads everything again at
@@ -534,6 +540,7 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 
 Upgrades the chosen agents to the latest version, four at a time. Some
 [cannot be upgraded](agent-link.md#reboot-persistence-and-self-upgrade).
+Upgrading from the page of a host starts such a task for that host alone.
 
 Each downloads about 11 MB, or 25 MB when many do it at once. The
 server waits 5 minutes for the result. With a slow connection the agent goes on for up to 30 minutes, and
