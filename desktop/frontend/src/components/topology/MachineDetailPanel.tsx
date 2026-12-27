@@ -43,6 +43,23 @@ function Behind({ count }: { count: number }) {
     return count > 0 && <p className="px-2 text-text-secondary">{t("topology:machine.behind", { count })}</p>;
 }
 
+function NoLinks({ count }: { count: number }) {
+    const t = useT();
+    return count === 0 && <p className="text-text-secondary">{t("topology:machine.noLinks")}</p>;
+}
+
+/** Why it is connected as it is. */
+const Reason = ({ title, more }: NonNullable<Props["why"]>) => (
+    <div className="px-2 py-1 text-text-secondary">
+        <p>{title}</p>
+        {more.map((m) => (
+            <p key={m} className="text-xs">
+                {m}
+            </p>
+        ))}
+    </div>
+);
+
 export default function MachineDetailPanel({ slug, tree, host, traffic, why, onOpenLink, onClose }: Props) {
     const t = useT();
     const machine = host?.machine;
@@ -94,18 +111,9 @@ export default function MachineDetailPanel({ slug, tree, host, traffic, why, onO
                                         </li>
                                     ))}
                                 </ul>
-                                {why && (
-                                    <div className="px-2 py-1 text-text-secondary">
-                                        <p>{why.title}</p>
-                                        {why.more.map((m) => (
-                                            <p key={m} className="text-xs">
-                                                {m}
-                                            </p>
-                                        ))}
-                                    </div>
-                                )}
+                                {why && <Reason {...why} />}
                                 <Behind count={countBehind(tree, host.id)} />
-                                {links.length === 0 && <p className="text-text-secondary">{t("topology:machine.noLinks")}</p>}
+                                <NoLinks count={links.length} />
                                 {traffic && (
                                     <DataList
                                         items={[

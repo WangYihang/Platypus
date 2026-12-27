@@ -35,16 +35,18 @@ export function hopsOf({ hosts }: Pick<HostTree, "hosts">, before: ReadonlyMap<s
             continue;
         }
         const first = whole.get(parent);
-        const last = before?.get(id);
         const ns = first === undefined || all < first - NOISE_NS ? undefined : Math.max(all - first, 1);
-        if (last?.parent !== parent) {
-            if (ns !== undefined) out.set(id, { parent, ns });
-        } else if (ns === undefined || alike(last.ns, ns)) {
-            out.set(id, { parent, ns: ns ?? last.ns });
-        } else {
-            const next = last.next && alike(last.next.ns, ns) ? last.next : { ns, at: now };
-            out.set(id, now - next.at >= STEADY_MS ? { parent, ns } : { ...last, next });
-        }
+        const last = before?.get(id);
+        const hop = hopAfter(last?.parent === parent ? last : undefined, parent, ns, now);
+        if (hop) out.set(id, hop);
     }
     return out;
+}
+
+/** The line now, with the new difference, if there is one, and what it was. */
+function hopAfter(last: Hop | undefined, parent: string, ns: number | undefined, now: number): Hop | undefined {
+    if (ns === undefined) return last && { parent, ns: last.ns };
+    if (!last || alike(last.ns, ns)) return { parent, ns };
+    const next = last.next && alike(last.next.ns, ns) ? last.next : { ns, at: now };
+    return now - next.at >= STEADY_MS ? { parent, ns } : { ...last, next };
 }

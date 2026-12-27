@@ -104,7 +104,7 @@ export const LineWords = memo(function LineWords({ data }: EdgeProps<WordsEdge>)
                 x={x}
                 y={y + 4}
                 textAnchor="middle"
-                className="line text-[11px] tabular-nums"
+                className="line text-xs tabular-nums"
                 style={{ fill: isQuick(ns) ? palette.textSecondary : latencyColor(ns), opacity: faint ? 0.25 : 1 }}
             >
                 {text}

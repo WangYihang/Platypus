@@ -4,7 +4,8 @@ import InlineError from "@/components/InlineError";
 import StateView from "@/components/StateView";
 import HostGraph from "@/components/topology/HostGraph";
 import { useFollow } from "@/components/topology/useFollow";
-import { endsOf, hostTree } from "@/components/topology/hostTree";
+import type { Hop } from "@/components/topology/hops";
+import { endsOf, type HostTree, hostTree } from "@/components/topology/hostTree";
 import LinkDetailPanel from "@/components/topology/LinkDetailPanel";
 import MachineDetailPanel from "@/components/topology/MachineDetailPanel";
 import type { Traffic } from "@/components/topology/quality";
@@ -65,11 +66,6 @@ function Graph({ project, pageScrolls, was, failed, left, whyOf, snapshot }: Pro
     if (tree.hosts.length === 0) {
         return <StateView state="empty" title={t("topology:graph.none")} description={t("topology:graph.noneHint")} />;
     }
-    const link = snapshot.links.find((l) => keyOf(l) === openLink) ?? null;
-    const [a, b] = link ? endsOf(tree, link) : [];
-    const behind = tree.hosts.find((h) => h.link && h.link === link);
-    const server = t("topology:graph.server");
-    const hidden = !!link?.through_another;
     return (
         <>
             <div className="relative min-h-0 flex-1">
@@ -102,15 +98,34 @@ function Graph({ project, pageScrolls, was, failed, left, whyOf, snapshot }: Pro
                 onOpenLink={showLink}
                 onClose={() => setOpenHost(null)}
             />
-            <LinkDetailPanel
-                link={link}
-                ends={[a ?? (hidden ? t("topology:graph.another") : server), b ?? server]}
-                through={a !== undefined || hidden}
-                alone={calm.hops.get(behind?.id ?? "")?.ns}
-                // What goes through a host is that of the one behind it.
-                traffic={traffic.get(behind?.id ?? "")}
-                onClose={() => setOpenLink(null)}
-            />
+            <OpenLink link={snapshot.links.find((l) => keyOf(l) === openLink) ?? null} tree={tree} hops={calm.hops} traffic={traffic} onClose={() => setOpenLink(null)} />
         </>
+    );
+}
+
+interface OpenLinkProps {
+    link: TopologyLink | null;
+    tree: HostTree;
+    hops: ReadonlyMap<string, Hop>;
+    traffic: ReadonlyMap<string, Traffic>;
+    onClose: () => void;
+}
+
+/** The details of a connection. What goes through a host is that of the one behind it. */
+function OpenLink({ link, tree, hops, traffic, onClose }: OpenLinkProps) {
+    const t = useT();
+    const [a, b] = link ? endsOf(tree, link) : [];
+    const behind = tree.hosts.find((h) => h.link && h.link === link)?.id ?? "";
+    const server = t("topology:graph.server");
+    const hidden = !!link?.through_another;
+    return (
+        <LinkDetailPanel
+            link={link}
+            ends={[a ?? (hidden ? t("topology:graph.another") : server), b ?? server]}
+            through={a !== undefined || hidden}
+            alone={hops.get(behind)?.ns}
+            traffic={traffic.get(behind)}
+            onClose={onClose}
+        />
     );
 }

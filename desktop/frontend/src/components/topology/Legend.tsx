@@ -25,7 +25,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 function Meaning({ traffic }: { traffic: boolean }) {
     const t = useT();
     return (
-        <dl className="space-y-1 text-[11px] leading-4 text-text-secondary">
+        <dl className="space-y-1 text-xs text-text-secondary">
             <Row label={t("topology:legend.latency")}>
                 {LATENCIES.map(({ color, text }, i) => (
                     <span key={text}>
