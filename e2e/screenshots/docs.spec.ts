@@ -14,6 +14,7 @@ import { expect, test } from "../fixtures/inventory";
 import { busyDisplay, busyProject, fakeInfo, fakeOverview } from "../fixtures/overview";
 import { SAVED, fakeRecordings, playAt } from "../fixtures/recordings";
 import { fakeTasks } from "../fixtures/tasks";
+import { slowTopology } from "../fixtures/topology";
 import { fakeTransfers } from "../fixtures/transfers";
 
 // The images the docs embed, one test each, in English and in Chinese. What they show is made up: never
@@ -198,6 +199,22 @@ test("host logins", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1300 }); // down to the timeline
     await page.goto(`${HOST}/logins`);
     await shoot(page, "host-logins", page.getByText("/usr/bin/systemctl restart nginx"));
+});
+
+test("tasks", async ({ page }) => {
+    await fakeTasks(page, { single: true });
+    await page.setViewportSize({ width: 1440, height: 760 });
+    await page.goto(`${PROJECT}/activity/tasks`);
+    await shoot(page, "tasks", page.getByTestId("tasks-table").getByText("db-fra-01: Running"));
+});
+
+test("topology with a slow line", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { now, history } = slowTopology();
+    await page.route(/\/api\/v1\/projects\/[^/]+\/topology$/, (route) => route.fulfill({ json: now }));
+    await page.route(/\/api\/v1\/projects\/[^/]+\/topology\/history/, (route) => route.fulfill({ json: history }));
+    await page.goto(`${PROJECT}/hosts/topology`);
+    await shoot(page, "topology-slow", page.getByText(/^The connection of gw-sin-01 has become slow/));
 });
 
 test("bulk task", async ({ page }) => {

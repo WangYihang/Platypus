@@ -92,6 +92,20 @@ export const relayedTopology = () =>
         [["web-fra-01", "db-fra-02", 2]],
     );
 
+/** The same, once gw-sin-01 is much slower than it was when its line began. */
+export function slowTopology() {
+    const all = relayedTopology();
+    const line = all.links.find((l) => l.b === "n-gw-sin-01")!;
+    const links = all.links.filter((l) => l.a === "server" || l !== line).filter((l) => l.b.startsWith("n-")).map((l) => {
+        const host_id = hostID(l.b.slice(2));
+        const via = l.a === "server" ? {} : { via: hostID(l.a.slice(2)) };
+        return { host_id, way: l.a === "server" ? "direct" : "host", ...via, start: ago(864_000), rtt_ms: l === line ? 45 : (l.rtt_ns ?? 0) / 1e6 };
+    });
+    line.rtt_ns = 380e6;
+    for (const l of all.links) if (l.a === line.b) l.rtt_ns = 382e6;
+    return { now: all, history: { from: ago(86_400), to: ago(0), links, networks: {} } };
+}
+
 /** What goes over the connections of these hosts, in KiB a second. */
 export const trafficOf = (toHost: Record<string, number>) => ({
     known: true,

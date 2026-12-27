@@ -30,6 +30,7 @@ interface FakeTask {
     cancelled_at_ms?: number;
     retry_of?: string;
     selector?: string;
+    percent?: number;
     rows: FakeTaskHost[];
 }
 
@@ -162,6 +163,22 @@ function tasks(): FakeTask[] {
     ];
 }
 
+/** Those of a single host, for the picture of the list. */
+function onOneHost(): FakeTask[] {
+    const one = (id: string, minutes: number, seconds: number, kind: string, title: string, seq: number, row: { state: State } & Record<string, unknown>, percent?: number): FakeTask => {
+        const at = now - minutes * MIN;
+        const ended = row.state === "running" ? undefined : at + seconds * 1000;
+        const cancelled_at_ms = row.state === "cancelled" ? ended : undefined;
+        return { id, kind, title, percent, request: {}, created_at_ms: at, finished_at_ms: ended, cancelled_at_ms, rows: [{ ...hosts(at, row)[0]!, hostname: NAMES[seq]!, host_id: `host-${seq}` }] };
+    };
+    return [
+        one("task-scan", 1, 0, "security_scan", "", 3, { state: "running", job: { done: 42, total: 100 } }, 42),
+        one("task-restart", 4, 7, "service_action", "restart nginx.service", 0, { state: "succeeded" }),
+        one("task-delete", 9, 31, "file_delete", "100 in /srv/uploads/2025/", 4, { state: "cancelled", code: "cancelled", removed: { total: 100, done: 40, left: 0 } }, 40),
+        one("task-read", 14, 6, "inventory_read", "vulnerabilities", 1, { state: "succeeded" }),
+    ];
+}
+
 // inStates matches a host with the states of a filter or a retry: state,
 // state:code or state:!code.
 const inStates = (h: FakeTaskHost, terms: string[]) =>
@@ -189,7 +206,7 @@ function view({ rows, ...t }: FakeTask) {
         state: left ? "running" : "finished",
         hosts: rows.length,
         hostname: rows.length === 1 ? rows[0]!.hostname : undefined,
-        can_cancel: rows.some((h) => h.state === "queued"),
+        can_cancel: rows.some((h) => h.state === "queued") || (t.kind === "security_scan" && left),
         can_retry: !left,
         counts: count(rows.map((h) => h.state)),
         codes: count(rows.map((h) => h.code)),
@@ -261,8 +278,8 @@ function fileTask(id: string, body: FileSend): FakeTask {
 }
 
 /** Answers the task routes of every project; retries, keyChanges and sent are what was sent. */
-export async function fakeTasks(page: Page) {
-    const all = tasks();
+export async function fakeTasks(page: Page, { single = false } = {}) {
+    const all = [...(single ? onOneHost() : []), ...tasks()].sort((a, b) => b.created_at_ms - a.created_at_ms);
     const keyChanges: KeyChange[] = [];
     await page.route(/\/api\/v1\/projects\/[^/]+\/ssh_keys\/(add|remove)$/, (route) => {
         const body = route.request().postDataJSON() as KeyChange;
@@ -295,7 +312,7 @@ export async function fakeTasks(page: Page) {
             return json(route, { tasks: list });
         }
         const task = all.find((t) => t.id === id);
-        if (!task) return json(route, { error: "bulk task not found" }, 404);
+        if (!task) return json(route, { error: "task not found" }, 404);
         switch (what) {
             case undefined:
                 return json(route, view(task));
