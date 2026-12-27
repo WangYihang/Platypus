@@ -25,7 +25,7 @@ require (
 	github.com/jaypipes/ghw v0.27.0
 	github.com/jedisct1/go-minisign v0.3.2
 	github.com/lionsoul2014/ip2region/binding/golang v0.0.0-20261215033249-990b1af09582
-	github.com/mattn/go-runewidth v0.0.33
+	github.com/mattn/go-runewidth v0.0.34
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/pandatix/go-cvss v0.6.4
