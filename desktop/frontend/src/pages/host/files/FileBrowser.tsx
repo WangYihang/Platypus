@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useMemo, useRef, useState } from "react";
 import { DndContext } from "@dnd-kit/core";
 import type { SortingState } from "@tanstack/react-table";
 import { PanelRightOpen } from "lucide-react";
@@ -39,12 +39,7 @@ import FilePagination from "./FilePagination";
 import { usePreference } from "../../../lib/preferences";
 import { listTransfers } from "../../../lib/transfers";
 import { trashRootFor, trashTargetPath } from "./trash";
-import {
-    ArchiveFormat,
-    archiveExtension,
-    suggestedArchiveFilename,
-} from "./archive";
-import FolderArchiveDialog from "./FolderArchiveDialog";
+import type { ArchiveFormat } from "./archive";
 import { type QuickPath, rootOf } from "./quickPaths";
 import type { Host } from "../../../lib/api";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -74,9 +69,13 @@ import { pickViewerKind } from "./viewerKind";
 import { copyText } from "@/lib/clipboard";
 import { hasControlChar } from "@/lib/shellWord";
 import StateView from "@/components/StateView";
-import { useT } from "@/i18n";
+import { lazyDialog } from "@/components/lazyPart";
+import { useT, withTexts } from "@/i18n";
 import { focusOr } from "@/lib/returnFocus";
 import { searchToRows } from "@/components/useRowKeys";
+
+const FolderArchiveDialog = lazyDialog(withTexts(() => import("./FolderArchiveDialog"), "files"));
+const ArchiveDialog = ({ open, ...props }: ComponentProps<typeof FolderArchiveDialog> & { open: boolean }) => open && <FolderArchiveDialog {...props} />;
 
 interface Props extends FileRights {
     projectID: string;
@@ -325,8 +324,7 @@ export default function FileBrowser({
         setShowArchive(true);
     }
 
-    async function handleArchiveConfirm(format: ArchiveFormat) {
-        const filename = suggestedArchiveFilename(selectedEntries.map((e) => e.name), format);
+    async function handleArchiveConfirm(format: ArchiveFormat, filename: string) {
         const dst = await PickSaveLocation(t("files:pick.archive"), filename);
         if (!dst) {
             setShowArchive(false);
@@ -352,7 +350,7 @@ export default function FileBrowser({
                 return;
             }
             toast.success(
-                t("files:done.archived", { count: selectedEntries.length, format: archiveExtension(format).slice(1) }),
+                t("files:done.archived", { count: selectedEntries.length, format }),
             );
         } catch (err) {
             toast.error(t("files:failed.archive", { error: humanizeError(err) }));
@@ -723,9 +721,9 @@ export default function FileBrowser({
                 )}
             </div>
 
-            <FolderArchiveDialog
+            <ArchiveDialog
                 open={showArchive}
-                onOpenChange={setShowArchive}
+                onClose={() => setShowArchive(false)}
                 names={selectedEntries.map((e) => e.name)}
                 onConfirm={handleArchiveConfirm}
             />

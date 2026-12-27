@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CopyBlock from "@/components/CopyBlock";
@@ -6,11 +7,13 @@ import Field from "@/components/Field";
 import FormDialog from "@/components/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
+import type { StillHere } from "@/components/useAction";
 import {
     type AgentSupervisor,
     type Host,
     type RemovedHost,
     type StoppedAgent,
+    archiveHost,
     removeHost,
     stopAgent,
 } from "@/lib/api";
@@ -19,6 +22,7 @@ import { hostName } from "@/lib/hostName";
 import { useT } from "@/i18n";
 
 import { OthersAtWork } from "./work/later";
+import StartCommand from "./StartCommand";
 import { useRejoin } from "./useRejoin";
 import { cleanupCommand, supervisorCommand } from "./agentEndCommands";
 
@@ -28,6 +32,54 @@ interface Props {
     live: boolean;
     open: boolean;
     onOpenChange: (open: boolean) => void;
+}
+
+export type HostEnd = "archive" | "stop" | "remove";
+
+interface EndsProps extends Omit<Props, "open"> {
+    asking?: HostEnd;
+    onStopped: () => void;
+    /** The host is not in the project any more. */
+    onLeft: (leavePage?: boolean) => void;
+}
+
+// The questions that end a host or its agent. It stays while none is asked, as the
+// answer of the last one may be on the screen.
+export default function AgentEnd({ host, live, asking, onOpenChange, onStopped, onLeft }: EndsProps) {
+    const asks = (what: HostEnd) => ({ host, open: asking === what, onOpenChange });
+    return (
+        <>
+            <ArchiveHostDialog {...asks("archive")} onDone={onLeft} />
+            <StopAgentDialog {...asks("stop")} onDone={onStopped} />
+            <RemoveHostDialog {...asks("remove")} live={live} onDone={() => onLeft()} />
+        </>
+    );
+}
+
+function ArchiveHostDialog({ host, open, onOpenChange, onDone }: Omit<Props, "live"> & { onDone: (leavePage: boolean) => void }) {
+    const t = useT();
+    const rejoin = useRejoin(host, open);
+
+    async function archive(here: StillHere) {
+        await rejoin.revoke();
+        await archiveHost(host.project_id, host.id, "");
+        toast.success(t("host:archive.done"));
+        onDone(here());
+    }
+
+    return (
+        <ConfirmDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            title={t("host:archive.title", { host: hostName(host) })}
+            description={t("host:archive.what")}
+            confirmLabel={t("common:actions.archive")}
+            onConfirm={archive}
+        >
+            <OthersAtWork projectID={host.project_id} hostIDs={[host.id]} />
+            {rejoin.hint}
+        </ConfirmDialog>
+    );
 }
 
 // What the server says in English only.
@@ -88,23 +140,6 @@ export function StopAgentDialog({ host, open, onOpenChange, onDone }: Omit<Props
                 </Outcome>
             )}
         </>
-    );
-}
-
-/** How to start a stopped agent. */
-export function StartCommand({ stopped, windows }: { stopped: StoppedAgent; windows: boolean }) {
-    const t = useT();
-    return (
-        <div className="grid min-w-0 gap-2">
-            <p>
-                {windows
-                    ? t("host:stop.startWindows")
-                    : stopped.run_as
-                      ? t("host:stop.startAs", { user: stopped.run_as })
-                      : t("host:stop.start")}
-            </p>
-            <CopyBlock text={stopped.start_command} />
-        </div>
     );
 }
 

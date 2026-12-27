@@ -4,9 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import ConfirmDialog from "@/components/ConfirmDialog";
 import CopyButton from "@/components/CopyButton";
-import { lazyPart } from "@/components/lazyPart";
+import { lazyPart, withoutSpinner } from "@/components/lazyPart";
 import OsName from "@/components/OsName";
 import RelativeTime from "@/components/RelativeTime";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +19,7 @@ import {
 import { useHostTabs } from "@/hosttabs/tabs";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { projectHref } from "@/layout/nav";
-import { type Host, archiveHost, getRelayPolicy, setHostRelay } from "@/lib/api";
+import { type Host, getRelayPolicy, setHostRelay } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
@@ -31,15 +30,13 @@ import { MuteDialog } from "@/pages/alerts/mutes/later";
 import { ShellPickerButton } from "@/terminal/ShellMenu";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 
-import { RemoveHostDialog, StopAgentDialog } from "./AgentEnd";
+import type { HostEnd } from "./AgentEnd";
 import { latencyText } from "./format";
 import HostTags from "./HostTags";
-import { useRejoin } from "./useRejoin";
-import { OthersAtWork } from "./work/later";
 import Trans from "@/i18n/Trans";
 import { useT, withTexts } from "@/i18n";
-import type { StillHere } from "@/components/useAction";
 
+const AgentEnd = withoutSpinner(lazyPart(withTexts(() => import("./AgentEnd"), "host")));
 const ReportDialog = lazyPart(withTexts(() => import("./ReportDialog"), "alerts", "findings", "host", "inventory"), ({ onClose }) => ({
     open: true,
     onOpenChange: (open) => !open && onClose(),
@@ -187,19 +184,14 @@ function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { liv
     const project = useCurrentProject();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const [asking, setAsking] = useState<"mute" | "archive" | "stop" | "remove">();
-    const asks = (what: typeof asking) => ({
-        open: asking === what,
-        onOpenChange: (open: boolean) => setAsking(open ? what : undefined),
-    });
-
-    const rejoin = useRejoin(host, asking === "archive");
-    async function archive(here: StillHere) {
-        await rejoin.revoke();
-        await archiveHost(project.id, host.id, "");
-        toast.success(t("host:archive.done"));
-        left(here());
-    }
+    const [muting, setMuting] = useState(false);
+    const [asking, setAsking] = useState<HostEnd>();
+    // The code of those questions comes with the first one.
+    const [asked, setAsked] = useState(false);
+    const ask = (what: HostEnd) => {
+        setAsked(true);
+        setAsking(what);
+    };
 
     // The host is not in the lists any more.
     function left(leavePage = true) {
@@ -225,7 +217,7 @@ function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { liv
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-50">
                     {access.can("alerts:ack") && (
-                        <DropdownMenuItem onSelect={() => setAsking("mute")}>
+                        <DropdownMenuItem onSelect={() => setMuting(true)}>
                             <BellOff />
                             {t("alerts:mute.openAlerts")}
                         </DropdownMenuItem>
@@ -233,18 +225,18 @@ function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { liv
                     {access.can("hosts:manage") && (
                         <>
                             {live && (
-                                <DropdownMenuItem onSelect={() => setAsking("stop")}>
+                                <DropdownMenuItem onSelect={() => ask("stop")}>
                                     <Power />
                                     {t("host:stop.do")}
                                 </DropdownMenuItem>
                             )}
                             {!live && !host.archived_at && (
-                                <DropdownMenuItem onSelect={() => setAsking("archive")}>
+                                <DropdownMenuItem onSelect={() => ask("archive")}>
                                     <Archive />
                                     {t("host:archive.do")}
                                 </DropdownMenuItem>
                             )}
-                            <DropdownMenuItem onSelect={() => setAsking("remove")}>
+                            <DropdownMenuItem onSelect={() => ask("remove")}>
                                 <Trash2 />
                                 {t("host:remove.do")}
                             </DropdownMenuItem>
@@ -254,23 +246,17 @@ function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { liv
                     {access.can("projects:settings") && !host.archived_at && <RelayItem host={host} />}
                 </DropdownMenuContent>
             </DropdownMenu>
-            {asking === "mute" && <MuteDialog projectID={project.id} hostID={host.id} onClose={() => setAsking(undefined)} />}
-            <ConfirmDialog
-                {...asks("archive")}
-                title={t("host:archive.title", { host: hostName(host) })}
-                description={t("host:archive.what")}
-                confirmLabel={t("common:actions.archive")}
-                onConfirm={archive}
-            >
-                <OthersAtWork projectID={project.id} hostIDs={[host.id]} />
-                {rejoin.hint}
-            </ConfirmDialog>
-            <StopAgentDialog
-                host={host}
-                {...asks("stop")}
-                onDone={() => void queryClient.invalidateQueries({ queryKey: qk.host(project.id, host.id) })}
-            />
-            <RemoveHostDialog host={host} live={live} {...asks("remove")} onDone={() => left()} />
+            {muting && <MuteDialog projectID={project.id} hostID={host.id} onClose={() => setMuting(false)} />}
+            {asked && (
+                <AgentEnd
+                    host={host}
+                    live={live}
+                    asking={asking}
+                    onOpenChange={(open) => !open && setAsking(undefined)}
+                    onStopped={() => void queryClient.invalidateQueries({ queryKey: qk.host(project.id, host.id) })}
+                    onLeft={left}
+                />
+            )}
         </>
     );
 }

@@ -28,7 +28,6 @@ import { logHost, useTerminals } from "@/terminal/terminals";
 
 import { ApproveButton, PendingConflict, Reinstalled, RejectButton } from "./fleet/HostConflict";
 import { useApprovalMutations } from "./fleet/useApprovalMutations";
-import { StartCommand } from "./host/AgentEnd";
 import { HostContextProvider } from "./host/HostContext";
 import HostHeader from "./host/HostHeader";
 import HostSidebar from "./host/HostSidebar";
@@ -36,7 +35,10 @@ import RequiresPlugins from "./host/RequiresPlugins";
 import { HOST_VIEW_COMPONENTS, loadFiles, prepareView } from "./host/plugins/registry";
 import { type HostView as View, type HostViewKey, findView, viewPlugins } from "./host/views";
 import Trans from "@/i18n/Trans";
-import { useT } from "@/i18n";
+import { useT, withTexts } from "@/i18n";
+import { lazyPart, withoutSpinner } from "@/components/lazyPart";
+
+const StartCommand = withoutSpinner(lazyPart(withTexts(() => import("./host/StartCommand"), "host")));
 
 // How soon the page notices that a host went away without a word.
 const HOST_POLL_MS = 15_000;

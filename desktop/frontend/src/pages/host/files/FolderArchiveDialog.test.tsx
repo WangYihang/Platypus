@@ -7,23 +7,10 @@ import FolderArchiveDialog from "./FolderArchiveDialog";
 // packed and gives the choice to onConfirm.
 
 describe("<FolderArchiveDialog>", () => {
-    it("renders nothing when closed", () => {
-        const { container } = render(
-            <FolderArchiveDialog
-                open={false}
-                onOpenChange={vi.fn()}
-                names={["nginx"]}
-                onConfirm={vi.fn()}
-            />,
-        );
-        expect(container.querySelector("[role=dialog]")).toBeNull();
-    });
-
     it("lists every name being archived", () => {
         render(
             <FolderArchiveDialog
-                open
-                onOpenChange={vi.fn()}
+                onClose={vi.fn()}
                 names={["nginx", "app-data"]}
                 onConfirm={vi.fn()}
             />,
@@ -35,8 +22,7 @@ describe("<FolderArchiveDialog>", () => {
     it("offers tar.gz and tar as format choices", () => {
         render(
             <FolderArchiveDialog
-                open
-                onOpenChange={vi.fn()}
+                onClose={vi.fn()}
                 names={["nginx"]}
                 onConfirm={vi.fn()}
             />,
@@ -50,8 +36,7 @@ describe("<FolderArchiveDialog>", () => {
     it("defaults to tar.gz", () => {
         render(
             <FolderArchiveDialog
-                open
-                onOpenChange={vi.fn()}
+                onClose={vi.fn()}
                 names={["nginx"]}
                 onConfirm={vi.fn()}
             />,
@@ -63,8 +48,7 @@ describe("<FolderArchiveDialog>", () => {
         const onConfirm = vi.fn();
         render(
             <FolderArchiveDialog
-                open
-                onOpenChange={vi.fn()}
+                onClose={vi.fn()}
                 names={["nginx"]}
                 onConfirm={onConfirm}
             />,
@@ -72,7 +56,7 @@ describe("<FolderArchiveDialog>", () => {
         fireEvent.click(screen.getByRole("radio", { name: "tar" }));
         fireEvent.click(screen.getByRole("button", { name: /download/i }));
         await waitFor(() => {
-            expect(onConfirm).toHaveBeenCalledWith("tar");
+            expect(onConfirm).toHaveBeenCalledWith("tar", "nginx.tar");
         });
     });
 });

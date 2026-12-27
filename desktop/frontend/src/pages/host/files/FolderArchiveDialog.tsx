@@ -1,7 +1,5 @@
 import { useState } from "react";
 
-import { useResetOnOpen } from "@/lib/useOnValueChange";
-
 import Mono from "@/components/Mono";
 
 import {
@@ -16,41 +14,34 @@ import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
 
 interface Props {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
+    onClose: () => void;
     // Names of the entries being archived. Single folder → ["nginx"];
     // mixed selection → ["nginx", "config.json", ...]. The dialog
     // shows the names back so the user confirms what's being packed.
     names: string[];
-    onConfirm: (format: ArchiveFormat) => void | Promise<void>;
+    onConfirm: (format: ArchiveFormat, filename: string) => void | Promise<void>;
 }
 
 // Asks for the format when folders are downloaded, as the browser can only save one file.
 // The agent builds the archive.
 export default function FolderArchiveDialog({
-    open,
-    onOpenChange,
+    onClose,
     names,
     onConfirm,
 }: Props) {
     const t = useT();
     const [format, setFormat] = useState<ArchiveFormat>("tar.gz");
-    // Reset to tar.gz every time the dialog re-opens so the choice
-    // doesn't sticky-leak across unrelated downloads.
-    useResetOnOpen(open, () => {
-        setFormat("tar.gz");
-    });
 
     const filename = suggestedArchiveFilename(names, format);
 
     return (
         <FormDialog
-            open={open}
-            onOpenChange={onOpenChange}
+            open
+            onOpenChange={(open) => !open && onClose()}
             title={t("files:archive.title")}
             description={t("files:archive.text")}
             submitLabel={t("common:actions.download")}
-            onSubmit={() => onConfirm(format)}
+            onSubmit={() => onConfirm(format, filename)}
         >
             <div className="grid gap-1 text-xs text-text-secondary">
                 {t("files:archive.packaging")}
