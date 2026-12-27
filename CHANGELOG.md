@@ -19,6 +19,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- (web) **A dialog no longer holds the page while the server works.** After about 2 seconds it offers *Continue in the background*: the dialog closes, the
+  page can be used, and a message says how it ended. Dialogs whose answer is shown only once, such as a new token, still wait.
 - (web) **The topology shows why it changes.** The connection that failed is red with a cross before any host moves; then the hosts go one after another to
   their new places, and the others stay where they are. A line below the picture says what happened last, why, and where the hosts went, and the
   details of a host say why it is connected as it is.

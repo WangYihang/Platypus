@@ -14,6 +14,7 @@ import { qk } from "@/lib/queryKeys";
 import { formatTag } from "../tags/hostTags";
 import TagFields from "../tags/TagFields";
 import { useT } from "@/i18n";
+import type { StillHere } from "@/components/useAction";
 
 // BulkTagDialog adds one tag to the chosen hosts, or removes one. The
 // server changes all of them or, if one is gone, none.
@@ -39,7 +40,7 @@ export default function BulkTagDialog({
 
     const { changes, error } = useAccessChanges(projectID, open && key ? hosts.map((h): TagChange => withTag(h.tags ?? [], key, remove ? null : tag.value)) : []);
 
-    async function save() {
+    async function save(here: StillHere) {
         const { changed } = await bulkTagHosts(projectID, {
             host_ids: hosts.map((h) => h.id),
             ...(remove ? { key, remove } : { key, value: tag.value }),
@@ -48,7 +49,7 @@ export default function BulkTagDialog({
         toast.success(t(remove ? "hosts:bulk.tag.removed" : "hosts:bulk.tag.added", { tag: name, count: changed }));
         void queryClient.invalidateQueries({ queryKey: qk.hosts(projectID) });
         void queryClient.invalidateQueries({ queryKey: ["hostAnnotations", projectID] });
-        onOpenChange(false);
+        if (here()) onOpenChange(false);
     }
 
     return (

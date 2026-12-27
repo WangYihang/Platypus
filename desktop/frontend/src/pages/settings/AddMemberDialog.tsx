@@ -19,6 +19,7 @@ import { useAccess } from "@/lib/useAccess";
 import { useMemberChange } from "@/lib/useRoles";
 import { roleDescription } from "@/lib/roleDescription";
 import { t, useT } from "@/i18n";
+import type { StillHere } from "@/components/useAction";
 
 const schema = z.object({
     user: z.string().trim().min(1, { error: () => t("settings:addMember.userRequired") }),
@@ -56,20 +57,20 @@ export default function AddMemberDialog({
     const users = useQuery({ queryKey: qk.adminUsers(), queryFn: listUsers, enabled: seesUsers });
     const candidates = (users.data ?? []).filter((u) => !members?.some((m) => m.user_id === u.id));
 
-    function submit() {
+    function submit(here: StillHere) {
         const again = another.current;
         another.current = false;
-        return form.handleSubmit((v) => add(v, again))();
+        return form.handleSubmit((v) => add(v, again, here))();
     }
 
-    async function add({ user, role }: z.infer<typeof schema>, again: boolean) {
+    async function add({ user, role }: z.infer<typeof schema>, again: boolean, here: StillHere) {
         await memberChange(
             project.id,
             addProjectMember(project.id, seesUsers ? { user_id: user } : { username: user }, role, endsAt, hosts),
             t("settings:addMember.added"),
         );
-        if (again) form.reset({ user: "", role });
-        else onClose();
+        if (again && here()) form.reset({ user: "", role });
+        else if (here()) onClose();
     }
 
     const role = useWatch({ control: form.control, name: "role" });

@@ -44,9 +44,10 @@ export default function RetryDialog({
             submitLabel={t("tasks:retry.submit", { count: n })}
             submitDisabled={n === 0 || (command && !countTyped(n, typed))}
             destructive={command}
-            onSubmit={async () => {
+            onSubmit={async (here) => {
                 const states = outcomeStates(chosen.map((c) => c.outcome));
-                onRetried(await retryBulkTask(projectID, task.id, { states }));
+                const next = await retryBulkTask(projectID, task.id, { states });
+                if (here()) onRetried(next);
             }}
             data-testid="retry-dialog"
         >

@@ -41,9 +41,9 @@ export function NewFileDialog({ open, onOpenChange, parentPath, onConfirm }: New
             description={t("files:dialog.newFile", { parent: parentPath })}
             submitLabel={t("common:actions.create")}
             submitDisabled={!name.trim()}
-            onSubmit={async () => {
+            onSubmit={async (here) => {
                 await onConfirm(name.trim());
-                onOpenChange(false);
+                if (here()) onOpenChange(false);
             }}
         >
             <Label htmlFor="new-file-name">{t("files:dialog.fileName")}</Label>
@@ -72,9 +72,9 @@ export function NewFolderDialog({ open, onOpenChange, parentPath, onConfirm }: N
             description={t("files:dialog.newFolder", { parent: parentPath })}
             submitLabel={t("common:actions.create")}
             submitDisabled={!name.trim()}
-            onSubmit={async () => {
+            onSubmit={async (here) => {
                 await onConfirm(name.trim());
-                onOpenChange(false);
+                if (here()) onOpenChange(false);
             }}
         >
             <Label htmlFor="new-folder-name">{t("files:dialog.folderName")}</Label>
@@ -109,9 +109,9 @@ export function RenameDialog({ open, onOpenChange, entry, onConfirm }: RenamePro
             description={t("files:dialog.rename", { name: entry?.name ?? "—" })}
             submitLabel={t("common:actions.rename")}
             submitDisabled={!name.trim() || name === entry?.name}
-            onSubmit={async () => {
+            onSubmit={async (here) => {
                 await onConfirm(name.trim());
-                onOpenChange(false);
+                if (here()) onOpenChange(false);
             }}
         >
             <Label htmlFor="rename-input">{t("files:dialog.newName")}</Label>
@@ -170,7 +170,7 @@ export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps
             description={t("files:dialog.chmod.text", { name: entry?.name ?? "—" })}
             submitLabel={t("files:actions.apply")}
             submitDisabled={!mode || asksSpecial || unchanged}
-            onSubmit={async () => {
+            onSubmit={async (here) => {
                 const parsed = parseInt(mode, 8);
                 if (!/^[0-7]{3,4}$/.test(mode) || Number.isNaN(parsed)) {
                     setError(t("files:dialog.chmod.invalid"));
@@ -180,7 +180,7 @@ export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps
                 }
                 setError(null);
                 await onConfirm(parsed);
-                onOpenChange(false);
+                if (here()) onOpenChange(false);
             }}
         >
             <Label htmlFor="chmod-input">{t("files:dialog.chmod.mode")}</Label>

@@ -84,7 +84,8 @@ export default function NewJoinKeyDialog({ projectID, search, onClose, onMade }:
                 title={t("enrollment:joinKey.new")}
                 description={t("enrollment:joinKey.newHint")}
                 submitLabel={t("enrollment:joinKey.create")}
-                onSubmit={form.handleSubmit(create)}
+                onSubmit={() => form.handleSubmit(create)()}
+                stays
                 data-testid="new-join-key"
             >
                 <FormRow control={form.control} name="description" label={t("enrollment:form.note")} description={t("enrollment:form.noteHint")}>

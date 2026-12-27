@@ -145,6 +145,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
             submitLabel={submit.label}
             submitDisabled={!submit.ready}
             onSubmit={submit.run}
+            stays
             extraActions={
                 phase !== "probe" && (
                     <Button type="button" variant="outline" onClick={code.needed ? code.reset : () => setPhase("probe")}>

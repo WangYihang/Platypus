@@ -156,10 +156,10 @@ function Actions({ script }: { script: Script }) {
                 description={t("scripts:delete.why")}
                 confirmLabel={t("scripts:delete.do")}
                 destructive
-                onConfirm={async () => {
+                onConfirm={async (here) => {
                     await deleteScript(project.id, script.id);
                     toast.success(t("scripts:delete.done", { name: script.name }));
-                    void navigate(scriptHref(project.slug), { replace: true });
+                    if (here()) void navigate(scriptHref(project.slug), { replace: true });
                     client.removeQueries({ queryKey: qk.script(project.id, script.id) });
                     await client.invalidateQueries({ queryKey: qk.scriptList(project.id) });
                 }}

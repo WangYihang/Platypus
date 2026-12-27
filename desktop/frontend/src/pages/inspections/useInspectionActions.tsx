@@ -43,11 +43,11 @@ export function useInspectionActions(project: Pick<Project, "id" | "slug">, onDe
                 description={t("inspections:delete.why")}
                 confirmLabel={t("inspections:delete.do")}
                 destructive
-                onConfirm={async () => {
+                onConfirm={async (here) => {
                     if (!open?.inspection) return;
                     await deleteInspection(project.id, open.inspection.id);
                     toast.success(t("inspections:delete.done", { name: open.inspection.name }));
-                    onDeleted?.();
+                    if (here()) onDeleted?.();
                     await reload();
                 }}
             />

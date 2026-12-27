@@ -86,6 +86,7 @@ export default function SecretCard({ id, old: first, end, fixedEnd, onIssued }: 
                     changed(issued.old_secret);
                     onIssued(issued);
                 }}
+                stays
             >
                 <RadioGroup.Root
                     aria-label={t("account:tokens.secret.life")}

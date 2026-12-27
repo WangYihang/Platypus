@@ -42,8 +42,9 @@ export default function InstallUpdatesDialog({
             submitLabel={t("tasks:updates.install.submit", { count: n })}
             submitDisabled={n === 0 || !countTyped(n, typed)}
             destructive
-            onSubmit={async () => {
-                onStarted(await installPackageUpdates(projectID, { check_id: check.id, restart }));
+            onSubmit={async (here) => {
+                const task = await installPackageUpdates(projectID, { check_id: check.id, restart });
+                if (here()) onStarted(task);
             }}
             data-testid="install-updates-dialog"
         >

@@ -7,6 +7,7 @@ import FormDialog from "@/components/FormDialog";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import { type Problem, type ProblemKey, expectProblem, unexpectProblem } from "@/lib/api";
+import type { StillHere } from "@/components/useAction";
 
 interface Props {
     projectID: string;
@@ -29,10 +30,11 @@ export default function ExpectDialog({ projectID, of, what, expected, example, c
     const [note, setNote] = useState("");
     const [everywhere, setEverywhere] = useState(!host_id);
     const onAll = { kind, item, problem };
-    const save = async () => {
+    const save = async (here: StillHere) => {
         if (expected) await unexpectProblem(projectID, expected.everywhere ? onAll : { ...onAll, host_id });
         else await expectProblem(projectID, everywhere ? onAll : { ...onAll, host_id }, note.trim());
         toast.success(t(expected ? "problems:mark.undone" : "problems:mark.done"));
+        if (here()) close();
         done();
     };
     return (

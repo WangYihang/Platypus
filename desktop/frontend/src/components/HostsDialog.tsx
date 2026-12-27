@@ -26,9 +26,9 @@ export default function HostsDialog({ userID, user, project, hosts, onSave, onCl
             onOpenChange={(open) => !open && onClose()}
             title={t("common:hostLimit.title", { user, project: project.name })}
             submitDisabled={value?.length === 0}
-            onSubmit={async () => {
+            onSubmit={async (here) => {
                 await onSave(value ?? null);
-                onClose();
+                if (here()) onClose();
             }}
         >
             <HostsField projectID={project.id} value={value} onChange={setValue} />

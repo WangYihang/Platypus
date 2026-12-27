@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/apiError";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 import { OthersAtWork } from "@/pages/host/work/later";
+import type { StillHere } from "@/components/useAction";
 
 /** What can be done with a container now, the usual first. */
 export function actionsFor(c: Container): readonly ContainerAction[] {
@@ -51,11 +52,11 @@ export function useContainerActions(projectID: string, hostID: string, done: (co
             void queryClient.invalidateQueries({ queryKey: qk.inventoryStatus(projectID, hostID) });
         },
     });
-    const confirm = async (ask: Asked) => {
+    const confirm = async (ask: Asked, here: StillHere) => {
         try {
             await mutateAsync(ask);
         } catch (e) {
-            if (!(e instanceof ApiError && e.code === "would_delete")) throw e;
+            if (!(e instanceof ApiError && e.code === "would_delete" && here())) throw e;
             setAsked({ ...ask, deletes: true });
         }
     };
@@ -74,7 +75,7 @@ export function useContainerActions(projectID: string, hostID: string, done: (co
                 description={<Consequence {...asked} />}
                 confirmLabel={t(`collected:containers.actions.${asked.deletes ? "deleteLabel" : asked.action}`)}
                 destructive
-                onConfirm={() => confirm(asked)}
+                onConfirm={(here) => confirm(asked, here)}
             >
                 <OthersAtWork projectID={projectID} hostIDs={[hostID]} />
             </ConfirmDialog>

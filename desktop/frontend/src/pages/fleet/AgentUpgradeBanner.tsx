@@ -20,6 +20,7 @@ import { OthersAtWork } from "@/pages/host/work/later";
 import { useOpenTask } from "@/pages/tasks/useOpenTask";
 import { Alert } from "@/components/ui/alert";
 import { type T, useT } from "@/i18n";
+import type { StillHere } from "@/components/useAction";
 
 // AgentUpgradeBanner says how many hosts need a newer agent and how many plugin updates
 // wait for that, and starts a bulk upgrade for those who may. Once an agent is back the
@@ -36,8 +37,9 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
     if (!summary || summary.affected_hosts === 0) return null;
 
     const latest = summary.latest_agent_version || undefined;
-    async function start(body: BulkAgentUpgradeRequest) {
-        openTask(await startBulkAgentUpgrade(projectID, { ...body, target_version: latest, channel: "stable" }));
+    async function start(body: BulkAgentUpgradeRequest, here: StillHere) {
+        const task = await startBulkAgentUpgrade(projectID, { ...body, target_version: latest, channel: "stable" });
+        if (here()) openTask(task);
     }
 
     return (
@@ -108,8 +110,8 @@ export default function AgentUpgradeBanner({ projectID }: { projectID: string })
                     </>
                 }
                 confirmLabel={t("hosts:upgrades.do")}
-                onConfirm={() =>
-                    start(confirm === "all" ? { all_affected: true } : { agent_ids: [...selected] })
+                onConfirm={(here) =>
+                    start(confirm === "all" ? { all_affected: true } : { agent_ids: [...selected] }, here)
                 }
             >
                 <OthersAtWork

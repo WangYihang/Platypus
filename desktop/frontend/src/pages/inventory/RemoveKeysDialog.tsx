@@ -73,8 +73,9 @@ export default function RemoveKeysDialog({ projectID, keys, onClose }: { project
             description={t("inventory:removeKeys.description")}
             submitLabel={t("inventory:removeKeys.submit", { count: n })}
             submitDisabled={n === 0 || n > MAX_BULK_AGENTS || !countTyped(n, typed)}
-            onSubmit={async () => {
+            onSubmit={async (here) => {
                 const task = await removeSSHKeys(projectID, { agent_ids: agentIDs, fingerprints });
+                if (!here()) return;
                 onClose();
                 openTask(task);
             }}

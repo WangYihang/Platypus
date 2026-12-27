@@ -59,7 +59,8 @@ export default function ResetPasswordDialog({ user, onClose, onLink }: Props) {
                 title={t("admin:users.reset.of", { user: user.username })}
                 description={t(byLink ? "admin:users.reset.linkDescription" : "admin:users.reset.description")}
                 submitLabel={t(byLink ? "admin:links.create" : "admin:users.reset.do")}
-                onSubmit={byLink ? makeLink : form.handleSubmit(setPassword)}
+                onSubmit={() => (byLink ? makeLink() : form.handleSubmit(setPassword)())}
+                stays
             >
                 {!self && (
                     <Choices

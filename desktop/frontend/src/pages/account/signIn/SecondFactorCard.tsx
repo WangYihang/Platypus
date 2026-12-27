@@ -79,6 +79,7 @@ export default function SecondFactorCard() {
                 confirmLabel={t("account:secondFactor.newCodes.do")}
                 destructive
                 onConfirm={async () => done(await newRecoveryCodes())}
+                stays
             />
             <ConfirmDialog
                 open={doing === "off"}
@@ -92,6 +93,7 @@ export default function SecondFactorCard() {
                     toast.success(t("account:secondFactor.off.done"));
                     await done();
                 }}
+                stays
             />
             <ConfirmIdentity />
             {codes && <RecoveryCodesDialog codes={codes} onSaved={() => setCodes(undefined)} />}

@@ -57,7 +57,8 @@ export default function IssuePATDialog({
                 title={t("enrollment:form.tokenTitle")}
                 description={t("enrollment:form.tokenHint")}
                 submitLabel={t("enrollment:form.issue")}
-                onSubmit={form.handleSubmit(submit)}
+                onSubmit={() => form.handleSubmit(submit)()}
+                stays
             >
                 <FormRow
                     control={form.control}

@@ -102,7 +102,6 @@ export default function ProblemsPage() {
                     projectID={project.id}
                     close={() => setMarking(null)}
                     done={() => {
-                        setMarking(null);
                         void queryClient.invalidateQueries({ queryKey: qk.problems(project.id) });
                     }}
                 />

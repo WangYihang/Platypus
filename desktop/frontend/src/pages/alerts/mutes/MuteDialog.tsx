@@ -18,6 +18,7 @@ import Choices from "@/components/Choices";
 import TimeInput from "@/components/TimeInput";
 import { at, span } from "./words";
 import { endOf, type Length, LengthField, lengthLabel, MOST, nextHour } from "./times";
+import type { StillHere } from "@/components/useAction";
 
 type Hosts = "one" | "tag" | "all";
 
@@ -44,7 +45,7 @@ export default function MuteDialog({ projectID, hostID = "", ruleID = "", onClos
     const [opened] = useState(Date.now);
     const from = start ?? opened;
 
-    async function save() {
+    async function save(here: StillHere) {
         const mute = await createAlertMute(projectID, {
             ...(hosts === "one" && { host_id: host }),
             ...(hosts === "tag" && { tag: tag.trim() }),
@@ -56,7 +57,7 @@ export default function MuteDialog({ projectID, hostID = "", ruleID = "", onClos
         const ends = at(mute.ends_at_ms);
         toast.success(start ? t("alerts:mute.planned", span(mute.starts_at_ms, mute.ends_at_ms)) : t("alerts:mute.done", { time: ends }));
         await client.invalidateQueries({ queryKey: qk.alerts(projectID) });
-        onClose();
+        if (here()) onClose();
     }
 
     return (

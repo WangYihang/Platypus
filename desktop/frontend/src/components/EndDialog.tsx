@@ -25,9 +25,9 @@ export default function EndDialog({ user, project, endsAt, max, onSave, onClose 
             onOpenChange={(open) => !open && onClose()}
             title={t("common:end.title", { user, project })}
             description={t("common:end.what", { user })}
-            onSubmit={async () => {
+            onSubmit={async (here) => {
                 await onSave(end ?? null);
-                onClose();
+                if (here()) onClose();
             }}
         >
             <EndField value={end} onChange={setEnd} max={max} />

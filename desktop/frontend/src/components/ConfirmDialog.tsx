@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import InlineError from "@/components/InlineError";
 import {
@@ -13,6 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 
+import { type StillHere, useAction } from "./useAction";
+
 interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -25,7 +27,11 @@ interface Props {
     confirmDisabled?: boolean;
     // The dialog stays open, busy, until this settles; if it throws, the
     // error shows in the dialog.
-    onConfirm: () => unknown;
+    onConfirm: (here: StillHere) => unknown;
+    // It cannot be left while it is busy, as its answer is shown only once.
+    stays?: boolean;
+    // When it is left while busy: closes what is open behind it.
+    onLeave?: () => void;
     // What the user needs to see or fill in before deciding.
     children?: ReactNode;
 }
@@ -41,33 +47,16 @@ export default function ConfirmDialog({
     destructive = false,
     confirmDisabled = false,
     onConfirm,
+    stays,
+    onLeave,
     children,
 }: Props) {
     const t = useT();
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState<unknown>(null);
-
-    function change(next: boolean) {
-        if (busy) return;
-        setError(null);
-        onOpenChange(next);
-    }
-
-    async function confirm() {
-        setBusy(true);
-        setError(null);
-        try {
-            await onConfirm();
-            onOpenChange(false);
-        } catch (e) {
-            setError(e);
-        } finally {
-            setBusy(false);
-        }
-    }
+    const close = () => onOpenChange(false);
+    const { busy, error, run, leave, mayLeave, goesOn } = useAction({ what: typeof title === "string" ? title : confirmLabel, close, onLeave, stays });
 
     return (
-        <AlertDialog open={open} onOpenChange={change}>
+        <AlertDialog open={open} onOpenChange={(next) => !next && leave()}>
             <AlertDialogContent {...(description ? {} : { "aria-describedby": undefined })}>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -80,13 +69,13 @@ export default function ConfirmDialog({
                 {children}
                 <InlineError error={error} />
                 <AlertDialogFooter>
-                    <AlertDialogCancel disabled={busy}>{t("common:actions.cancel")}</AlertDialogCancel>
+                    <AlertDialogCancel disabled={!mayLeave}>{t(goesOn ? "common:background.goOn" : "common:actions.cancel")}</AlertDialogCancel>
                     <Button
                         type="button"
                         variant={destructive ? "destructive" : "default"}
                         disabled={confirmDisabled}
                         loading={busy}
-                        onClick={() => void confirm()}
+                        onClick={() => void run(onConfirm, close)}
                     >
                         {confirmLabel}
                     </Button>

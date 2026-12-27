@@ -36,7 +36,10 @@ export default function RunScriptDialog({ script, onClose }: { script: Script; o
             submitLabel={t("scripts:run.submit", { count: n })}
             submitDisabled={n === 0 || !countTyped(n, typed)}
             destructive
-            onSubmit={async () => openTask(await runScript(project.id, script))}
+            onSubmit={async (here) => {
+                const task = await runScript(project.id, script);
+                if (here()) openTask(task);
+            }}
             data-testid="run-script-dialog"
         >
             <p className="text-sm">

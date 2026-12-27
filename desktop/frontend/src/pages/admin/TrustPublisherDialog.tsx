@@ -9,6 +9,7 @@ import FormDialog from "@/components/FormDialog";
 import Field from "@/components/Field";
 import { t, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
+import type { StillHere } from "@/components/useAction";
 
 /** What the dialog opens with: a listed key (its id, and its public
  *  key when the server has it) or nothing, to paste one. */
@@ -50,11 +51,11 @@ export default function TrustPublisherDialog({
     const derived = publisherKeyID(pubkey);
     const problem = keyProblem(pubkey, derived, initial?.keyID);
 
-    async function trust() {
+    async function trust(here: StillHere) {
         const p = await trustPluginPublisher(derived ?? "", pubkey, name.trim());
         toast.success(t("admin:publishers.trust.done", { publisher: p.name || p.key_id }));
         onTrusted();
-        onClose();
+        if (here()) onClose();
     }
 
     return (

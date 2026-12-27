@@ -557,6 +557,12 @@
         "nothing": "Nothing recorded",
         "atMost": ", at most {{value}}"
     },
+    "background": {
+        "goOn": "Continue in the background",
+        "running": "Still running: {{what}}",
+        "done": "Done: {{what}}",
+        "failed": "Failed: {{what}}"
+    },
     "error": {
         "network": "Cannot reach the server. Check your connection.",
         "pluginMissing": "This action needs the \"{{plugin}}\" plugin. Install it from the Plugins tab.",

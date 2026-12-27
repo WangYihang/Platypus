@@ -81,7 +81,8 @@ export default function IssueInstallDialog({
                 title={t("enrollment:install.generate")}
                 description={t("enrollment:form.installHint")}
                 submitLabel={t("enrollment:form.generate")}
-                onSubmit={form.handleSubmit(submit)}
+                onSubmit={() => form.handleSubmit(submit)()}
+                stays
             >
                 <FormRow
                     control={form.control}

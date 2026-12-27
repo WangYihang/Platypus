@@ -47,14 +47,13 @@ export default function LastWayIn({ projectID, task, onStarted }: { projectID: s
                 ].filter(Boolean).join(t("common:space"))}
                 confirmLabel={t("tasks:keys.lastWayIn.confirm", { count })}
                 destructive
-                onConfirm={async () => {
-                    onStarted(
-                        await removeSSHKeys(projectID, {
-                            agent_ids: hosts.map((h) => h.agent_id),
-                            fingerprints: task.request?.fingerprints ?? [],
-                            last_way_in: true,
-                        }),
-                    );
+                onConfirm={async (here) => {
+                    const next = await removeSSHKeys(projectID, {
+                        agent_ids: hosts.map((h) => h.agent_id),
+                        fingerprints: task.request?.fingerprints ?? [],
+                        last_way_in: true,
+                    });
+                    if (here()) onStarted(next);
                 }}
             />
         </Alert>

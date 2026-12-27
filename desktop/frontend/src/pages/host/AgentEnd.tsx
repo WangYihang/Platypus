@@ -72,6 +72,7 @@ export function StopAgentDialog({ host, open, onOpenChange, onDone }: Omit<Props
                 confirmLabel={t("host:stop.confirm")}
                 destructive
                 onConfirm={stop}
+                stays
             >
                 <OthersAtWork projectID={host.project_id} hostIDs={[host.id]} />
             </ConfirmDialog>
@@ -140,6 +141,7 @@ export function RemoveHostDialog({ host, live, open, onOpenChange, onDone }: Pro
                 confirmDisabled={typed.trim() !== name}
                 destructive
                 onConfirm={remove}
+                stays
             >
                 <OthersAtWork projectID={host.project_id} hostIDs={[host.id]} />
                 {rejoin.hint}

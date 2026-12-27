@@ -103,6 +103,7 @@ export default function ReportDialog({ host, canRefresh, onClose }: Props) {
             submitLabel={t("host:report.create")}
             submitDisabled={chosen.length === 0}
             onSubmit={create}
+            stays
             data-testid="host-report-dialog"
         >
             {contents.data ? (

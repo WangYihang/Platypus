@@ -38,6 +38,7 @@ import { useRejoin } from "./useRejoin";
 import { OthersAtWork } from "./work/later";
 import Trans from "@/i18n/Trans";
 import { useT, withTexts } from "@/i18n";
+import type { StillHere } from "@/components/useAction";
 
 const ReportDialog = lazyPart(withTexts(() => import("./ReportDialog"), "alerts", "findings", "host", "inventory"), ({ onClose }) => ({
     open: true,
@@ -193,15 +194,15 @@ function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { liv
     });
 
     const rejoin = useRejoin(host, asking === "archive");
-    async function archive() {
+    async function archive(here: StillHere) {
         await rejoin.revoke();
         await archiveHost(project.id, host.id, "");
         toast.success(t("host:archive.done"));
-        left();
+        left(here());
     }
 
     // The host is not in the lists any more.
-    function left() {
+    function left(leavePage = true) {
         for (const queryKey of [
             qk.hosts(project.id),
             qk.archivedHosts(project.id),
@@ -211,7 +212,7 @@ function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { liv
             void queryClient.invalidateQueries({ queryKey });
         }
         useHostTabs.getState().forget(host.id);
-        void navigate(projectHref(project.slug, "hosts"));
+        if (leavePage) void navigate(projectHref(project.slug, "hosts"));
     }
 
     return (
@@ -269,7 +270,7 @@ function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { liv
                 {...asks("stop")}
                 onDone={() => void queryClient.invalidateQueries({ queryKey: qk.host(project.id, host.id) })}
             />
-            <RemoveHostDialog host={host} live={live} {...asks("remove")} onDone={left} />
+            <RemoveHostDialog host={host} live={live} {...asks("remove")} onDone={() => left()} />
         </>
     );
 }

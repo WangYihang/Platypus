@@ -20,6 +20,7 @@ import { qk } from "@/lib/queryKeys";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 
 import { reloadBackups, target } from "./backupText";
+import type { StillHere } from "@/components/useAction";
 
 type Kind = "files" | "restic" | "borg" | "unit";
 
@@ -82,7 +83,7 @@ export default function BackupCheckDialog({ projectID, check, close }: { project
         setAgeOnly(KINDS[to].age_only);
         setKind(to);
     };
-    const save = async () => {
+    const save = async (here: StillHere) => {
         const fields: BackupCheckFields = {
             name: name.trim(), tag: tag.trim(), max_age_sec: total(age),
             ...(kind === "unit"
@@ -92,7 +93,7 @@ export default function BackupCheckDialog({ projectID, check, close }: { project
         await saveBackupCheck(projectID, fields, check?.id);
         toast.success(t("backups:form.saved"));
         reloadBackups(queryClient, projectID);
-        close();
+        if (here()) close();
     };
     return (
         <FormDialog

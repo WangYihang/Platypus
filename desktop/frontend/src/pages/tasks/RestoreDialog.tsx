@@ -45,7 +45,10 @@ export default function RestoreDialog({
             submitLabel={t("tasks:keys.restore.submit", { count: n })}
             submitDisabled={n === 0 || !countTyped(n, typed)}
             destructive
-            onSubmit={async () => onStarted(await restoreBulkTask(projectID, task.id))}
+            onSubmit={async (here) => {
+                const next = await restoreBulkTask(projectID, task.id);
+                if (here()) onStarted(next);
+            }}
             data-testid="restore-dialog"
         >
             {!hosts ? (

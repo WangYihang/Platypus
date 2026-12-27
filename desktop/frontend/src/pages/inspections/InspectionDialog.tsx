@@ -23,6 +23,7 @@ import { severityOptions } from "@/lib/severity";
 
 import { CHECK_IDS, baseline, checkLabel, newCheck } from "./inspections";
 import { t, useT } from "@/i18n";
+import type { StillHere } from "@/components/useAction";
 
 type Draft = Omit<InspectionFields, "schedule"> & { schedule?: Schedule };
 
@@ -48,12 +49,12 @@ export default function InspectionDialog({
     const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
     const { name, checks, scope, schedule, only_new_failures } = draft;
 
-    async function save() {
+    async function save(here: StillHere) {
         const fields: InspectionFields = { ...draft, name: name.trim(), schedule: schedule ?? {} };
         await (inspection ? updateInspection(projectID, inspection.id, fields) : createInspection(projectID, fields));
         toast.success(t(inspection ? "inspections:dialog.saved" : "inspections:dialog.added"));
         await onSaved();
-        onClose();
+        if (here()) onClose();
     }
 
     return (

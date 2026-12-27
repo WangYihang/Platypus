@@ -62,7 +62,8 @@ export default function CreateProjectDialog({
                 title={t("layout:newProject")}
                 description={t("layout:createProject.description")}
                 submitLabel={t("layout:createProject.submit")}
-                onSubmit={form.handleSubmit(onSubmit)}
+                onSubmit={() => form.handleSubmit(onSubmit)()}
+                stays
             >
                 <FormRow
                     control={form.control}

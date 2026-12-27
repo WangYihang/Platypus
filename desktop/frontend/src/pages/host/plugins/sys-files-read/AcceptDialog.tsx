@@ -29,11 +29,11 @@ export default function AcceptDialog({
             title={t("collected:integrity.accept.title", { what: spaced(what) })}
             description={t("collected:integrity.accept.why")}
             submitLabel={t("collected:integrity.accept.do")}
-            onSubmit={async () => {
+            onSubmit={async (here) => {
                 const { accepted } = await accept(note.trim());
                 toast.success(t("collected:integrity.accept.done", { count: accepted }));
                 onAccepted();
-                onClose();
+                if (here()) onClose();
             }}
         >
             <Field label={t("collected:integrity.note")} hint={t("collected:integrity.accept.noteHint")}>

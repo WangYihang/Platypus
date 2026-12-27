@@ -12,6 +12,7 @@ import TypedCount, { countTyped } from "./TypedCount";
 import { targetsFromHosts } from "./bulkTargets";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
+import type { StillHere } from "@/components/useAction";
 
 /** What a bulk action's dialog is opened with. */
 export interface BulkDialogProps {
@@ -77,10 +78,11 @@ export default function BulkStartDialog({
     const tooMany = n - MAX_BULK_AGENTS;
     const byCount = confirm === "count";
 
-    async function go() {
+    async function go(here: StillHere) {
         const task = await start(agentIDs).catch((e: unknown) => {
             throw new Error(explainInstallError(e));
         });
+        if (!here()) return;
         onOpenChange(false);
         openTask(task);
     }
@@ -131,6 +133,7 @@ export default function BulkStartDialog({
                     description={confirm.description}
                     confirmLabel={confirm.label}
                     onConfirm={go}
+                    onLeave={() => onOpenChange(false)}
                 >
                     {confirm.disturbs && <OthersAtWork projectID={projectID} hostIDs={[...selected]} />}
                 </ConfirmDialog>

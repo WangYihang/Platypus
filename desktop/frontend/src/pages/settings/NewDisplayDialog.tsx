@@ -44,7 +44,8 @@ export default function NewDisplayDialog({ projectID, onClose, onMade }: Props) 
                 title={t("settings:displays.add")}
                 description={t("settings:displays.addNote")}
                 submitLabel={t("settings:displays.create")}
-                onSubmit={form.handleSubmit(create)}
+                onSubmit={() => form.handleSubmit(create)()}
+                stays
             >
                 <FormRow control={form.control} name="name" label={t("settings:displays.name")} description={t("settings:displays.nameHint")}>
                     {(field) => <Input autoFocus maxLength={NAME_MAX} placeholder={t("settings:displays.nameExample")} {...field} />}

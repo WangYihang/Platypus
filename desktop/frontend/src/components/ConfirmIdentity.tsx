@@ -50,6 +50,7 @@ function Ask({ question, onDone }: { question: Question; onDone: () => void }) {
             submitLabel={t("common:confirmIdentity.submit")}
             submitDisabled={!(password || proof) || !step.ready}
             onSubmit={confirm}
+            stays
             data-testid="confirm-identity"
         >
             <PasswordAgain proof={proof} onProof={setProof}>

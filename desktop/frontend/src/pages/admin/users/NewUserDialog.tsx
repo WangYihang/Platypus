@@ -106,7 +106,8 @@ export default function NewUserDialog({ roles, onClose, onLink }: Props) {
                 title={t("admin:users.new.title")}
                 description={t(byLink ? "admin:links.description" : "admin:users.new.description")}
                 submitLabel={t(byLink ? "admin:links.create" : "common:actions.create")}
-                onSubmit={form.handleSubmit(create)}
+                onSubmit={() => form.handleSubmit(create)()}
+                stays
             >
                 <Choices
                     label={t("admin:links.how")}

@@ -13,6 +13,7 @@ import { ApiError } from "@/lib/apiError";
 import { capabilityMeta } from "@/lib/capabilities";
 import { pluginName } from "@/lib/pluginName";
 import { useT } from "@/i18n";
+import type { StillHere } from "@/components/useAction";
 
 interface Props {
     open: boolean;
@@ -44,7 +45,7 @@ export default function PluginSettingsDialog({ open, projectID, agentID, plugin,
     const value = edited ?? saved?.settings ?? {};
     const why = mayNotSave || (JSON.stringify(value).includes('"$secret"') ? mayNotChoose : "");
 
-    async function save({ digest }: PluginSettings) {
+    async function save({ digest }: PluginSettings, here: StillHere) {
         let now: PluginSettings;
         try {
             now = await savePluginSettings(projectID, agentID, plugin.id, { digest, settings: filled(value) });
@@ -57,7 +58,7 @@ export default function PluginSettingsDialog({ open, projectID, agentID, plugin,
         if (now.not_sent) toast.warning(t("plugins:settings.notSent", { why: now.not_sent }));
         else toast.success(t("plugins:settings.saved", { plugin: pluginName(plugin) }));
         onSaved();
-        onClose();
+        if (here()) onClose();
     }
 
     return (
@@ -67,7 +68,7 @@ export default function PluginSettingsDialog({ open, projectID, agentID, plugin,
             title={t("plugins:settings.title", { plugin: pluginName(plugin) })}
             description={t("plugins:settings.description")}
             submitDisabled={why !== ""}
-            onSubmit={saved?.schema && (() => save(saved))}
+            onSubmit={saved?.schema && ((here) => save(saved, here))}
         >
             {!saved ? (
                 <StateView state="loading" what={t("plugins:settings.what")} error={settings.error} onRetry={settings.refetch} />

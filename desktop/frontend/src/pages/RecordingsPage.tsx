@@ -34,6 +34,7 @@ import { RECORDING_FILTERS, recordingColumns } from "./recordings/recordingColum
 import RecordingDetail from "./recordings/RecordingDetail";
 import RecordingPolicyNotice, { emptyRecordingsDescription } from "./recordings/RecordingPolicyNotice";
 import { useT } from "@/i18n";
+import type { StillHere } from "@/components/useAction";
 
 const NEWEST = { id: "started_at", desc: true };
 
@@ -99,11 +100,11 @@ export default function RecordingsPage() {
         void refresh();
     };
 
-    const handleRename = async () => {
+    const handleRename = async (here: StillHere) => {
         if (!renaming) return;
         await updateRecording(project.id, renaming.id, { title: renameDraft });
         toast.success(t("recordings:renamed"));
-        setRenaming(null);
+        if (here()) setRenaming(null);
         void refresh();
     };
 

@@ -32,6 +32,7 @@ import { sortOf, useTableState } from "@/lib/useTableState";
 import { Known, Machine, MachineDetails, STATES } from "./machines";
 import { locale, type T, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
+import type { StillHere } from "@/components/useAction";
 
 const FILTERS = ["state"] as const;
 const NEWEST = { id: "last_seen", desc: true };
@@ -99,7 +100,6 @@ export default function NetworkMachinesPage() {
                     projectID={project.id}
                     close={() => setMarking(null)}
                     done={() => {
-                        setMarking(null);
                         void queryClient.invalidateQueries({ queryKey: qk.networkMachines(project.id) });
                         void queryClient.invalidateQueries({ queryKey: ["hostNeighbours", project.id] });
                     }}
@@ -282,9 +282,10 @@ function MarkDialog({
     const marked = machine.state === "expected";
     // The dialog shows what goes wrong, for both of its buttons.
     const [remove, setRemove] = useState(false);
-    const save = async () => {
+    const save = async (here: StillHere) => {
         await markNetworkMachine(projectID, machine.mac, { expected: !remove, note: remove ? "" : note.trim() });
         toast.success(t(remove ? "inventory:machines.unmarked" : "inventory:machines.isMarked"));
+        if (here()) close();
         done();
     };
     return (

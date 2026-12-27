@@ -413,6 +413,12 @@
         "nothing": "没有记录",
         "atMost": "，最高 {{value}}"
     },
+    "background": {
+        "goOn": "在后台继续",
+        "running": "正在后台执行：{{what}}",
+        "done": "已完成：{{what}}",
+        "failed": "执行失败：{{what}}"
+    },
     "error": {
         "network": "无法连接服务端，请检查网络。",
         "pluginMissing": "此操作需要“{{plugin}}”插件，可以在“插件”页安装。",

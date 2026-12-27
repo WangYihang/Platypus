@@ -19,9 +19,9 @@ export default function MoveEndDialog({ mute: m, planned, onMove, onClose }: { m
             onOpenChange={(open) => !open && onClose()}
             title={t("alerts:mute.moveEnd")}
             description={t(planned ? "alerts:mute.moveEndPlanned" : "alerts:mute.moveEndNote")}
-            onSubmit={async () => {
+            onSubmit={async (here) => {
                 await onMove(endOf(length, planned ? m.starts_at_ms : Date.now()));
-                onClose();
+                if (here()) onClose();
             }}
         >
             <LengthField

@@ -18,6 +18,7 @@ import { useT } from "@/i18n";
 import DirectCard from "./DirectCard";
 import JoinCard from "./JoinCard";
 import RelayCard from "./RelayCard";
+import type { StillHere } from "@/components/useAction";
 
 // GeneralSettings is the project's identity, how its hosts connect and, for who may delete it, its
 // deletion.
@@ -29,11 +30,11 @@ export default function GeneralSettings() {
     const { can } = useAccess();
     const [confirmOpen, setConfirmOpen] = useState(false);
 
-    async function handleDelete() {
+    async function handleDelete(here: StillHere) {
         await deleteProject(project.id);
         toast.success(t("settings:general.deleted", { project: project.slug }));
         await refresh();
-        void navigate("/projects", { replace: true });
+        if (here()) void navigate("/projects", { replace: true });
     }
 
     return (

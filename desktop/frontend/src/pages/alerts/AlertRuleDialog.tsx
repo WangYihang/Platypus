@@ -28,6 +28,7 @@ import { ruleName } from "@/lib/sentence";
 import AlertRulePreview from "./AlertRulePreview";
 import { ALERT_KINDS, alertKindOptions, kindOf, METRICS, NEW_ITEMS, severityOfFinding } from "./kinds";
 import { t, useT } from "@/i18n";
+import type { StillHere } from "@/components/useAction";
 
 type Draft = Pick<AlertRule, "kind" | "name" | "severity" | "params" | "scope" | "channels">;
 
@@ -61,12 +62,12 @@ export default function AlertRuleDialog({
     });
     const ownSeverity = !severityOfFinding(kind);
 
-    async function save() {
+    async function save(here: StillHere) {
         const fields = { name: name === shown ? rule!.name : name.trim(), params, scope, channel_ids: channels.map((w) => w.id), ...(ownSeverity && { severity }) };
         await (rule ? updateAlertRule(projectID, rule.id, fields) : createAlertRule(projectID, { ...fields, kind, enabled: true }));
         toast.success(t(rule ? "alerts:rule.saved" : "alerts:rule.added"));
         await onSaved();
-        onClose();
+        if (here()) onClose();
     }
 
     return (

@@ -17,6 +17,7 @@ import OtherEvents from "./OtherEvents";
 import { CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, SERVER_DISK_LOW, WEEKLY_REPORT, alertsFrom } from "./kinds";
 import { severityOptions } from "@/lib/severity";
 import { LANGUAGE_OPTIONS, type Language, language, t, useT } from "@/i18n";
+import type { StillHere } from "@/components/useAction";
 
 const kindOptions = () => Object.entries(CHANNEL_KINDS).map(([value, { label }]) => ({ value, label }));
 
@@ -95,7 +96,7 @@ export default function AlertChannelDialog({
 
     const complete = [name.trim(), !isMissing(settings, values, !channel), weekly?.at !== "", !unavailable].every(Boolean);
 
-    async function save() {
+    async function save(here: StillHere) {
         const fields: AlertChannelFields = {
             name: name.trim(),
             host_events: hostEvents,
@@ -108,7 +109,7 @@ export default function AlertChannelDialog({
         const saved = await (channel ? updateAlertChannel(projectID, channel.id, fields) : createAlertChannel(projectID, { ...fields, kind }));
         tellSaved(savedText(projectID, !channel), saved);
         await onSaved();
-        onClose();
+        if (here()) onClose();
     }
 
     return (
