@@ -139,9 +139,10 @@ Enterprise plan only an owner can add it, and everybody who uses it acts as you.
 
 ### Cloud agents
 
-These agents run on the machines of their provider. So the server has to be reachable from the internet, with a trusted
-certificate, and the provider keeps the token. Their documentation describes a server of your own with a token;
-**we have not tested them**.
+These agents run on the machines of their provider. So the server has to be reachable from the internet, and the
+provider keeps the token. Their documentation describes a server of your own with a token; **we have not tested them**.
+
+Our advice for all of them, not a statement of the vendors: give the server a [trusted certificate](#certificate-not-trusted).
 
 | Cloud agent | Where to set it up | Good to know |
 |---|---|---|
@@ -149,7 +150,8 @@ certificate, and the provider keeps the token. Their documentation describes a s
 | [Cursor's cloud agents](https://cursor.com/docs/cloud-agent/capabilities) (Grok Build) | In the MCP menu of [the web app](https://cursor.com/agents), as HTTP | They do not read `~/.cursor/mcp.json` |
 | [GitHub Copilot's cloud agent](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/configure-mcp-servers) | In the settings of the repository; the token as an Agents secret with a name that begins with `COPILOT_MCP_` | **It uses the tools without asking you first**: start with *Look at hosts* |
 
-Codex in the cloud does not work for now: it signs in with OAuth and cannot send a token of your own.
+According to [OpenAI's documentation](https://developers.openai.com/plugins/build/auth), ChatGPT cannot send a key of
+one's own to an MCP server. Whether Codex in the cloud can is not documented, and we did not try it.
 
 ### Other clients
 

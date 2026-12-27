@@ -52,7 +52,7 @@ agent:
     - The hosts need only the Platypus agent, not the sign-in or token of the AI.
     - It only reads, unless you allow commands.
     - Every call is logged. You can end its access at once.
-  note: 'The server must be reachable from the internet. What the AI reads goes to the provider of the model: see the <a href="/docs/mcp/#security-notes">security notes</a>. Claude (claude.ai) and AI clients on your own computer work too.'
+  note: 'The server must be reachable from the internet. What the AI reads goes to the provider of the model: see the <a href="/docs/mcp/#security-notes">security notes</a>. We name these three going by their documentation; for the setup and what we tested, see the <a href="/docs/mcp/#cloud-agents">guide</a>. Claude (claude.ai) and AI clients on your own computer work too.'
   guide: Connect a cloud agent
   alt: "The list of AI clients: agents for inspection, for incidents and for staging, each with its access, last use and end, one of them allowed to run commands; below, what the server allows"
 # The names in square brackets are filled in by Figures.astro.

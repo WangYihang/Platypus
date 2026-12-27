@@ -127,8 +127,10 @@ VS Code 写在 `~/.copilot/mcp-config.json` 里：
 
 ### 云端 agent
 
-云端 agent 运行在服务商的机器上，所以服务端必须能从互联网访问，并使用受信任的证书；令牌由服务商保存。
+云端 agent 运行在服务商的机器上，所以服务端必须能从互联网访问；令牌由服务商保存。
 这些服务商的文档说明可以用令牌连接自己的 MCP 服务器，**我们还没有测试**。
+
+无论使用哪一种，我们都建议服务端使用[受信任的证书](#证书不受信任)。这是我们的建议，不是服务商的说明。
 
 | 云端 agent | 在哪里设置 | 须知 |
 |---|---|---|
@@ -136,7 +138,7 @@ VS Code 写在 `~/.copilot/mcp-config.json` 里：
 | [Cursor 云端 agent](https://cursor.com/docs/cloud-agent/capabilities)（Grok Build） | 在[网页版](https://cursor.com/agents)的 MCP 菜单里，类型为 HTTP | 不读取 `~/.cursor/mcp.json` |
 | [GitHub Copilot 云端 agent](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/configure-mcp-servers) | 在仓库设置里；令牌保存为 Agents 密钥，名称以 `COPILOT_MCP_` 开头 | **它使用工具前不会询问**：请先从*查看主机*开始 |
 
-Codex 云端目前不能使用：它通过 OAuth 登录，不能发送你自己的令牌。
+根据 [OpenAI 的文档](https://developers.openai.com/plugins/build/auth)，ChatGPT 不能向 MCP 服务器发送用户自己的密钥。Codex 云端是否可以，文档没有说明，我们也没有试过。
 
 ### 其他客户端
 
