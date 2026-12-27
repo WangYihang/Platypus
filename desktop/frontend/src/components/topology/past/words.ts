@@ -24,6 +24,8 @@ export interface Speaker {
     /** The name of a host, by id. */
     nameOf: (host: string) => string;
     items: readonly Item[];
+    /** They go up to now: who is not back may still come. */
+    live?: boolean;
 }
 
 /** Chinese has a space between its own and Latin letters, on each side. */
@@ -68,13 +70,28 @@ function backTitle(s: Speaker, who: string, before: Link | undefined, after: Lin
     return after.via === SERVER ? t("topology:past.backDirect", { who }) : t("topology:past.backVia", { who, via: ways(s).name(after.via) });
 }
 
+/** For so long, in ms, a host that lost its connection is not called offline. */
+const SOON = 60_000;
+
+/** Whether only the connection failed: the agent ran all the time, and soon had another one. */
+const isLinkOnly = ({ before, after, away }: Change) => away < SOON && before?.waits === undefined && (after?.why === "silent" || after?.why === "ended");
+
+/** "gw-01 went offline", or only lost its connection, at the time that c was lost. */
+function lostNext(s: Speaker, c: Change): string | undefined {
+    if (c.after?.why !== "silent" && c.after?.why !== "ended") return undefined;
+    const next = lostWith(s.items, c);
+    if (next === undefined) return undefined;
+    const own = s.items.flatMap((i) => (i.kind === "lost" ? i.changes : [])).findLast((x) => x.host === next && x.at <= c.at + SOON);
+    return s.t(own && isLinkOnly(own) ? "topology:past.lostLink" : "topology:past.lostVia", { host: between(s.nameOf(next)) }).trim();
+}
+
 function reason(s: Speaker, c: Change): string {
     const { t } = s;
-    const lost = c.after?.why === "silent" ? lostWith(s.items, c) : undefined;
+    const lost = lostNext(s, c);
     const said = c.after?.why ?? "unknown";
     // The host only knows that its connection ended.
     const stopped = c.before?.waits !== undefined && ["ended", "silent", "unknown"].includes(said);
-    const why = lost ? t("topology:past.lostVia", { host: between(s.nameOf(lost)) }).trim() : t(`topology:past.why.${stopped ? "server" : said}`);
+    const why = lost ?? t(`topology:past.why.${stopped ? "server" : said}`);
     return t("topology:past.reason", { why });
 }
 
@@ -100,11 +117,12 @@ const hosts = (changes: readonly Change[]) => new Set(changes.map((c) => c.host)
 /** Those that a loss hit: how many came back soon, and how, and the others. */
 function comeback(s: Speaker, changes: readonly Change[]): string[] {
     const { t } = s;
-    const soon = changes.filter((c) => c.away < 60_000);
-    const later = changes.filter((c) => c.away >= 60_000 && c.away < Infinity);
+    const soon = changes.filter((c) => c.away < SOON);
+    const later = changes.filter((c) => c.away >= SOON && c.away < Infinity);
     const never = changes.filter((c) => c.away === Infinity);
-    const via = common(soon.filter(isElsewhere), (c) => c.after!.via);
-    const all = soon.every(isElsewhere);
+    const moved = Map.groupBy(soon.filter(isElsewhere), (c) => c.after!.via);
+    const [via] = moved.keys();
+    const all = moved.size === 1 && soon.every(isElsewhere);
     const who = (list: readonly Change[]) => between(counted(t, "host", hosts(list)));
     return [
         soon.length > 0 &&
@@ -112,29 +130,54 @@ function comeback(s: Speaker, changes: readonly Change[]): string[] {
                 t,
                 t("topology:past.soon", { who: who(soon), time: lasting(t, Math.max(1000, ...soon.map((c) => Math.ceil(c.away / 1000) * 1000))) }),
                 all && via !== undefined && (via === SERVER ? t("topology:past.nowDirect") : t("topology:past.nowVia", { via: ways(s).name(via) })),
+                ...(all || soon[0]!.kind === "stop" ? [] : wentTo(s, moved)),
             ),
         later.length > 0 && t("topology:past.later", { who: who(later), time: clock(Math.max(...later.map((c) => c.after!.from))) }),
-        never.length > 0 && t("topology:past.never", { who: who(never) }),
+        never.length > 0 && t(s.live ? "topology:past.notYet" : "topology:past.never", { who: who(never) }),
     ].filter((x) => x !== false);
+}
+
+/** Where the hosts of an entry went, if that is worth a word for each. */
+function wentTo(s: Speaker, moved: ReadonlyMap<string, readonly Change[]>): string[] {
+    const { t } = s;
+    const who = (list: readonly Change[]) => between(counted(t, "host", hosts(list)));
+    if (moved.size > 3) return [t("topology:past.nowBehind", { who: between(counted(t, "host", moved.size)) })];
+    return [...moved].map(([via, list]) => (via === SERVER ? t("topology:past.someDirect", { who: who(list) }) : t("topology:past.someVia", { who: who(list), via: ways(s).name(via) })));
+}
+
+/** The host whose connection failed, and to whom that was; nothing if it was
+ *  gone for longer, or that is not known. */
+function lostWay(s: Speaker, c: Change): { host: string; from: string } | undefined {
+    const via = c.before!.via;
+    if (!isLinkOnly(c) || via === UNKNOWN) return undefined;
+    return { host: between(s.nameOf(c.host)), from: between(via === SERVER ? s.t("topology:graph.toServer") : via === HIDDEN ? s.t("topology:graph.another") : s.nameOf(via)) };
 }
 
 function lostWords(s: Speaker, { changes, head }: Item): Told {
     const { t } = s;
     const n = hosts(changes);
     const first = changes[0]!;
+    const cause = changes.find((c) => c.host === (head ?? first.host))!;
+    const way = lostWay(s, cause);
     if (changes.length === 1) {
-        return { title: t("topology:past.lost", { who: between(s.nameOf(first.host)) }), more: [first.away < Infinity ? t("topology:past.lasted", { time: lasting(t, first.away) }) : t("topology:past.notBack")] };
+        const went = isElsewhere(first) && (first.after!.via === SERVER ? t("topology:past.nowDirect") : t("topology:past.nowVia", { via: ways(s).name(first.after!.via) }));
+        return {
+            title: way ? t("topology:past.lostWay", way) : t("topology:past.lost", { who: between(s.nameOf(first.host)) }),
+            more: [first.away < Infinity ? said(t, t("topology:past.lasted", { time: lasting(t, first.away) }), went) : t(s.live ? "topology:past.stillAway" : "topology:past.notBack")],
+        };
     }
     if (head === undefined) return { title: t("topology:past.lostTogether", { who: between(counted(t, "host", n)) }), more: comeback(s, changes) };
     return {
-        title: t("topology:past.lostHead", { host: between(s.nameOf(head)), who: between(counted(t, "host", n - 1)) }),
-        more: comeback(s, changes),
+        title: way ? t("topology:past.lostWayHead", { ...way, who: between(counted(t, "host", n - 1)) }) : t("topology:past.lostHead", { host: between(s.nameOf(head)), who: between(counted(t, "host", n - 1)) }),
+        // Of a host that only lost its connection, the title says it all.
+        more: [...comeback(s, changes), ...(cause.after?.why === "started" ? [reason(s, cause)] : [])],
     };
 }
 
 /** What happened, in words. */
-export function tell(s: Speaker, item: Item): Told {
-    const { title, more } = told(s, item);
+export const tell = (s: Speaker, item: Item): Told => tidied(told(s, item));
+
+function tidied({ title, more }: Told): Told {
     // A sign of full width has its space within; "<" is a Latin one.
     const tidy = (text: string) => text.trim().replace(/([，（]) /g, "$1").replace(/(\p{Script=Han})</gu, "$1 <");
     return { title: tidy(title), more: more.map(tidy) };
@@ -187,4 +230,15 @@ export function when(t: T, { from, to, changes }: Pick<Item, "from" | "to" | "ch
     const late = changes.some((c) => c.kind === "lost" && c.before?.endedBy === "notice");
     const [a, b] = [clock(from), clock(to)];
     return (late ? t("topology:past.about") : "") + (a === b ? a : `${a} – ${b}`);
+}
+
+/** Since when a host is on its way of now, and why it took it; nothing if it has none. */
+export function whyNow(s: Speaker, link: Link | undefined, changes: readonly Change[]): Told | undefined {
+    if (!link || link.to !== undefined) return undefined;
+    const { t } = s;
+    const c = changes.findLast((c) => c.after === link) ?? { host: link.host, at: link.from, kind: "back" as const, after: link, away: 0 };
+    const was = isElsewhere(c) && ways(s).was(c.before!.via).trim();
+    const more = [reason(s, c), was, c.away > 0 && c.away < Infinity && t("topology:past.broken", { time: lasting(t, c.away) }), latency(t, [c])];
+    const today = Date.now() - link.from < 12 * 3_600_000;
+    return tidied({ title: t("topology:past.sinceWay", { time: `${today ? "" : `${day(t, link.from)} `}${clock(link.from)}` }), more: more.filter((x) => typeof x === "string") });
 }

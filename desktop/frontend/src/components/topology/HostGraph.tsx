@@ -12,7 +12,8 @@ import { usesMuch } from "@/lib/usage";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { type Arranged, LOW, scaleOf, type Size } from "./arrange";
-import { useGlide, GLIDE_MS } from "./glide";
+import { type Broken, brokenOf, waitsForMore } from "./broken";
+import { useGlide } from "./glide";
 import { LIT_MS, type News } from "./follow";
 import { HostCard, type HostNode, LeftCard, type LeftNode, MoreCard, type MoreNode, ServerCard, type ServerNode } from "./HostCard";
 import { type HostTree, SERVER } from "./hostTree";
@@ -21,6 +22,7 @@ import { MORE, type Picture } from "./picture";
 import type { Places } from "./places";
 import { busyOf, isSlow, rttText, type Traffic, trafficText } from "./quality";
 import { scrollPast } from "./scrollPast";
+import { GLIDE_MS, parentsOf } from "./stage";
 import { useHigh } from "./useHigh";
 import { usePicture } from "./usePicture";
 
@@ -46,6 +48,9 @@ interface Props {
     places: Places;
     /** By host, what has just happened. */
     news: ReadonlyMap<string, News>;
+    /** The hosts whose last connection failed, as far as that is known; the
+     *  others left theirs for a better one. */
+    failed?: ReadonlySet<string>;
     /** By host, of those whose connection is not quiet. */
     traffic: Traffics;
     /** The project's slug. */
@@ -63,9 +68,9 @@ interface Props {
 
 /**
  * HostGraph is the server and the hosts as cards, with lines for how each is
- * connected. The same hosts are always at the same places; one that takes
- * another way glides there, and the others stay as far as possible. See
- * picture for what happens when there are many.
+ * connected. The same hosts are always at the same places, as far as possible.
+ * When one takes another way, one first sees which connection failed, and then
+ * how the host goes: see stage. See picture for what happens when there are many.
  */
 export default function HostGraph(props: Props) {
     const box = useRef<HTMLDivElement>(null);
@@ -87,7 +92,7 @@ export default function HostGraph(props: Props) {
     );
 }
 
-function Graph({ label, tree, places, news, traffic, slug, onOpenHost, onOpenLink, pageScrolls, past = false, way, size }: Props & { size: Size }) {
+function Graph({ label, tree, places, news, failed = NOBODY, traffic, slug, onOpenHost, onOpenLink, pageScrolls, past = false, way, size }: Props & { size: Size }) {
     const t = useT();
     const still = useMediaQuery("(prefers-reduced-motion: reduce)");
     const flow = useRef<ReactFlowInstance<GraphNode, GraphEdge>>(null);
@@ -98,11 +103,13 @@ function Graph({ label, tree, places, news, traffic, slug, onOpenHost, onOpenLin
     const high = useHigh(tree);
     const room = useMemo(() => roomIn(size), [size]);
     const shown = usePicture({ tree, places, room, usage: !pageScrolls, high, past });
-    const at = useGlide(shown.arranged, still);
-    const cards = useMemo(() => cardsOf(shown, tree, { news, traffic, slug, way, onOpenHost }), [shown, tree, news, traffic, slug, way, onOpenHost]);
-    const nodes = useMemo(() => nodesAt(at, cards), [at, cards]);
-    const edges = useMemo(() => edgesOf(t, { ...shown, arranged: at }, tree, traffic, way), [t, shown, at, tree, traffic, way]);
-    const all = useMemo(() => middle(shown.arranged, size), [shown, size]);
+    const parents = useMemo(() => parentsOf(tree), [tree]);
+    const { at, view, going, held } = useGlide(shown.arranged, parents, { still, plain: past, wait: (held) => waitsForMore({ tree, news, failed, held }) });
+    const broken = useMemo(() => brokenOf({ tree, news, failed, held }), [tree, news, failed, held]);
+    const cards = useMemo(() => cardsOf(shown, tree, { news, going, traffic, slug, way, onOpenHost }), [shown, tree, news, going, traffic, slug, way, onOpenHost]);
+    const nodes = useMemo(() => nodesAt(at, cards, going), [at, cards, going]);
+    const edges = useMemo(() => edgesOf(t, { ...shown, arranged: at }, tree, { traffic, broken, way }), [t, shown, at, tree, traffic, broken, way]);
+    const all = useMemo(() => middle(view, size), [view, size]);
     // Where it is, or where it is on the way to: what is asked for next starts
     // from there, not from a place on the way.
     const asked = useRef(all);
@@ -185,6 +192,7 @@ function Graph({ label, tree, places, news, traffic, slug, onOpenHost, onOpenLin
 }
 
 const marginsIn = ({ width }: Size) => (width < 640 ? MARGIN : BUTTONS);
+const NOBODY: ReadonlySet<string> = new Set();
 const roomIn = (size: Size): Size => ({ width: size.width - 2 * marginsIn(size), height: size.height - 2 * MARGIN });
 
 /** The same middle, larger or smaller. */
@@ -203,7 +211,7 @@ function middle(picture: Size, size: Size): Viewport {
 type CardData = { height?: number } & (Pick<HostNode, "type" | "data"> | Pick<ServerNode, "type" | "data"> | Pick<MoreNode, "type" | "data">);
 
 /** What is on the cards, by id. It does not change while they glide. */
-function cardsOf({ rest }: Picture, { hosts }: HostTree, { news, traffic, slug, way, onOpenHost }: Pick<Props, "news" | "traffic" | "slug" | "way" | "onOpenHost">): Map<string, CardData> {
+function cardsOf({ rest }: Picture, { hosts }: HostTree, { news, going, traffic, slug, way, onOpenHost }: Pick<Props, "news" | "traffic" | "slug" | "way" | "onOpenHost"> & { going: ReadonlySet<string> }): Map<string, CardData> {
     const byId = new Map(hosts.map((h) => [h.id, h]));
     const count = (of: typeof hosts) => ({ hosts: of.length, online: of.filter((h) => h.state === "online").length });
     const now = Date.now();
@@ -213,7 +221,8 @@ function cardsOf({ rest }: Picture, { hosts }: HostTree, { news, traffic, slug, 
             const data = {
                 host,
                 through: byId.get(host.parent)?.name,
-                news: lit && (lit.stays || now - lit.at < LIT_MS) ? lit : undefined,
+                // Lit until it is there, and then a moment longer.
+                news: lit && (lit.stays || now - lit.at < LIT_MS) ? { ...lit, stays: lit.stays || going.has(host.id) } : undefined,
                 faint: way && !way.has(host.id),
                 traffic: traffic.get(host.id),
                 slug,
@@ -226,7 +235,7 @@ function cardsOf({ rest }: Picture, { hosts }: HostTree, { news, traffic, slug, 
     ]);
 }
 
-function nodesAt({ cards, left, card }: Arranged, on: ReadonlyMap<string, CardData>): GraphNode[] {
+function nodesAt({ cards, left, card }: Arranged, on: ReadonlyMap<string, CardData>, going: ReadonlySet<string>): GraphNode[] {
     const place = ({ x, y }: { x: number; y: number }) => ({
         position: { x, y },
         ...card,
@@ -241,14 +250,15 @@ function nodesAt({ cards, left, card }: Arranged, on: ReadonlyMap<string, CardDa
             const host = on.get(l.id);
             return host?.type === "host" ? [{ ...place(l), id: `left ${l.id}`, type: "left", data: { name: host.data.host.name, faint: host.data.faint } }] : [];
         }),
-        ...cards.map((c) => ({ ...place(c), id: c.id || "server", ...on.get(c.id)! }) as GraphNode),
+        // Who goes is above the others.
+        ...cards.map((c) => ({ ...place(c), id: c.id || "server", zIndex: going.has(c.id) ? 1 : 0, ...on.get(c.id)! }) as GraphNode),
     ];
 }
 
 type Traffics = ReadonlyMap<string, Traffic>;
 
 /** The lines to the hosts, over what they share. */
-function edgesOf(t: T, { arranged, rest }: Picture, { hosts }: HostTree, traffic: Traffics, chosen: Props["way"]): GraphEdge[] {
+function edgesOf(t: T, { arranged, rest }: Picture, { hosts }: HostTree, { traffic, broken, way: chosen }: Pick<Props, "traffic" | "way"> & { broken: ReadonlyMap<string, Broken> }): GraphEdge[] {
     const byId = new Map(hosts.map((h) => [h.id, h]));
     const nameOf = (id: string) => byId.get(id)?.name ?? t("topology:graph.server");
     const edge = (id: string, from: string, to: string, data: Omit<HostEdge["data"] & object, "title">, more: (string | undefined)[]): HostEdge => {
@@ -259,15 +269,15 @@ function edgesOf(t: T, { arranged, rest }: Picture, { hosts }: HostTree, traffic
     const ways = arranged.lines.map((l) => l.shared).filter((way) => way.length > 0);
     return [
         ...(ways.length > 0 ? [{ id: "shared", type: "shared" as const, ...ANY_ENDS, ariaLabel: nameOf(SERVER), domAttributes: { "aria-hidden": true }, data: { ways } }] : []),
-        ...arranged.lines.map(({ to, own: way }): GraphEdge => {
+        ...arranged.lines.map(({ to, own: way, shared }): GraphEdge => {
             const host = byId.get(to);
             if (!host) {
                 const more = t("topology:graph.more", { count: rest.length, n: written(rest.length) });
-                return edge(to, SERVER, more, { way, state: "online", slow: false, busy: "quiet" }, []);
+                return edge(to, SERVER, more, { way, whole: way, state: "online", slow: false, busy: "quiet" }, []);
             }
             const { state, link, parent } = host;
             const moved = traffic.get(to);
-            const look = { way, state, slow: isSlow(link?.rtt_ns), busy: chosen?.has(to) ? ("some" as const) : busyOf(moved), faint: chosen && !chosen.has(to) };
+            const look = { way, whole: [...shared, ...way.slice(shared.length > 0 ? 1 : 0)], broken: broken.get(to), state, slow: isSlow(link?.rtt_ns), busy: chosen?.has(to) ? ("some" as const) : busyOf(moved), faint: chosen && !chosen.has(to) };
             return edge(to, parent, host.name, look, [t(`common:host.${state}`), rttText(link?.rtt_ns), trafficText(moved)]);
         }),
     ];

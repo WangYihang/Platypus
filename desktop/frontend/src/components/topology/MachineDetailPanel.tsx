@@ -22,6 +22,7 @@ import type { TopologyLink } from "@/lib/api";
 import { fromNowPrecise, hostState } from "@/lib/time";
 
 import { countBehind, type HostTree, linksOf, type TreeHost } from "./hostTree";
+import type { Told } from "./past/words";
 import { rateText, rttText, type Traffic } from "./quality";
 
 interface Props {
@@ -31,6 +32,8 @@ interface Props {
     host: TreeHost | null;
     /** Unless its connection is quiet. */
     traffic?: Traffic;
+    /** Why it is connected as it is. */
+    why?: Told;
     onOpenLink: (link: TopologyLink) => void;
     onClose: () => void;
 }
@@ -40,7 +43,7 @@ function Behind({ count }: { count: number }) {
     return count > 0 && <p className="px-2 text-text-secondary">{t("topology:machine.behind", { count })}</p>;
 }
 
-export default function MachineDetailPanel({ slug, tree, host, traffic, onOpenLink, onClose }: Props) {
+export default function MachineDetailPanel({ slug, tree, host, traffic, why, onOpenLink, onClose }: Props) {
     const t = useT();
     const machine = host?.machine;
     const sys = machine?.sys_info;
@@ -91,6 +94,16 @@ export default function MachineDetailPanel({ slug, tree, host, traffic, onOpenLi
                                         </li>
                                     ))}
                                 </ul>
+                                {why && (
+                                    <div className="px-2 py-1 text-text-secondary">
+                                        <p>{why.title}</p>
+                                        {why.more.map((m) => (
+                                            <p key={m} className="text-xs">
+                                                {m}
+                                            </p>
+                                        ))}
+                                    </div>
+                                )}
                                 <Behind count={countBehind(tree, host.id)} />
                                 {links.length === 0 && <p className="text-text-secondary">{t("topology:machine.noLinks")}</p>}
                                 {traffic && (

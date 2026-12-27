@@ -8,6 +8,8 @@ export const MORE = "more";
 /** Cards are never made smaller than this to get more of them in: their text
  *  could not be read. */
 const SMALLEST = 0.75;
+/** A little smaller, if the others then stay where they are while some are away. */
+const SMALLEST_KEPT = 0.7;
 /** As many as are ever tried. */
 const MOST = 200;
 
@@ -38,7 +40,7 @@ export function picture({ hosts }: Pick<HostTree, "hosts">, room: Size, usage: b
         for (const high of ways) {
             for (const items of kept.length > all.length ? [kept, all] : [all]) {
                 const arranged = arrange(items, room, cardIn(room, high), last);
-                if (scaleOf(arranged, room) >= SMALLEST || hosts.length <= 2) return { arranged, rest: [] };
+                if (scaleOf(arranged, room) >= (items === all ? SMALLEST : SMALLEST_KEPT) || hosts.length <= 2) return { arranged, rest: [] };
             }
         }
     }

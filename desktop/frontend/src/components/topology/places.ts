@@ -17,13 +17,17 @@ export function withPlaces(hosts: readonly Pick<Item, "id" | "parent">[], places
         return all.includes(parent) ? all : [...all, parent];
     };
     const visited = new Set(hosts.flatMap((h) => (placesOf(h)[0] === h.parent ? [] : [h.parent])));
+    // Where the card of a host is, or the room for it if it is away: what has
+    // left the hosts behind it stays as it was.
+    const away = new Map(hosts.flatMap((h) => (placesOf(h)[0] === h.parent ? [] : [[h.id, `${h.id} ${placesOf(h)[0]}`]])));
+    const homeOf = (id: string) => away.get(id) ?? id;
     const homes: Item[] = [];
     const guests: Item[] = [];
     for (const { id, parent } of hosts) {
         for (const [i, place] of placesOf({ id, parent }).entries()) {
             const to = i === 0 ? homes : guests;
             if (place === parent) to.push({ id, parent });
-            else if (i === 0) to.push({ id: `${id} ${place}`, parent: place, room: { left: id } });
+            else if (i === 0) to.push({ id: `${id} ${place}`, parent: homeOf(place), room: { left: id } });
             else if (visited.has(place)) to.push({ id: `${id} ${place}`, parent: place, room: "kept" });
         }
     }

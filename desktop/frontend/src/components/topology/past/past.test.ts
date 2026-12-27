@@ -125,7 +125,7 @@ describe("agents that say what cannot be", () => {
 it("a host with too many links is not new with the first one that is told", () => {
     const rows = [{ host_id: "a", way: "direct" as const, start: iso(10), end: iso(20), ended_by: "peer" as const }, { host_id: "a", way: "direct" as const, start: iso(25), why: "ended" as const }];
     const links = linksOf({ links: rows, cut: ["a"] }, machinesOf({ links: rows }));
-    expect(said(links).map((s) => s.slice(0, 27))).toEqual(["03:00:20 | a went offline |", "03:00:25 | a came back, con"]);
+    expect(said(links).map((s) => s.slice(0, 27))).toEqual(["03:00:20 | a lost its conne", "03:00:25 | a came back, con"]);
 });
 
 describe("a stop of the server", () => {

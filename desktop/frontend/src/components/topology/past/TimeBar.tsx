@@ -25,8 +25,6 @@ interface Props {
     /** What a film leaves out just now, in ms. */
     skips?: number;
     narrow: boolean;
-    /** What is said on the bar where nothing is marked. */
-    quiet?: ReactNode;
     onTime: (t: number | undefined) => void;
     onSpan: (span: Span) => void;
     onPlay: () => void;
@@ -40,7 +38,7 @@ const HALF = 17;
 
 /** The time with what changed in it: up is back or another way, down is
  *  offline, a grey line a stop of the server. A mouse, a finger or the arrow keys choose a time. */
-export default function TimeBar({ window, t: chosen, span, changes, counts, hosts, playing, skips, narrow, quiet, onTime, onSpan, onPlay, onStep, children }: Props) {
+export default function TimeBar({ window, t: chosen, span, changes, counts, hosts, playing, skips, narrow, onTime, onSpan, onPlay, onStep, children }: Props) {
     const t = useT();
     const track = useRef<HTMLDivElement>(null);
     const { from, to } = window;
@@ -117,7 +115,6 @@ export default function TimeBar({ window, t: chosen, span, changes, counts, host
                         </span>
                     )}
                 </div>
-                {quiet && <p className="absolute top-0 left-2 text-xs text-text-secondary">{quiet}</p>}
             </div>
             {!narrow && right}
         </div>

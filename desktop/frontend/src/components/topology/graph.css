@@ -14,7 +14,8 @@
     touch-action: pan-y;
 }
 
-/* Around a host to which something has just happened: LIT_MS of follow.ts. */
+/* Around a host to which something has just happened, or
+   that has got to its new place, and over a connection that has just failed. */
 .just-now {
     animation: just-now 4s ease-in forwards;
 }
@@ -27,7 +28,9 @@
     }
 }
 @media (prefers-reduced-motion: reduce) {
-    .just-now {
+    /* It does not move, so it is not cut short as all others are. */
+    .just-now.just-now {
+        animation-duration: 4s !important;
         animation-timing-function: step-end;
     }
 }

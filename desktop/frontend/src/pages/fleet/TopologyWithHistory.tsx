@@ -4,13 +4,15 @@ import { History, List } from "lucide-react";
 
 import InlineError from "@/components/InlineError";
 import ChangeList from "@/components/topology/past/ChangeList";
+import LatestChange from "@/components/topology/past/LatestChange";
 import PastBoundary from "@/components/topology/past/PastBoundary";
 import PastPicture from "@/components/topology/past/PastPicture";
 import type { Window } from "@/components/topology/past/spans";
+import { failedIn, latestOf } from "@/components/topology/past/story";
 import TimeBar from "@/components/topology/past/TimeBar";
 import { actionsOf, useEscape, usePast } from "@/components/topology/past/usePast";
 import { type PastFacts, usePastFacts } from "@/components/topology/past/usePastFacts";
-import { clock, cutWords, day } from "@/components/topology/past/words";
+import { clock, cutWords, day, whyNow } from "@/components/topology/past/words";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import type { Project, TopologyHistory } from "@/lib/api";
@@ -97,7 +99,8 @@ function WithHistory({ project, shown, history, facts }: WithHistoryProps) {
     const tooMany = !!history.counts;
     const act = actionsOf(shown, { window, items, last: facts.last, tooMany });
     const spanWords = t(`topology:past.span.${span}`);
-    const speaker = { t, nameOf: facts.nameOf, items: facts.items };
+    const speaker = { t, nameOf: facts.nameOf, items: facts.items, live: at === undefined };
+    const failed = useMemo(() => failedIn(facts.links), [facts]);
     const list = listed && (
         <ChangeList
             speaker={speaker}
@@ -125,7 +128,6 @@ function WithHistory({ project, shown, history, facts }: WithHistoryProps) {
             playing={player.playing}
             skips={player.skips}
             narrow={phone}
-            quiet={at === undefined && items.length === 0 && !tooMany && <Quiet span={spanWords} last={facts.last} onLast={act.goTo} />}
             onTime={(x) => (x === undefined ? act.toNow() : act.goTo(x))}
             onSpan={act.setSpan}
             onPlay={act.play}
@@ -137,7 +139,12 @@ function WithHistory({ project, shown, history, facts }: WithHistoryProps) {
     return (
         <Frame past={at !== undefined && <PastStrip t={at} onNow={act.toNow} />} onEscape={at === undefined ? undefined : act.toNow} bar={bar} list={list} phone={phone}>
             {at === undefined ? (
-                <HostTopology project={project} was={facts.was} />
+                <div className={cn("flex size-full", phone ? "flex-col-reverse" : "flex-col")}>
+                    <div className="min-h-0 flex-1">
+                        <HostTopology project={project} was={facts.was} failed={failed} whyOf={(host) => whyNow({ ...speaker, items: facts.causes }, facts.links.get(host)?.at(-1), facts.changes)} />
+                    </div>
+                    {!tooMany && <LatestChange speaker={{ ...speaker, items: facts.causes }} item={latestOf(facts.causes)} now={window.to} none={<Quiet span={spanWords} last={facts.last} onLast={act.goTo} />} onOpen={act.openItem} />}
+                </div>
             ) : (
                 <PastPicture facts={facts} t={at} window={window} current={current} chosen={chosen} narrow={phone} slug={project.slug} onChoose={act.choose} />
             )}

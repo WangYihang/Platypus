@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { arrange, cardIn } from "./arrange";
+import { arrange, arrangeIn, cardIn } from "./arrange";
+import { brokenOf, waitsForMore } from "./broken";
 import { follow } from "./follow";
-import { between } from "./glide";
 import { type HostTree, SERVER, type TreeHost } from "./hostTree";
 import { picture } from "./picture";
 import { withPlaces } from "./places";
+import { between, END_MS, GLIDE_MS, HOLD_MS, stageOf } from "./stage";
 
 const ROOM = { width: 1260, height: 560 };
 const CARD = cardIn(ROOM, false);
@@ -75,6 +76,16 @@ describe("a topology that changes", () => {
         expect(strange).toEqual([0, 0, 0, 5, 0]);
     });
 
+    it("moves nobody else when a host goes with all that were behind it", () => {
+        const home = [host("a"), host("a-1", "a"), host("a-2", "a"), host("b"), host("b-1", "b"), host("c"), host("c-1", "c"), host("c-2", "c")];
+        const start = follow(tree(...home), undefined, new Map(), 0);
+        const gone = follow(tree(...home.map((h) => (h.id.startsWith("a") ? host(h.id, "c") : h))), start, new Map(), 1);
+        const [before, after] = [start, gone].map(({ tree: { hosts }, places }) => arrangeIn(withPlaces(hosts, places), 4, CARD));
+        const at = ({ cards }: typeof before & object, id: string) => { const { x, y } = cards.find((c) => c.id === id)!; return { x, y }; };
+        expect(["b", "b-1", "c", "c-1"].map((id) => at(after!, id))).toEqual(["b", "b-1", "c", "c-1"].map((id) => at(before!, id)));
+        expect(after!.left.map(({ id, x, y }) => ({ id, x, y }))).toEqual(["a", "a-1", "a-2"].map((id) => ({ id, ...at(before!, id) })));
+    });
+
     it("has a dashed place for who is away, and no line to it", () => {
         const all = [{ id: "a", parent: SERVER }, { id: "b", parent: "a" }];
         const { cards, left, lines } = arrange(withPlaces(all, new Map([["b", [SERVER, "a"]]])), ROOM, CARD);
@@ -84,11 +95,41 @@ describe("a topology that changes", () => {
     });
 });
 
-it("takes cards and lines from one picture to the next", () => {
-    const from = arrange([{ id: "a", parent: SERVER }, { id: "b", parent: SERVER }], ROOM, CARD);
-    const to = arrange([{ id: "a", parent: SERVER }, { id: "b", parent: "a" }], ROOM, CARD);
-    expect(between(from, to, 0).cards).toEqual(from.cards);
-    const end = between(from, to, 1);
-    expect(end.cards).toEqual(to.cards);
-    expect(end.lines.map((l) => l.own.at(-1))).toEqual(to.lines.map((l) => l.own.at(-1)));
+describe("a change on its way", () => {
+    const parents = (...pairs: [string, string][]) => new Map(pairs);
+    const pictureOf = (of: ReadonlyMap<string, string>) => arrange([...of].map(([id, parent]) => ({ id, parent })), ROOM, CARD);
+    const before = parents(["a", SERVER], ["b", SERVER], ["c", "a"], ["d", "a"], ["e", "c"]);
+    const after = parents(["a", "b"], ["b", SERVER], ["c", "b"], ["d", "b"], ["e", "c"]);
+    const [from, to] = [pictureOf(before), pictureOf(after)];
+    const stage = stageOf(from, to, before, after, false);
+
+    it("holds who goes in its place, and then takes one after the other to the new one", () => {
+        expect([...stage.goes.keys()]).toHaveLength(3);
+        expect(Math.min(...stage.goes.values())).toBeGreaterThanOrEqual(HOLD_MS);
+        expect(new Set(stage.goes.values()).size).toBe(3);
+        // Who is behind one that goes comes with it.
+        expect(stage.starts.get("e")).toBe(stage.goes.get("c"));
+        const held = between(from, to, stage, HOLD_MS);
+        expect(held.cards.toSorted((a, b) => (a.id < b.id ? -1 : 1))).toEqual(from.cards.toSorted((a, b) => (a.id < b.id ? -1 : 1)));
+        expect(between(from, to, stage, stage.end)).toEqual(to);
+    });
+
+    it("is over soon, however many go", () => {
+        const many = names("web", 80);
+        const [a, b] = ["gw-01", "gw-02"].map((gw) => parents(["gw-01", SERVER], ["gw-02", SERVER], ...many.map((id): [string, string] => [id, gw])));
+        expect(stageOf(pictureOf(a!), pictureOf(b!), a!, b!, false).end).toBeLessThanOrEqual(END_MS);
+    });
+
+    it("does not hold anything if no host goes elsewhere, or in the past", () => {
+        expect(stageOf(from, to, after, after, false)).toMatchObject({ room: 0, end: GLIDE_MS });
+        expect(stageOf(from, to, before, after, true)).toMatchObject({ room: 0, end: GLIDE_MS });
+    });
+
+    it("draws the connection that failed first apart from those that failed with it, and none that left for a better one", () => {
+        const hosts = [host("a", "b"), host("b"), host("c", "a", "offline"), host("d", "b")];
+        const seen = { tree: tree(...hosts), news: new Map([["a", { kind: "moved", at: 0 }], ["c", { kind: "lost", at: 0 }], ["d", { kind: "moved", at: 0 }]] as const), failed: new Set(["a", "b"]), held: parents(["a", SERVER], ["d", "a"]) };
+        expect([...brokenOf(seen, 1)]).toEqual([["a", { first: true, at: undefined }], ["c", { first: false, at: 0 }]]);
+        expect(waitsForMore(seen)).toBe(true);
+        expect(waitsForMore({ ...seen, failed: new Set() })).toBe(false);
+    });
 });

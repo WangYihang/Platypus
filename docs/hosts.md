@@ -316,6 +316,14 @@ Click a card or its line for details, or a card with Ctrl or Cmd to open the hos
 fit, those with a problem come first and the last card counts the others. Under *Hosts → Topology* the cards also have CPU
 and memory, amber from 80 %. With several replicas of the server, how much goes over a line is not known.
 
+When a connection fails, its line is red with a cross, and the hosts that were connected through it have red lines, too. The hosts
+stay where they are for a moment, and then go one after another to where they are connected now. For an hour a dashed outline
+shows where each was. A host that only found a better way goes there without any red.
+
+Below the picture under *Hosts → Topology* is the last change, with its reason: "mes-01 lost its connection to the server, and with it 5 hosts
+connected through it. 6 hosts came back within 4s, 5 hosts now through web-01, 1 host now through line-01". Click it for the list of all
+[changes](#the-network-in-the-past). The details of a host say since when it is on its way, and why.
+
 To zoom the map or topology in the overview, use the buttons, Ctrl or Cmd with the wheel, or two fingers.
 
 ### The network in the past
@@ -335,7 +343,8 @@ Home and End go to the start and to now, Space plays, Esc goes back to now.
   were connected is known only from the upgrade of the server on, and **why** a host took
   another way only once its agent is upgraded.
 - "gw-01 went offline" as the reason means that the host between was lost at about the same time. Why
-  that one was lost is not known.
+  that one was lost is not known. If its agent was back within a minute and says that only the connection had failed, it is
+  "gw-01 lost its connection". That an administrator had chosen *Connect no other hosts through it* cannot be told apart from that.
 - Times are those of the server. The agent says how long it had heard nothing, which
   corrects when a host was lost once it is back. Until then the time has "about" and can be 40 seconds late.
 - A stop of the server, as for an upgrade, is a grey line on the bar and one entry with how long the

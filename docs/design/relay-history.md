@@ -75,10 +75,18 @@ only. The tags of now decide, also about the past.
 
 ## In the UI
 
-- **Now**: the topology as it is, with a bar below. A host that takes another way glides
-  there and is lit for a moment. An offline host stays behind the one it was last behind, and an
+- **Now**: the topology as it is, with a bar below. A change is shown as cause and then effect
+  (`stage.ts`): states and colors at once, and the connection that failed in red with a cross; after 0.6 s the
+  others make room and the view changes; then the hosts go one after another, all within 2.2 s.
+  A page hears of changes every 3 s, so one fault comes in parts: a host whose own connection failed waits up to 3.5 s for
+  those behind it, and all go in one movement. The hosts behind a home keep their outlines there, so nobody else moves.
+  With `prefers-reduced-motion` they are there at once after the same moment.
+  An offline host stays behind the one it was last behind, and an
   empty place is kept for an hour, so that who comes back finds it. Where cards without processor and memory make all hosts
   fit beside the bar, those are used.
+- **The last change** is a line between picture and bar, always there so that the picture keeps its height. It is
+  the entry of the list, for a comeback the one of the loss before it: one line for one cause, also over 60 hosts. "Lost its connection to" is said
+  if the agent was back within a minute and says `ended` or `silent`; else the host "went offline".
 - **Bar**: up is back or another way, down is offline. 1 minute, 1 hour, 24 hours, 7, 30 and
   90 days, so that all that is kept can be reached. On a phone it is above the picture.
   Nothing happened: "过去 24 小时没有变动。最近一次：…", which leads there.

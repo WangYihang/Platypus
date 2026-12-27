@@ -18,8 +18,9 @@ export interface Followed {
 
 /** For how long the place that a host has left stays free. */
 const KEPT_MS = 60 * 60_000;
-/** For how long one sees that something happened. */
-export const LIT_MS = 4_000;
+/** For how long one sees that something happened: the time that a host may need
+ *  to get to its new place, and then the four seconds of just-now. */
+export const LIT_MS = 10_000;
 
 interface Known extends Followed {
     /** When a host left a place, by both ids. */

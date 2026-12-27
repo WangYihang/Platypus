@@ -13,6 +13,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- (web) **The topology shows why it changes.** The connection that failed is red with a cross before any host moves; then the hosts go one after another to
+  their new places, and the others stay where they are. A line below the picture says what happened last, why, and where the hosts went, and the
+  details of a host say why it is connected as it is.
 - Platypus has a new logo, in the web UI, the desktop app, the PDF reports, the mails and on the website. The drawings are in [docs/brand](docs/brand/README.md).
 - (server) PostgreSQL gets the extension `pg_trgm`, which comes with it. If the user of the server may not create it, all works, but the search in the
   command history stays slow, and the log says at each start what to run: `database.search_index_missing`.

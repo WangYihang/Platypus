@@ -8,6 +8,7 @@ import { endsOf, hostTree } from "@/components/topology/hostTree";
 import LinkDetailPanel from "@/components/topology/LinkDetailPanel";
 import MachineDetailPanel from "@/components/topology/MachineDetailPanel";
 import type { Traffic } from "@/components/topology/quality";
+import type { Told } from "@/components/topology/past/words";
 import { useT } from "@/i18n";
 import type { Project, TopologyLink, TopologySnapshot, TopologyTraffic } from "@/lib/api";
 import { counted } from "@/lib/nouns";
@@ -20,18 +21,22 @@ interface Props {
     pageScrolls?: boolean;
     /** By host, behind whom each was last: where one that is offline is shown. */
     was?: ReadonlyMap<string, string>;
+    /** The hosts whose last connection failed: see HostGraph. */
+    failed?: ReadonlySet<string>;
+    /** Why a host is connected as it is, if that is known. */
+    whyOf?: (host: string) => Told | undefined;
 }
 
 // HostTopology is the hosts as a graph, with how each is connected to the
 // server, as large as what it is in. A host or a link opens its details.
-export default function HostTopology({ project, pageScrolls = false, was }: Props) {
+export default function HostTopology({ project, pageScrolls = false, ...known }: Props) {
     const t = useT();
     const { data: snapshot, error, refetch } = useTopology(project.id);
     if (!snapshot) return <StateView state="loading" what={t("topology:graph.what")} error={error} onRetry={refetch} />;
     return (
         <div className="flex size-full flex-col">
             <InlineError error={error} className="m-3" />
-            <Graph project={project} pageScrolls={pageScrolls} was={was} snapshot={snapshot} />
+            <Graph project={project} pageScrolls={pageScrolls} {...known} snapshot={snapshot} />
         </div>
     );
 }
@@ -43,7 +48,7 @@ function trafficByHost({ mesh_nodes }: TopologySnapshot, traffic: TopologyTraffi
     return new Map((traffic?.links ?? []).map((l) => [hosts.get(l.node_id) ?? "", l]));
 }
 
-function Graph({ project, pageScrolls, was, snapshot }: Props & { pageScrolls: boolean } & { snapshot: TopologySnapshot }) {
+function Graph({ project, pageScrolls, was, failed, whyOf, snapshot }: Props & { pageScrolls: boolean } & { snapshot: TopologySnapshot }) {
     const t = useT();
     const [openHost, setOpenHost] = useState<string | null>(null);
     const [openLink, setOpenLink] = useState<string | null>(null);
@@ -74,6 +79,7 @@ function Graph({ project, pageScrolls, was, snapshot }: Props & { pageScrolls: b
                     tree={calm.tree}
                     places={calm.places}
                     news={calm.news}
+                    failed={failed}
                     traffic={traffic}
                     slug={project.slug}
                     pageScrolls={pageScrolls}
@@ -86,6 +92,7 @@ function Graph({ project, pageScrolls, was, snapshot }: Props & { pageScrolls: b
                 tree={tree}
                 host={tree.hosts.find((h) => h.id === openHost) ?? null}
                 traffic={traffic.get(openHost ?? "")}
+                why={openHost ? whyOf?.(openHost) : undefined}
                 onOpenLink={showLink}
                 onClose={() => setOpenHost(null)}
             />

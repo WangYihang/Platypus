@@ -9,7 +9,8 @@ import type { Item } from "./items";
 import type { Change, Kind } from "./model";
 import { clock, type Speaker, tell, tellOne, when } from "./words";
 
-const SIGN: Record<Kind, ReactNode> = {
+/** What kind of change it is, in the color of the bar. */
+export const SIGN: Record<Kind, ReactNode> = {
     lost: <Unplug aria-hidden className="mt-0.5 size-3.5 shrink-0 text-danger" />,
     back: <Undo2 aria-hidden className="mt-0.5 size-3.5 shrink-0 text-success" />,
     moved: <Shuffle aria-hidden className="mt-0.5 size-3.5 shrink-0" />,

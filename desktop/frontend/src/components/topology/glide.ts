@@ -1,69 +1,101 @@
 import { useEffect, useMemo, useState } from "react";
 
-import type { Arranged, Line, Point } from "./arrange";
+import type { Arranged } from "./arrange";
+import { between, HOLD_MS, isAnother, type Parents, samePlaces, type Stage, stageOf } from "./stage";
 
-export const GLIDE_MS = 500;
-
-const ease = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2);
-const mid = (a: Point, b: Point, x: number) => ({ x: a.x + (b.x - a.x) * x, y: a.y + (b.y - a.y) * x });
-
-/** The points of from on the way to those of to. */
-function midWay(from: readonly Point[], to: Point[], x: number): Point[] {
-    const [a, b] = [from.at(-1), to.at(-1)];
-    if (!a || !b) return to;
-    // The shorter one waits at its end.
-    return Array.from({ length: Math.max(from.length, to.length) }, (_, i) => mid(from[i] ?? a, to[i] ?? b, x));
-}
-
-/** The picture on the way from one to the other, 0 to 1. What is only in the
- *  second is there at once. */
-export function between(from: Arranged, to: Arranged, x: number): Arranged {
-    const cards = new Map(from.cards.map((c) => [c.id, c]));
-    const lines = new Map(from.lines.map((l) => [l.to, l]));
-    return {
-        ...to,
-        cards: to.cards.map((c) => ({ id: c.id, ...mid(cards.get(c.id) ?? c, c, x) })),
-        lines: to.lines.map((l): Line => {
-            const old = lines.get(l.to);
-            return old ? { to: l.to, shared: midWay(old.shared, l.shared, x), own: midWay(old.own, l.own, x) } : l;
-        }),
-    };
-}
-
-const samePlaces = (a: Arranged, b: Arranged) => {
-    const at = new Map(a.cards.map((c) => [c.id, c]));
-    return b.cards.every((c) => {
-        const old = at.get(c.id);
-        return !old || (old.x === c.x && old.y === c.y);
-    });
-};
+/** So long, at most, a host waits for those behind it: the page hears every
+ *  three seconds what changed. */
+const WAIT_MS = 3500;
 
 interface Way {
     from: Arranged;
     to: Arranged;
-    x: number;
+    before: Parents;
+    after: Parents;
+    stage: Stage;
+    ms: number;
+    /** It has waited long enough. */
+    waited: boolean;
 }
-const shownOn = ({ from, to, x }: Way) => (x >= 1 ? to : between(from, to, ease(x)));
+const isOver = ({ ms, stage }: Way) => ms >= stage.end;
+const shownOn = (w: Way) => (isOver(w) ? w.to : between(w.from, w.to, w.stage, w.ms));
 
-/** The picture to, reached from the one before in half a second. still: at
- *  once. */
-export function useGlide(to: Arranged, still: boolean): Arranged {
-    const [way, setWay] = useState<Way>({ from: to, to, x: 1 });
+/** Behind whom the hosts are drawn just now. */
+const drawnOn = ({ before, after, stage, ms }: Way): Parents =>
+    new Map([...after].map(([id, parent]) => [id, ms < (stage.goes.get(id) ?? 0) ? (before.get(id) ?? parent) : parent]));
+
+export interface Glide {
+    at: Arranged;
+    /** The picture that all of the view is to show. */
+    view: Arranged;
+    /** The hosts that go elsewhere, until all are there. */
+    going: ReadonlySet<string>;
+    /** Those of them that are still where they were, and behind whom that is. */
+    held: Parents;
+}
+const NOBODY: ReadonlySet<string> = new Set();
+
+interface How {
+    /** Nothing glides. */
+    still: boolean;
+    /** Nothing waits either: the past has its own time. */
+    plain: boolean;
+    /** Whether a host that goes elsewhere is to wait: some more may follow it. */
+    wait: (held: Parents) => boolean;
+}
+
+/** The picture to, reached from the one before in about two seconds at most: see stageOf. */
+export function useGlide(to: Arranged, parents: Parents, { still, plain, wait }: How): Glide {
+    const [way, setWay] = useState<Way>(() => ({ from: to, to, before: parents, after: parents, stage: stageOf(to, to, parents, parents, true), ms: Infinity, waited: false }));
+    let now = way;
     if (way.to !== to) {
-        const from = shownOn(way);
-        setWay({ from, to, x: still || samePlaces(from, to) ? 1 : 0 });
+        now = next(way, to, parents, still, plain);
+        setWay(now);
     }
-    const moving = way.x < 1;
+    const moving = !isOver(now);
+    const holds = now.ms < HOLD_MS && now.stage.goes.size > 0;
+    const held = useMemo(() => new Map([...now.stage.goes].flatMap(([id, start]) => (now.ms < start ? [[id, now.before.get(id)!]] : []))), [now]);
+    const waits = holds && !now.waited && wait(held);
+
     useEffect(() => {
-        if (!moving) return;
-        let start: number | undefined;
-        let frame = requestAnimationFrame(function next(now) {
-            start ??= now;
-            const x = Math.min(1, (now - start) / GLIDE_MS);
-            setWay((w) => (w.to === to ? { ...w, x } : w));
-            if (x < 1) frame = requestAnimationFrame(next);
+        if (!waits) return;
+        const timer = setTimeout(() => setWay((w) => ({ ...w, waited: true })), WAIT_MS);
+        return () => clearTimeout(timer);
+    }, [waits]);
+    useEffect(() => {
+        if (!moving || waits) return;
+        const at = (ms: number) => setWay((w) => (w.to === to ? { ...w, ms } : w));
+        if (holds) {
+            const timer = setTimeout(() => at(still ? Infinity : HOLD_MS), HOLD_MS);
+            return () => clearTimeout(timer);
+        }
+        let last: number | undefined;
+        let frame = requestAnimationFrame(function draw(time) {
+            const passed = time - (last ?? time);
+            last = time;
+            setWay((w) => (w.to === to ? { ...w, ms: w.ms + passed } : w));
+            frame = requestAnimationFrame(draw);
         });
         return () => cancelAnimationFrame(frame);
-    }, [to, moving]);
-    return useMemo(() => shownOn(way), [way]);
+    }, [to, moving, holds, waits, still]);
+
+    const at = useMemo(() => shownOn(now), [now]);
+    const smaller = to.width <= now.from.width && to.height <= now.from.height;
+    return {
+        at,
+        // A larger picture needs its room before the hosts go, a smaller one
+        // is seen as a whole all the time.
+        view: moving && (smaller ? now.stage.goes.size > 0 : holds) ? now.from : to,
+        going: useMemo(() => (moving ? new Set(now.stage.goes.keys()) : NOBODY), [moving, now.stage]),
+        held,
+    };
+}
+
+function next(way: Way, to: Arranged, after: Parents, still: boolean, plain: boolean): Way {
+    // It is the same picture, read again.
+    if (samePlaces(way.to, to) && way.after.size === after.size && [...after].every(([id, p]) => way.after.get(id) === p)) return { ...way, to, after };
+    const [from, before] = [shownOn(way), drawnOn(way)];
+    const stage = stageOf(from, to, before, after, plain);
+    const nothing = samePlaces(from, to) || isAnother(from, to) || (still && stage.goes.size === 0);
+    return { from, to, before, after, stage, ms: nothing ? Infinity : 0, waited: !isOver(way) && way.waited };
 }

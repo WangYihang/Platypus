@@ -4,6 +4,7 @@ import { type Edge, type EdgeProps } from "@xyflow/react";
 import { palette } from "@/layout/theme";
 
 import type { Point } from "./arrange";
+import type { Broken } from "./broken";
 import type { HostState } from "./hostTree";
 import type { Busy } from "./quality";
 
@@ -15,6 +16,9 @@ type Look = {
     slow: boolean;
     busy: Busy;
     faint?: boolean;
+    broken?: Broken;
+    /** All of it from the host in front, for one that is broken. */
+    whole: Point[];
     /** What it is, for the mouse. */
     title: string;
 };
@@ -58,11 +62,13 @@ export const SharedLine = memo(function SharedLine({ data }: EdgeProps<SharedEdg
 /** The connection of one host: in the colour of its state, dashed if there
  *  is none, and the thicker the more goes over it. */
 export const HostLine = memo(function HostLine({ data }: EdgeProps<HostEdge>) {
-    const { way, state, busy, faint, title } = data!;
+    const { way, state, busy, faint, title, broken, whole } = data!;
+    // It has left this line, but is still drawn there.
+    const left = broken && broken.at === undefined;
     const d = roundPath(way);
     return (
         <>
-            <path
+            {!left && <path
                 d={d}
                 fill="none"
                 stroke={colorOf(data!)}
@@ -70,10 +76,34 @@ export const HostLine = memo(function HostLine({ data }: EdgeProps<HostEdge>) {
                 strokeDasharray={state === "online" ? undefined : "4 4"}
                 opacity={faint ? 0.25 : undefined}
                 pointerEvents="none"
-            />
+            />}
+            {broken && <Break key={broken.at} way={broken.first ? whole : way} {...broken} />}
             <path d={d} fill="none" stroke="transparent" strokeWidth={20}>
                 <title>{title}</title>
             </path>
         </>
     );
 });
+
+/** The middle of the longest part. */
+function middleOf(way: readonly Point[]): Point {
+    const parts = way.slice(1).map((b, i) => ({ a: way[i]!, b, long: Math.hypot(b.x - way[i]!.x, b.y - way[i]!.y) }));
+    const { a, b } = parts.reduce((x, y) => (y.long > x.long ? y : x));
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+/** A connection that has just failed, with a cross on the one that failed first. */
+function Break({ way, first, at }: Broken & { way: Point[] }) {
+    const { x, y } = middleOf(way);
+    return (
+        <g className={at === undefined ? undefined : "just-now"} fill="none" stroke={palette.danger} strokeWidth={2} pointerEvents="none">
+            <path d={roundPath(way)} strokeDasharray="4 4" />
+            {first && (
+                <>
+                    <circle cx={x} cy={y} r={9} fill={palette.main} />
+                    <path d={`M${x - 3},${y - 3}l6,6m0,-6l-6,6`} />
+                </>
+            )}
+        </g>
+    );
+}

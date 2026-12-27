@@ -21,13 +21,16 @@ export function usePastFacts(snapshot: TopologySnapshot | undefined, history: To
         const netOf = (host: string) => history?.networks[host] ?? NO_NET;
         const large = links.size > MANY;
         const changes = history?.counts ? [] : changesOf(links, from);
+        const items = itemsOf(changes);
         return {
             machines,
             links,
             netOf,
             large,
             changes,
-            items: itemsOf(changes, large ? netOf : undefined),
+            items: large ? itemsOf(changes, netOf) : items,
+            /** The same as one entry for each cause, also in a large network. */
+            causes: items,
             last: lastBefore(links, from),
             /** The hosts with more links than are told. */
             cut: (history?.cut ?? []).filter((host) => links.has(host)),
