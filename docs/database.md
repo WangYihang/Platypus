@@ -83,7 +83,7 @@ the server: in Compose `PLATYPUS_DATABASE_URL`, in the Helm chart
   in its schema, and the extension `unaccent`. The owner of the database can.
   The first start creates everything. It also creates the extension `pg_trgm`, for a fast search in the
   command history. Without the right to do so that search is slow, and the log says at each start what to run:
-  `database.search_index_missing`.
+  `database.search_index_missing`. Run these commands in `psql`, one after the other: all in one `psql -c` fail.
 - **Connections**: a server opens at most 30 (`--database-max-connections`), and
   one more with `--cluster`. All replicas together, and one more replica during
   a rolling update, must stay below `max_connections` of the database (100 by

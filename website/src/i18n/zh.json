@@ -174,8 +174,8 @@
     "date": "2026-12-25"
   },
   "docs/zh/database.md": {
-    "hash": "cff809b7d5bf5f7c",
-    "date": "2026-12-26"
+    "hash": "4ef37633d51d75eb",
+    "date": "2026-12-27"
   },
   "docs/zh/deploy-compose.md": {
     "hash": "aede94c5b2a10dab",
@@ -314,11 +314,11 @@
     "date": "2026-12-27"
   },
   "docs/zh/upgrading.md": {
-    "hash": "767db8e4a3e63fc6",
+    "hash": "06fd6c38f1cbc403",
     "date": "2026-12-27"
   },
   "docs/zh/whats-new.md": {
-    "hash": "735996393650aef1",
+    "hash": "75570c01cc4913ad",
     "date": "2026-12-27"
   }
 }

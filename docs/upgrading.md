@@ -194,7 +194,7 @@ go on working as they are. [Upgrade them](#upgrading-agents) after the server: o
 
 **The database**: migration 000156 adds an index, and 000158 exchanges others. With 1,000 hosts and a year of data the server is ready after about a minute at most: see
 [how long it takes](#migrations-that-take-long). On PostgreSQL 000158 also adds the extension `pg_trgm`; if the user of the server may not create it, the log says what
-to run. Migration 000157 drops the list of agent upgrades from before v2.2.0, which no version shows any more. Migration 000159 adds four empty
+to run in `psql`, one command after the other. Migration 000157 drops the list of agent upgrades from before v2.2.0, which no version shows any more. Migration 000159 adds four empty
 columns to the sessions.
 
 **Back to v2.8.0**: it refuses to start on the database. Restore the backup from before the upgrade; what the server stored since then is lost.
