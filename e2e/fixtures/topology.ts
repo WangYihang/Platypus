@@ -102,6 +102,8 @@ export function slowTopology() {
         return { host_id, way: l.a === "server" ? "direct" : "host", ...via, start: ago(864_000), rtt_ms: l === line ? 45 : (l.rtt_ns ?? 0) / 1e6 };
     });
     line.rtt_ns = 380e6;
+    // By its place in the list it would be a Mac.
+    Object.assign(all.machines.find((m) => m.hostname === "plc-fra-01")!, { os: "linux", sys_info: { ...all.machines[1]!.sys_info } });
     for (const l of all.links) if (l.a === line.b) l.rtt_ns = 382e6;
     return { now: all, history: { from: ago(86_400), to: ago(0), links, networks: {} } };
 }

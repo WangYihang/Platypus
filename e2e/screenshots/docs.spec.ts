@@ -33,6 +33,8 @@ test.beforeEach(async ({ page }) => {
     await fakeFleet(page, { project: true });
     await loginWithForm(page, "https://platypus.example.com");
     await fakeInfo(page, { version: VERSION });
+    // The server of the tests checks the machine it runs on.
+    await page.route("**/api/v1/admin/checks", (route) => route.fulfill({ json: { checks: [], problems: 0, unknown: 0 } }));
 });
 
 // shoot waits for `content` and for everything still loading around it.
@@ -213,6 +215,9 @@ test("topology with a slow line", async ({ page }) => {
     const { now, history } = slowTopology();
     await page.route(/\/api\/v1\/projects\/[^/]+\/topology$/, (route) => route.fulfill({ json: now }));
     await page.route(/\/api\/v1\/projects\/[^/]+\/topology\/history/, (route) => route.fulfill({ json: history }));
+    // The hosts of the topology, not those of the list.
+    const hosts = { approved: 9, online: 8, waiting: 0, offline: 1, recently_offline: 1, recently_offline_days: 7, pending: 1, recently_offline_hosts: [], pending_hosts: [] };
+    await page.route(/\/api\/v1\/projects\/[^/]+\/hosts\/summary$/, (route) => route.fulfill({ json: hosts }));
     await page.goto(`${PROJECT}/hosts/topology`);
     await shoot(page, "topology-slow", page.getByText(/^The connection of gw-sin-01 has become slow/));
 });
