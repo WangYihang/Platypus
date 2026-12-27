@@ -45,7 +45,7 @@
     "title": {
         "unreadable": "服务端无法读取的命令",
         "connectCheck": "连接到 {{target}}",
-        "agentUpgrade": "把 agent 升级到 {{version}}",
+        "agentUpgrade": "将 agent 升级到 {{version}}",
         "pluginInstall": "安装 {{plugin}}",
         "pluginUpgrade": "升级到 {{plugin}}",
         "checkSecurity": "将要安装的安全更新",

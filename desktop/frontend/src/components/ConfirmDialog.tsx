@@ -19,6 +19,8 @@ interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     title: ReactNode;
+    // What it is done to, for the messages, if the title does not say.
+    about?: string;
     description?: ReactNode;
     // The verb: "Remove", "Revoke". Never "OK".
     confirmLabel: string;
@@ -42,6 +44,7 @@ export default function ConfirmDialog({
     open,
     onOpenChange,
     title,
+    about,
     description,
     confirmLabel,
     destructive = false,
@@ -53,7 +56,7 @@ export default function ConfirmDialog({
 }: Props) {
     const t = useT();
     const close = () => onOpenChange(false);
-    const { busy, error, run, leave, mayLeave, goesOn } = useAction({ what: typeof title === "string" ? title : confirmLabel, close, onLeave, stays });
+    const { busy, error, run, leave, mayLeave, goesOn } = useAction({ what: typeof title === "string" ? title : confirmLabel, about, close, onLeave, stays });
 
     return (
         <AlertDialog open={open} onOpenChange={(next) => !next && leave()}>

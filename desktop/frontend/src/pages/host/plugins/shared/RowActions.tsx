@@ -81,7 +81,7 @@ export default function RowActions<Row>({ row, name, actions, why, busy, run }: 
                 <ConfirmDialog
                     open
                     onOpenChange={(open) => !open && setAsking(null)}
-                    title={asking.label}
+                    title={`${asking.label} ${name}`}
                     description={asking.confirm?.(row)}
                     confirmLabel={asking.label}
                     destructive={asking.danger}

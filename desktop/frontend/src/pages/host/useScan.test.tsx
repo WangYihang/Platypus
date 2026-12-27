@@ -42,7 +42,7 @@ it("follows the scan of somebody else, and one that ran before the page was open
     list.mockResolvedValue([job({ request: { ids: ["one", "two"] } })]);
     const client = new QueryClient();
     renderWithQueryClient(<QueryClientProvider client={client}><Tab /></QueryClientProvider>);
-    expect(await screen.findByText(/Running on the server/)).toBeInTheDocument();
+    expect(await screen.findByText(/running on the server/)).toBeInTheDocument();
     expect(screen.getByRole("button")).toBeDisabled();
     expect(screen.getByText("only: one,two")).toBeInTheDocument();
     expect(onDone).not.toHaveBeenCalled();
@@ -61,7 +61,7 @@ it("shows the scan that runs already in place of an error", async () => {
     start.mockRejectedValue(new ApiError(409, JSON.stringify({ error: "exists", code: "already_running" })));
     list.mockResolvedValue([job()]);
     await userEvent.click(screen.getByRole("button"));
-    expect(await screen.findByText(/Running on the server/)).toBeInTheDocument();
+    expect(await screen.findByText(/running on the server/)).toBeInTheDocument();
     expect(screen.queryByText("exists")).toBeNull();
 });
 

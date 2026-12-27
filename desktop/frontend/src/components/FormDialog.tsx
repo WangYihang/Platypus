@@ -19,6 +19,8 @@ interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     title: ReactNode;
+    // What it is done to, for the messages, if the title does not say.
+    about?: string;
     description?: ReactNode;
     submitLabel?: string;
     // "Close" where what was done stays done.
@@ -47,6 +49,7 @@ export default function FormDialog({
     open,
     onOpenChange,
     title,
+    about,
     description,
     submitLabel,
     cancelLabel,
@@ -62,6 +65,7 @@ export default function FormDialog({
     const t = useT();
     const { busy, error, run, leave, mayLeave, goesOn } = useAction({
         what: typeof title === "string" ? title : (submitLabel ?? ""),
+        about,
         close: () => onOpenChange(false),
         stays,
     });

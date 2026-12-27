@@ -106,6 +106,7 @@ export function RenameDialog({ open, onOpenChange, entry, onConfirm }: RenamePro
             open={open}
             onOpenChange={onOpenChange}
             title={t("common:actions.rename")}
+            about={entry?.name}
             description={t("files:dialog.rename", { name: entry?.name ?? "—" })}
             submitLabel={t("common:actions.rename")}
             submitDisabled={!name.trim() || name === entry?.name}
@@ -167,6 +168,7 @@ export function ChmodDialog({ open, onOpenChange, entry, onConfirm }: ChmodProps
             open={open}
             onOpenChange={onOpenChange}
             title={t("files:dialog.chmod.title")}
+            about={entry?.name}
             description={t("files:dialog.chmod.text", { name: entry?.name ?? "—" })}
             submitLabel={t("files:actions.apply")}
             submitDisabled={!mode || asksSpecial || unchanged}

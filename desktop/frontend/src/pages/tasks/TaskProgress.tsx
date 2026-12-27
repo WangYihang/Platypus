@@ -9,8 +9,8 @@ import { outcomeCounts } from "./tasks";
 import { t } from "@/i18n";
 
 // TaskProgress is a bar with a part for every outcome; what is empty has not
-// started yet.
-export default function TaskProgress({ task, className }: { task: BulkTask; className?: string }) {
+// started yet. The running part is pale but for what is done of it (0 to 1).
+export default function TaskProgress({ task, part = 0, className }: { task: BulkTask; part?: number; className?: string }) {
     const done = hostsDone(task);
     return (
         <span
@@ -18,7 +18,7 @@ export default function TaskProgress({ task, className }: { task: BulkTask; clas
             aria-label={t("tasks:hostsDone")}
             aria-valuemin={0}
             aria-valuemax={task.hosts}
-            aria-valuenow={done}
+            aria-valuenow={done + part * (task.counts.running ?? 0)}
             className={cn("flex h-1.5 overflow-hidden rounded-pill bg-border", className)}
         >
             {outcomeCounts(task)
@@ -29,9 +29,13 @@ export default function TaskProgress({ task, className }: { task: BulkTask; clas
                         className="transition-[width]"
                         style={{
                             width: `${(c.count / task.hosts) * 100}%`,
-                            background: c.tone === "neutral" ? palette.textMuted : tones[c.tone].fg,
+                            background: c.outcome === "running" ? tones.info.bg : c.tone === "neutral" ? palette.textMuted : tones[c.tone].fg,
                         }}
-                    />
+                    >
+                        {c.outcome === "running" && (
+                            <span className="block h-full transition-[width]" style={{ width: `${part * 100}%`, background: tones.info.fg }} />
+                        )}
+                    </span>
                 ))}
         </span>
     );

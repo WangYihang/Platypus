@@ -14,6 +14,7 @@ import {
     outcomeCounts,
     outcomeStates,
     retryChoices,
+    runningPart,
     taskState,
     taskTitle,
     waitsForApproval,
@@ -134,6 +135,13 @@ describe("what became of a host", () => {
         expect(hostSentence("agent_upgrade", host("succeeded", { upgrade: { status: "exited", phase: "", resolved_version: "2.6.0" } }))).toBe(
             "Installed 2.6.0. The agent restarts with it.",
         );
+    });
+
+    it("knows how much of the running hosts is done", () => {
+        const half = host("running", { upgrade: { status: "in_progress", phase: "PHASE_DOWNLOAD", bytes_done: 1, bytes_total: 2 } });
+        expect(runningPart([half])).toBe(0.5);
+        expect(runningPart([half, host("running"), host("succeeded")])).toBe(0.25);
+        expect(runningPart([])).toBe(0);
     });
 });
 

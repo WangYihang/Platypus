@@ -115,8 +115,8 @@
     },
     "upgrade": {
         "do": "升级",
-        "title": "把 agent 升级到 {{version}}？",
-        "what": "agent 会下载新版本，校验签名，替换自己并重启。主机会离线几秒钟。",
+        "title": "将 agent 升级到 {{version}}？",
+        "what": "agent 会下载新版本，校验签名，替换自身并重启。主机会离线几秒钟。",
         "current": "当前版本是 {{version}}。",
         "currentUnknown": "当前版本未知。"
     },
@@ -650,7 +650,7 @@
         "unknown": "实际发生的时间未知。"
     },
     "scan": {
-        "running": "正在服务端运行，{{time}}开始。可以离开此页面。",
+        "running": "扫描正在服务端运行，{{time}}开始。可以离开此页面。",
         "waiting": "主机离线。此扫描于{{time}}开始，主机恢复在线后继续。"
     },
     "config": {

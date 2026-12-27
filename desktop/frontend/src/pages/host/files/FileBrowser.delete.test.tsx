@@ -44,14 +44,14 @@ beforeEach(() => {
 });
 
 it("asks once for many, closes at once, and says the end also when the page was left", async () => {
-    const [loading, error] = [vi.spyOn(toast, "loading"), vi.spyOn(toast, "error")];
+    const [info, error] = [vi.spyOn(toast, "info"), vi.spyOn(toast, "error")];
     let end: (h: object) => void = () => {};
     api.ended.mockReturnValue(new Promise((resolve) => (end = resolve)));
     const page = browser();
     await remove(["a.txt", "b.txt"]);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(api.post.mock.calls).toEqual([["/api/v1/projects/p/agents/agent-1/fs/delete", { paths: ["/a.txt", "/b.txt"], recursive: true }]]);
-    expect(loading).toHaveBeenCalledWith("Deleting 2 items. You can leave this page.", { id: "t1" });
+    expect(info).toHaveBeenCalledWith("Deleting 2 items. You can leave this page.", { id: "t1" });
     page.unmount();
     await act(async () => end({ state: "failed", removed: { total: 2, done: 1, left: 1 } }));
     expect(error).toHaveBeenCalledWith("1 of 2 items were deleted. Activity → Tasks shows the others and why.", { id: "t1" });

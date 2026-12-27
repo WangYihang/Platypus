@@ -75,6 +75,14 @@ describe("a dialog that waits", () => {
         expect(toast.error).toHaveBeenCalledTimes(1);
     });
 
+    it("names in the message what its title does not", async () => {
+        render(<ConfirmDialog open onOpenChange={() => {}} title="Delete this project?" about="Shop" confirmLabel="Delete" onConfirm={() => new Promise(() => {})} />);
+        fireEvent.click(button("Delete"));
+        await wait(OFFER_AFTER_MS);
+        fireEvent.click(button("Continue in the background"));
+        expect(toast.loading).toHaveBeenCalledWith("Still running: Delete this project (Shop)");
+    });
+
     it("cannot be left where its answer is shown once", async () => {
         render(<List remove={() => new Promise(() => {})} stays />);
         fireEvent.click(button("a"));

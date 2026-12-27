@@ -17,6 +17,8 @@ export const TOLD = Symbol("told");
 interface Leaving {
     /** What the messages call the action. */
     what: string;
+    /** What it is done to. */
+    about?: string;
     close: () => void;
     /** Called as well when the dialog is left while it is busy. */
     onLeave?: () => void;
@@ -26,9 +28,10 @@ interface Leaving {
 
 /** useAction runs what a dialog was opened for. The dialog waits for it, and after a
  *  moment can be left: then the end comes as a message. */
-export function useAction({ what: title, close, onLeave, stays = false }: Leaving) {
+export function useAction({ what: title, about, close, onLeave, stays = false }: Leaving) {
     // "Delete old?" is no question any more.
-    const what = title.replace(/\s*[?？]$/, "");
+    const action = title.replace(/\s*[?？]$/, "");
+    const what = about ? t("common:background.of", { action, about }) : action;
     const [busy, setBusy] = useState(false);
     const [slow, setSlow] = useState(false);
     const [error, setError] = useState<unknown>(null);

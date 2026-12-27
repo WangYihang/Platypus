@@ -558,6 +558,7 @@
         "atMost": ", at most {{value}}"
     },
     "background": {
+        "of": "{{action}} ({{about}})",
         "goOn": "Continue in the background",
         "running": "Still running: {{what}}",
         "done": "Done: {{what}}",

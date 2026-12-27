@@ -200,6 +200,16 @@ function installedFrom(version?: string): string {
     return version ? t("tasks:installedOver", { version }) : "";
 }
 
+/** How much of the running hosts is done, 0 to 1, as far as they say. */
+export function runningPart(hosts: readonly BulkTaskHost[]): number {
+    const running = hosts.filter((h) => h.state === "running");
+    const parts = running.map(({ upgrade: u, removed: r }) => {
+        if (u?.bytes_total) return (u.bytes_done ?? 0) / u.bytes_total;
+        return r?.total ? (r.done + r.left) / r.total : 0;
+    });
+    return parts.reduce((sum, p) => sum + Math.min(p, 1), 0) / (running.length || 1);
+}
+
 function upgradePhase(u: NonNullable<BulkTaskHost["upgrade"]>): string {
     const phase = u.phase.replace(/^PHASE_/, "").toLowerCase().replace(/_/g, " ");
     const words = word("tasks:phase", phase, phase.charAt(0).toUpperCase() + phase.slice(1));

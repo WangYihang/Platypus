@@ -35,7 +35,7 @@ const App = () => (
                 <UploadQuestions />
                 {/* 88 keeps the toast clear of the status bar (32 px): sonner's own padding
                     takes about as much again. A test in e2e measures the gap. */}
-                <Toaster position="bottom-right" offset={88} richColors closeButton />
+                <Toaster position="bottom-right" offset={88} mobileOffset={{ bottom: 88 }} richColors closeButton />
             </TooltipProvider>
             {import.meta.env.DEV && <ReactQueryDevtools buttonPosition="bottom-left" initialIsOpen={false} />}
         </QueryClientProvider>

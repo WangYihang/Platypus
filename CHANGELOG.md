@@ -19,6 +19,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- (web) **Messages of an action in the background name what it is done to**, such as “Restart nginx.service”. On a phone they are above the status bar, and the title of a task has two
+  lines. The bar of a running task shows how much is done, and no longer looks finished.
 - (web, server) **Removing a host, deleting a project and syncing the plugin directory go on when you leave the page.** The dialog for a host can be left too; what is still on
   the host, and the command that deletes it, then come as a message that stays until you close it. Who syncs the directory while it is being synced gets the end of that sync.
 - (web, server) **Deleting many files, or moving them to the trash, is one [task](docs/transfers.md#deleting-many-files).** The page sent one request for each item: whoever left it, or

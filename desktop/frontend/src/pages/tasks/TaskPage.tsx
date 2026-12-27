@@ -28,11 +28,11 @@ import {
 import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/cn";
 import { TASK_POLL_MS, useBulkTask } from "@/lib/queries/bulkTasks";
-import { usePagedList } from "@/lib/queries/paged";
+import { type PagedList, usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { formatBytes } from "@/lib/format";
 import { clockTime, formatSeconds } from "@/lib/time";
-import { useTableState } from "@/lib/useTableState";
+import { type TableState, useTableState } from "@/lib/useTableState";
 
 import HostResultSheet, { hostTook } from "./HostResultSheet";
 import InstallUpdatesDialog from "./InstallUpdatesDialog";
@@ -58,6 +58,7 @@ import {
     outcomeCounts,
     outcomeLabel,
     outcomeStates,
+    runningPart,
     retryChoices,
     taskState,
     taskTitle,
@@ -93,6 +94,14 @@ const backTo = (project: Project) => ({ to: projectHref(project.slug, "activity/
 function Task({ project, task }: { project: Project; task: BulkTask }) {
     const { label, tone } = taskState(task);
     const openTask = useOpenTask();
+    const state = useTableState(FILTERS);
+    const states = outcomeStates(state.filters.state);
+    const page = usePagedList(
+        // The state: read once more when the task ends.
+        qk.bulkTaskHosts(project.id, task.id, { states, task: task.state }),
+        (cursor) => listBulkTaskHosts(project.id, task.id, states, { cursor }),
+        { keepPrevious: true, refetchInterval: task.state === "running" ? TASK_POLL_MS : undefined },
+    );
     return (
         <PageShell
             back={backTo(project)}
@@ -110,7 +119,7 @@ function Task({ project, task }: { project: Project; task: BulkTask }) {
             actions={<Actions project={project} task={task} onRetried={openTask} />}
         >
             <div className="grid gap-2" data-testid="task-progress">
-                <TaskProgress task={task} />
+                <TaskProgress task={task} part={runningPart(page.items ?? [])} />
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
                     <span className="text-text-secondary tabular-nums">{progressText(task)}</span>
                     <TaskCounts task={task} />
@@ -126,7 +135,7 @@ function Task({ project, task }: { project: Project; task: BulkTask }) {
             <Disclosure summary={t("tasks:request.title")}>
                 <DataList items={requestFacts(task)} />
             </Disclosure>
-            <TaskHosts project={project} task={task} />
+            <TaskHosts project={project} task={task} state={state} states={states} page={page} />
         </PageShell>
     );
 }
@@ -367,17 +376,18 @@ function Result({ kind, host }: { kind: BulkTask["kind"]; host: BulkTaskHost }) 
 
 const hostID = (h: BulkTaskHost) => String(h.seq);
 
-function TaskHosts({ project, task }: { project: Project; task: BulkTask }) {
+interface TaskHostsProps {
+    project: Project;
+    task: BulkTask;
+    state: TableState<(typeof FILTERS)[number]>;
+    /** What the server is asked for. */
+    states: readonly string[];
+    page: PagedList<BulkTaskHost>;
+}
+
+function TaskHosts({ project, task, state, states, page }: TaskHostsProps) {
     const t = useT();
     const [params, setParams] = useSearchParams();
-    const state = useTableState(FILTERS);
-    const query = outcomeStates(state.filters.state);
-    const page = usePagedList(
-        // The state: read once more when the task ends.
-        qk.bulkTaskHosts(project.id, task.id, { states: query, task: task.state }),
-        (cursor) => listBulkTaskHosts(project.id, task.id, query, { cursor }),
-        { keepPrevious: true, refetchInterval: task.state === "running" ? TASK_POLL_MS : undefined },
-    );
     const columns = useMemo(() => hostColumns(t, task), [t, task]);
     const chosen = state.filters.state;
     const total = outcomeCounts(task).reduce((n, c) => (chosen.length === 0 || chosen.includes(c.outcome) ? n + c.count : n), 0);
@@ -408,7 +418,7 @@ function TaskHosts({ project, task }: { project: Project; task: BulkTask }) {
                         ? `${hostHref(project.slug, h.host_id, "reports")}?report=${task.id}`
                         : `?${hostParam(h.seq)}`
                 }
-                toolbar={<CopyHosts projectID={project.id} task={task} states={query} count={total} />}
+                toolbar={<CopyHosts projectID={project.id} task={task} states={states} count={total} />}
                 empty={<StateView state="empty" title={t("tasks:noHosts")} />}
             />
             {open !== null && /^\d+$/.test(open) && (

@@ -76,6 +76,7 @@ export default function GeneralSettings() {
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
                 title={t("settings:general.delete.title")}
+                about={project.name}
                 description={
                     <Trans
                         k="settings:general.delete.description"

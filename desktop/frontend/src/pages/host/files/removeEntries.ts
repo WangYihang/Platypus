@@ -45,7 +45,8 @@ async function start({ projectID, agentID, paths, trash, onEnd }: Removal) {
     const count = paths.length;
     const base = `/api/v1/projects/${encodeURIComponent(projectID)}/agents/${encodeURIComponent(agentID)}/fs`;
     const { id } = await postJSON<BulkTask>(`${base}/${trash ? "trash" : "delete"}`, trash ? { paths } : { paths, recursive: true });
-    toast.loading(t(trash ? "files:removing.trashing" : "files:removing.deleting", { count }), { id });
+    // The status bar shows that it runs.
+    toast.info(t(trash ? "files:removing.trashing" : "files:removing.deleting", { count }), { id });
     void taskOfOneEnded(projectID, id)
         .then(({ state, removed }) => {
             if (state === "succeeded") return void toast.success(t(trash ? "files:done.trashed" : "files:done.deleted", { count }), { id });

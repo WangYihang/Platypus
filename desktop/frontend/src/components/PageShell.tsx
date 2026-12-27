@@ -79,7 +79,7 @@ export function PageHeading({
                     </Link>
                 )}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <h1 ref={heading} className="min-w-0 truncate text-xl font-semibold tracking-tight">{title}</h1>
+                    <h1 ref={heading} className="min-w-0 truncate text-xl max-md:line-clamp-2 max-md:whitespace-normal font-semibold tracking-tight">{title}</h1>
                     {status}
                 </div>
                 {subtitle && <div className="mt-1 text-sm text-text-secondary">{subtitle}</div>}

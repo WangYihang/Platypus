@@ -414,6 +414,7 @@
         "atMost": "，最高 {{value}}"
     },
     "background": {
+        "of": "{{action}}（{{about}}）",
         "goOn": "在后台继续",
         "running": "正在后台执行：{{what}}",
         "done": "已完成：{{what}}",
