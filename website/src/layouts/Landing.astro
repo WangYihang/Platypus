@@ -9,6 +9,7 @@ import { withCommits } from "../lib/contributors.ts";
 import { shownAs } from "../lib/sponsors.ts";
 import { landing, words } from "../lib/words.ts";
 import { BASE, RELEASE, REPOSITORY } from "../../site.config.ts";
+import Figure from "../components/Figure.astro";
 import Figures from "../components/Figures.astro";
 import Voices from "../components/Voices.astro";
 import People from "../components/People.astro";
@@ -42,7 +43,7 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
 <Base title={t.title} description={t.description}>
   <div class="wrap hero">
     <div class="pitch">
-      <div><h1>{t.h1}</h1><p class="slogan">{t.slogan}</p><p class="sub">{t.sub}</p></div>
+      <div><div class="name"><Figure /><h1>{t.h1}</h1></div><p class="slogan">{t.slogan}</p><p class="sub">{t.sub}</p></div>
       <p class="lead">{t.lead}</p>
       <div class="go">
         <div class="ways">
@@ -93,9 +94,10 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
   .go { gap: 12px; }
   .ways { display: flex; flex-wrap: wrap; gap: 12px; }
   .ways .btn { min-height: 46px; padding: 10px 22px; font-size: 16px; }
-  h1 { font-size: clamp(52px, 6.6vw, 88px); line-height: 1.05; }
+  .name { display: flex; align-items: center; gap: 0.318em; font-size: clamp(52px, 6.6vw, 88px); }
+  h1 { position: relative; font-size: inherit; line-height: 1.05; }
   .slogan { margin-top: 14px; font-size: clamp(26px, 2.8vw, 36px); line-height: 1.25; }
-  .sub { margin-top: 8px; color: var(--color-text-secondary); font-size: 18px; line-height: 1.5; }
+  .sub { margin-top: 10px; color: var(--color-text-secondary); font-size: clamp(21px, 1.9vw, 24px); line-height: 1.4; }
   .film { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px 56px; align-items: center; margin-top: 112px; }
   .film > div { display: grid; gap: 14px; }
   .film p { margin-top: 0; text-wrap: pretty; }
