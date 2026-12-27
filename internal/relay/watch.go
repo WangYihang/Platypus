@@ -42,7 +42,7 @@ func (h *watcher) left(err error) error {
 	switch {
 	case errors.Is(err, ErrBetter):
 		was := h.way
-		was.RTT = h.rtt
+		was.RTT = h.last.median()
 		h.r.measured(func(w *Way) { was.Load = w.Load })
 		return &Left{Why: h.why, Alive: time.Now(), Was: &was, Now: h.now, err: err}
 	case errors.Is(err, ErrSilent):
@@ -72,7 +72,8 @@ type watcher struct {
 	link  Link
 	begin time.Time
 
-	rtt     time.Duration // smoothed
+	rtt     time.Duration // smoothed, for what it decides
+	last    lastRTTs      // for what it tells
 	slowest time.Duration // of late, for how long an answer may take
 	slow    int           // slow answers in a row
 
@@ -104,7 +105,7 @@ func (r *Relay) Watch(ctx context.Context, w Way, l Link) error {
 		return (&watcher{alive: begin}).left(err)
 	}
 	w.RTT = rtt
-	h := &watcher{r: r, way: w, link: l, begin: time.Now(), rtt: rtt, slowest: rtt, alive: time.Now(), found: make(chan *Way, 1), saw: make(chan seen, 1)}
+	h := &watcher{r: r, way: w, link: l, begin: time.Now(), rtt: rtt, last: lastRTTs{rtt}, slowest: rtt, alive: time.Now(), found: make(chan *Way, 1), saw: make(chan seen, 1)}
 	r.log.Info("relay: up", "path", w.Path, "rtt", rtt)
 	r.up(w)
 	ctx, cancel := context.WithCancel(ctx)
@@ -218,6 +219,7 @@ func (h *watcher) answered(rtt time.Duration) {
 	h.asked, h.other = time.Time{}, nil
 	h.r.setDoubt(false)
 	h.rtt = (3*h.rtt + rtt) / 4
+	h.last.add(rtt)
 	h.slowest = max(rtt, h.slowest*9/10)
 	if rtt > late(h.way.RTT) {
 		h.slow++
@@ -228,6 +230,21 @@ func (h *watcher) answered(rtt time.Duration) {
 		h.r.held(h.way.next())
 	}
 	h.r.measured(func(w *Way) { w.RTT = h.rtt })
+}
+
+// lastRTTs are the last three round trips. After as many slow ones a way may be
+// left, when the smoothed time is still far below what the line took.
+type lastRTTs []time.Duration
+
+func (l *lastRTTs) add(rtt time.Duration) {
+	*l = append(*l, rtt)
+	*l = (*l)[max(0, len(*l)-slowOnes):]
+}
+
+// median is of two the shorter, as the server has it.
+func (l lastRTTs) median() time.Duration {
+	sorted := slices.Sorted(slices.Values(l))
+	return sorted[(len(sorted)-1)/2]
 }
 
 // patience is how long an answer may take: more on a line that was slow of

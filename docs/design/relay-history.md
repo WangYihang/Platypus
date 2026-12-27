@@ -16,7 +16,7 @@ its start and end. What is missing is which way it was, and why. These columns:
 | `via_host_id` | the `Next` of the hello | the host it goes through, `''` = direct, NULL = a row from before |
 | `rtt_ms` | the pings | a round trip, soon after the start and the last one at the end |
 | `why` | new on the agent | why it made this link: started, ended, silent, or a better way (faster, shorter, …) |
-| `was_rtt_ms`, `new_rtt_ms`, `was_load`, `new_load` | `Better` of the hello, since migration 000159 | what the agent went by when it left for a better way: both latencies, and the connections of the busiest host on each |
+| `was_rtt_ms`, `new_rtt_ms`, `was_load`, `new_load` | `Better` of the hello, since migration 000159 | what the agent measured when it left for a better way: both latencies, of the old way the median of the last three answers, and the connections of the busiest host on each |
 | `ended_by` | who said when it ended | the agent, the end of the connection, silence (a late guess), or a stop of the server |
 
 The agent also says **how long it had heard nothing**. That is a duration, so its clock does not matter, and it

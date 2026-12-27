@@ -98,8 +98,8 @@ function reason(s: Speaker, c: Change): string {
 /** "Latency from 12 ms up to 41 ms". */
 function latency(t: T, changes: readonly Change[]): string | undefined {
     // What the agent itself has measured and gone by comes first. The server
-    // takes the shortest time of the last minutes: of a way that has just become
-    // slow it does not know yet.
+    // takes the median of its last three pings, 20 s apart: of a way that has just
+    // become slow it does not know yet.
     const known = changes.flatMap(({ before, after }) => {
         if (after?.better) return [[after.better.was_rtt_ms, after.better.rtt_ms] as const];
         return before?.rtt === undefined || after?.rtt === undefined || after.why === "slow" ? [] : [[before.rtt, after.rtt] as const];
