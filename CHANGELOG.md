@@ -21,6 +21,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   the way of the host below the pointer is shown with the others dim. A host that leaves a slow way
   first shows how slow it was, and the reason of a change for a better way has the latency before and after, or the connections that the hosts carry. Agents
   send this from this version on: `better` in `GET /topology/history`. Migration 000159 adds four columns.
+- (server) The latency of a host is the median of the last three measurements, not the lowest of five: a line that got slower shows after 20 to 40 s, before 100. The topology is
+  read again every 20 s, with more than 200 hosts every minute as before.
 - Platypus has a new logo, in the web UI, the desktop app, the PDF reports, the mails and on the website. The drawings are in [docs/brand](docs/brand/README.md).
 - (server) PostgreSQL gets the extension `pg_trgm`, which comes with it. If the user of the server may not create it, all works, but the search in the
   command history stays slow, and the log says at each start what to run: `database.search_index_missing`.

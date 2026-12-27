@@ -4,8 +4,11 @@ import { fetchTopologySnapshot, fetchTopologyTraffic } from "../../lib/api";
 import { WAITING_MS } from "../../lib/queries/hosts";
 import { qk } from "../../lib/queryKeys";
 
-/** What the hosts use is recorded once a minute. */
+/** How often each host is measured: a line gets its new colour soon after. */
+const LATENCY_MS = 20_000;
+/** What the hosts use is recorded once a minute, enough for a large answer. */
 const USAGE_MS = 60_000;
+const MANY = 200;
 
 /** The hosts, their nodes and the links between them. useLiveHosts reads them
  *  again when the hosts change. */
@@ -13,7 +16,7 @@ export function useTopology(projectId: string) {
     return useQuery({
         queryKey: qk.topology(projectId),
         queryFn: () => fetchTopologySnapshot(projectId),
-        refetchInterval: ({ state: { data } }) => (data?.machines.some((m) => m.waiting) ? WAITING_MS : USAGE_MS),
+        refetchInterval: ({ state: { data } }) => (data?.machines.some((m) => m.waiting) ? WAITING_MS : data && data.machines.length > MANY ? USAGE_MS : LATENCY_MS),
         refetchOnWindowFocus: false,
     });
 }

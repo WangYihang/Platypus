@@ -95,8 +95,8 @@ Click a tag in the table, or tick tags in the **Tags** menu. A host must have al
 ### Latency
 
 **Latency** is the time from the server to the agent and back, over the agent's own connection, with
-every proxy, VPN or CDN between them. It is measured every 20 seconds, and the best of the last five counts. So a
-file transfer does not change it, and a line that got slower shows after about 100 seconds. In
+every proxy, VPN or CDN between them. It is measured every 20 seconds, and the median of the last three counts. So a single slow
+answer does not change it, and a line that got slower or faster shows after 20 to 40 seconds. In
 the host list it can be 2 minutes older. You cannot sort by it. A host that is offline has none.
 
 ### Usage

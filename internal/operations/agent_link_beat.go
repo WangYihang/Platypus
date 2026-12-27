@@ -83,17 +83,19 @@ func (l *AgentLink) measured(ctx context.Context, live *liveSession, ms *int64) 
 // last, at most latencyPings of them.
 type recentPings []time.Duration
 
-const latencyPings = 5
+const latencyPings = 3
 
 // add takes in a round trip and returns the host's latency in
-// milliseconds: the shortest one kept, which is the path without what
-// queued on the link just then (a file transfer, a plugin install).
+// milliseconds: the median of those kept, of two the shorter. So a single slow
+// one, as while a plugin is installed, does not show, and a path that got slower
+// or faster shows with the second ping, after 20 to 40 s.
 func (p *recentPings) add(rtt time.Duration) int64 {
 	*p = append(*p, rtt)
 	if len(*p) > latencyPings {
 		*p = (*p)[1:]
 	}
-	return slices.Min(*p).Round(time.Millisecond).Milliseconds()
+	sorted := slices.Sorted(slices.Values(*p))
+	return sorted[(len(sorted)-1)/2].Round(time.Millisecond).Milliseconds()
 }
 
 // of asks sess for a round trip and returns the latency. A failed ping says

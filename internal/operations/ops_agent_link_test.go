@@ -15,12 +15,15 @@ import (
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// One slow ping (a transfer fills the link) does not move the latency; a
-// path that got slower shows once the faster pings are forgotten.
+// One slow ping (a plugin is installed) does not move the latency; a path that
+// got slower or faster shows with the second ping.
 func TestRecentPings(t *testing.T) {
 	var p recentPings
 	for i, step := range []struct{ rtt, want int64 }{
-		{800, 800}, {40, 40}, {900, 40}, {42, 40}, {90, 40}, {90, 40}, {90, 42}, {90, 42}, {90, 90}, {20, 20},
+		{800, 800}, {40, 40}, {900, 800}, {42, 42}, {40, 42},
+		{400, 42}, {410, 400}, {405, 405}, // slower
+		{20, 405}, {21, 21}, {20, 20}, // faster
+		{300, 21}, {20, 20}, {22, 22}, // a single slow one
 	} {
 		if got := p.add(time.Duration(step.rtt) * time.Millisecond); got != step.want {
 			t.Errorf("ping %d (%d ms): latency %d; want %d", i, step.rtt, got, step.want)
