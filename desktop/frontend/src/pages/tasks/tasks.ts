@@ -116,9 +116,6 @@ export function taskTitle(task: BulkTask): string {
             return t("tasks:title.agentUpgrade", { version: task.title });
         case "plugin_install":
             return t("tasks:title.pluginInstall", { plugin: task.title });
-        case "package_check":
-        case "package_install":
-            return packageTaskTitle(task);
         case "ssh_key_add":
         case "ssh_key_remove":
         case "ssh_key_restore":
@@ -132,6 +129,7 @@ export function taskTitle(task: BulkTask): string {
         case "host_report":
             return t("tasks:title.host_report");
         default:
+            if (isPackageKind(task.kind)) return packageTaskTitle(task);
             return t("tasks:title.pluginUpgrade", { plugin: task.title });
     }
 }
@@ -174,11 +172,15 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
         case "cancelled":
             return outcome(h);
         default:
-            if (kind === "host_report" && h.state === "succeeded") return t("tasks:reportReady");
-            if (isPackageKind(kind)) return packageSentence(kind, h) || answer(h);
-            if (isKeyKind(kind)) return keySentence(kind, h);
-            return isFileKind(kind) ? fileSentence(h) : removedSentence(kind, h) || outcome(h);
+            return endSentence(kind, h);
     }
+}
+
+function endSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
+    if (kind === "host_report" && h.state === "succeeded") return t("tasks:reportReady");
+    if (isPackageKind(kind)) return packageSentence(kind, h) || answer(h);
+    if (isKeyKind(kind)) return keySentence(kind, h);
+    return isFileKind(kind) ? fileSentence(h) : removedSentence(kind, h) || outcome(h);
 }
 
 const outcome = (h: BulkTaskHost) => (h.code && codeMeaning(h.code)) || answer(h);
