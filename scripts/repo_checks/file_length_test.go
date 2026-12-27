@@ -29,7 +29,8 @@ func TestFilesAreShort(t *testing.T) {
 			return err
 		}
 		if d.IsDir() {
-			if path != root && (strings.HasPrefix(d.Name(), ".") || slices.Contains([]string{"node_modules", "dist", "target"}, d.Name())) {
+			// build/ at the root is output, ignored by git.
+			if path == filepath.Join(root, "build") || path != root && (strings.HasPrefix(d.Name(), ".") || slices.Contains([]string{"node_modules", "dist", "target"}, d.Name())) {
 				return filepath.SkipDir
 			}
 			return nil
