@@ -535,6 +535,7 @@ func (u *AgentUpgrades) bulkKind() bulkKind {
 			record := u.recorder(by, map[string]string{"batch_id": t.ID})
 			return &bulkWork{
 				timeout: upgradeStreamTimeout,
+				order:   u.upgradeOrder,
 				run: func(ctx context.Context, h *storage.Host, _ authz.HostUser, progress func(string)) bulkOutcome {
 					out, err := u.run(ctx, t.ProjectID, h.AgentID, target, by, record, saveUpgradeProgress(progress))
 					return out.bulkOutcome(err)

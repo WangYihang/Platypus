@@ -86,6 +86,9 @@ type bulkKind struct {
 
 // bulkWork runs one task on one host at a time.
 type bulkWork struct {
+	// order, if set, returns which of the queued agents may run now, in
+	// groups: those of the first take the free places first.
+	order func(ctx context.Context, t *storage.BulkTask, queued []string) [][]string
 	// timeout bounds run.
 	timeout time.Duration
 	// run does the work on h. It is called at most once per host and
@@ -398,8 +401,22 @@ func (b *BulkTasks) claim(ctx context.Context, t *storage.BulkTask, work *bulkWo
 	if len(agents) == 0 {
 		return nil, nil
 	}
+	groups := [][]string{agents}
+	if work.order != nil {
+		groups = work.order(ctx, t, agents)
+	}
 	now := time.Now()
-	hosts, err := b.db.BulkTasks().Claim(ctx, t.ID, b.Runner, agents, now, now.Add(work.timeout+bulkSettleGrace))
+	var hosts []*storage.BulkTaskHost
+	for _, group := range groups {
+		var more []*storage.BulkTaskHost
+		if more, err = b.db.BulkTasks().Claim(ctx, t.ID, b.Runner, group, now, now.Add(work.timeout+bulkSettleGrace)); err != nil {
+			break
+		}
+		hosts = append(hosts, more...)
+	}
+	if len(hosts) > 0 {
+		err = nil // those are claimed; the others stay queued
+	}
 	if err == nil {
 		err = b.probe(bulkPointClaimed)
 	}

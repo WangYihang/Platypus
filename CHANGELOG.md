@@ -77,6 +77,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.9.0)
 
+- (server) **Upgrading many agents starts with the hosts farthest from the server.** A host that carries others was restarted while they downloaded through it, and they failed with
+  `manifest_fetch_failed` or an unknown result. It now waits until those of the same task are done. See [upgrade agents](docs/hosts.md#upgrade-agents).
 - (server) *Collect now* was broken off when the page was closed, and two clicks read the host twice at once.
 - (server) A security scan or config audit whose page was closed was thrown away, and two clicks ran two at once.
 - (server) A job on a host checks before each step whether who started it may still do that.

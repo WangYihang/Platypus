@@ -549,6 +549,9 @@ Upgrades the chosen agents to the latest version, four at a time. Some
 Upgrading from the page of a host starts such a task for that host alone. So does
 installing, updating or rolling back a plugin there.
 
+If hosts [reach the server through other hosts](hosts-behind-hosts.md), the farthest are upgraded first. A host that others go through waits
+until those of the task are done, as they would lose their connection while it restarts.
+
 Each downloads about 11 MB, or 25 MB when many do it at once. The
 server waits 5 minutes for the result. With a slow connection the agent goes on for up to 30 minutes, and
 until it reports, its result is unknown.
