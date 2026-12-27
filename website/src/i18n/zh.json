@@ -150,7 +150,7 @@
     "date": "2026-12-27"
   },
   "docs/zh/api.md": {
-    "hash": "2293c2cc1603d6b9",
+    "hash": "42cf2e2f6cff5458",
     "date": "2026-12-27"
   },
   "docs/zh/backup.md": {
@@ -206,7 +206,7 @@
     "date": "2026-12-27"
   },
   "docs/zh/hosts.md": {
-    "hash": "c7c72b8a636f0c03",
+    "hash": "aa6c62bcf1b53650",
     "date": "2026-12-27"
   },
   "docs/zh/inspections.md": {
@@ -242,8 +242,8 @@
     "date": "2026-12-25"
   },
   "docs/zh/keyboard.md": {
-    "hash": "71c8c118a6f33095",
-    "date": "2026-12-25"
+    "hash": "59e684c73d7bd7bd",
+    "date": "2026-12-27"
   },
   "docs/zh/mcp.md": {
     "hash": "aabcde7071fa3cd0",
@@ -310,7 +310,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/transfers.md": {
-    "hash": "b860111a037363b0",
+    "hash": "9acc6d7f331edbb5",
     "date": "2026-12-27"
   },
   "docs/zh/upgrading.md": {
@@ -318,7 +318,7 @@
     "date": "2026-12-27"
   },
   "docs/zh/whats-new.md": {
-    "hash": "ccb0dbaf9f384210",
+    "hash": "82dfa4c8ae92f168",
     "date": "2026-12-27"
   }
 }

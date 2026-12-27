@@ -99,10 +99,12 @@ snake_case and lowerCamelCase spellings are the same.
   fails after 5 in a row. A job that still asks for more work after
   10,000 segments fails, so a plugin bug cannot loop forever.
 - **Server restart:** jobs are stored in the database. After a restart,
-  the runner re-runs the interrupted segment from the last token.
+  the runner re-runs the interrupted segment from the last token. A
+  `security_scan` is a single segment, so it begins again.
 - **Permission:** each segment first asks whether who started the job may still
   do so on this host. If not, the job fails and the host is not asked. That is about
-  the user: a job goes on when the token that started it has expired.
+  the user: a job goes on when the token that started it has expired. Security scans
+  and config audits are also [tasks](../hosts.md#tasks), and end with their token.
 
 ## Agent requirements
 

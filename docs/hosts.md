@@ -422,7 +422,7 @@ The agent runs [as a Windows service](agent-link.md#as-a-windows-service) when a
 
 Both run on the server, also when you leave the page: *Security* and *Config audit* say since when, and show the
 result once it is there. While one runs, the host gets no second one of the same kind, whoever asks for it. When the host
-goes offline or the server restarts, the scan continues afterwards. If who started it loses the permission `hosts:scan`, it ends with an error.
+goes offline or the server restarts, an audit continues afterwards, and a security scan begins again. If who started it loses the permission `hosts:scan`, it ends with an error.
 
 ## Refreshing a page
 
@@ -512,8 +512,8 @@ What goes on in the background on the page of a host is in the same list, with t
 
 ![The list of tasks: a scan of one host at 42%, a deletion that was stopped at 40%, and tasks on many hosts with their outcomes](screenshots/tasks.webp)
 
-What a schedule reads or scans is not listed. The result of these tasks is on the page of the host. If the server restarts, a
-scan goes on. An action is then `unknown`: the page of the host shows the present state, and there is no *Retry…*, as the host may
+What a schedule reads or scans is not listed. The result of these tasks is on the page of the host. If the server restarts, an
+audit goes on and a security scan begins again. An action is then `unknown`: the page of the host shows the present state, and there is no *Retry…*, as the host may
 have changed since.
 
 ![Page of a finished bulk command: how many hosts succeeded, failed, were offline or are unknown, and each host's exit code and output](screenshots/bulk-task.webp)
@@ -552,7 +552,7 @@ have changed since.
 - **Do not print secrets.** The output is kept as it came, not masked and not encrypted. Everybody
   who may run commands can read it. The command itself is encrypted with the [KEK](configuration.md#the-ca-key-encryption-key); without a KEK
   only scans, readings and actions of one host can be started, and of these only the scans are listed here. Such a scan
-  does not notice when the API token that started it is revoked.
+  does not notice when the access token that started it expires or is revoked.
 - Tasks are kept for ever. To delete them some days after they ended, set
   `bulk_tasks.retention_days` under *Admin → Server settings*.
 - AI agents cannot start or see tasks ([MCP](mcp.md)).

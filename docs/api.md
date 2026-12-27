@@ -128,7 +128,8 @@ What it never used you can take off, but think of what runs once a year. This is
 from the date in `since` on, and what another replica of the server knows comes up to a
 minute later. A server of an older version notes nothing: after a rollback, wait before
 you take permissions off. A schedule or resumable job works with your own permissions, so it is
-no use of the token that made it.
+no use of the token that made it. A security scan or config audit also ends when the token that
+started it expires or is revoked.
 
 `POST /api/v1/access/check` says what is wrong with a document and what it would
 change, and saves nothing. `GET /api/v1/access/schema.json` is its JSON Schema, for
@@ -336,11 +337,11 @@ These calls start something on one host, and answer before it is done:
 |---|---|---|
 | `POST .../hosts/{hid}/security-scan`, `.../config-audit` | 202 with a *resumable job*. 409 `already_running` with `active_job_id` if one of the same kind runs on the host | `GET .../resumable-jobs/{jid}`: `state` is `done`, `failed` or `cancelled`. Read the result with `GET` at the address of the call |
 | `POST .../hosts/{hid}/reports` | 202 with a task ([host report](host-report.md#api)) | the task |
-| `POST .../agents/{agent_id}/fs/delete`, `.../fs/trash` | 202 with a task. `paths` names up to 1,000 files and folders; to delete folders with what is in them set `recursive` | the task: `removed` of its host counts what is gone, and names what stayed when you read that host alone |
+| `POST .../agents/{agent_id}/fs/delete`, `.../fs/trash` | 202 with a task. `paths` names up to 1,000 files and folders; to delete folders with what is in them set `recursive` | the task: `items` counts how many are dealt with, `removed` of its host counts what is gone, and names what stayed when you read that host alone |
 | `POST .../hosts/{hid}/.../refresh`, `.../package-audit/check-files` | 200 with the result, or after two seconds 202 with `reading` | `GET .../hosts/{hid}/inventory/status`: `reading_since_unix` is gone. `last_error` says whether it failed |
 | Installing or upgrading a plugin, with `"async": true` | 202 with a task | the task |
 
-A scan waits while its host is offline, and goes on after a restart of the server. It ends with an error when the token that started it is revoked. So start one and read its result:
+A scan waits while its host is offline, and after a restart of the server an audit goes on and a security scan begins again. It ends with an error when the token that started it expires or is revoked. So start one and read its result:
 
 ```sh
 HOST=...                                         # an id from the list of hosts, not the agent_id
@@ -354,7 +355,8 @@ while now=$(api "$jobs/$job") && state=$(jq -r .state <<<"$now") && [[ $state =~
 
 To poll, a token also needs `hosts:read` for a job and `inventory:read` for the inventory status.
 
-**Start, stop and restart of a container or service answer at the end**, as before. They go on when your program leaves. While one runs, a second one on the same
+**Start, stop and restart of a container or service answer at the end**, as before. For a slow service under systemd that takes up to about 70 seconds; if it is
+not done then, the answer has `"still_working": true`. They go on when your program leaves. While one runs, a second one on the same
 container or service gets 409 `conflict`; a call for a service on several hosts is refused if one of them is busy with it.
 
 ### Programs from before v2.9.0

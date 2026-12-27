@@ -95,6 +95,7 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 令牌的页面，以及 `GET /api/v1/account/pat/{id}` 返回的 `permission_use`，会显示每个权限最近一次使用的时间，
 以及有多少次调用因为缺少权限而失败。从未使用的权限可以移除，但请考虑每年只运行一次的脚本。统计从 `since` 的日期开始；
 有多个副本时，其他副本上的使用最多晚一分钟显示。旧版本的服务端不会记录使用，所以回退过版本后，请等一段时间再去掉权限。定时计划和可恢复任务用的是你自己的权限，不算创建它的令牌在使用。
+安全扫描和配置审计除外：启动它们的令牌过期或被吊销后，扫描也会结束。
 
 `POST /api/v1/access/check` 会指出文档中的问题，以及保存后会有哪些变化，但不会保存。
 `GET /api/v1/access/schema.json` 是它的 JSON Schema，可以在编辑器中使用。
@@ -275,11 +276,11 @@ api "$tasks/$task/hosts?state=failed,offline,unknown" | jq '.hosts'
 |---|---|---|
 | `POST .../hosts/{hid}/security-scan`、`.../config-audit` | 202 和一个*可续传的任务*。如果该主机上正在运行同类任务，返回 409 `already_running` 和 `active_job_id` | `GET .../resumable-jobs/{jid}`：`state` 为 `done`、`failed` 或 `cancelled`。用 `GET` 访问同一地址读取结果 |
 | `POST .../hosts/{hid}/reports` | 202 和一个任务（见[主机报告](host-report.md#api)） | 查询该任务 |
-| `POST .../agents/{agent_id}/fs/delete`、`.../fs/trash` | 202 和一个任务。`paths` 最多列出 1,000 个文件和文件夹；删除文件夹及其内容时，需要设置 `recursive` | 查询该任务：主机的 `removed` 为已删除的数量；单独读取该主机时，还会列出未能删除的文件 |
+| `POST .../agents/{agent_id}/fs/delete`、`.../fs/trash` | 202 和一个任务。`paths` 最多列出 1,000 个文件和文件夹；删除文件夹及其内容时，需要设置 `recursive` | 查询该任务：`items` 为已处理的数量；主机的 `removed` 为已删除的数量；单独读取该主机时，还会列出未能删除的文件 |
 | `POST .../hosts/{hid}/.../refresh`、`.../package-audit/check-files` | 200 和结果；超过两秒时返回 202 和 `reading` | `GET .../hosts/{hid}/inventory/status`：不再有 `reading_since_unix`。`last_error` 说明是否失败 |
 | 安装或升级插件，并设置 `"async": true` | 202 和一个任务 | 查询该任务 |
 
-主机离线时，扫描会等待；服务端重启后，扫描会继续。启动扫描的令牌被吊销后，扫描会报错并结束。启动扫描并读取结果的方法：
+主机离线时，扫描会等待；服务端重启后，配置审计会继续，安全扫描会重新开始。启动扫描的令牌过期或被吊销后，扫描会报错并结束。启动扫描并读取结果的方法：
 
 ```sh
 HOST=...                                         # an id from the list of hosts, not the agent_id
@@ -293,7 +294,7 @@ while now=$(api "$jobs/$job") && state=$(jq -r .state <<<"$now") && [[ $state =~
 
 查询可续传的任务时，令牌还需要 `hosts:read`；查询采集状态时，还需要 `inventory:read`。
 
-**启动、停止和重启容器或服务的调用，仍在操作结束时返回。** 程序断开后，操作会继续。在此期间，对同一个容器或服务的第二次操作会返回 409 `conflict`；
+**启动、停止和重启容器或服务的调用，仍在操作结束时返回。** 由 systemd 管理的服务较慢时，最长约需 70 秒；如果届时仍未完成，响应中会包含 `"still_working": true`。 程序断开后，操作会继续。在此期间，对同一个容器或服务的第二次操作会返回 409 `conflict`；
 一次调用涉及多台主机上的服务时，只要其中一台正在执行，整个调用都会被拒绝。
 
 ### v2.9.0 之前编写的程序

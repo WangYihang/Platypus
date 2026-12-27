@@ -38,7 +38,7 @@ What takes long is now a [task](hosts.md#tasks) of the server. Start it, leave t
   hosts of a project sees only the tasks of those.
 - **Stop**: a scan and a deletion stop at the next step and say how far they got. Of a task on many hosts those that have not started are left out. A command that runs cannot be stopped.
 - **Retry**: possible for what failed or was offline, but not for an action on a service or container. A deletion that you stopped goes on where it stopped.
-- **When the server restarts**: scans, audits and the hosts that had not started go on afterwards. A deletion ends, and a retry goes on exactly where it stopped. A command or an action that ran at that
+- **When the server restarts**: audits and the hosts that had not started go on afterwards, and a security scan begins again. A deletion ends, and a retry goes on exactly where it stopped. A command or an action that ran at that
   moment is *unknown*: it may have been done, and the server does not repeat it by itself.
 - **After a crash of the server** a deletion has no retry. The task says how many files were deleted at least, and has a link to the folder.
 
@@ -65,8 +65,8 @@ What takes long is now a [task](hosts.md#tasks) of the server. Start it, leave t
 
 ### Pages and files
 
-- Start, stop and restart of a service say when they failed, and why. Before, that was shown as done. A service that takes longer than 10 seconds to restart is looked at again before the page says how it ended.
-- In *Files*, you can select everything, also with Ctrl+A, and a range with Shift.
+- Start, stop and restart of a service say when they failed, and why. Before, that was shown as done. On Linux, a service that takes longer than 10 seconds to start or stop is watched for up to a minute before the page says how it ended.
+- In *Files*, you can select all files of a page, also with Ctrl+A, and a range with Shift.
 - A host that was never scanned no longer shows numbers.
 - Removing a host, deleting a project and syncing the plugin directory go on when you leave the page. If something is left to do on a removed host, a message says what, until you close it.
 - A dialog that takes longer than 2 seconds offers *Continue in the background*. A message says how it ended.
