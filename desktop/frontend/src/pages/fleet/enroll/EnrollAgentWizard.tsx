@@ -42,7 +42,6 @@ import OSStep from "./steps/OSStep";
 import PickPresetStep, { PresetsState } from "./steps/PickPresetStep";
 import ArchStep from "./steps/ArchStep";
 import ServerEndpointStep from "./steps/ServerEndpointStep";
-import DownloadTLSStep from "./steps/DownloadTLSStep";
 import TTLStep from "./steps/TTLStep";
 import PATMaxUsesStep from "./steps/PATMaxUsesStep";
 import AutoApproveStep from "./steps/AutoApproveStep";
@@ -73,7 +72,6 @@ type PresetFields = {
     installMaxUses: number | undefined;
     patMaxUses: number | undefined;
     autoApprove: boolean;
-    skipTLSVerification: boolean;
     pluginSpecs: PluginSpecDraft[];
     description: string;
 };
@@ -105,7 +103,6 @@ function presetFields(p: EnrollmentPreset, liveServerEndpoint: string): PresetFi
         installMaxUses: p.max_uses,
         patMaxUses: p.pat_max_uses,
         autoApprove: p.auto_approve,
-        skipTLSVerification: p.skip_tls_verification,
         pluginSpecs: (p.plugin_specs ?? []) as PluginSpecDraft[],
         description: p.pat_description ?? "",
     };
@@ -137,7 +134,6 @@ function canAdvanceStep(
 
 function buildReviewSummary(t: T, input: {
     serverEndpoint: string;
-    skipTLSVerification: boolean;
     targetOS: string;
     targetArch: string;
     ttlSeconds?: number;
@@ -152,13 +148,6 @@ function buildReviewSummary(t: T, input: {
             label: t("enrollment:review.server"),
             value: input.serverEndpoint.trim() || t("enrollment:review.required"),
             editStep: "server",
-        },
-        {
-            label: t("enrollment:review.tls"),
-            value: input.skipTLSVerification
-                ? t("enrollment:review.tlsSkip")
-                : t("enrollment:review.tlsStrict"),
-            editStep: "download_tls",
         },
         {
             label: t("enrollment:review.os"),
@@ -292,7 +281,6 @@ interface WizardStepViewProps {
     targetOS: string;
     targetArch: string;
     serverEndpoint: string;
-    skipTLSVerification: boolean;
     ttlSeconds: number | undefined;
     installMaxUses: number | undefined;
     patMaxUses: number | undefined;
@@ -307,7 +295,6 @@ interface WizardStepViewProps {
     setTargetOS: (v: string) => void;
     setTargetArch: (v: string) => void;
     setServerEndpoint: (v: string) => void;
-    setSkipTLSVerification: (v: boolean) => void;
     setTtlSeconds: (v: number | undefined) => void;
     setInstallMaxUses: (v: number | undefined) => void;
     setPatMaxUses: (v: number | undefined) => void;
@@ -411,13 +398,6 @@ function WizardStepView(p: WizardStepViewProps) {
                     onChange={p.setServerEndpoint}
                 />
             );
-        case "download_tls":
-            return (
-                <DownloadTLSStep
-                    skipTLS={p.skipTLSVerification}
-                    onSkipTLSChange={p.setSkipTLSVerification}
-                />
-            );
         case "os":
             return (
                 <OSStep
@@ -500,10 +480,7 @@ function WizardStepView(p: WizardStepViewProps) {
             );
         case "run":
             return (
-                <RunStepSlot
-                    issued={p.issued}
-                    skipTLSVerification={p.skipTLSVerification}
-                />
+                <RunStepSlot issued={p.issued} />
             );
         default:
             return null;
@@ -524,21 +501,14 @@ function buildPresetSnapshot(p: WizardStepViewProps) {
         max_uses: p.installMaxUses,
         pat_max_uses: p.patMaxUses,
         auto_approve: p.autoApprove,
-        skip_tls_verification: p.skipTLSVerification,
         plugin_specs: p.pluginSpecs.length > 0 ? p.pluginSpecs : undefined,
         pat_description: p.description.trim() || undefined,
     };
 }
 
-function RunStepSlot({
-    issued,
-    skipTLSVerification,
-}: {
-    issued: IssueInstallResponse | null;
-    skipTLSVerification: boolean;
-}) {
+function RunStepSlot({ issued }: { issued: IssueInstallResponse | null }) {
     if (!issued) return null;
-    return <RunStep result={issued} initialSkipTLS={skipTLSVerification} />;
+    return <RunStep result={issued} />;
 }
 
 export default function EnrollAgentWizard() {
@@ -550,7 +520,6 @@ export default function EnrollAgentWizard() {
     const [step, setStep] = useState<Step>("pick_preset");
     const arrivals = useArrivals(project.id, open && step === "run");
     const arrived = arrivals?.kind === "arrived" ? arrivals : undefined;
-    const [skipTLSVerification, setSkipTLSVerification] = useState(true);
     const [targetOS, setTargetOS] = useState("");
     const [targetArch, setTargetArch] = useState("");
     const [serverEndpoint, setServerEndpoint] = useState("");
@@ -596,7 +565,6 @@ export default function EnrollAgentWizard() {
         setAutoApprove(false);
         setPluginSpecs([]);
         setDescription("");
-        setSkipTLSVerification(true);
         setIssued(null);
         setSubmitting(false);
         setEditingPresetID(null);
@@ -670,7 +638,6 @@ export default function EnrollAgentWizard() {
         setInstallMaxUses(f.installMaxUses);
         setPatMaxUses(f.patMaxUses);
         setAutoApprove(f.autoApprove);
-        setSkipTLSVerification(f.skipTLSVerification);
         setPluginSpecs(f.pluginSpecs);
         setDescription(f.description);
     }
@@ -716,7 +683,6 @@ export default function EnrollAgentWizard() {
 
     const reviewSummary = buildReviewSummary(t, {
         serverEndpoint,
-        skipTLSVerification,
         targetOS,
         targetArch,
         ttlSeconds,
@@ -757,7 +723,6 @@ export default function EnrollAgentWizard() {
                             targetOS={targetOS}
                             targetArch={targetArch}
                             serverEndpoint={serverEndpoint}
-                            skipTLSVerification={skipTLSVerification}
                             ttlSeconds={ttlSeconds}
                             installMaxUses={installMaxUses}
                             patMaxUses={patMaxUses}
@@ -772,7 +737,6 @@ export default function EnrollAgentWizard() {
                             setTargetOS={setTargetOS}
                             setTargetArch={setTargetArch}
                             setServerEndpoint={setServerEndpoint}
-                            setSkipTLSVerification={setSkipTLSVerification}
                             setTtlSeconds={setTtlSeconds}
                             setInstallMaxUses={setInstallMaxUses}
                             setPatMaxUses={setPatMaxUses}

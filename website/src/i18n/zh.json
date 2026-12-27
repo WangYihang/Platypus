@@ -138,8 +138,8 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "website/src/i18n/directory.zh.yaml#plugins/sys-web-servers-linux": "ffea4360c6c42c18",
   "docs/zh/agent-link.md": {
-    "hash": "8d8b783f816b2fa6",
-    "date": "2026-12-25"
+    "hash": "9ced0c5bc699b9be",
+    "date": "2026-12-27"
   },
   "docs/zh/alert-webhook.md": {
     "hash": "7dc533e843f5d1aa",
@@ -182,8 +182,8 @@
     "date": "2026-12-25"
   },
   "docs/zh/hardening.md": {
-    "hash": "2b51ea17306ece4b",
-    "date": "2026-12-25"
+    "hash": "4b41ee607cf7289d",
+    "date": "2026-12-27"
   },
   "docs/zh/host-inventory.md": {
     "hash": "a45683c91669d28e",

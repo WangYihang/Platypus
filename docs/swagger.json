@@ -51638,7 +51638,6 @@
                 "name",
                 "preset_id",
                 "project_id",
-                "skip_tls_verification",
                 "updated_at"
             ],
             "properties": {
@@ -51684,9 +51683,6 @@
                 },
                 "server_endpoint": {
                     "type": "string"
-                },
-                "skip_tls_verification": {
-                    "type": "boolean"
                 },
                 "target_arch": {
                     "type": "string"
@@ -53164,6 +53160,7 @@
                 "bundle_commands",
                 "bundle_commands_strict",
                 "bundle_url",
+                "certificate",
                 "download_id",
                 "download_token",
                 "expires_at",
@@ -53172,6 +53169,7 @@
                 "install_commands_strict",
                 "max_uses",
                 "server_endpoint",
+                "skip_tls_verify",
                 "uses"
             ],
             "properties": {
@@ -53192,6 +53190,17 @@
                     "description": "BundleURL is the alternative single-string bootstrap form.\n`curl -fsSL \u003cbundle_url\u003e` returns a `pinst_\u003cbase64\u003e` token the\noperator pastes straight into `platypus-agent`. Use when the\ntarget machine can't pipe to a shell or when the operator\nwants to inspect the bundle before running it. Same install\ntoken underneath — choosing the script path or the bundle\npath consumes it identically.",
                     "type": "string"
                 },
+                "certificate": {
+                    "description": "Certificate is how the server saw the certificate at the address in the\ncommands. \"unknown\": it does not reach that address itself, or it is\nnone of its own.",
+                    "type": "string",
+                    "enum": [
+                        "trusted",
+                        "untrusted",
+                        "wrong_name",
+                        "expired",
+                        "unknown"
+                    ]
+                },
                 "download_id": {
                     "type": "string"
                 },
@@ -53203,18 +53212,18 @@
                     "type": "string"
                 },
                 "install_command": {
-                    "description": "InstallCommand is the OS-default downloader's one-liner in the\n\"skip TLS verification\" flavour — kept for older FE / API\nconsumers that don't know about the per-flavour maps below.",
+                    "description": "InstallCommand is the command of the system's default downloader, with\nor without the check as SkipTLSVerify says.",
                     "type": "string"
                 },
                 "install_commands": {
-                    "description": "InstallCommands is keyed by downloader name (curl / wget /\npython3 / php / ruby on unix; powershell / pwsh on windows) and\nrenders the skip-TLS-verification flavour. Default for the\nwizard's \"Skip TLS verification\" toggle when ON. The toggle is\nON by default because the install endpoint is most commonly\nreached through a self-signed cert on first-boot deployments.",
+                    "description": "InstallCommands is keyed by downloader name (curl / wget /\npython3 / php / ruby on unix; powershell / pwsh on windows) and\ndoes not check the certificate.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
                     }
                 },
                 "install_commands_strict": {
-                    "description": "InstallCommandsStrict is the same per-downloader map but\nrenders WITHOUT skip-cert flags — for prod deployments where\nthe install endpoint serves a system-trusted cert and the\nadmin wants a clean, MITM-resistant one-liner. The wizard\nswitches to this map when the operator turns off the \"Skip\nTLS verification\" toggle.",
+                    "description": "InstallCommandsStrict is the same map with the check of the\ncertificate.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
@@ -53225,6 +53234,10 @@
                 },
                 "server_endpoint": {
                     "type": "string"
+                },
+                "skip_tls_verify": {
+                    "description": "SkipTLSVerify is whether to use the commands that do not check the\ncertificate: only where the check would fail.",
+                    "type": "boolean"
                 },
                 "target_arch": {
                     "type": "string"
@@ -56399,9 +56412,6 @@
                 },
                 "server_endpoint": {
                     "type": "string"
-                },
-                "skip_tls_verification": {
-                    "type": "boolean"
                 },
                 "target_arch": {
                     "type": "string"

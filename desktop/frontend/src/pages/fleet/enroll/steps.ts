@@ -4,7 +4,6 @@ export { type PlatformsState } from "../../enrollment/platforms";
 export const STEPS = [
     "pick_preset",
     "server",
-    "download_tls",
     "os",
     "arch",
     "ttl",

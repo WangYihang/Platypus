@@ -18,6 +18,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.8.0)
 
+- (enrollment) **Install commands check the server's certificate where hosts trust it** (#685). *Skip TLS verification* was on for every server. Now the
+  server looks at the certificate at the address in the command when you make one: the switch is on only if the certificate is self-signed, expired or for
+  another name, and the page says why. You can still change it. The wizard no longer asks for it in a step of its own, and a preset no longer has it. API:
+  `certificate` and `skip_tls_verify` are new in the answer of `POST /projects/{pid}/install-artifacts`, and its `install_command` follows them;
+  `skip_tls_verification` of the enrollment presets is gone. See [the guide](docs/agent-link.md#when-the-certificate-is-not-checked).
 - (api) `GET /api/v1/info` has the numbers of hosts and sessions over all projects (`session_count`, `live_session_count`, `total_session_count`,
   `host_count`, `live_host_count`) only for global administrators. For others the fields are absent, as they were for a token for chosen projects.
   The CLI and the clients do not read them. *Admin → Server status* has no cards for them then.

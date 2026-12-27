@@ -13,6 +13,7 @@ agent talks only to that server. Every token works once.
 - **Do not use "skip TLS verification" on a network that you do not trust.**
   Anyone on the way can then replace the script and the program. It counts for
   the download only and is not kept.
+  [The certificate decides](#when-the-certificate-is-not-checked) whether it is on.
 - While the command runs, administrators of the host can see the token in the
   list of processes, on Linux other users too. Windows writes it to the
   security log if it logs command lines.
@@ -23,6 +24,25 @@ agent talks only to that server. Every token works once.
   (`PLATYPUS_TLS_CA`; or `--tls-ca-file`). Write `--server-key=KEY` with an
   equals sign, as a key may start with a hyphen. The CA is there only when the
   host would not trust the server's certificate by itself.
+
+### When the certificate is not checked
+
+When you make an install command, the server connects to the address in it, as a new host would, and looks
+at the certificate there. It remembers the answer for a minute. The switch *Skip TLS verification*
+starts accordingly, and the page says why. You can always change it.
+
+| Certificate at the address | Switch |
+| --- | --- |
+| From an authority that the server's system trusts, valid, names the address | off |
+| Self-signed or from another authority, expired, or for another name | on |
+| The server does not reach the address itself, or it is not one of [its addresses](#the-server-gets-a-new-address) | off, but on if the server's own certificate is not from a public authority |
+
+- A private CA that only the server's system knows counts as trusted. A host without it then
+  reports a certificate error: install the CA there, or turn the switch on.
+- In the API, `certificate` and `skip_tls_verify` of a new install link have the answer, and
+  `install_command` follows it.
+- Commands that go [through another host](hosts-behind-hosts.md#add-a-new-host) always check
+  the certificate: they have the server's CA with them.
 
 ### One agent per data directory
 
