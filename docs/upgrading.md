@@ -290,6 +290,8 @@ without IP addresses, names of people and notes. To switch this on in a channel 
 - **The log of a plugin** needs `hosts:logs`; `plugins:read` no longer gives it. Give it to access tokens and roles of your own that read this log. The
   built-in roles have both or neither.
 - **`GET /api/v1/info`** has the numbers of hosts and sessions over all projects only for global administrators. For others the fields are absent.
+- **Install commands**: `skip_tls_verification` of the enrollment presets is gone. The server [looks at the certificate](agent-link.md#when-the-certificate-is-not-checked)
+  and says in `skip_tls_verify` of a new install link whether its command skips the check.
 - **Behind a proxy in `--trusted-proxy`**, `egress_ip` of a host is now its own address, no longer that of the proxy.
 
 ### The data, and back to v2.2.0

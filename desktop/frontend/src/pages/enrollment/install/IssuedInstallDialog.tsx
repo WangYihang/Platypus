@@ -77,14 +77,15 @@ export default function IssuedInstallDialog({
         ? scriptCommands[downloader] ?? result.install_command
         : "";
     const bundleOneLiner = bundleCommands[downloader] ?? "";
+    const uses = result?.max_uses ?? 1;
 
     return (
         <SecretDialog
             open={result !== null}
             title={t("enrollment:issued.title")}
             description={
-                (result?.max_uses ?? 1) > 1
-                    ? t("enrollment:issued.times", { count: result?.max_uses ?? 1 })
+                uses > 1
+                    ? t("enrollment:issued.times", { count: uses })
                     : t("enrollment:issued.once")
             }
             onSaved={done}

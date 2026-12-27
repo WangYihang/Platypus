@@ -1,7 +1,7 @@
 # What is new in 2.9.0
 
-What the release after v2.8.0 has for you. Every change, with its routes and settings, is in the
-[changelog](../CHANGELOG.md).
+What the next release has for you, if you come from v2.8.0. Every change, with its routes and
+settings, is in the [changelog](../CHANGELOG.md).
 
 - **From v2.2.0**: read [what v2.8.0 brought](#before-you-upgrade-to-280) as well. The versions 2.3 to 2.7 were not released.
 - **From v2.1.0 or older**: read
@@ -84,6 +84,8 @@ What the release after v2.8.0 has for you. Every change, with its routes and set
 - **After a stop of the server the topology, the host list and the overview say *Reconnecting***, and *Offline* only for hosts that are not back a minute after the first one.
 - **A stop or restart of the server ends terminals at once**, and remote desktops and tunnels, also with a long
   `PLATYPUS_SHUTDOWN_GRACE`. Only requests, commands and transfers [use that time](upgrading.md#what-the-server-does-on-sigterm).
+- **Install commands check the certificate of the server** where hosts trust it. *Skip TLS verification* is on only where
+  [the check would fail](agent-link.md#when-the-certificate-is-not-checked), and you can still change it.
 - **The project overview starts with a flat map** of the area where the hosts are, or with the topology if they are all in one place.
 - **The log of a host is in the panel at the bottom** of its page, no longer on the page *Logs*.
 - **The server listens on UDP 9443** and tells agents the address they come from, nothing else. `--stun-listen=off` turns it off.

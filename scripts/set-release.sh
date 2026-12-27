@@ -24,7 +24,7 @@ zh=$(chinese) || { echo "the Chinese pages have to pass \`node scripts/zh.ts\` i
 
 # What stands before the version where it is the one to install.
 # shellcheck disable=SC2016 # no expansion
-before='platypus-server:|PLATYPUS_VERSION(:-|=|` \| `)|--branch |--version |targetRevision: |[vV]ersion: |(?:RELEASE|VERSION) = "|install |gives you |装到的(?:都)?是 '
+before='platypus-server:|PLATYPUS_VERSION(:-|=|` \| `)|--branch |--version |targetRevision: |[vV]ersion: |(?:RELEASE|VERSION) = "|install |gives you |安装的版本(?:均)?为 '
 mapfile -t files < <(git grep -lF "${old#v}" -- deploy website/site.config.ts scripts/install.sh desktop/frontend/demo/api/about.ts \
   'docs/*install.md' 'docs/*quickstart.md' 'docs/*deploy-*.md' ':!deploy/kustomize/base' ':!deploy/compose/demo/smoke-test.sh')
 BEFORE="$before" OLD="${old#v}" NEW="${new#v}" \
@@ -33,7 +33,7 @@ BEFORE="$before" OLD="${old#v}" NEW="${new#v}" \
 sed -i "s/^## Unreleased\$/## $new ($(date +%F))/" CHANGELOG.md
 sed -i -e "s/^  - heading: Unreleased\$/  - heading: $new/" -e "s/^    slug: next\$/    slug: $new/" website/data/changelog.yaml
 sed -i "s/^What the next release has/What $new has/" docs/whats-new.md
-sed -i "s/^这里列出下一个版本有、/这里列出 $new 有、/" docs/zh/whats-new.md
+sed -i "s/^本页列出下一个版本/本页列出 $new /" docs/zh/whats-new.md
 # Only the newest minor version gets fixes.
 minor=${new%-*} && minor=${minor%.*} && minor=${minor#v}
 sed -i -E -e "s/^\| [0-9]+\.[0-9]+\.x  /| $minor.x  /" -e "s/^\| < [0-9]+\.[0-9]+ /| < $minor /" SECURITY.md
