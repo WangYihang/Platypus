@@ -9,59 +9,49 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - **Not a rolling upgrade from v2.8.0**: migration 000157 is a contract migration. With several replicas, stop those of v2.8.0 first. To go back, restore the
   backup. See [the guide](docs/upgrading.md#from-v280-to-v290).
-- Migrations 000156 to 000159. With a year of data 000158 takes up to about a minute: see [how long it takes](docs/upgrading.md#migrations-that-take-long).
+- Migrations 000156 to 000159. With a year of data 000158 takes up to about a minute: see [how long it takes](docs/upgrading.md#migrations-that-take-long). 000157 drops the table of the
+  agent upgrades from before v2.2.0, which nothing has written since.
+- **A security scan that was started on the page of a host is broken off by the upgrade**, and hosts on which a command runs at that moment end as unknown. See
+  [what becomes of running work](docs/upgrading.md#work-that-runs-during-the-upgrade).
+- PostgreSQL gets the extension `pg_trgm`, which comes with it. If the user of the server may not create it, all works, but the search in the
+  command history stays slow, and the log says at each start what to run: `database.search_index_missing`.
+- Upgrade the agents after the server, in one task: it begins with the hosts farthest from the server.
+
+### Removed or changed in the API (v2.9.0)
+
+These calls no longer wait for their end, or answer in another way. [The guide](docs/api.md#programs-from-before-v290) has them in one table, and what to ask afterwards. The [SDKs](docs/sdk.md#from-v280-to-v290) have the new types.
+
+- **`POST …/hosts/{hid}/security-scan` and `…/config-audit`** answer 202 with a resumable job, no longer 200 with the result: read that with `GET` when the job is `done`. While one runs on the host
+  the answer is 409 `already_running` with `active_job_id`. Both need an agent with the feature `plugin_continuation`. The activity is written at the start, with `job_id`.
+- **`POST …/hosts/{hid}/reports`** answers 202 with a task of kind `host_report`, no longer 201 with the report. The report has the id of the task, which the caller may choose with `id`.
+- **`POST …/refresh` of each inventory and `…/package-audit/check-files`** answer 200 with the result as before, or 202 with `reading` when it takes longer than two seconds. `POST …/inventory/compare/read`
+  answers with `reading` for a host that is not done. Over MCP the tools wait for the result.
+- **A second action on the same container or service** is refused with 409 while the first one runs.
+- **An installation of a plugin whose end is not known** answers 200 with `status` `in_progress`, no longer 202.
+- New `POST …/agents/{agent_id}/fs/delete` and `…/fs/trash` take up to 1,000 `paths` and answer 202 with a task of kind `file_delete` or `file_trash`, whose host has `removed`.
+- `POST …/agents/{id}/plugins`, `…/install_marketplace`, `…/install_system` and `…/plugins/{plugin}/upgrade` take `async`: what the host or the approval does not allow is refused, else the answer is 202 with the task.
+- `GET …/inventory/status` has `reading_since_unix` for each kind, `reads` for what only a person starts, and `actions` for what is being done to containers and services.
+- Tasks have the new kinds `security_scan`, `config_audit`, `inventory_read`, `service_action` and `container_action`, and `can_cancel`, `can_retry` and, for a single host, `hostname` and `percent`. The host of a scan has
+  `job`, and the task of a scan has the id of its job. `GET …/bulk_tasks` takes `host_id`.
+- `GET /topology/history` has `better`: the latency before and after a change for a better way, or the connections that the hosts carry.
 
 ### Added (v2.9.0)
 
+- (web, server) **What takes long is a [task](docs/hosts.md#tasks) of the server**, no longer only work on many hosts. It goes on when you leave the page or close the browser. The status bar shows it, and
+  *Activity → Tasks* lists it with the name of the host and how far it is. So one that fails after you left the page is found again. These are tasks now:
+  - **Security scans and config audits**, from their start. They also go on when the host was offline and after a restart of the server.
+  - **[Deleting many files](docs/transfers.md#deleting-many-files)**, or moving them to the trash. The page sent one request for each item: whoever left it, or met one that could not be deleted, left the rest where it was. Now the
+    server goes through all of them and says which stayed and why.
+  - **A [host report](docs/host-report.md#while-it-is-made).** *Reports* shows it as being made, then the report, or why there is none and a button to try again. Before, the button waited: up to 17 s, measured on a slow server with many
+    failed logins, and for ever if a bad connection lost the answer. Several reports wait for each other and no longer fail with `503`. The activity log has the new `host.report.request`.
+  - **Upgrading the agent of one host, and installing, updating or rolling back a plugin on it.** You approve the permissions of a plugin first, as before. A host that already gets the same version gets no second task.
+  - **Readings and actions**: *Collect now*, the check of installed files, and start, stop and restart of containers and services, once they take longer than two seconds or nobody waits for them.
+- (web, server) **Stop and retry tasks.** A scan or a deletion can be stopped: it ends at its next step and says how far it got. The retry of a deletion goes on exactly where it stopped, also after a restart of the server.
+  After a crash of the server there is no retry: the task says how many files were deleted at least, and has a link to the folder. After a restart of the server a scan goes on, and the end of an action is unknown.
+- (web) **Select many files in *Files***: all of them, also with Ctrl+A, and a range with Shift.
 - (deploy) **PostgreSQL beside the server with Docker Compose**: one line in `.env` and one secret file. Its settings follow from its memory, 2 GB unless you
   say otherwise. The guide has the move from SQLite, backups and new major versions: [PostgreSQL](docs/deploy-compose.md#postgresql). The guide to the
   [database](docs/database.md#settings-of-postgresql) has the same settings for a PostgreSQL of your own.
-
-### Changed (v2.9.0)
-
-- (web, server) **Scans, audits, readings and actions on services and containers are in [*Activity → Tasks*](docs/hosts.md#tasks)** and in the status bar, with the name of
-  the host: a scan or an audit from its start, the others once they take longer than two seconds or nobody waits for them. So one that fails after you left the page
-  is found again. A scan can be cancelled there; a scan and a reading can be retried. After a restart of the server a scan goes on, and the end of an action is unknown.
-  What a schedule starts is not listed. **API**: new kinds `security_scan`, `config_audit`, `inventory_read`, `service_action` and `container_action`; a task has `can_cancel`,
-  `can_retry` and, for a single host, `hostname` and `percent`; a scan's host has `job`. The task of a scan has the id of its job.
-- (web, server) **A task that deletes many files can be stopped**: it ends before the next one, as it does when who started it loses the permission meanwhile. It says how many are gone, and what
-  is left can be retried.
-- (web) **What was a bulk task or a background job is a task everywhere**, also in alert messages. In the list a task on one host has its name and how far it is, on a phone too.
-- (server) A scan or an audit also stops when the access token that started it is revoked, or when it may no longer reach the host. At most 500 readings and actions go on at a time;
-  a server that stops waits for them as for other work.
-- (web) A scan or an audit on an agent that is too old to run it in the background says so, with the button to upgrade the agent.
-- (web) **Messages of an action in the background name what it is done to**, such as “Restart nginx.service”. On a phone they are above the status bar, and the title of a task has two
-  lines. The bar of a running task shows how much is done, and no longer looks finished.
-- (web, server) **Removing a host, deleting a project and syncing the plugin directory go on when you leave the page.** The dialog for a host can be left too; what is still on
-  the host, and the command that deletes it, then come as a message that stays until you close it. Who syncs the directory while it is being synced gets the end of that sync.
-- (web, server) **Deleting many files, or moving them to the trash, is one [task](docs/transfers.md#deleting-many-files).** The page sent one request for each item: whoever left it, or
-  met one that could not be deleted, left the rest where it was. Now the server goes through all of them and says which stayed and why; *Retry…* is for those. **API**: new
-  `POST …/agents/{agent_id}/fs/delete` and `…/fs/trash` take up to 1000 `paths` and answer 202 with a task of the new kinds `file_delete` and `file_trash`, whose host has `removed`.
-- (web, server) **Start, stop and restart of a container or service go on when you leave the page.** The dialog closes at once, the row says what is being done and since when, also to
-  others, and a second action on the same one waits for the end of the first. An end that failed stays on the screen until you close it. **API**: `actions` in the inventory status has
-  what is being done; a second action on the same container or service is refused with 409.
-- (web, server) **Installing, updating and rolling back a plugin on one host is a [task](docs/hosts.md#tasks).** The dialog asks for the permissions as before, then closes
-  and opens the task. A host that already gets the same version gets no second task. **API**: `POST …/agents/{id}/plugins`, `…/install_marketplace`, `…/install_system` and
-  `…/plugins/{plugin}/upgrade` take `async`: what the host or the approval does not allow is refused, else the answer is 202 with the task. Without it, an install whose end is not
-  known answers 200 instead of 202, with `status` `in_progress`.
-- (web, server) **Collecting now and the check of installed files go on without the page.** After 2 seconds the page says since when the host is being read, and you can leave it.
-  Who asks for the same meanwhile sees the one that runs. The same goes for *Read now* in the comparison of hosts. **API**: the `POST …/refresh` of each inventory and
-  `…/package-audit/check-files` answer 200 with the result as before, or 202 with `reading` when it takes longer. `GET …/inventory/status` has `reading_since_unix` for each kind, and
-  `reads` for what only a person starts. `POST …/inventory/compare/read` answers with `reading` for a host that is not done. Over MCP the tools wait for the result.
-- (web, server) **Security scans and config audits go on without the page.** Each is a [job of the server](docs/plugins/RESUMABLE_JOBS.md): it goes on when the
-  browser is closed, when the host was offline and after a restart of the server, and the page says since when it runs. **API**: `POST …/hosts/{hid}/security-scan` and
-  `…/config-audit` answer 202 with the job, or 409 `already_running` with the one that runs, no longer with the result: read that with `GET` when the job is `done`. Both need an
-  agent with the feature `plugin_continuation`. The activity is written at the start, with `job_id`.
-- (web) **Upgrading the agent of one host is a task of one host.** The page no longer waits up to 5 minutes: it opens the task, which goes on when the
-  browser is closed.
-- (web) **A dialog no longer holds the page while the server works.** After about 2 seconds it offers *Continue in the background*: the dialog closes, the
-  page can be used, and a message says how it ended. Dialogs whose answer is shown only once, such as a new token, still wait.
-- (server, web) **A host report is made in the background**, by a task. The dialog closes at once, and *Reports* shows the report as being made, then the report, or why there
-  is none and a button to try again. Before, the button waited for the report: up to 17 s, measured on a slow server with many failed logins, and for ever if a bad
-  connection lost the answer. Several reports wait for each other and no longer get `503`. **API**: `POST .../hosts/{hid}/reports` answers `202` with a task of
-  kind `host_report`, no longer `201` with the report. The report has the id of the task, which the caller may choose with `id`. `GET .../bulk_tasks` takes
-  `host_id`. *Activity → Tasks* is now open to everybody with `hosts:read`, for the reports. The activity log has the new `host.report.request`. See
-  [host report](docs/host-report.md#while-it-is-made).
 - (web) **The topology shows why it changes.** The connection that failed is red with a cross before any host moves; then the hosts go one after another to
   their new places, and the others stay where they are. A line below the picture says what happened last, why, and where the hosts went, and the
   details of a host say why it is connected as it is. On a phone all of that line can be read, and the hosts that carry others are always there while they are in trouble.
@@ -69,63 +59,80 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   to red at 400 ms, and glides when the latency changes. The width of a line, now in four steps, is what goes over it, also for the hosts behind it. There is a legend, and
   the way of the host below the pointer is shown with the others dim. A host that leaves a slow way
   first shows how slow it was, and the reason of a change for a better way has the latency before and after, or the connections that the hosts carry. Agents
-  send this from this version on: `better` in `GET /topology/history`. Migration 000159 adds four columns.
+  send this from this version on. Migration 000159 adds four columns.
+
+### Changed (v2.9.0)
+
+- (web) **What was a bulk task or a background job is a task everywhere**, also in alert messages. *Activity → Tasks* is now open to everybody with `hosts:read`, for the reports. Who may see only the hosts with
+  certain tags sees only the tasks of those.
+- (web) **A dialog no longer holds the page while the server works.** After about 2 seconds it offers *Continue in the background*: the dialog closes, the
+  page can be used, and a message says how it ended. Dialogs whose answer is shown only once, such as a new token, still wait.
+- (web, server) **Removing a host, deleting a project and syncing the plugin directory go on when you leave the page.** What is still on a removed
+  host, and the command that deletes it, then come as a message that stays until you close it. Who syncs the directory while it is being synced gets the end of that sync.
+- (web, server) **Start, stop and restart of a container or service**: the dialog closes at once, and the row says what is being done and since when, also to others. An end that failed stays on the screen until you close it.
+- (web) **Messages of an action in the background name what it is done to**, such as “Restart nginx.service”. On a phone they are above the status bar, and the title of a task has two
+  lines. The bar of a running task shows how much is done, and no longer looks finished.
+- (web, server) *Collect now*, the check of installed files and *Read now* in the comparison of hosts say after 2 seconds since when the host is being read. Who asks for the same meanwhile sees the one that runs.
+- (server) A scan, an audit or a deletion stops when who started it loses the permission or may no longer reach the host, a scan also when the access token that started it is revoked. At most 500 readings and actions go on at a time;
+  a server that stops waits for them as for other work.
+- (web) A scan or an audit on an agent that is too old to run it in the background says so, with the button to upgrade the agent.
 - (server) The latency of a host is the median of the last three measurements, not the lowest of five: a line that got slower shows after 20 to 40 s, before 100. The topology is
   read again every 20 s, with more than 200 hosts every minute as before.
+- (server) Scheduled collections no longer all start in the same second of a minute, but one after another over half of it. Many VMs on one machine worked at the same moment, and
+  could lose their connection for some seconds.
+- (server) A sign-in answers when its session is stored. The time of the last sign-in and, with `--cluster`, the end of the count of wrong passwords are stored
+  right after the answer, so it waits less while another server writes. A server that stops stores them first. A wrong password is still counted before the answer.
+- (server) `platypus_inventory_stored_rows` and `_bytes` of large tables are estimates with PostgreSQL. New metric `platypus_db_writers_waiting`, and the metrics `go_sql_*` count the connection for writing as
+  `db_name="platypus_writer"`.
 - (ui, docs) The Chinese texts of the web UI, the messages, the reports and the guides are in one formal style, with one word for each thing: an alert that ended is
   已结束, no longer 已恢复. Some headings of the Chinese guides changed, and the links to them with them.
 - The new logo is also the icon of the desktop app, and in the PDF reports and the mails. The drawings are in [docs/brand](docs/brand/README.md).
-- (server) PostgreSQL gets the extension `pg_trgm`, which comes with it. If the user of the server may not create it, all works, but the search in the
-  command history stays slow, and the log says at each start what to run: `database.search_index_missing`.
-- (server) Faster with much data. With PostgreSQL the search in the command history finds a rare text in milliseconds, in the history of 5,000 hosts
-  after 3.6 s before; the index for it makes the first inventories of new hosts 3% slower. Two other indexes of the history are 21 MB, not 325, with 1,000 hosts. A search until a time, and the activities of one target, no longer read all that is
-  newer. The hourly clean-up no longer holds up writes while it looks for unused file contents, and with PostgreSQL
-  `platypus_inventory_stored_rows` and `_bytes` of large tables are estimates. Migration 000158: see [how long it takes](docs/upgrading.md#migrations-that-take-long).
-- (server) `platypus-server db migrate-to-postgres` takes less than half the time: 28 s for 1 GB, before 68.
-- (server) A sign-in answers when its session is stored. The time of the last sign-in and, with `--cluster`, the end of the count of wrong passwords are stored
-  right after the answer, so it waits less while another server writes. A server that stops stores them first. A wrong password is still counted before the answer.
-- (server) Migration 000157 drops the table of the agent upgrades from before v2.2.0, which nothing has written since. v2.8.0 no longer starts on the database.
 
-### Fixed (v2.9.0)
+### Faster (v2.9.0)
 
-- (server) **Upgrading many agents starts with the hosts farthest from the server.** A host that carries others was restarted while they downloaded through it, and they failed with
-  `manifest_fetch_failed` or an unknown result. It now waits until those of the same task are done. See [upgrade agents](docs/hosts.md#upgrade-agents).
-- (server) *Collect now* was broken off when the page was closed, and two clicks read the host twice at once.
-- (server) A security scan or config audit whose page was closed was thrown away, and two clicks ran two at once.
-- (server) A job on a host checks before each step whether who started it may still do that.
-- (web) **The web UI no longer waits for ever.** When the line goes silent, a page says so after 30 seconds, or later where a host has longer for the work, and that a
-  change may still have happened. Nothing is sent a second time by itself. The status bar shows after about 10 seconds that the server does not answer. Uploads and downloads have no limit.
-- (web) **A service action that failed was shown as done.** *Start*, *stop*, *restart*, *enable* and *disable* of a service say now that they failed, with what the
-  system answered, on Linux, macOS and Windows. The row also shows that an action is running.
-- (web) A click on "Load more" no longer jumps to the end of the list, past the new rows.
-- (web) The topology of 5,000 hosts stops a slow computer for 0.8 s, before 2.3, when it opens. Tables with thousands of rows also sort faster.
-- (server) The topology and the list of agents to upgrade are sent compressed: 0.9 MB in place of 4.8 with 5,000 hosts, which an open page asks for
-  again while hosts change.
-- (docs) [SQLite or PostgreSQL](docs/performance.md#sqlite-or-postgresql): SQLite up to 500 hosts, measured up to 1,000.
-- (server) A download whose browser or client went away says so in the list of transfers, and no longer "i/o deadline reached".
-- (server) With PostgreSQL, one NUL character in a host's shell history kept all of that history from being stored, and `db migrate-to-postgres` failed on one in
-  SQLite. In any text NUL and broken UTF-8 now become `�`, with both databases. An error of the move names the table and the row.
 - (server) **Thousands of new hosts are ready about three times sooner.** With PostgreSQL, hosts that got their plugins and hosts that reported their inventories
   waited for each other. When 5,000 hosts enrol within 5 minutes, each has a terminal, commands and files within 4 seconds, all have
   all plugins after 5 and a half minutes, and all inventories are there within an hour. An inventory is no longer thrown away because the database was busy.
-- (server, agent) **A new host needs about a third of the traffic for its plugins.** The server sends them compressed, once an agent has this version or a later one.
-- (agent) Hosts behind other hosts settle sooner. Those several hosts away from a gateway knew only minutes later how many it carried, so too many left it
-  for another one, and some came back. Now a host asks for the present numbers before it changes to a way that carries fewer. Agents older than this answer as before.
-- (agent) In networks with hundreds of hosts, a host that carried others and came back within an hour is usually used again
-  within minutes, before mostly after 30 to 50: the others did not ask it until all had their turn.
-- (server) Scheduled collections no longer all start in the same second of a minute, but one after another over half of it. Many VMs on one machine worked at the same moment, and
-  could lose their connection for some seconds.
-- (server) **With PostgreSQL, pages stay fast while writes wait for each other.** Waiting writes took all connections to the database, for example when many hosts
-  connected while another server was writing, and pages had to wait too. One of the 30 connections is now for transactions that write; the
-  limit, `--database-max-connections`, is still the sum. New metric `platypus_db_writers_waiting`, and the metrics `go_sql_*` count that connection as `db_name="platypus_writer"`. The
-  log has `database.write_waited` when a server waited 2 seconds or longer for another. The guide to the [database](docs/database.md#postgresql) says what to set for PgBouncer and
-  for a database that allows few connections.
 - (server) **After a restart with thousands of hosts, people wait much less.** The hosts that connect no longer take all connections to the database. With 5,000 hosts
   on PostgreSQL all are online after 12 s in place of 29 s, and the host list opens within 3 s in place of 17 s. Every read of a host
   read the open links of all hosts as well; migration 000156 adds an index for it.
 - (server) **Signing in, commands and tags no longer wait behind the inventories** of thousands of hosts. While 5,000 hosts enrolled within 5 minutes on
   PostgreSQL a tag took up to 7 s, now under 0.5 s, and a command on 500 hosts up to 17 s, now 3 s.
+- (server) **With PostgreSQL, pages stay fast while writes wait for each other.** Waiting writes took all connections to the database, for example when many hosts
+  connected while another server was writing, and pages had to wait too. One of the 30 connections is now for transactions that write; the
+  limit, `--database-max-connections`, is still the sum. The
+  log has `database.write_waited` when a server waited 2 seconds or longer for another. The guide to the [database](docs/database.md#postgresql) says what to set for PgBouncer and
+  for a database that allows few connections.
+- (server) **Faster with much data.** With PostgreSQL the search in the command history finds a rare text in milliseconds, in the history of 5,000 hosts
+  after 3.6 s before; the index for it makes the first inventories of new hosts 3% slower. Two other indexes of the history are 21 MB, not 325, with 1,000 hosts. A search until a time, and the activities of one
+  target, no longer read all that is newer. The hourly clean-up no longer holds up writes while it looks for unused file contents.
+- (server) `platypus-server db migrate-to-postgres` takes less than half the time: 28 s for 1 GB, before 68.
+- (server, agent) **A new host needs about a third of the traffic for its plugins.** The server sends them compressed, once an agent has this version or a later one.
 - (agents) An upgrade of all hosts takes less of the server's CPU: it compresses the new agent once, not for every host.
+- (web) The topology of 5,000 hosts opens with a longest pause of 0.24 to 0.28 s, in v2.8.0 of 0.69 to 0.74 s. Tables with thousands of rows also sort faster.
+- (server) The topology and the list of agents to upgrade are sent compressed: 0.9 MB in place of 4.8 with 5,000 hosts, which an open page asks for
+  again while hosts change.
+- (docs) [SQLite or PostgreSQL](docs/performance.md#sqlite-or-postgresql): SQLite up to 500 hosts, measured up to 1,000.
+
+### Fixed (v2.9.0)
+
+- (web) **A service action that failed was shown as done.** *Start*, *stop*, *restart*, *enable* and *disable* of a service say now that they failed, with what the
+  system answered, on Linux, macOS and Windows. A service that takes longer than 10 seconds to restart is looked at again, and no longer called refused.
+- (server) **Upgrading many agents starts with the hosts farthest from the server.** A host that carries others was restarted while they downloaded through it, and they failed with
+  `manifest_fetch_failed` or an unknown result. It now waits until those of the same task are done. See [upgrade agents](docs/hosts.md#upgrade-agents).
+- (agent) **A host that carried others and came back is used again within minutes**, in networks with hundreds of hosts and after an absence of less than an hour. Before it mostly took 30 to 50: the others did not ask it until
+  all had their turn.
+- (agent) Hosts behind other hosts settle sooner. Those several hosts away from a gateway knew only minutes later how many it carried, so too many left it
+  for another one, and some came back. Now a host asks for the present numbers before it changes to a way that carries fewer. Agents older than this answer as before.
+- (web) **The web UI no longer waits for ever.** When the line goes silent, a page says so after 30 seconds, or later where a host has longer for the work, and that a
+  change may still have happened. Nothing is sent a second time by itself. The status bar shows after about 10 seconds that the server does not answer. Uploads and downloads have no limit.
+- (web, server) A security scan or config audit whose page was closed was thrown away, *Collect now* was broken off, and two clicks ran two at once.
+- (server) A job on a host checks before each step whether who started it may still do that.
+- (web) A host that was never scanned no longer shows numbers.
+- (web) A click on "Load more" no longer jumps to the end of the list, past the new rows.
+- (server) A download whose browser or client went away says so in the list of transfers, and no longer "i/o deadline reached".
+- (server) With PostgreSQL, one NUL character in a host's shell history kept all of that history from being stored, and `db migrate-to-postgres` failed on one in
+  SQLite. In any text NUL and broken UTF-8 now become `�`, with both databases. An error of the move names the table and the row.
 
 ## v2.8.0 (2026-12-27)
 
