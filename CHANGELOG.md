@@ -132,7 +132,6 @@ These calls no longer wait for their end, or answer in another way. [The guide](
   change may still have happened. Nothing is sent a second time by itself. The status bar shows after about 10 seconds that the server does not answer. Uploads and downloads have no limit.
 - (web, server) A security scan or config audit whose page was closed was thrown away, *Collect now* was broken off, and two clicks ran two at once.
 - (server) A job on a host checks before each step whether who started it may still do that.
-- (web) A host that was never scanned no longer shows numbers.
 - (web) A click on "Load more" no longer jumps to the end of the list, past the new rows.
 - (server) A download whose browser or client went away says so in the list of transfers, and no longer "i/o deadline reached".
 - (server) With PostgreSQL, one NUL character in a host's shell history kept all of that history from being stored, and `db migrate-to-postgres` failed on one in

@@ -220,7 +220,7 @@ tasks:
       - scripts/test-nightly.sh
 
   test:many-hosts:
-    desc: '160 simulated hosts at once on PostgreSQL, in three minutes; fails if something simple waits over 2 s (needs docker)'
+    desc: '160 simulated hosts at once on PostgreSQL, in about four minutes; fails if something simple waits over 2 s (needs docker)'
     summary: |
       All enrol within 30 s, take a command, and return after a restart. It
       fails when a sign-in, the host list, a terminal, a command or a tag takes

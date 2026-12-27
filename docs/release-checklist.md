@@ -36,7 +36,7 @@ gh auth status                              # "Logged in to github.com", scope r
    scripts/task test:many-hosts
    ```
 
-   The last one, three minutes on Linux with Docker, says so if the server
+   The last one, about four minutes on Linux with Docker, says so if the server
    makes people wait while [many hosts connect at once](releasing.md#many-hosts-at-once).
 
 3. **A rehearsal works.** It publishes nothing and uses a key of its own:
