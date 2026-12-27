@@ -7,6 +7,7 @@ import ChangeList from "@/components/topology/past/ChangeList";
 import LatestChange from "@/components/topology/past/LatestChange";
 import PastBoundary from "@/components/topology/past/PastBoundary";
 import PastPicture from "@/components/topology/past/PastPicture";
+import { slowWay } from "@/components/topology/past/slow";
 import type { Window } from "@/components/topology/past/spans";
 import { failedIn, latestOf, slownessLeft } from "@/components/topology/past/story";
 import TimeBar from "@/components/topology/past/TimeBar";
@@ -102,6 +103,7 @@ function WithHistory({ project, shown, history, facts }: WithHistoryProps) {
     const speaker = { t, nameOf: facts.nameOf, items: facts.items, live: at === undefined };
     const failed = useMemo(() => failedIn(facts.links), [facts]);
     const left = useMemo(() => slownessLeft(facts.links), [facts]);
+    const latest = useMemo(() => latestOf(facts.causes), [facts]);
     const list = listed && (
         <ChangeList
             speaker={speaker}
@@ -140,12 +142,18 @@ function WithHistory({ project, shown, history, facts }: WithHistoryProps) {
     return (
         <Frame past={at !== undefined && <PastStrip t={at} onNow={act.toNow} />} onEscape={at === undefined ? undefined : act.toNow} bar={bar} list={list} phone={phone}>
             {at === undefined ? (
-                <div className={cn("flex size-full", phone ? "flex-col-reverse" : "flex-col")}>
-                    <div className="min-h-0 flex-1">
-                        <HostTopology project={project} was={facts.was} failed={failed} left={left} whyOf={(host) => whyNow({ ...speaker, items: facts.causes }, facts.links.get(host)?.at(-1), facts.changes)} />
-                    </div>
-                    {!tooMany && <LatestChange speaker={{ ...speaker, items: facts.causes }} item={latestOf(facts.causes)} now={window.to} none={<Quiet span={spanWords} last={facts.last} onLast={act.goTo} />} onOpen={act.openItem} />}
-                </div>
+                <HostTopology
+                    project={project}
+                    was={facts.was}
+                    failed={failed}
+                    left={left}
+                    whyOf={(host) => whyNow({ ...speaker, items: facts.causes }, facts.links.get(host)?.at(-1), facts.changes)}
+                    below={
+                        tooMany
+                            ? undefined
+                            : (tree, hops) => <LatestChange speaker={{ ...speaker, items: facts.causes }} item={latest} slow={slowWay(tree, hops, facts.links)} now={window.to} none={<Quiet span={spanWords} last={facts.last} onLast={act.goTo} />} onOpen={act.openItem} />
+                    }
+                />
             ) : (
                 <PastPicture facts={facts} t={at} window={window} current={current} chosen={chosen} narrow={phone} slug={project.slug} onChoose={act.choose} />
             )}

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 
 import InlineError from "@/components/InlineError";
 import StateView from "@/components/StateView";
@@ -25,6 +25,8 @@ interface Props {
     /** The hosts whose last connection failed: see HostGraph. */
     failed?: ReadonlySet<string>;
     left?: ReadonlyMap<string, number>;
+    /** What is told of it as it is now; below it, on a phone above. */
+    below?: (tree: HostTree, hops: ReadonlyMap<string, Hop>) => ReactNode;
     /** Why a host is connected as it is, if that is known. */
     whyOf?: (host: string) => Told | undefined;
 }
@@ -50,7 +52,7 @@ function trafficByHost({ mesh_nodes }: TopologySnapshot, traffic: TopologyTraffi
     return new Map((traffic?.links ?? []).map((l) => [hosts.get(l.node_id) ?? "", l]));
 }
 
-function Graph({ project, pageScrolls, was, failed, left, whyOf, snapshot }: Props & { pageScrolls: boolean } & { snapshot: TopologySnapshot }) {
+function Graph({ project, pageScrolls, was, failed, left, below, whyOf, snapshot }: Props & { pageScrolls: boolean } & { snapshot: TopologySnapshot }) {
     const t = useT();
     const [openHost, setOpenHost] = useState<string | null>(null);
     const [openLink, setOpenLink] = useState<string | null>(null);
@@ -89,6 +91,7 @@ function Graph({ project, pageScrolls, was, failed, left, whyOf, snapshot }: Pro
                     onOpenLink={showLink}
                 />
             </div>
+            {below && <div className="shrink-0 max-md:order-first">{below(calm.tree, calm.hops)}</div>}
             <MachineDetailPanel
                 slug={project.slug}
                 tree={tree}

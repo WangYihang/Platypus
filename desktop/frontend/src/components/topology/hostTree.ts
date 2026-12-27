@@ -28,6 +28,8 @@ export interface HostTree {
     /** The links between two hosts, or a host and the server, that the tree
      *  does without. */
     others: { a: string; b: string; link: TopologyLink }[];
+    /** When that was, by the clock of the server. */
+    at?: number;
 }
 
 type Between = HostTree["others"][number];
@@ -52,7 +54,7 @@ function linksBetween(nodes: TopologySnapshot["mesh_nodes"], links: TopologyLink
  * link is directly at the server. The order is by name everywhere, so the
  * same hosts always give the same tree.
  */
-export function hostTree({ machines, mesh_nodes, links }: Pick<TopologySnapshot, "machines" | "mesh_nodes" | "links">): HostTree {
+export function hostTree({ machines, mesh_nodes, links, generated_at }: Pick<TopologySnapshot, "machines" | "mesh_nodes" | "links"> & Partial<Pick<TopologySnapshot, "generated_at">>): HostTree {
     const known = (machines ?? [])
         .filter((m) => m.approval_status !== "rejected")
         .map((machine) => ({ id: machine.host_id, name: hostName({ ...machine, id: machine.host_id }), machine }))
@@ -86,6 +88,7 @@ export function hostTree({ machines, mesh_nodes, links }: Pick<TopologySnapshot,
             return { ...h, ...by, machine, state: hostPending(machine) ? "pending" : machine.online ? "online" : machine.waiting ? "waiting" : "offline" };
         }),
         others: between.filter(({ link }) => !used.has(link)),
+        ...(generated_at && { at: Date.parse(generated_at) }),
     };
 }
 

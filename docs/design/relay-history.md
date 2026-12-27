@@ -84,16 +84,20 @@ only. The tags of now decide, also about the past.
   With `prefers-reduced-motion` they are there at once after the same moment.
   An offline host stays behind the one it was last behind, and an
   empty place is kept for an hour, so that who comes back finds it. Where cards without processor and memory make all hosts
-  fit beside the bar, those are used.
+  fit beside the bar, those are used, also when only so the empty places have room: a carrier must not go to another column.
 - **Latency per line** (`hops.ts`): the server measures only the way to each host, so of a line behind a host the picture has
   the difference of two. Each host is measured every 20 s at its own time and shows the median of the last three, so for up to 20 s a line in front that became slow
   would be blamed on the next one: another value counts only when it is still so 25 s later. To measure each line, an agent would have to
   send the round trip to its next host (the kernel knows that of the TCP connection) with the heartbeat, for a new field of the topology.
+  When a host takes another way, those behind it go on over its old one until they look themselves (1 to 3 minutes), and the difference would
+  blame the line between. It is not shown while the session of the host behind is older than that of the one in front, for 4 minutes at most:
+  after a restart of the server that order means nothing. The past has no latency per line.
 - **A slow way is seen before it is left**: until the host goes, its old line and card show what the agent had measured there (`was_rtt_ms`). The
   server's own number is too old for that: an agent leaves a slow way after some seconds, and the server shows it after 20 to 40.
   A page asks for the topology every 20 s, over 200 hosts every minute.
 - **The last change** is a line between picture and bar, always there so that the picture keeps its height. It is
-  the entry of the list, for a comeback the one of the loss before it: one line for one cause, also over 60 hosts. A host that left a slow way and those behind it that did so too are one line as well. "Lost its connection to" is said
+  the entry of the list; while the host that failed first is not back, the one of the loss: one line for one cause, also over 60 hosts. Once it is back, that
+  leads, with how many returned to it. A carrier whose line takes 200 ms or more, and 100 ms more than when its session began, leads until something newer happens. A host that left a slow way and those behind it that did so too are one line as well. "Lost its connection to" is said
   if the agent was back within a minute and says `ended` or `silent`; else the host "went offline".
 - **Bar**: up is back or another way, down is offline. 1 minute, 1 hour, 24 hours, 7, 30 and
   90 days, so that all that is kept can be reached. On a phone it is above the picture.

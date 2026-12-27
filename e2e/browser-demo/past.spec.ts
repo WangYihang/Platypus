@@ -41,6 +41,22 @@ for (const w of WORLDS) {
         await expect(page.getByText(w.past)).toBeHidden();
     });
 
+    // The page is dark on a system that is not. On a phone all of the last change can be read.
+    test(`has numbers on a ground of their own, and the last change in full (${w.lang})`, async ({ page, demo }) => {
+        await page.emulateMedia({ colorScheme: "light" });
+        await page.clock.install({ time: `2026-12-22T14:00:00${w.offset}` });
+        await demo.open(`${w.at}hosts/topology`, w.lang);
+        const grounds = page.locator(".react-flow__edges rect");
+        await expect(grounds.first()).toBeAttached();
+        expect(await grounds.first().evaluate((e) => getComputedStyle(e).fill)).toBe("rgb(20, 20, 20)");
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        const last = page.getByRole("status").getByRole("button");
+        await expect(last).toBeVisible();
+        const cutOff = () => last.locator("span").evaluateAll((all) => all.some((e) => e.scrollHeight > e.clientHeight + 1 && e.clientHeight > 0 || getComputedStyle(e).textOverflow === "ellipsis" && e.scrollWidth > e.clientWidth));
+        await expect.poll(cutOff).toBe(false);
+    });
+
     test(`says when the disk will be full (${w.lang})`, async ({ page, demo }) => {
         for (const view of ["usage", "disk-space"]) {
             await demo.open(`${w.at}hosts/${w.host}/${view}`, w.lang);
