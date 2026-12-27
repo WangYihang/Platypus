@@ -13,7 +13,7 @@ export default function TopologyPanel() {
         // The margins are PageBody's: the switch is where the list has it.
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 pt-1 pb-8 md:px-8">
             <Toolbar leading={<HostsViewSwitch value="hosts/topology" />} />
-            <Card flush className="relative min-h-100 grow basis-0 max-md:has-data-past:min-h-160">
+            <Card flush className="relative min-h-100 max-md:min-h-135 grow basis-0 max-md:has-data-past:min-h-160">
                 <div className="absolute inset-0">
                     <TopologyWithHistory project={project} />
                 </div>

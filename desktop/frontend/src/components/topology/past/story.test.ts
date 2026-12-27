@@ -3,11 +3,13 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { t } from "@/i18n";
 import type { PastLink } from "@/lib/api";
 
-import { itemsOf } from "./items";
+import type { TreeHost } from "../hostTree";
+import { type Item, itemsOf } from "./items";
 import { changesOf, linksOf } from "./model";
+import { isAfter, slowWay } from "./slow";
 import { failedIn, latestOf } from "./story";
 import { machinesOf, NIGHT } from "./testdata/links";
-import { tell, whyNow } from "./words";
+import { tell, tellSlow, whyNow } from "./words";
 
 const iso = (s: number) => new Date(NIGHT + s * 1000).toISOString();
 const by = (via: string) => (via ? { way: "host" as const, via } : { way: "direct" as const });
@@ -23,7 +25,7 @@ function read(rows: PastLink[], until = 60) {
     const changes = changesOf(links, NIGHT - 60_000);
     const speaker = { t, nameOf: (id: string) => id, items: itemsOf(changes), live: true };
     const told = () => { const { title, more } = tell(speaker, latestOf(speaker.items)!); return [title, ...more]; };
-    return { links, told, why: (host: string) => { const now = whyNow(speaker, links.get(host)?.at(-1), changes); return now && [now.title, ...now.more]; } };
+    return { links, items: speaker.items, told, why: (host: string) => { const now = whyNow(speaker, links.get(host)?.at(-1), changes); return now && [now.title, ...now.more]; } };
 }
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"], now: NIGHT + 60_000 }));
@@ -42,6 +44,39 @@ it("tells next what is not a consequence of it", () => {
     const { links, told } = read([FAULT[0]!, back, ...FAULT.slice(2), { host_id: "gw", ...by(""), start: iso(40), why: "direct", rtt_ms: 5 }]);
     expect(told()).toEqual(["gw changed to a direct connection (before: through web)", "Reason: the server can be reached directly, latency down from 14 ms to 5 ms"]);
     expect([...failedIn(links)].sort()).toEqual(["a", "b"]);
+});
+
+it("leads with who is back, and then with those that returned to it", () => {
+    const gone = [cut("gw", "", 900, "", "silent", 5), cut("a", "gw", 0.9, "web", "ended"), cut("b", "gw", 3, "web", "ended")].flat();
+    const rest = FAULT.slice(6);
+    expect(read([...gone.filter((l) => l.host_id !== "gw" || l.end), ...rest]).told()).toEqual([
+        "gw went offline, and with it 2 hosts connected through it", "2 hosts came back within 3s, now through web", "1 host not back yet",
+    ]);
+    const back = cut("gw", "", 20, "", "silent", 5);
+    const others = gone.filter((l) => l.host_id !== "gw");
+    expect(read([...back, ...others, ...rest]).told()).toEqual(["gw came back, connected directly", "Reason: the old connection did not answer, interrupted for 20s"]);
+    const home = others.map((l, i) => (l.end ? l : { ...l, end: iso(25 + i) }));
+    const returned = ["a", "b"].map((host_id, i): PastLink => ({ host_id, ...by("gw"), start: iso(26 + 2 * i), why: "faster", rtt_ms: 5 }));
+    const all = [...back, ...home, ...returned, ...rest];
+    expect(read(all).told()).toEqual(["gw came back, and 2 hosts returned to it", "interrupted for 20s", "Reason: a faster way, latency down from about 14 ms to about 5 ms"]);
+    // The same hosts go there a second time: another entry, not the end of the first one.
+    const again = all.map((l) => (returned.includes(l) ? { ...l, end: iso(40) } : l));
+    const second = ["a", "b"].map((host_id): PastLink => ({ host_id, ...by("web"), start: iso(40), why: "slow", better: { was_rtt_ms: 380, rtt_ms: 25, was_load: 1, load: 1 } }));
+    expect(read([...again, ...second]).told()).toEqual(["2 hosts changed to a connection through web (before: through gw)", "Reason: the old way had become slow, latency down from about 380 ms to about 25 ms"]);
+});
+
+it("tells of a slow way that nobody has left, until something else happens", () => {
+    const rows: PastLink[] = [{ host_id: "gw", ...by(""), start: iso(-9000), rtt_ms: 6 }, { host_id: "a", ...by("gw"), start: iso(-9000), rtt_ms: 8 }];
+    const { links, items } = read(rows);
+    const slow = (gw: number, behind = "gw") => {
+        const hosts = [{ id: "gw", parent: "", link: { rtt_ns: gw * 1e6 } }, { id: "a", parent: behind, link: { rtt_ns: (gw + 2) * 1e6 } }] as TreeHost[];
+        return slowWay({ hosts }, new Map([["gw", { parent: "", ns: gw * 1e6 }]]), links);
+    };
+    const now = slow(380)!;
+    expect(tellSlow({ t, nameOf: (id) => id, items }, now)).toEqual({ title: "The connection of gw has become slow, and with it 1 host connected through it", more: ["latency up from 6 ms to 380 ms"] });
+    expect([slow(90), slow(380, "")]).toEqual([undefined, undefined]);
+    const item = { from: 0, to: 10, changes: [] } as unknown as Item;
+    expect([isAfter(undefined, now, 5), isAfter(item, now, 20), isAfter(item, now, 5)]).toEqual([false, false, true]);
 });
 
 it("tells a slow way with what was measured, also as one line", () => {

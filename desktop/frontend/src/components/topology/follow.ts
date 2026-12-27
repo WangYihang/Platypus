@@ -45,7 +45,7 @@ export function follow(tree: HostTree, before: Known | undefined, was: ReadonlyM
     }
     // Places are given up only when something moves anyway.
     const same = before && old.size === hosts.length && hosts.every((h) => old.get(h.id)?.parent === h.parent);
-    return { tree: { ...tree, hosts }, news, hops: hopsOf({ hosts }, before?.hops, now), ...(same ? { places: before.places, leftAt: before.leftAt } : placesAfter(hosts, old, before, now)) };
+    return { tree: { ...tree, hosts }, news, hops: hopsOf({ hosts, at: tree.at }, before?.hops, now), ...(same ? { places: before.places, leftAt: before.leftAt } : placesAfter(hosts, old, before, now)) };
 }
 
 type Hosts = ReadonlyMap<string, TreeHost>;

@@ -78,7 +78,7 @@ export function between(from: Arranged, to: Arranged, { goes, starts, room }: St
     const end = new Map(to.cards.map((c) => [c.id, c]));
     return {
         ...to,
-        ...(ms < room && { width: from.width, height: from.height }),
+        ...(ms < room && { width: from.width, height: from.height, card: from.card }),
         cards: here,
         // The place at home is empty once its host has gone, and until it is back.
         left: [...from.left.filter((l) => partOf(l.id) <= 0), ...to.left.filter((l) => partOf(l.id) > 0)],

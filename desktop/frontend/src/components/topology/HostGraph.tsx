@@ -28,6 +28,7 @@ import { busyOf, isSlow, rttText, type Traffic, trafficOver, trafficText } from 
 import { scrollPast } from "./scrollPast";
 import { GLIDE_MS, parentsOf } from "./stage";
 import { useHigh } from "./useHigh";
+import { useTroubled } from "./useTroubled";
 import { usePointed } from "./usePointed";
 import { usePicture } from "./usePicture";
 
@@ -119,7 +120,8 @@ function Graph({ label, tree, places, news, failed = NOBODY, hops = NONE, left =
 
     const high = useHigh(tree);
     const room = useMemo(() => roomIn(size), [size]);
-    const shown = usePicture({ tree, places, room, usage: !pageScrolls, high, past });
+    const first = useTroubled({ tree, places, news, hops });
+    const shown = usePicture({ tree, places, room, usage: !pageScrolls, high, first, past });
     const parents = useMemo(() => parentsOf(tree), [tree]);
     const { at, view, going, held } = useGlide(shown.arranged, parents, { still, plain: past, wait: (held) => waitsForMore({ tree, news, failed, held }, (id) => isSlow(left.get(id))) });
     const broken = useMemo(() => brokenOf({ tree, news, failed, held }), [tree, news, failed, held]);
@@ -133,7 +135,7 @@ function Graph({ label, tree, places, news, failed = NOBODY, hops = NONE, left =
     const over = useMemo(() => trafficOver(tree, traffic), [tree, traffic]);
     const cards = useMemo(() => cardsOf(shown, seen, { news, going, traffic: over, slug, way, onOpenHost }), [shown, seen, news, going, over, slug, way, onOpenHost]);
     const nodes = useMemo(() => nodesAt(at, cards, going), [at, cards, going]);
-    const edges = useMemo(() => edgesOf(t, { ...shown, arranged: at }, seen, { traffic: over, broken, way, timed }), [t, shown, at, seen, over, broken, way, timed]);
+    const edges = useMemo(() => edgesOf(t, { ...shown, arranged: at }, seen, { traffic: over, broken, way, timed, held }), [t, shown, at, seen, over, broken, way, timed, held]);
     const all = useMemo(() => middle(view, size), [view, size]);
     // Where it is, or where it is on the way to: what is asked for next starts
     // from there, not from a place on the way.
@@ -317,7 +319,7 @@ function timesOf({ hosts }: HostTree, { hops, news, held, way }: Pick<Props, "ne
 }
 
 /** The lines to the hosts, over what they share. */
-function edgesOf(t: T, { arranged, rest }: Picture, { hosts }: HostTree, { traffic, broken, way: chosen, timed }: Pick<Props, "traffic" | "way"> & { broken: ReadonlyMap<string, Broken>; timed: ReadonlyMap<string, Timed> }): GraphEdge[] {
+function edgesOf(t: T, { arranged, rest }: Picture, { hosts }: HostTree, { traffic, broken, way: chosen, timed, held }: Pick<Props, "traffic" | "way"> & { broken: ReadonlyMap<string, Broken>; timed: ReadonlyMap<string, Timed>; held: ReadonlyMap<string, string> }): GraphEdge[] {
     const byId = new Map(hosts.map((h) => [h.id, h]));
     const nameOf = (id: string) => byId.get(id)?.name ?? t("topology:graph.server");
     const edge = (id: string, from: string, to: string, data: Omit<HostEdge["data"] & object, "title">, more: (string | undefined)[]): HostEdge => {
@@ -334,17 +336,18 @@ function edgesOf(t: T, { arranged, rest }: Picture, { hosts }: HostTree, { traff
             const host = byId.get(to);
             if (!host) {
                 const more = t("topology:graph.more", { count: rest.length, n: written(rest.length) });
-                return [edge(to, SERVER, more, { way, whole: [...shared, ...way], state: "online", busy: "quiet", faint: !!chosen }, [])];
+                return [edge(to, SERVER, more, { from: SERVER, way, whole: [...shared, ...way], state: "online", busy: "quiet", faint: !!chosen }, [])];
             }
             const { state, link, parent } = host;
             const moved = traffic.get(to);
             const time = timed.get(to);
             // Where only the way from the server is known, a line is quick if all of that is.
             const ns = time?.ns ?? (parent === SERVER || isQuick(link?.rtt_ns) ? link?.rtt_ns : undefined);
-            const look = { way, whole: [...shared, ...way], broken: broken.get(to), state, ns, busy: busyOf(moved), faint: chosen && !chosen.has(to) };
+            const from = held.get(to) ?? parent;
+            const look = { from, way, whole: [...shared, ...way], broken: broken.get(to), state, ns, busy: busyOf(moved), faint: chosen && !chosen.has(to) };
             const line = edge(to, parent, host.name, look, [t(`common:host.${state}`), rttText(link?.rtt_ns), trafficText(moved)]);
             if (state !== "online" || look.broken || !time?.text) return [line];
-            const words = { way, ns: time.ns, busy: look.busy, text: labelText(time.text, arranged.card), faint: look.faint };
+            const words = { from, way, ns: time.ns, busy: look.busy, text: labelText(time.text, arranged.card), faint: look.faint };
             return [line, { id: `words ${to}`, type: "words", ...ANY_ENDS, zIndex: 1000, ariaLabel: words.text, domAttributes: { "aria-hidden": true }, data: words }];
         }),
     ];

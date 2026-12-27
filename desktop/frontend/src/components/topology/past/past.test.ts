@@ -142,7 +142,7 @@ describe("a stop of the server", () => {
 
     it("is one entry, besides who takes another way or is long away", () => {
         expect(said(links)).toEqual([
-            "03:00:00 – 03:00:04 | The server stopped, which ended the connections of 5 hosts | 3 hosts came back within 4s | 1 host came back later, the last at 03:05:00 | 1 host did not come back in this time",
+            "03:00:00 – 03:00:04 | The server stopped, which ended the connections of 5 hosts | 3 hosts came back within 4s | 1 host came back at 03:05:00 | 1 host did not come back in this time",
             "03:00:04 | behind changed to a direct connection (before: through gw) | Reason: the server stopped, interrupted for 4s",
             "03:01:00 | own changed to a direct connection (before: through gw) | Reason: the server can be reached directly",
             "03:05:00 | late came back, connected directly | Reason: the server stopped, interrupted for 5m",

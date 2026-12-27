@@ -12,6 +12,8 @@ import { type Busy, FROM, rateText } from "./quality";
 
 // Not an interface: the library wants data that any key may be read of.
 type Look = {
+    /** The host in front. */
+    from: string;
     /** The part of this one alone. */
     way: Point[];
     /** All of it from the host in front. */
@@ -25,7 +27,7 @@ type Look = {
     /** What it is, for the mouse. */
     title: string;
 };
-type Words = { way: Point[]; ns: number; busy: Busy; text: string; faint?: boolean };
+type Words = { from: string; way: Point[]; ns: number; busy: Busy; text: string; faint?: boolean };
 export type SharedEdge = Edge<{ ways: Point[][] }, "shared">;
 export type HostEdge = Edge<Look, "host">;
 export type WordsEdge = Edge<Words, "words">;
@@ -70,13 +72,15 @@ export const SharedLine = memo(function SharedLine({ data }: EdgeProps<SharedEdg
 /** The connection of one host: in the colour of its latency, if that is known,
  *  dashed if there is none, and the thicker the more goes over it. */
 export const HostLine = memo(function HostLine({ data }: EdgeProps<HostEdge>) {
-    const { way, state, busy, faint, title, broken, whole } = data!;
+    const { from, way, state, busy, faint, title, broken, whole } = data!;
     const online = state === "online";
     // It has left this line, but is still drawn there.
     const left = broken && broken.at === undefined;
     return (
         <>
             {!left && <path
+                // Another way begins in its own colour; only that of the same one changes slowly.
+                key={from}
                 // Those that are dim would add up where they lie on each other.
                 d={roundPath(online && !faint ? whole : way)}
                 className="line"
@@ -95,12 +99,13 @@ export const HostLine = memo(function HostLine({ data }: EdgeProps<HostEdge>) {
 
 /** How long a line takes, on a ground of its own over all lines. */
 export const LineWords = memo(function LineWords({ data }: EdgeProps<WordsEdge>) {
-    const { way, ns, busy, text, faint } = data!;
+    const { from, way, ns, busy, text, faint } = data!;
     const { x, y, left, top, width, height } = labelAt(way, text, WIDTH[busy]);
     return (
         <g pointerEvents="none">
             <rect x={left} y={top} width={width} height={height} rx={3} fill={GROUND} />
             <text
+                key={from}
                 x={x}
                 y={y + 4}
                 textAnchor="middle"

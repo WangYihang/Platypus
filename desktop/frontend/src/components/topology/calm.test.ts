@@ -86,6 +86,21 @@ describe("a topology that changes", () => {
         expect(after!.left.map(({ id, x, y }) => ({ id, x, y }))).toEqual(["a", "a-1", "a-2"].map((id) => ({ id, ...at(before!, id) })));
     });
 
+    it("keeps a carrier in its column when all behind it have gone to the next one", () => {
+        const behind = names("web", 9);
+        const at = (n: number) => tree(host("ci-01"), host("gw-01"), host("gw-02"), ...behind.map((id, i) => host(id, i < n ? "gw-02" : "gw-01")));
+        const room = { width: 1264, height: 456 };
+        let known = follow(at(0), undefined, new Map(), 0);
+        let last = picture(known.tree, room, true, new Set(), known).arranged;
+        for (const n of [4, 9]) {
+            known = follow(at(n), known, new Map(), n);
+            last = picture(known.tree, room, true, new Set(), { places: known.places, last }).arranged;
+            const [ci, one, two] = ["ci-01", "gw-01", "gw-02"].map((id) => last.cards.find((c) => c.id === id)!);
+            expect([one!.y, two!.y]).toEqual([ci!.y, ci!.y]);
+            expect([ci!.x < one!.x, one!.x < two!.x]).toEqual([true, true]);
+        }
+    });
+
     it("has a dashed place for who is away, and no line to it", () => {
         const all = [{ id: "a", parent: SERVER }, { id: "b", parent: "a" }];
         const { cards, left, lines } = arrange(withPlaces(all, new Map([["b", [SERVER, "a"]]])), ROOM, CARD);

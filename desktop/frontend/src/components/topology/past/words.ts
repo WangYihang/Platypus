@@ -7,6 +7,7 @@ import { formatSeconds } from "@/lib/time";
 import { SERVER } from "../hostTree";
 import { rttText } from "../quality";
 import { type Item, lostWith } from "./items";
+import type { SlowWay } from "./slow";
 import { type Change, HIDDEN, inNs, isElsewhere, type Link, UNKNOWN } from "./model";
 import { NO_NET } from "./parts";
 
@@ -144,7 +145,7 @@ function comeback(s: Speaker, changes: readonly Change[]): string[] {
                 all && via !== undefined && (via === SERVER ? t("topology:past.nowDirect") : t("topology:past.nowVia", { via: ways(s).name(via) })),
                 ...(all || soon[0]!.kind === "stop" ? [] : wentTo(s, moved)),
             ),
-        later.length > 0 && t("topology:past.later", { who: who(later), time: clock(Math.max(...later.map((c) => c.after!.from))) }),
+        later.length > 0 && t(later.length > 1 ? "topology:past.later" : "topology:past.laterOne", { who: who(later), time: clock(Math.max(...later.map((c) => c.after!.from))) }),
         never.length > 0 && t(s.live ? "topology:past.notYet" : "topology:past.never", { who: who(never) }),
     ].filter((x) => x !== false);
 }
@@ -206,6 +207,8 @@ function told(s: Speaker, item: Item): Told {
     if (kind === "new") return { title: t("topology:past.new", { who }), more: [] };
     const outage = changes.filter((c) => c.away > 0).map((c) => c.away);
     const lead = changes.find((c) => c.host === head);
+    const again = returned(s, item);
+    if (again) return again;
     const why = lead ? reason(s, lead) : common(changes, (c) => reason(s, c));
     const more = [said(t, why, outage.length > 0 && t("topology:past.broken", { time: range(t, outage) }), load(t, changes), latency(t, changes))].filter(Boolean);
     if (kind === "moved" && head !== undefined) {
@@ -216,6 +219,18 @@ function told(s: Speaker, item: Item): Told {
     if (head !== undefined) return { title: t("topology:past.backHead", { host: between(s.nameOf(head)), who: between(counted(t, "host", hosts(changes) - 1)) }), more };
     const via = common(changes, (c) => c.after?.via);
     return { title: via === undefined ? t("topology:past.back", { who }) : backTitle(s, who, first.before, first.after), more };
+}
+
+/** If a host is back, and others that had left it have returned to it. */
+function returned(s: Speaker, { kind, changes, head }: Item): Told | undefined {
+    const { t } = s;
+    const others = changes.filter((c) => c.kind === "moved");
+    const lead = changes.find((c) => c.host === head);
+    if (kind !== "back" || !lead || others.length === 0) return undefined;
+    return {
+        title: t("topology:past.backReturned", { host: between(s.nameOf(lead.host)), who: between(counted(t, "host", hosts(others))) }),
+        more: [t("topology:past.broken", { time: lasting(t, lead.away) }), said(t, common(others, (c) => reason(s, c)), latency(t, others))].filter(Boolean),
+    };
 }
 
 /** What a part of a large network did. */
@@ -257,4 +272,10 @@ export function whyNow(s: Speaker, link: Link | undefined, changes: readonly Cha
     const more = [reason(s, c), was, c.away > 0 && c.away < Infinity && t("topology:past.broken", { time: lasting(t, c.away) }), load(t, [c]), latency(t, [c])];
     const today = Date.now() - link.from < 12 * 3_600_000;
     return tidied({ title: t("topology:past.sinceWay", { time: `${today ? "" : `${day(t, link.from)} `}${clock(link.from)}` }), more: more.filter((x) => typeof x === "string") });
+}
+
+/** That the way of a host is slow, and nobody has left it yet. */
+export function tellSlow({ t, nameOf }: Speaker, { host, behind, was, now }: SlowWay): Told {
+    const title = t("topology:past.slowWay", { host: between(nameOf(host)), who: between(counted(t, "host", behind)) });
+    return tidied({ title, more: [t("topology:past.slower", { a: spaced(rttText(was)!), b: spaced(rttText(now)!) })] });
 }

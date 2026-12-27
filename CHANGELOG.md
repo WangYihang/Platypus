@@ -21,7 +21,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (web) **The topology shows why it changes.** The connection that failed is red with a cross before any host moves; then the hosts go one after another to
   their new places, and the others stay where they are. A line below the picture says what happened last, why, and where the hosts went, and the
-  details of a host say why it is connected as it is.
+  details of a host say why it is connected as it is. On a phone all of that line can be read, and the hosts that carry others are always there while they are in trouble.
 - (web, server, agent) **The topology has a latency at its lines**: at the slow line itself, no longer at all behind it. Its colour goes from green over yellow and orange
   to red at 400 ms, and glides when the latency changes. The width of a line, now in four steps, is what goes over it, also for the hosts behind it. There is a legend, and
   the way of the host below the pointer is shown with the others dim. A host that leaves a slow way
