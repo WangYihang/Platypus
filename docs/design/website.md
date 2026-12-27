@@ -63,7 +63,7 @@ A Chinese page shows the picture of the same name in `docs/zh/screenshots`, and 
 
 ## Films
 
-`data/films.yaml` lists the films, with the page of each; its head explains the fields. The files are in a public bucket behind `MEDIA` (`site.config.ts`), not in the repository, and their posters are in `public/films`. `Film.astro` shows the poster, and fetches the video from there only after a click.
+`data/films.yaml` lists the films, with the page of each; its head explains the fields. The files are in a public bucket behind `MEDIA` (`site.config.ts`), not in the repository, and their posters are in `public/films`. `Film.astro` shows the poster, and fetches the video from there only after a click. If that fails, the poster comes back with a line to try again or to open the file.
 
 - A film is shown from the release on that it names, by the newest release that the build knows, and not in the docs of older ones. A page shows films in its own language only.
 - A film with `on: /#cloud-agent` takes the place of the picture in the section on cloud agents (`docs/screenshots/ai-agents.webp`).

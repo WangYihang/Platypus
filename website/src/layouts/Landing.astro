@@ -69,6 +69,7 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
       <p>{t.agent.p}</p>
       <ul>{t.agent.points.map((x) => <li>{x}</li>)}</ul>
       <p class="small soft" set:html={t.agent.note} />
+      {agentFilm?.note && <p class="small soft">{agentFilm.note}</p>}
       <p class="small"><a href={inLang(lang, urlOf(main, "mcp.md"))}>{t.agent.guide}</a></p>
     </div>
     {agentFilm ? <Film film={agentFilm} lang={lang} caption={false} /> : <div class="shot"><Image src={picture("ai-agents", lang)} alt={t.agent.alt} widths={[700, 1200, 1600, 2240]} sizes="(max-width: 900px) 100vw, 770px" /></div>}

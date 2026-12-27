@@ -1,14 +1,16 @@
 # The films, in the order in which a page shows them. They lie at MEDIA
 # (site.config.ts), not in the repository. A changed film gets a new file name,
 # -v2, as browsers keep the old one. Its poster is public/films/<the same name>.webp,
-# 1440 px wide and below 60 kB:
-#   ffmpeg -ss 13.8 -i FILM.mp4 -frames:v 1 -vf scale=1440:-2 -quality 70 FILM.webp
+# 1280 px wide and below 60 kB:
+#   ffmpeg -ss 13.8 -i FILM.mp4 -frames:v 1 -vf scale=1280:-2 -quality 70 FILM.webp
 #
 # release   the version that a film shows. Before it is released, and in the docs of
 #           older ones, the film is not there.
 # on        "/", or "/#cloud-agent": in that section, in place of its picture. Or a page of
 #           docs/: at the end of its introduction, or below the heading with the English
 #           id after the "#".
+# seconds   the length, rounded; the button says it.
+# note      a condition, on the first page only.
 # more      the page of docs/ that a film on the first page leads to.
 # en, zh    a page shows only a film in its own language.
 - id: wrong-rule
@@ -16,32 +18,41 @@
   on: /
   more: hosts-behind-hosts.md
   zh:
-    file: wrong-rule-zh-v1.mp4
-    seconds: 30
-    title: 防火墙规则写错后恢复 SSH
-    text: 在 web-01 上添加防火墙规则时，/24 写成了 /16，SSH 随即中断。几秒后，web-01 改为经由另一台主机连接服务端。在浏览器中打开它的终端，删除规则，SSH 恢复。
+    file: wrong-rule-zh-v2.mp4
+    seconds: 39
+    title: 防火墙规则有误，SSH 无法连接，仍可管理
+    text: 在 web-01 上添加防火墙规则时，/24 写成了 /16，SSH 随即中断。几秒后，web-01 改为经由其他主机连接服务端。在浏览器中打开终端，删除规则，SSH 恢复。
     note: 经由其他主机连接默认关闭，主机之间需放行 TCP 和 UDP 7420 端口。界面为实录，部分片段加速。
+- id: cloud-agent
+  release: v2.2.0
+  on: "/#cloud-agent"
+  zh:
+    file: cloud-agent-zh-v2.mp4
+    seconds: 60
+    title: 让云端 AI 管理主机
+    text: 演示一次磁盘故障：连接客户端、查找原因、允许运行命令、清理日志、查看活动日志、吊销权限。
+    note: 影片演示一次磁盘故障的处理，使用 Claude Code 实录，画面重新排版，等待时间已缩短。
 - id: through-a-neighbour
   release: v2.2.0
   on: hosts-behind-hosts.md
   zh:
-    file: through-a-neighbour-zh-v1.mp4
-    seconds: 96
-    title: 管理连不上服务端的主机
-    text: 12 台主机中只有 2 台能连接服务端，其余经由它们连接。演示开启、添加主机，以及一台主机断网和写错防火墙规则后的恢复。
+    file: through-a-neighbour-zh-v2.mp4
+    seconds: 114
+    title: 主机无法连接服务端，仍可管理
+    text: 机房里 12 台主机中只有 2 台可以连接服务端，其余经由它们连接。影片演示开启、接入主机，以及断网和防火墙规则有误时自动切换路径。界面为实录，部分片段加速。
 - id: better-ways
   release: v2.2.0
   on: hosts-behind-hosts.md#what-to-know-before
   zh:
-    file: better-ways-zh-v1.mp4
-    seconds: 37
-    title: 换到更好的路径
-    text: 主机约每 2 分钟寻找一次更好的路径，连续两次更好才换。终端或传输进行中不换。
+    file: better-ways-zh-v2.mp4
+    seconds: 40
+    title: 自动选用更优路径
+    text: 线路延迟升高后，主机改为经由另一台主机连接。终端或传输进行中不会为了更优路径而切换。延迟为人为设置，切换用时因环境而异。
 - id: side-by-side
   release: v2.2.0
   on: hosts.md#search-logs
   zh:
-    file: side-by-side-zh-v1.mp4
-    seconds: 32
-    title: 在多台主机上完成三项操作
-    text: 查找错误日志、发送配置文件、查看登录记录：左侧用 SSH 逐台操作，右侧用 Platypus，两侧计时。
+    file: side-by-side-zh-v2.mp4
+    seconds: 39
+    title: 15 台主机，三项任务
+    text: 查找错误日志、发送配置文件、查看登录记录：左侧用 SSH 逐台处理，右侧用 Platypus，两侧计时。左侧未使用 Ansible 等批量工具；如使用，用时可能明显缩短。

@@ -8,20 +8,27 @@ import { MEDIA } from "../../site.config.ts";
 interface Props { film: Shown; lang: Lang; caption?: boolean }
 const { film, lang, caption = true } = Astro.props;
 const url = `${MEDIA}/${film.file}`;
-const label = ui(lang).film.replace("{title}", film.title).replace("{seconds}", String(film.seconds));
+const words = ui(lang);
+const label = words.film.replace("{title}", film.title).replace("{seconds}", String(film.seconds));
 ---
 <figure class="film" data-pagefind-ignore>
   <button type="button" aria-label={label} data-film={url} data-title={film.title}>
-    <img src={posterOf(film.file)} alt="" width="1440" height="810" loading="lazy" decoding="async" />
+    <img src={posterOf(film.file)} alt="" width="1280" height="720" loading="lazy" decoding="async" />
     <span class="play" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4.5 2.6v10.8L13 8z" /></svg>{clock(film.seconds)}</span>
   </button>
+  <p class="failed small" role="alert" hidden>{words.filmFailed} <button type="button">{words.filmAgain}</button> <a href={url}>{words.filmFile}</a></p>
   {caption && <figcaption class="small"><strong>{film.title}</strong> <span class="soft">{film.text}</span></figcaption>}
   <noscript><a class="small" href={url}>{label}</a></noscript>
 </figure>
 <script>
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-film]"))
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-film]")) {
+    const failed = button.parentElement!.querySelector<HTMLElement>(".failed")!;
+    failed.querySelector("button")!.addEventListener("click", () => button.click());
     button.addEventListener("click", () => {
+      failed.hidden = true;
       const video = document.createElement("video");
+      // The poster comes back, with a line that says why.
+      video.addEventListener("error", () => { video.replaceWith(button); failed.hidden = false; });
       video.src = button.dataset.film!;
       video.poster = button.querySelector("img")!.currentSrc;
       video.controls = video.playsInline = true;
@@ -31,6 +38,7 @@ const label = ui(lang).film.replace("{title}", film.title).replace("{seconds}", 
       video.focus({ preventScroll: true });
       video.play().catch(() => undefined); // Then the controls start it.
     });
+  }
 </script>
 <style>
   .film { margin-inline: 0; margin-block-end: 0; min-width: 0; }
@@ -39,9 +47,13 @@ const label = ui(lang).film.replace("{title}", film.title).replace("{seconds}", 
   .film > button { position: relative; overflow: hidden; padding: 0; color: inherit; cursor: pointer; }
   .film > button:hover { border-color: var(--color-border-strong); }
   .film img { width: 100%; height: 100%; object-fit: cover; border: 0; border-radius: 0; }
-  .play { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; font: 500 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--color-brand-fg); background: var(--color-brand); border-radius: var(--radius-md); }
+  .play { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; font: 500 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--color-brand-fg); background: var(--color-brand); border-radius: var(--radius-md); }
+  /* Small, so that it hides nothing of the poster. */
+  @media (max-width: 540px) { .play { right: 4px; bottom: 4px; gap: 2px; padding: 0 5px 0 3px; font-size: 11px; line-height: 18px; } .play svg { width: 10px; } }
   button:hover .play { background: var(--color-text-secondary); }
   svg { width: 14px; height: 14px; fill: currentColor; }
-  figcaption { margin-top: 10px; }
+  figcaption, .failed { margin-top: 10px; }
+  .failed button { padding: 0; font: inherit; color: var(--color-text-primary); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }
+  .failed a { margin-left: 8px; }
   strong { margin-right: 6px; font-weight: 500; }
 </style>
