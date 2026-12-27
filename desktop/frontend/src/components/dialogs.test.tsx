@@ -20,7 +20,7 @@ function List({ remove, stays }: { remove: (item: string) => Promise<void>; stay
             {["a", "b"].map((i) => <button key={i} onClick={() => setItem(i)}>{i}</button>)}
             <ConfirmDialog
                 open={item !== null} onOpenChange={(o) => !o && setItem(null)}
-                title={`Remove ${item}`} confirmLabel="Remove" onConfirm={() => remove(item!)} stays={stays}
+                title={`Remove ${item}?`} confirmLabel="Remove" onConfirm={() => remove(item!)} stays={stays}
             />
         </>
     );
@@ -51,7 +51,7 @@ describe("a dialog that waits", () => {
         resolve();
         await wait(0);
         expect(toast.success).toHaveBeenCalledWith("Done: Remove a", { id: "m1" });
-        expect(screen.getByRole("alertdialog", { name: "Remove b" })).toBeInTheDocument();
+        expect(screen.getByRole("alertdialog", { name: "Remove b?" })).toBeInTheDocument();
         expect(button("Remove")).toBeEnabled();
         expect(remove).toHaveBeenCalledTimes(1);
     });
