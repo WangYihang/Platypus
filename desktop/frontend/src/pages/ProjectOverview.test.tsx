@@ -5,9 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Project } from "@/lib/api";
+import type { HostPlace, Project } from "@/lib/api";
 
-const api = vi.hoisted(() => ({ role: "viewer" as string, authJSON: vi.fn(), failing: "" }));
+const api = vi.hoisted(() => ({ role: "viewer" as string, authJSON: vi.fn(), failing: "", places: [] as HostPlace[] }));
 vi.mock("@/lib/useAccess", async () => {
     const { accessAs } = await import("@/testing/access");
     return { useAccess: () => accessAs(api.role) };
@@ -30,7 +30,7 @@ const ANSWERS: Record<string, () => unknown> = {
         approved: 3, online: 2, waiting: 0, offline: 1, recently_offline: 0, recently_offline_days: 7, pending: 1,
         recently_offline_hosts: [], pending_hosts: [{ id: "h9", hostname: "new", alias: "", last_seen_at: "2026-01-01T00:00:00Z" }],
     }),
-    "hosts/places": () => ({ places: [], no_address: { hosts: 3, online: 2, alerts: 0 }, unknown: { hosts: 0, online: 0, alerts: 0 }, through_others: 0, database: true }),
+    "hosts/places": () => ({ places: api.places, no_address: { hosts: 3, online: 2, alerts: 0 }, unknown: { hosts: 0, online: 0, alerts: 0 }, through_others: 0, database: true }),
     "security-findings/summary": () => ({ critical: 0, high: 0, hosts: 0, categories: [], scanned_hosts: 3 }),
     problems: () => ({
         problems: [], counts: { critical: 0, high: 0, medium: 0, low: 0, info: 0 }, kinds: {}, hosts: 0, expected: 0, can_mark: false,
@@ -53,7 +53,7 @@ function open(role: string, failing = "") {
     api.role = role;
     api.failing = failing;
     render(
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })}>
             <TooltipProvider>
                 <MemoryRouter>
                     <RefreshButton />
@@ -66,6 +66,7 @@ function open(role: string, failing = "") {
 }
 
 beforeEach(() => {
+    api.places = [];
     api.authJSON.mockReset();
     api.authJSON.mockImplementation(async (url: string) => {
         if (url === "/api/v1/info") return { public_addr: "s:9443" };
@@ -118,10 +119,15 @@ describe("<ProjectOverview>", () => {
     });
 
     it("loads everything it shows again with the top bar's button, the map but not the graph behind it", async () => {
+        // Hosts in one place or none are shown as the graph, so these are in two.
+        api.places = ["Berlin", "Hamburg"].map((city, i) => ({
+            id: `DE|${city}`, country: "Germany", country_code: "DE", city, precision: "city", lat: 52 + i, lon: 13 - i, hosts: 2, online: 2, alerts: 0,
+        }));
         await open("admin");
         const asked = () => api.authJSON.mock.calls.map(([url]) => (url as string).replace(/\?.*/, "")).sort();
         // The map's code is loaded first, which a busy machine stretches.
-        await waitFor(() => expect(asked()).toContain("/api/v1/projects/p1/hosts/places"), { timeout: 4000 });
+        await screen.findByRole("region", { name: "Places" }, { timeout: 4000 });
+        expect(asked()).toContain("/api/v1/projects/p1/hosts/places");
         await waitFor(() => expect(screen.getByRole("button", { name: "Refresh" })).not.toHaveAttribute("aria-busy"));
         const first = asked();
         api.authJSON.mockClear();

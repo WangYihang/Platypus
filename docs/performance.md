@@ -146,16 +146,16 @@ block the addresses that try.
 
 ## The web UI
 
-On a slow line (1.4 Mbit/s) and a slow computer:
+On a slow line (1.4 Mbit/s) and a slow computer, measured with v2.8.0:
 
 | Until usable | First visit | Again |
 |---|---|---|
-| Log in | 3.9 s | 1.2 s |
-| Overview | 4.3 s | 1.9 s |
-| Host list | 4.7 s | 2.5 s |
-| One host | 5.3 s | 2.7 s |
-| Files of a host | 6.5 s | 3.5 s |
-| Alerts | 4.9 s | 2.3 s |
+| Log in | 3.9 s | 1.1 s |
+| Overview | 4.5 s | 2.0 s |
+| Host list | 5.9 s | 2.4 s |
+| One host | 6.5 s | 2.5 s |
+| Files of a host | 8.0 s | 3.4 s |
+| Alerts | 5.7 s | 2.3 s |
 
 The first terminal opens in 2.4 s there. With 1,000 hosts in the table, a click or a key is
 answered within about 0.3 s.

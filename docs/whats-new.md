@@ -16,7 +16,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 - **Back up first**, always: v2.8.0 cannot use the database afterwards, so the backup is the only way
   back. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
-- **With several replicas, stop them all first.** This release cannot run beside v2.8.0.
+- **With several replicas, stop them all first**, also before the dump. This release cannot run beside v2.8.0.
 - **The first start can take a minute** with the data of 1,000 hosts, as [indexes are exchanged](upgrading.md#migrations-that-take-long).
 - **With PostgreSQL, look at the log once** after the upgrade. If it has `database.search_index_missing`, the user of the server may not create the extension
   `pg_trgm`. All works, but the search in the command history stays slow until you run what the log says.
@@ -50,7 +50,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 - **Back up first**, always: v2.2.0 cannot use the database afterwards, so the backup is the only way
   back. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
-- **With several replicas, stop them all first.** v2.8.0 cannot run beside v2.2.0.
+- **With several replicas, stop them all first**, also before the dump. v2.8.0 cannot run beside v2.2.0.
 - **Do you use `--feishu-webhook`?** The Feishu bot of the server is gone. The server starts with the old settings and only
   warns about them, and that group gets no messages until you add a channel once, by hand, under *Admin → Server channels*.
   [The steps](notifications.md#move-to-a-channel) take a few minutes. Have the address of the bot at hand.

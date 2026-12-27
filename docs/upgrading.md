@@ -188,7 +188,7 @@ stay, with a button for a new one.
 The [usual steps](#upgrading-the-server) are enough with one server, and [one command](#with-one-command) does them. The hosts stay enrolled, and the agents
 go on working as they are. [Upgrade them](#upgrading-agents) after the server: only then does the topology say how much better the new way of a host is.
 
-**With several replicas this is not a rolling upgrade.** Stop all replicas first, [as for v2.8.0](#several-replicas-to-v280), then upgrade as usual. Migration
+**With several replicas this is not a rolling upgrade.** Stop all replicas first, [as for v2.8.0](#several-replicas-to-v280), then make the dump, and then upgrade as usual. Migration
 000157 [removes a table that v2.8.0 uses](#the-two-release-rule). Once the first new replica has started, those of v2.8.0 answer `/readyz` with 503 and
 `schema needs a server that knows version 157`, get no more requests, cannot delete a project, and do not start again.
 
@@ -230,7 +230,8 @@ is not needed again if the server has a second address.
 ### Several replicas to v2.8.0
 
 **This is not a rolling upgrade.** The migrations [remove what v2.2.0 uses](#the-two-release-rule), so its replicas are not ready
-any more once the first new one has started. Make a dump, stop all replicas, then upgrade as usual:
+any more once the first new one has started. Stop all replicas, then make a dump, and then upgrade as usual. A dump made before the stop would not have
+what the replicas write in between:
 
 ```bash
 kubectl -n platypus scale statefulset/platypus --replicas=0
@@ -389,7 +390,7 @@ goes on.
 
 See [deploy-kubernetes: upgrading](deploy-kubernetes.md#upgrading) for
 the commands. With several replicas the chart sets up a rolling update
-with no downtime, except [to v2.8.0](#several-replicas-to-v280):
+with no downtime, except [to v2.8.0](#several-replicas-to-v280) and [to v2.9.0](#from-v280-to-v290):
 
 * **One pod at a time.** The StatefulSet replaces the highest ordinal
   first and waits for each new pod to be Ready before it replaces the
@@ -556,6 +557,9 @@ The first of these that exists:
 4. those of a full build;
 5. the GitHub release of the server's version.
 
+The server chooses when it starts. After you put the first agents into `releases/`, in the bucket or in the data
+directory, restart it; with several replicas, all of them. Newer agents that you put there later are offered without a restart.
+
 The image has the agents for Linux, macOS and Windows on amd64 and arm64.
 Those for other platforms come from the GitHub release of the same version
 the first time one is needed, checked against its signature. Without access
@@ -565,7 +569,7 @@ unsupported platform, and **Enroll agent** says why.
 The first two are for agents that you publish yourself, and they outlive an
 upgrade. When the agents there are of a release before the server's, the
 server takes the next source and logs `agent_releases_outdated` with the place
-and both versions. To end the warning, delete them; with Compose:
+and both versions. To end the warning, delete them, or put newer ones there, and restart the server. To delete them with Compose:
 
 ```bash
 docker run --rm -v platypus_platypus_data:/data alpine:3.22 rm -r /data/releases

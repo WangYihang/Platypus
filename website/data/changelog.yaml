@@ -16,7 +16,7 @@ versions:
         - "With PostgreSQL the search in the command history finds a rare text in milliseconds."
       upgrade:
         - "Back up first: v2.8.0 cannot use the database afterwards. [One command](docs/upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself."
-        - "With several replicas, [stop them all first](docs/upgrading.md#from-v280-to-v290): this release cannot run beside v2.8.0."
+        - "With several replicas, [stop them all first](docs/upgrading.md#from-v280-to-v290), also before the dump: this release cannot run beside v2.8.0."
         - "With PostgreSQL, look at the log once after the upgrade: `database.search_index_missing` says what to run if the server may not create the extension `pg_trgm`."
         - "Upgrade the agents after the server. The ones you have go on working."
     zh:
@@ -27,7 +27,7 @@ versions:
         - "使用 PostgreSQL 时，在命令历史中搜索少见的文字只需几毫秒。"
       upgrade:
         - "请先备份：升级后 v2.8.0 无法再使用该数据库。[用一条命令升级](docs/upgrading.md#with-one-command)时会自动备份；使用 PostgreSQL 时，请先自行导出数据库。"
-        - "有多个副本时，请[先全部停止](docs/upgrading.md#from-v280-to-v290)：此版本不能与 v2.8.0 同时运行。"
+        - "有多个副本时，请[先全部停止](docs/upgrading.md#from-v280-to-v290)，再导出数据库：此版本不能与 v2.8.0 同时运行。"
         - "使用 PostgreSQL 时，升级后请查看一次日志：如果服务端无权创建扩展 `pg_trgm`，`database.search_index_missing` 会列出需要执行的命令。"
         - "服务端升级后，再升级 agent。已有的 agent 可以继续使用。"
   - heading: v2.8.0

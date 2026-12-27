@@ -429,7 +429,7 @@ Agents need no change.
 1. Read the [changelog](../CHANGELOG.md), and
    [back up](#backup-and-restore) the volume and the KEK. With several
    replicas, stop them all before [v2.8.0](upgrading.md#from-v220-to-v280) and
-   before [v2.9.0](upgrading.md#from-v280-to-v290).
+   before [v2.9.0](upgrading.md#from-v280-to-v290), and only then back up.
 2. Upgrade to the chart of the new release. Its default image is that
    release:
 
