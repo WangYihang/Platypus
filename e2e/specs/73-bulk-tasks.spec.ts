@@ -129,8 +129,11 @@ test.describe("on a real host", () => {
         await row.getByRole("link").first().click();
         await expect(page.getByRole("heading", { level: 1, name: "Security scan" })).toBeVisible();
         await expect(counts(page)).toHaveText(`${host}: Succeeded`, { timeout: 60_000 });
+        // Without the agent, which stops with the test, this would be a 404.
+        const checks = page.waitForResponse(/\/security-checks/);
         await hostRows(page).getByRole("link").first().click();
         await expect(page).toHaveURL(new RegExp(`/hosts/${hostID}/security$`));
+        expect((await checks).status()).toBe(200);
     });
 });
 
