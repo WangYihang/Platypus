@@ -10,28 +10,38 @@ versions:
     slug: next
     en:
       new:
+        - "What takes long is a [task](docs/hosts.md#tasks): scans, audits, [host reports](docs/host-report.md#while-it-is-made), the deletion of many files, upgrades and plugins on one host. It goes on when you leave the page, and the status bar shows what runs."
         - "[The topology](docs/hosts.md#the-network-in-the-past) shows why it changes: the connection that failed first, then where each host goes, and in words what happened. Each line has its latency, from green to red."
         - "[PostgreSQL beside the server with Docker Compose](docs/deploy-compose.md#postgresql), and [which database fits](docs/performance.md#sqlite-or-postgresql) by the number of hosts."
         - "Thousands of hosts: new ones are ready about three times sooner, and pages wait less after a restart and while hosts connect."
         - "With PostgreSQL the search in the command history finds a rare text in milliseconds."
-        - "[A host report](docs/host-report.md#while-it-is-made) is made in the background: you can leave the page, and a bad connection loses nothing."
+        - "[Agents are upgraded](docs/hosts.md#upgrade-agents) farthest first, and a host that carries others and comes back is used again within minutes."
       upgrade:
         - "Back up first: v2.8.0 cannot use the database afterwards. [One command](docs/upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself."
         - "With several replicas, [stop them all first](docs/upgrading.md#from-v280-to-v290), also before the dump: this release cannot run beside v2.8.0."
         - "With PostgreSQL, look at the log once after the upgrade: `database.search_index_missing` says what to run if the server may not create the extension `pg_trgm`."
-        - "Upgrade the agents after the server. The ones you have go on working."
+        - "Hosts on which a command runs during the upgrade end as unknown, and a security scan is broken off. [What becomes of running work](docs/upgrading.md#work-that-runs-during-the-upgrade)."
+        - "Upgrade the agents after the server, in one task. The ones you have go on working."
+      breaking:
+        - "In the API a security scan, a config audit and a host report answer 202 before they are done, and collecting an inventory may. [What to change](docs/api.md#programs-from-before-v290)."
+        - "A second action on the same container or service is refused with 409 while the first one runs."
     zh:
       new:
+        - "耗时较长的操作成为[任务](docs/hosts.md#tasks)：扫描、审计、[主机报告](docs/host-report.md#while-it-is-made)、删除多个文件，以及在一台主机上升级 agent 和安装插件。离开页面后任务仍会继续，状态栏显示正在运行的任务。"
         - "[拓扑图](docs/hosts.md#the-network-in-the-past)会显示变化的原因：先显示中断的连接，再显示每台主机转到何处，并用文字说明经过。每条连线显示延迟，颜色从绿色到红色。"
         - "[使用 Docker Compose 在服务端旁运行 PostgreSQL](docs/deploy-compose.md#postgresql)，并可按主机数量[选择数据库](docs/performance.md#sqlite-or-postgresql)。"
         - "管理数千台主机时：新主机的准备时间约为原来的三分之一；服务端重启后和主机连接期间，页面的等待时间更短。"
         - "使用 PostgreSQL 时，在命令历史中搜索少见的文字只需几毫秒。"
-        - "[主机报告](docs/host-report.md#while-it-is-made)在后台生成：可以离开页面，连接不稳定时也不会丢失。"
+        - "[升级多个 agent](docs/hosts.md#upgrade-agents) 时，先升级离服务端最远的主机；转接其他主机的主机恢复后，几分钟内会重新用于转接。"
       upgrade:
         - "请先备份：升级后 v2.8.0 无法再使用该数据库。[用一条命令升级](docs/upgrading.md#with-one-command)时会自动备份；使用 PostgreSQL 时，请先自行导出数据库。"
         - "有多个副本时，请[先全部停止](docs/upgrading.md#from-v280-to-v290)，再导出数据库：此版本不能与 v2.8.0 同时运行。"
         - "使用 PostgreSQL 时，升级后请查看一次日志：如果服务端无权创建扩展 `pg_trgm`，`database.search_index_missing` 会列出需要执行的命令。"
-        - "服务端升级后，再升级 agent。已有的 agent 可以继续使用。"
+        - "升级期间正在执行命令的主机，结果显示为未知；安全扫描会中断。见[升级期间正在运行的操作](docs/upgrading.md#work-that-runs-during-the-upgrade)。"
+        - "服务端升级后，再在一个任务中升级 agent。已有的 agent 可以继续使用。"
+      breaking:
+        - "在 API 中，安全扫描、配置审计和主机报告会在完成之前返回 202，采集主机资产时也可能如此。见[需要修改的内容](docs/api.md#programs-from-before-v290)。"
+        - "对同一个容器或服务的操作尚未结束时，第二次操作会返回 409。"
   - heading: v2.8.0
     slug: v2.8.0
     en:
