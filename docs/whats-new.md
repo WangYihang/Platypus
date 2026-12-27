@@ -1,6 +1,6 @@
 # What is new in 2.9.0
 
-What the next release has for you, if you come from v2.8.0. Every change, with its routes and
+What v2.9.0 has for you, if you come from v2.8.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
 - **From v2.2.0**: read [what v2.8.0 brought](whats-new.md#before-you-upgrade-to-280) as well. The versions 2.3 to 2.7 were not released.
