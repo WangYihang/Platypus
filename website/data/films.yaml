@@ -23,6 +23,15 @@
     title: 防火墙规则有误，SSH 无法连接，仍可管理
     text: 在 web-01 上添加防火墙规则时，/24 写成了 /16，SSH 随即中断。几秒后，web-01 改为经由其他主机连接服务端。在浏览器中打开终端，删除规则，SSH 恢复。
     note: 经由其他主机连接默认关闭，主机之间需放行 TCP 和 UDP 7420 端口。界面为实录，部分片段加速。
+- id: cloud-agent
+  release: v2.2.0
+  on: "/#cloud-agent"
+  zh:
+    file: cloud-agent-zh-v2.mp4
+    seconds: 60
+    title: 让云端 agent 管理主机
+    text: 演示一次磁盘故障：选择权限、复制地址和令牌、查找原因、允许运行命令、清理日志、查看活动日志、吊销权限。
+    note: 影片中的对话为 Claude Code 在云端环境中运行的实录，连接的是同一台机器上的测试服务端；画面重新排版，等待时间已缩短。
 - id: through-a-neighbour
   release: v2.2.0
   on: hosts-behind-hosts.md
