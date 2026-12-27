@@ -68,10 +68,16 @@ func TestPackedAgentsCompressOnce(t *testing.T) {
 		}
 		time.Sleep(packedFor + time.Second)
 		synctest.Wait()
-		if len(p.byID) != 0 {
+		if inMemory(&p) != 0 {
 			t.Error("still in memory after nobody asked for it")
 		}
 	})
+}
+
+func inMemory(p *packedAgents) int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return len(p.byID)
 }
 
 // Somebody who asks for many platforms does not fill the memory.
@@ -89,8 +95,8 @@ func TestPackedAgentsAreFew(t *testing.T) {
 			}
 			time.Sleep(time.Second)
 		}
-		if len(p.byID) != packedMost {
-			t.Errorf("%d in memory, want %d", len(p.byID), packedMost)
+		if n := inMemory(&p); n != packedMost {
+			t.Errorf("%d in memory, want %d", n, packedMost)
 		}
 		time.Sleep(packedFor)
 	})
