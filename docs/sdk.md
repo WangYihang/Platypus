@@ -246,6 +246,17 @@ The SDKs repeat a call by themselves, up to 3 times, but only where that is safe
 busy, and when a read got no answer. A command or another change that may have happened is not
 repeated. A copy goes on where it stopped after a broken connection.
 
+## From v2.8.0 to v2.9.0
+
+The calls on this page stay as they are. If you use `client.api`, in Go `client.API()`, for these, change your program when you take the SDK of v2.9.0:
+
+- **A security scan, a config audit and a host report** give what was started, not the result: `ResumableJobResponse` for the first two, `BulkTaskView` for the report.
+- **Refreshing an inventory and the check of installed files** give the result or, after two seconds, `StillReadingJSON`. In Go the answer is a struct with a field for each, and one of them is `nil`; in TypeScript it is a union of both; in Python it is an object of one or the other class: ask with `isinstance`, as type checkers know only the result.
+- **Installing and upgrading a plugin** have the same form: the result, or with `async` the task.
+
+**An SDK of v2.8.0 with a server of v2.9.0** gives no error there, but an answer without the expected fields, in Python also `None`. Upgrade it with the server if you use these calls.
+What to ask afterwards is in [the REST API](api.md#work-on-one-host).
+
 ## More
 
 - **A terminal**, for a program that answers questions or stays in a folder: `host.terminal`, in
