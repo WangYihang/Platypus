@@ -125,7 +125,12 @@ const FileRow = memo(function FileRow({
                     aria-label={t("common:table.selectRow", { row: spaced(entry.name) })}
                     checked={isSelected}
                     onCheckedChange={() => onToggle(entry)}
-                    onClick={(ev) => ev.stopPropagation()}
+                    onClick={(ev) => {
+                        ev.stopPropagation();
+                        if (!ev.shiftKey) return;
+                        ev.preventDefault();
+                        onRowClick(entry, ev);
+                    }}
                 />
             </TableCell>
             <TableCell>
@@ -165,6 +170,25 @@ function NameCell({ entry, currentPath }: { entry: FileEntryDTO; currentPath: st
     );
 }
 
+interface SelectAllProps {
+    entries: readonly FileEntryDTO[];
+    selected: ReadonlySet<string>;
+    select: (names: Set<string>) => void;
+}
+
+function SelectAll({ entries, selected, select }: SelectAllProps) {
+    const t = useT();
+    const all = entries.length > 0 && entries.every((e) => selected.has(e.name));
+    return (
+        <Checkbox
+            aria-label={t("files:column.selectAll")}
+            disabled={entries.length === 0}
+            checked={all || (selected.size > 0 && "indeterminate")}
+            onCheckedChange={() => select(new Set(all ? [] : entries.map(entryName)))}
+        />
+    );
+}
+
 const entryName = (e: FileEntryDTO) => e.name;
 
 export default function FileTable({
@@ -182,6 +206,7 @@ export default function FileTable({
     const t = useT();
     const dropTarget = useRowDropTarget(onInternalMove);
     const { onRowClick, onToggle, onOpenEntry } = useSelectionCallbacks(
+        entries,
         selectedNames,
         setSelectedNames,
         onOpen,
@@ -197,7 +222,7 @@ export default function FileTable({
         () => [
             {
                 id: "select",
-                header: () => <span className="sr-only">{t("files:column.select")}</span>,
+                header: "",
                 enableSorting: false,
                 size: 36,
             },
@@ -284,7 +309,11 @@ export default function FileTable({
                                             canSort && "cursor-pointer",
                                         )}
                                     >
-                                        {flexRender(header.column.columnDef.header, header.getContext())}
+                                        {header.id === "select" ? (
+                                            <SelectAll entries={entries} selected={selectedNames} select={setSelectedNames} />
+                                        ) : (
+                                            flexRender(header.column.columnDef.header, header.getContext())
+                                        )}
                                         {canSort &&
                                             (sortDir === "asc" ? (
                                                 <ArrowUp className="size-3" />

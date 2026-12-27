@@ -21,6 +21,7 @@
             "forward": "前进",
             "path": "输入路径",
             "search": "在目录中搜索",
+            "selectAll": "选择当前显示的所有文件",
             "newFolder": "新建文件夹",
             "rename": "重命名所选文件",
             "delete": "删除所选文件",

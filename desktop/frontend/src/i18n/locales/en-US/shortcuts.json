@@ -21,6 +21,7 @@
             "forward": "Forward",
             "path": "Type a path",
             "search": "Search the folder",
+            "selectAll": "Select all files shown",
             "newFolder": "New folder",
             "rename": "Rename the selected file",
             "delete": "Delete the selected files",

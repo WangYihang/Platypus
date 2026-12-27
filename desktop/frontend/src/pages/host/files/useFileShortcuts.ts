@@ -57,6 +57,8 @@ export function useFileShortcuts({ active, editing, previewing, dir, grid, entri
                   "files.forward": () => dir.canForward && dir.forward(),
                   "files.path": act.openPathInput,
                   "files.search": dir.path !== DRIVES && focusSearch,
+                  // Elsewhere the browser selects the text of the page.
+                  "files.selectAll": (ev) => !!entryAt(ev) && (select(new Set(entries.map((e) => e.name))), true),
                   "files.newFolder": create?.onNewFolder,
                   "files.rename": rename && ((ev) => selected.length < 2 && onSelection(ev, rename)),
                   "files.delete": remove && ((ev) => onSelection(ev, remove)),

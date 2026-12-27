@@ -149,7 +149,7 @@
         "paste": "Paste"
     },
     "column": {
-        "select": "Select",
+        "selectAll": "Select all on this page",
         "name": "Name",
         "size": "Size",
         "mode": "Mode",

@@ -22,6 +22,7 @@ const LIST = {
     "files.forward": { keys: ["Alt+ArrowRight"] },
     "files.path": { keys: ["Mod+L"] },
     "files.search": { keys: ["Mod+F"] },
+    "files.selectAll": { keys: ["Mod+A"] },
     // Chrome, Edge and Firefox open windows with Ctrl+N and Ctrl+Shift+N.
     "files.newFolder": { keys: ["Alt+N"], app: ["Mod+N"] },
     "files.rename": { keys: ["F2"] },

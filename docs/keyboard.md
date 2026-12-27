@@ -56,7 +56,8 @@ buttons. The arrows work from there too. On a narrow screen a table becomes a st
 cards. There `Tab` goes from one control to the next.
 
 `Ctrl+F` and `Ctrl+A` are those of the browser, and find and select all loaded rows. In the
-files of a host, `Ctrl+F` leads to its search field.
+files of a host, `Ctrl+F` leads to its search field, and `Ctrl+A` selects the files if you
+are on one of them.
 
 ## In the files of a host
 
@@ -67,6 +68,7 @@ files of a host, `Ctrl+F` leads to its search field.
 | Forward | `Alt+→` |
 | Type a path | `Ctrl+L` |
 | Search the folder | `Ctrl+F` |
+| Select all files shown | `Ctrl+A` |
 | New folder | `Alt+N` |
 | Rename the selected file | `F2` |
 | Delete the selected files | `Del` |
@@ -75,6 +77,8 @@ files of a host, `Ctrl+F` leads to its search field.
 | Read the folder again | `F5` |
 | Save the open file | `Ctrl+S` |
 
+- `Shift` and a click select all files from the one you clicked last to this one. `Ctrl` and a
+  click add or remove one. The box above the list selects all on the page.
 - With nothing selected, `F2` and `Del` are for the row you are on.
 - `Space` shows the preview only in the grid view. In the list it selects, and `Enter` opens
   the preview of a file.

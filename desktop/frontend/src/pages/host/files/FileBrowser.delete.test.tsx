@@ -58,6 +58,25 @@ it("asks once for many, closes at once, and says the end also when the page was 
     expect(file.DeleteFile).not.toHaveBeenCalled();
 });
 
+it("selects a range, and all", async () => {
+    browser();
+    const row = async (name: string) => (await screen.findByText(name)).closest("tr")!;
+    const selected = () => [...document.querySelectorAll("tr[data-selected]")].map((r) => r.getAttribute("data-row"));
+    fireEvent.click(await row("b.txt"));
+    fireEvent.click(await row("logs"), { shiftKey: true });
+    expect(selected()).toEqual(["logs", "a.txt", "b.txt"]);
+    fireEvent.click(await row("a.txt"), { shiftKey: true });
+    expect(selected()).toEqual(["a.txt", "b.txt"]);
+    const all = screen.getByRole("checkbox", { name: "Select all on this page" });
+    fireEvent.click(all);
+    expect(selected()).toHaveLength(3);
+    fireEvent.click(all);
+    expect(selected()).toEqual([]);
+    expect(fireEvent.keyDown(document.body, { key: "a", ctrlKey: true })).toBe(true);
+    fireEvent.keyDown(await row("a.txt"), { key: "a", ctrlKey: true });
+    expect(selected()).toHaveLength(3);
+});
+
 it("leaves a folder to a task too, and deletes one file by itself", async () => {
     const success = vi.spyOn(toast, "success");
     api.ended.mockResolvedValue({ state: "succeeded", removed: { total: 1, done: 1, left: 0 } });

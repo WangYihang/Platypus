@@ -144,7 +144,7 @@
         "paste": "粘贴"
     },
     "column": {
-        "select": "选择",
+        "selectAll": "选择本页全部文件",
         "name": "名称",
         "size": "大小",
         "mode": "权限",

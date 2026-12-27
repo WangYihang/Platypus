@@ -132,7 +132,7 @@ export default function FileGrid({
     sessionHash,
 }: Props & { projectID?: string; sessionHash?: string }) {
     const dropTarget = useRowDropTarget(onInternalMove);
-    const { onRowClick, onOpenEntry } = useSelectionCallbacks(selectedNames, setSelectedNames, onOpen);
+    const { onRowClick, onOpenEntry } = useSelectionCallbacks(entries, selectedNames, setSelectedNames, onOpen);
 
     // The parent (FileBrowser) renders a richer empty state with
     // CTAs when entries.length === 0 — including a different one
