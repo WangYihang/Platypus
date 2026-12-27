@@ -92,7 +92,10 @@ func endOfTask(state string) string {
 
 // endOfService is how a unit_action of a plugin ended.
 func endOfService(r *BulkReply) string {
-	var said struct{ OK bool }
+	var said struct {
+		OK           bool
+		StillWorking bool `json:"still_working"`
+	}
 	answer := r.Resp.GetPluginCall()
 	switch {
 	case r.Resp == nil && strings.HasPrefix(r.Err, offlineReplyPrefix):
@@ -101,7 +104,7 @@ func endOfService(r *BulkReply) string {
 		return ActUnknown
 	case r.Err == "" && json.Unmarshal(answer.GetPayload(), &said) == nil && said.OK:
 		return ActDone
-	case strings.Contains(r.Err+answer.GetError()+string(answer.GetPayload()), "timed out after"):
+	case ranOutOfTime(r), said.StillWorking:
 		return ActUnknown // the service may still do it
 	}
 	return ActFailed
@@ -109,14 +112,17 @@ func endOfService(r *BulkReply) string {
 
 // whyServiceFailed is why an action on a service did not end well, or nil.
 func whyServiceFailed(r *BulkReply) error {
-	var said struct{ Error string }
+	var said struct{ Error, Output string }
 	answer := r.Resp.GetPluginCall()
 	_ = json.Unmarshal(answer.GetPayload(), &said)
-	why := cmp.Or(r.Err, answer.GetError(), said.Error, "the service manager refused it")
+	why := cmp.Or(r.Err, answer.GetError(), said.Error, strings.TrimSpace(said.Output), "the service manager refused it")
 	switch endOfService(r) {
 	case ActDone:
 		return nil
 	case ActUnknown:
+		if why == errStillWorking.Error() {
+			return &Error{Kind: apierror.CodeTimeout, Msg: why, Err: errStillWorking}
+		}
 		return Errorf(apierror.CodeTimeout, "%s", why)
 	}
 	return errors.New(why)

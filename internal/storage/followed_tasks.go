@@ -22,6 +22,25 @@ type FollowedJob struct {
 	Total uint64 `json:"total"`
 	// Waiting: the agent is offline, and the job goes on when it is back.
 	Waiting bool `json:"waiting,omitempty"`
+	// Found is what a scan that is done found, by severity.
+	Found *SeverityCounts `json:"found,omitempty"`
+}
+
+// foundIn counts the problems in the result of a scan or an audit, nil if it
+// cannot be read.
+func foundIn(result []byte) *SeverityCounts {
+	type problem struct{ Severity string }
+	var said struct{ Findings, Leaks []problem }
+	if json.Unmarshal(result, &said) != nil {
+		return nil
+	}
+	var c SeverityCounts
+	for _, p := range append(said.Findings, said.Leaks...) {
+		if n := c.of(p.Severity); n != nil {
+			*n++
+		}
+	}
+	return &c
 }
 
 // Follow stores t with hosts on which work goes on already: h.Runner does it,
@@ -59,10 +78,12 @@ func followJob(ctx context.Context, tx execer, id string) error {
 		state, why  string
 		done, total int64
 		ended       sql.NullInt64
+		result      []byte
+		found       *SeverityCounts
 		h           = BulkTaskHost{State: BulkCancelled, Code: BulkCodeCancelled, Error: "the job is gone"}
 	)
-	err := tx.QueryRowContext(ctx, `SELECT state, error, progress_done, progress_total, finished_at FROM resumable_jobs WHERE id = ?`, id).
-		Scan(&state, &why, &done, &total, &ended)
+	err := tx.QueryRowContext(ctx, `SELECT state, error, progress_done, progress_total, finished_at, result FROM resumable_jobs WHERE id = ?`, id).
+		Scan(&state, &why, &done, &total, &ended, &result)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 	case err != nil:
@@ -73,10 +94,11 @@ func followJob(ctx context.Context, tx execer, id string) error {
 		h.Error = why
 	case state == ResumableStateDone && why == "":
 		h.State, h.Code, h.Error = BulkSucceeded, "", ""
+		found = foundIn(result)
 	default: // also when it is done, but its result could not be stored
 		h.State, h.Code, h.Error = BulkFailed, "", why
 	}
-	far, _ := json.Marshal(FollowedJob{Done: uint64(max(done, 0)), Total: uint64(max(total, 0)), Waiting: state == ResumableStateWaiting})
+	far, _ := json.Marshal(FollowedJob{Done: uint64(max(done, 0)), Total: uint64(max(total, 0)), Waiting: state == ResumableStateWaiting, Found: found})
 	if h.State != BulkRunning && !ended.Valid {
 		ended = sql.NullInt64{Int64: time.Now().UnixMilli(), Valid: true}
 	}

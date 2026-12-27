@@ -43,7 +43,7 @@ import ScopeApprovalGroups from "./ScopeApprovalGroups";
 import { checkIsOld, isPackageKind } from "./packageUpdates";
 import { canRestore, restoreLabel } from "./restore";
 import { isOnePlace, placeOf } from "./onePlace";
-import { isRemovalKind } from "./removed";
+import { folderView, isRemovalKind } from "./removed";
 import { isFileKind } from "./sentFile";
 import { isKeyKind, keyNames } from "./sshKeys";
 import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
@@ -272,7 +272,7 @@ function Warnings({ task }: { task: BulkTask }) {
         <>
             {unknown > 0 && (
                 <Alert tone="warning" title={t("tasks:unknown.title", { count: unknown })}>
-                    {[t("tasks:unknown.lostTouch"), unknownMeaning(task.kind), !isPackageKind(task.kind) && !harmless(task.kind) && !isRemovalKind(task.kind) && t("tasks:unknown.check")].filter(Boolean).join(t("common:space"))}
+                    {[!task.codes?.still_working && t("tasks:unknown.lostTouch"), unknownMeaning(task.kind), !isPackageKind(task.kind) && !harmless(task.kind) && !isRemovalKind(task.kind) && t("tasks:unknown.check")].filter(Boolean).join(t("common:space"))}
                 </Alert>
             )}
             {stopped > 0 && (
@@ -438,7 +438,8 @@ function TaskHosts({ project, task, state, states, page }: TaskHostsProps) {
                     project={project}
                     taskID={task.id}
                     kind={task.kind}
-                    view={placeOf(task)}
+                    view={placeOf(task) ?? folderView(task)}
+                    folder={isRemovalKind(task.kind)}
                     seq={Number(open)}
                     state={page.items?.find((h) => String(h.seq) === open)?.state ?? ""}
                     onClose={() => setParams(hostParam(), { replace: true })}

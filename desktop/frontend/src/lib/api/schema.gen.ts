@@ -1992,6 +1992,8 @@ export interface BulkTaskView {
     /** Hosts is the number of hosts, Counts how many are in each state. */
     hosts: number;
     id: string;
+    /** Items is that in numbers, for files that are deleted or moved to the trash. */
+    items?: TaskItems;
     kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install" | "ssh_key_add" | "ssh_key_remove" | "ssh_key_restore" | "file_send" | "file_restore" | "file_delete" | "file_trash" | "host_report" | "security_scan" | "config_audit" | "inventory_read" | "service_action" | "container_action";
     max_concurrency: number;
     /** NewHosts: it runs the script on hosts because they are new. */
@@ -3396,6 +3398,8 @@ export interface Firewall {
 
 export interface FollowedJob {
     done: number;
+    /** Found is what a scan that is done found, by severity. */
+    found?: SeverityCounts;
     total: number;
     /** Waiting: the agent is offline, and the job goes on when it is back. */
     waiting?: boolean;
@@ -8584,6 +8588,11 @@ export interface TargetExistsJSON {
     /** Error says what went wrong, for people. It may change. */
     error: string;
     target: UploadTarget;
+}
+
+export interface TaskItems {
+    done: number;
+    total: number;
 }
 
 export interface TemplateProblem {

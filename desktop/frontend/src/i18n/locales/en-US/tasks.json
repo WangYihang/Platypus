@@ -84,6 +84,7 @@
         "other": "It may have taken effect, or may still finish.",
         "serverStopped": "The server stopped meanwhile.",
         "connectionBroke": "The connection broke before the answer.",
+        "stillWorking": "After a minute the service manager was still at it.",
         "title_one": "Nobody knows how it ended on {{count}} host",
         "title_other": "Nobody knows how it ended on {{count}} hosts",
         "lostTouch": "The server lost touch after it may have sent the request.",
@@ -91,6 +92,7 @@
         "checkHarmless": "A check changes nothing: ask again."
     },
     "code": {
+        "answer_too_large": "The result is larger than 1 MiB, the most that an agent sends at once. Scan fewer things at a time.",
         "report_too_large": "The report would be larger than 16 MiB. Make one with fewer sections.",
         "report_timeout": "The report was not ready in time.",
         "report_failed": "The server could not make the report. The cause is in its log.",
@@ -483,11 +485,16 @@
         "trashed": "Moved {{done}} of {{total}} items to Trash",
         "stayed": "Left as they were",
         "trash": "Trash",
-        "unknown": "Some of the files may be gone already. A retry is for those that are left.",
+        "unknown": "The rest may be there still. There is no retry, as it could take files that came later under the same names: choose again in the folder what is left.",
+        "atLeast": "At least {{done}} of {{total}} items are gone from their folder.",
+        "items": "{{done}}/{{total}} items",
+        "folder": "Open folder",
         "stopped": "{{gone}}, then it stopped: {{why}}",
         "why": {
             "cancelled": "somebody cancelled the task",
-            "forbidden": "who started it may no longer do this"
+            "forbidden": "who started it may no longer do this",
+            "server_stopped": "the server stopped",
+            "timeout": "the time limit of one hour was over"
         }
     },
     "action": {
@@ -502,6 +509,8 @@
         "actionUnknown": "It may have been done, or may still finish. The page of the host shows the present state.",
         "readUnknown": "Start it again; it changes nothing on the host.",
         "stored": "The result is on the page of the host.",
+        "found": "Found: {{counts}}.",
+        "foundNone": "No problems found.",
         "waiting": "The agent is offline. It goes on when the agent is back.",
         "progress": "{{percent}}% done"
     }

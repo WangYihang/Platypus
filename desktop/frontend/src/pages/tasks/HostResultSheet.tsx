@@ -28,6 +28,7 @@ export default function HostResultSheet({
     taskID,
     kind,
     view,
+    folder,
     seq,
     state,
     onClose,
@@ -37,6 +38,8 @@ export default function HostResultSheet({
     kind: BulkTaskKind;
     /** The view of the host that the task was about. */
     view?: string;
+    /** That is a folder of the host. */
+    folder: boolean;
     seq: number;
     /** As the list knows it; when it changes the host is read again. */
     state: string;
@@ -75,7 +78,7 @@ export default function HostResultSheet({
                         </div>
                         <SheetFooter>
                             <Button asChild variant="outline" size="sm" className="w-fit">
-                                <Link to={hostHref(project.slug, host.host_id, view)}>{t("common:openHost")}</Link>
+                                <Link to={hostHref(project.slug, host.host_id, view)}>{folder ? t("tasks:removed.folder") : t("common:openHost")}</Link>
                             </Button>
                         </SheetFooter>
                     </>

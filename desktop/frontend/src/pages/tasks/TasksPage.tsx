@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { useBulkTaskPages } from "@/lib/queries/bulkTasks";
 import { listWords } from "@/lib/listWords";
 import { useAccess } from "@/lib/useAccess";
+import { useIsPhone } from "@/lib/useMediaQuery";
 import { useTableState } from "@/lib/useTableState";
 
 import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
@@ -72,7 +73,7 @@ function taskColumns(t: T, kinds: Kinds): ServerColumn<BulkTask>[] {
                 </span>
             ),
         },
-        { id: "outcome", header: t("tasks:column.outcome"), phone: "below", cell: (task) => <TaskCounts task={task} /> },
+        { id: "outcome", header: t("tasks:column.outcome"), phone: "below", cell: (task) => <Outcome task={task} /> },
         {
             id: "by",
             header: t("tasks:column.by"),
@@ -130,6 +131,17 @@ export default function TasksPage() {
                 }
             />
         </PageBody>
+    );
+}
+
+/** On a phone, which has no column for the progress, also how far the only host is. */
+function Outcome({ task }: { task: BulkTask }) {
+    const phone = useIsPhone();
+    return (
+        <span className="flex flex-wrap items-center gap-x-3">
+            <TaskCounts task={task} />
+            {phone && task.hostname && <span className="text-xs text-text-secondary tabular-nums">{progressText(task)}</span>}
+        </span>
     );
 }
 

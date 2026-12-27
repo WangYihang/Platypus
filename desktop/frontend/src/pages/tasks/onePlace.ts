@@ -1,4 +1,5 @@
 import type { BulkTask, BulkTaskHost, BulkTaskKind } from "@/lib/api";
+import { SEVERITIES } from "@/lib/severity";
 import type { InventoryKind } from "@/lib/inventoryKinds";
 import type { HostViewKey } from "@/pages/host/views";
 import { t, word } from "@/i18n";
@@ -63,9 +64,16 @@ export const onePlaceUnknown = (kind: OnePlaceKind) => t(isAction(kind) ? "tasks
 
 /** What became of it, in a sentence; "" when its state says it all. */
 export function onePlaceSentence(kind: BulkTaskKind, { state, job, error }: BulkTaskHost): string {
-    if (state === "succeeded") return isAction(kind) ? "" : t("tasks:onHost.stored");
+    if (state === "succeeded") return isAction(kind) ? "" : [foundSentence(job?.found), t("tasks:onHost.stored")].filter(Boolean).join(t("common:space"));
     // Of a scan it may begin with a code.
     if (state !== "running") return word("tasks:code", error?.split(":", 1)[0] ?? "", error ?? "");
     if (job?.waiting) return t("tasks:onHost.waiting");
     return job?.total ? t("tasks:onHost.progress", { percent: Math.round((job.done / job.total) * 100) }) : "";
+}
+
+/** What a scan found, by severity. */
+function foundSentence(found: NonNullable<BulkTaskHost["job"]>["found"]): string {
+    if (!found) return "";
+    const counts = SEVERITIES.flatMap((s) => (found[s] ? t(`common:bySeverity.${s}`, { n: found[s] }) : []));
+    return counts.length > 0 ? t("tasks:onHost.found", { counts: counts.join(t("common:listComma")) }) : t("tasks:onHost.foundNone");
 }

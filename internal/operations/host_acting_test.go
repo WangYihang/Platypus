@@ -115,3 +115,51 @@ func TestServiceAction_GoesOnAndOnlyOnce(t *testing.T) {
 		t.Errorf("after the restart: %+v", a)
 	}
 }
+
+// systemd goes on with a service that takes longer than the plugin waits; what
+// the task says is what the unit says then.
+func TestServiceAction_Slow(t *testing.T) {
+	type props map[string]string
+	at := func(state, job string) props { return props{"ActiveState": state, "Job": job, "Result": "success"} }
+	for name, c := range map[string]struct {
+		action string
+		units  []props // the last one stays
+		want   string
+		code   string
+	}{
+		"back in the end":  {"restart", []props{at("deactivating", "7"), at("inactive", "7"), at("activating", "7"), at("active", "")}, storage.BulkSucceeded, ""},
+		"does not start":   {"restart", []props{at("activating", "7"), {"ActiveState": "failed", "Result": "exit-code"}}, storage.BulkFailed, ""},
+		"stops by force":   {"stop", []props{at("deactivating", "7"), {"ActiveState": "failed", "Result": "timeout"}}, storage.BulkSucceeded, ""},
+		"runs once":        {"start", []props{at("activating", "7"), at("inactive", "0")}, storage.BulkSucceeded, ""},
+		"is still at it":   {"restart", []props{at("deactivating", "7")}, storage.BulkUnknown, bulkCodeStillWorking},
+		"no answer either": {"restart", []props{{}}, storage.BulkUnknown, bulkCodeStillWorking},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			looks := 0
+			links := fakeAgents(t, func(_ string, req *v2pb.RpcRequest) *v2pb.RpcResponse {
+				if req.GetPluginCall().GetMethod() == "unit_action" {
+					return pluginReply(map[string]any{"ok": false, "exit_code": -1, "output": "timed out after 10000 ms"})
+				}
+				looks++
+				return pluginReply(map[string]any{"properties": c.units[min(looks, len(c.units))-1]})
+			}, f.hostA.AgentID)
+			f.svc = New(Deps{DB: f.db, Links: links, BulkTasks: NewBulkTasks(f.db, links, nil)})
+			f.svc.readWait, f.svc.serviceLook = 0, 0
+			res, err := f.svc.BulkPluginCall.Do(t.Context(), f.callers["admin"], &BulkPluginCallRequest{
+				BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID}},
+				PluginID:    "com.platypus.sys-systemd-linux", Method: "unit_action", Payload: []byte(`{"name":"slow.service","action":"` + c.action + `"}`),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ok := strings.Contains(string(res.Replies[0].Resp.GetPluginCall().GetPayload()), `"ok":true`); ok != (c.want == storage.BulkSucceeded) {
+				t.Errorf("the reply: %s", res.Replies[0].Resp.GetPluginCall().GetPayload())
+			}
+			v := taskIs(t, f, taskKindServiceAction, c.action+" slow.service", c.want)
+			if h := hostOf(t, f, v.ID); h.Code != c.code {
+				t.Errorf("%+v, want the code %q", h, c.code)
+			}
+		})
+	}
+}

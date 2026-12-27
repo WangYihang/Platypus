@@ -526,8 +526,8 @@ have changed since.
 | `succeeded` | The command ended with 0; the connection works; the agent has the new version and restarts; the plugin is installed |
 | `failed` | The command ended with another number (`exit_nonzero`), the agent reported an error (`agent_error`), or [the connection does not work](#check-a-connection). With any other code nothing was run, except in an [install of updates](inventory/software.md#installing-updates), a task for [SSH keys](inventory/access.md#adding-and-removing-keys) or [a file](transfers.md#one-file-to-many-hosts) |
 | `offline` | The agent was not connected. Nothing was sent |
-| `cancelled` | Nothing was sent: somebody cancelled, the host was archived, rejected or moved, or who started the task lost the permission (`forbidden`). A scan or deletion that was stopped says how far it got |
-| `unknown` | The server stopped (`server_stopped`), or no answer came (`no_reply`). **The command may have run**, and an upgrade or installation may still finish. Look at the host first |
+| `cancelled` | Nothing was sent: somebody cancelled, the host was archived, rejected or moved, or who started the task lost the permission (`forbidden`). A scan or deletion that was stopped, also by the server when it stops, says how far it got |
+| `unknown` | The server stopped (`server_stopped`), no answer came (`no_reply`), or a service took more than a minute to start or stop (`still_working`). **The command may have run**, and an upgrade or installation may still finish. Look at the host first |
 
 | Code with `failed` | What to do |
 |---|---|
@@ -547,11 +547,12 @@ have changed since.
 - **Stop task…** leaves out the hosts that have not started. A command that runs cannot be stopped; a scan, and the deletion of many files, stop at their next step.
 - **Retry…** starts a new task for hosts that failed or were offline. Hosts with an **Unknown** result are not
   ticked, because the command may have run there. A command with environment values cannot be retried:
-  the server deleted them.
+  the server deleted them. A [deletion](transfers.md#deleting-many-files) with an unknown result cannot be retried either.
 - Before each host the server checks again that who started the task still has the permission.
 - **Do not print secrets.** The output is kept as it came, not masked and not encrypted. Everybody
   who may run commands can read it. The command itself is encrypted with the [KEK](configuration.md#the-ca-key-encryption-key); without a KEK
-  only scans, readings and actions of one host can be started, and of these only the scans are listed here.
+  only scans, readings and actions of one host can be started, and of these only the scans are listed here. Such a scan
+  does not notice when the API token that started it is revoked.
 - Tasks are kept for ever. To delete them some days after they ended, set
   `bulk_tasks.retention_days` under *Admin → Server settings*.
 - AI agents cannot start or see tasks ([MCP](mcp.md)).

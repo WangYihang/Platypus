@@ -112,6 +112,7 @@
             "header": "Actions",
             "for": "Actions for {{name}}",
             "ask": "{{action}} {{name}}?",
+            "stillWorking": "It takes longer than a minute and goes on. Read the list again to see its present state.",
             "failed": "The command failed with exit code {{code}}"
         },
         "part": {

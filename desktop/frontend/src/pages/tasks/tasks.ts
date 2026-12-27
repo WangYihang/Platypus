@@ -178,9 +178,10 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
             return t("tasks:offline");
         case "unknown":
             return [
-                h.code === "server_stopped" ? t("tasks:unknown.serverStopped") : t("tasks:unknown.connectionBroke"),
+                h.code === "server_stopped" ? t("tasks:unknown.serverStopped") : h.code === "still_working" ? t("tasks:unknown.stillWorking") : t("tasks:unknown.connectionBroke"),
+                removedSentence(kind, h),
                 unknownMeaning(kind),
-            ].join(t("common:space"));
+            ].filter(Boolean).join(t("common:space"));
         case "cancelled":
             return removedSentence(kind, h) || outcome(h);
         default:

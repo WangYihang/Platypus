@@ -25,7 +25,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   What a schedule starts is not listed. **API**: new kinds `security_scan`, `config_audit`, `inventory_read`, `service_action` and `container_action`; a task has `can_cancel`,
   `can_retry` and, for a single host, `hostname` and `percent`; a scan's host has `job`. The task of a scan has the id of its job.
 - (web, server) **A task that deletes many files can be stopped**: it ends before the next one, as it does when who started it loses the permission meanwhile. It says how many are gone, and what
-  is left can be retried.
+  is left can be retried. The same goes for a server that stops in order. After a crash or a lost answer the number is only a minimum, so there is no retry, which could delete
+  later files of the same names: the page leads to the folder instead. **API**: a task has `items` with `done` and `total`.
+- (server, web) **A service that takes longer than 10 seconds to start or stop is no longer reported as failed**: the server looks at its unit until systemd is done, for up to a minute. If it is
+  still not, the result is unknown with the code `still_working`. An action that failed says why, in the words of systemd.
+- (web) **Many files are selected at once**: with the box above the list, `Ctrl+A` on a file, or `Shift` and a click for all in between. See the [keys](docs/keyboard.md#in-the-files-of-a-host).
+- (web, server) The task of a finished scan or audit says how many problems it found, by severity. A host that was never scanned no longer shows zeros. **API**: `job.found`.
+- (agent, server) A scan or an audit with a result over 1 MiB fails at once and says so, instead of after five tries. This needs an agent of this version.
 - (web) **What was a bulk task or a background job is a task everywhere**, also in alert messages. In the list a task on one host has its name and how far it is, on a phone too.
 - (server) A scan or an audit also stops when the access token that started it is revoked, or when it may no longer reach the host. At most 500 readings and actions go on at a time;
   a server that stops waits for them as for other work.

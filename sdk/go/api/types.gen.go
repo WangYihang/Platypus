@@ -1779,6 +1779,8 @@ type BulkTaskView struct {
 	// Hosts is the number of hosts, Counts how many are in each state.
 	Hosts int64  `json:"hosts"`
 	ID    string `json:"id"`
+	// Items is that in numbers, for files that are deleted or moved to the trash.
+	Items *TaskItems `json:"items,omitzero"`
 	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore, file_send, file_restore, file_delete, file_trash, host_report, security_scan, config_audit, inventory_read, service_action, container_action
 	Kind           string `json:"kind"`
 	MaxConcurrency int64  `json:"max_concurrency"`
@@ -3217,8 +3219,10 @@ type Firewall struct {
 }
 
 type FollowedJob struct {
-	Done  int64 `json:"done"`
-	Total int64 `json:"total"`
+	Done int64 `json:"done"`
+	// Found is what a scan that is done found, by severity.
+	Found *SeverityCounts `json:"found,omitzero"`
+	Total int64           `json:"total"`
 	// Waiting: the agent is offline, and the job goes on when it is back.
 	Waiting bool `json:"waiting,omitzero"`
 }
@@ -8102,6 +8106,11 @@ type TargetExistsJSON struct {
 	// Error says what went wrong, for people. It may change.
 	Error  string       `json:"error"`
 	Target UploadTarget `json:"target"`
+}
+
+type TaskItems struct {
+	Done  int64 `json:"done"`
+	Total int64 `json:"total"`
 }
 
 type TemplateProblem struct {

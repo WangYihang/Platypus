@@ -22,7 +22,7 @@ export const severityLabel = (level: string) => word("common:severity", level);
 /** The severities to choose from, the worst first. */
 export const severityOptions = () => SEVERITIES.map((value) => ({ value, label: severityLabel(value) }));
 
-const SEVERITIES = ["critical", "high", "medium", "low", "info"] satisfies Severity[];
+export const SEVERITIES = ["critical", "high", "medium", "low", "info"] satisfies Severity[];
 
 /** The worse of two severities, either of which may be missing. */
 export const worse = (a?: Severity, b?: Severity) => SEVERITIES.find((s) => s === a || s === b);

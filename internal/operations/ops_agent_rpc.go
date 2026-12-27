@@ -228,6 +228,7 @@ func (s *Service) callPlugins(ctx context.Context, c *Call, req *BulkPluginCallR
 		if err := call(ctx); err != nil {
 			return nil, err
 		}
+		s.awaitServices(ctx, c, req, a, res.Replies)
 		failed := map[string]error{}
 		for _, h := range c.Hosts {
 			for i := range res.Replies {

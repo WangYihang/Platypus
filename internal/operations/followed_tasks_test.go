@@ -73,6 +73,9 @@ func TestScanIsATask(t *testing.T) {
 	if v = taskIs(t, f.fixture, taskKindSecurityScan, "", storage.BulkSucceeded); v.FinishedAtMs == 0 || v.CanCancel || !v.CanRetry {
 		t.Errorf("done: %+v", v)
 	}
+	if h := hostOf(t, f.fixture, id); h.Job == nil || h.Job.Found == nil || *h.Job.Found != (storage.SeverityCounts{High: 1}) {
+		t.Errorf("what it found: %+v", h.Job)
+	}
 
 	again, err := f.svc.RetryBulkTask.Do(ctx, f.callers["operator"], &RetryBulkTaskRequest{BulkTaskRequest: BulkTaskRequest{Project: "A", ID: id}, States: []string{storage.BulkSucceeded}})
 	if KindOf(err) != apierror.CodeInvalidArgument {

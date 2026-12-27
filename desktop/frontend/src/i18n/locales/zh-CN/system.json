@@ -106,6 +106,7 @@
             "header": "操作",
             "for": "{{name}} 的操作",
             "ask": "{{action}} {{name}}？",
+            "stillWorking": "操作耗时超过一分钟，仍在继续。重新读取列表可查看当前状态。",
             "failed": "命令执行失败，退出码为 {{code}}"
         },
         "part": {

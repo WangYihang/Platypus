@@ -105,6 +105,7 @@ function percentOf({ removed, job, upgrade }: OnHost): number | undefined {
     return total ? Math.round((done / total) * 100) : undefined;
 }
 
+const itemsOf = ({ removed: r }: OnHost) => r && { done: r.done + r.left, total: r.total };
 const isDone = (row: OnHost) => row.state !== "queued" && row.state !== "running";
 const countBy = (rows: OnHost[], of: (r: OnHost) => string) => Object.fromEntries([...Map.groupBy(rows, of)].map(([k, all]) => [k, all.length]));
 
@@ -112,9 +113,9 @@ export function viewOf({ who, hosts, work: _work, ...task }: Task): api.BulkTask
     const finished = hosts.every(isDone);
     return {
         ...task, created_by: who.id, created_by_name: who.name, hosts: hosts.length, max_concurrency: 16, state: finished ? "finished" : "running",
-        ...(hosts.length === 1 && { hostname: hosts[0]!.hostname, percent: ["running", "cancelled"].includes(hosts[0]!.state) ? percentOf(hosts[0]!) : undefined }), can_retry: finished && !NO_RETRY.includes(task.kind),
+        ...(hosts.length === 1 && { hostname: hosts[0]!.hostname, ...(["running", "cancelled"].includes(hosts[0]!.state) && { percent: percentOf(hosts[0]!), items: itemsOf(hosts[0]!) }) }), can_retry: finished && !NO_RETRY.includes(task.kind),
         can_cancel: !finished && (STOPS.includes(task.kind) || hosts.some((r) => r.state === "queued")),
-        counts: countBy(hosts, (r) => r.state), codes: countBy(hosts.filter((r) => r.code), (r) => `${r.state}:${r.code}`), ...(finished && { finished_at_ms: Math.max(task.created_at_ms, ...hosts.map((r) => r.finished_at_ms ?? 0)) }),
+        counts: countBy(hosts, (r) => r.state), codes: countBy(hosts.filter((r) => r.code), (r) => r.code!), ...(finished && { finished_at_ms: Math.max(task.created_at_ms, ...hosts.map((r) => r.finished_at_ms ?? 0)) }),
     };
 }
 

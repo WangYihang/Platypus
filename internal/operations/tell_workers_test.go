@@ -86,4 +86,7 @@ func TestEndOfAct(t *testing.T) {
 			t.Errorf("%s: %s, want %s", name, c[0], c[1])
 		}
 	}
+	if why := whyServiceFailed(reply(`{"ok":false,"output":"Job for bad.service failed.\n"}`, "")); why == nil || why.Error() != "Job for bad.service failed." {
+		t.Errorf("why it failed: %v", why)
+	}
 }

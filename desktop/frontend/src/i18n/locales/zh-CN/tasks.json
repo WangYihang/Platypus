@@ -76,12 +76,14 @@
         "other": "操作可能已经生效，也可能稍后才完成。",
         "serverStopped": "服务端中途停止了。",
         "connectionBroke": "收到结果前连接已断开。",
+        "stillWorking": "一分钟后，服务管理器仍在处理。",
         "title_other": "{{count}} 台主机的结果未知",
         "lostTouch": "请求可能已经发出，但随后和主机断开了连接。",
         "check": "重试前请先检查主机的状态。",
         "checkHarmless": "检查不会更改任何内容，可以重新检查。"
     },
     "code": {
+        "answer_too_large": "结果超过 1 MiB，agent 一次无法发送。请减少每次扫描的内容。",
         "report_too_large": "报告会超过 16 MiB。请减少章节后重新生成。",
         "report_timeout": "报告未能在时限内生成。",
         "report_failed": "服务端无法生成报告，原因见服务端日志。",
@@ -443,11 +445,16 @@
         "trashed": "已把 {{done}}/{{total}} 项移到回收站",
         "stayed": "未能处理",
         "trash": "回收站",
-        "unknown": "部分文件可能已不在原处。重试只处理剩余的文件。",
+        "unknown": "其余文件可能仍在原处。此任务不能重试，以免处理后来出现的同名文件。请在目录中重新选择剩余的文件。",
+        "atLeast": "至少有 {{done}}/{{total}} 项已不在原目录。",
+        "items": "{{done}}/{{total}} 项",
+        "folder": "打开目录",
         "stopped": "{{gone}}，随后停止：{{why}}",
         "why": {
             "cancelled": "任务已被取消",
-            "forbidden": "发起任务的人已没有相应权限"
+            "forbidden": "发起任务的人已没有相应权限",
+            "server_stopped": "服务端已停止",
+            "timeout": "已超过一小时的时限"
         }
     },
     "action": {
@@ -462,6 +469,8 @@
         "actionUnknown": "操作可能已经完成，也可能稍后才完成。当前状态见主机页面。",
         "readUnknown": "可以重新执行，不会更改主机上的任何内容。",
         "stored": "结果见主机页面。",
+        "found": "发现的问题：{{counts}}。",
+        "foundNone": "未发现问题。",
         "waiting": "agent 已离线，恢复连接后会继续执行。",
         "progress": "已完成 {{percent}}%"
     }

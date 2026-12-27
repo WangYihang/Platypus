@@ -260,18 +260,20 @@ type Service struct {
 	// workAfter is workShownAfter, but in tests.
 	workAfter time.Duration
 	// readWait is readShownAfter, but in tests.
-	readWait   time.Duration
-	enrollment *enrollment.Service
-	pki        *pki.Service
-	ownHost    func(string) bool
-	settings   *settings.Registry
-	agentLinks AgentLinkDeps
-	backups    *ServerBackups
-	disks      *datadisk.Disks
-	checks     *checks.List
-	restores   *backup.Incoming
-	chain      []Interceptor
-	specs      []Spec
+	readWait time.Duration
+	// serviceLook is serviceLookEvery, but in tests.
+	serviceLook time.Duration
+	enrollment  *enrollment.Service
+	pki         *pki.Service
+	ownHost     func(string) bool
+	settings    *settings.Registry
+	agentLinks  AgentLinkDeps
+	backups     *ServerBackups
+	disks       *datadisk.Disks
+	checks      *checks.List
+	restores    *backup.Incoming
+	chain       []Interceptor
+	specs       []Spec
 	// now is the clock of certificate renewal and usage history.
 	now func() time.Time
 	// started is since when this server runs.
@@ -784,7 +786,7 @@ func New(d Deps) *Service {
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, later: d.Later, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, displayLimiter: d.DisplayLimiter, firstRefusal: d.FirstRefusal,
 		secondFactorRequired: d.SecondFactorRequired,
-		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter, readWait: readShownAfter,
+		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter, readWait: readShownAfter, serviceLook: serviceLookEvery,
 		enrollment: d.Enrollment, pki: d.PKI, ownHost: d.OwnHost,
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, checks: d.Checks, restores: d.Restores, now: time.Now, started: time.Now(),
 		comparing: newPlaces(maxComparisons, "comparisons"), detached: newPlaces(maxDetached, "readings and actions"), follows: d.BulkTasks != nil,

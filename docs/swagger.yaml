@@ -4712,6 +4712,11 @@ definitions:
         type: integer
       id:
         type: string
+      items:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.TaskItems'
+        description: Items is that in numbers, for files that are deleted or moved
+          to the trash.
       kind:
         enum:
         - exec
@@ -11565,6 +11570,16 @@ definitions:
     - others
     - taken
     type: object
+  github_com_WangYihang_Platypus_internal_operations.TaskItems:
+    properties:
+      done:
+        type: integer
+      total:
+        type: integer
+    required:
+    - done
+    - total
+    type: object
   github_com_WangYihang_Platypus_internal_operations.TimelineConnection:
     properties:
       online:
@@ -12825,6 +12840,10 @@ definitions:
     properties:
       done:
         type: integer
+      found:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts'
+        description: Found is what a scan that is done found, by severity.
       total:
         type: integer
       waiting:

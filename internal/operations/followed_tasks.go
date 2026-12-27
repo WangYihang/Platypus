@@ -61,6 +61,9 @@ func (e *followedEnd) outcome(kind string, h *storage.BulkTaskHost) bulkOutcome 
 	own, _ := errors.AsType[*Error](err)
 	lost := errors.Is(err, context.DeadlineExceeded) || own != nil && (own.Kind == apierror.CodeTimeout || own.Kind == apierror.CodeUpstream && own.Err != nil)
 	if out := callFailed(h.AgentID, err); out.state != storage.BulkUnknown || lost && kind != taskKindInventoryRead {
+		if errors.Is(err, errStillWorking) {
+			out.code = bulkCodeStillWorking
+		}
 		return out
 	}
 	return bulkOutcome{state: storage.BulkFailed, err: err.Error()}
@@ -101,12 +104,12 @@ func (s *Service) follow(ctx context.Context, c *Call, f followed) (end func(fol
 			return nil, err
 		}
 	}
-	tracked := s.bulk.Drain.Track()
+	tracked, wait := s.bulk.Drain.Track(), s.readWait
 	ended := make(chan followedEnd, 1)
 	go func() {
 		defer tracked()
 		if !isRetry {
-			if endsSoon(ctx, ended, s.readWait) {
+			if endsSoon(ctx, ended, wait) {
 				return
 			}
 			if err := store(); err != nil {

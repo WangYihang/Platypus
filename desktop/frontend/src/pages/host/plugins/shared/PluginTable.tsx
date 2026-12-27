@@ -29,12 +29,15 @@ export interface PluginAnswer {
  *  then ok is false, and the exit code and the output say why. */
 interface ActionAnswer {
     ok?: boolean;
+    /** The server has stopped waiting, and the host goes on. */
+    still_working?: boolean;
     exitCode?: number;
     output?: string;
     error?: string;
 }
 
-function actionFailure(t: T, { ok, exitCode = 0, output, error }: ActionAnswer): string | undefined {
+function actionFailure(t: T, { ok, still_working: goesOn, exitCode = 0, output, error }: ActionAnswer): string | undefined {
+    if (goesOn) return t("system:shared.actions.stillWorking");
     if (error) return error;
     if (ok !== false && exitCode === 0) return undefined;
     return output?.trim() || t("system:shared.actions.failed", { code: exitCode });

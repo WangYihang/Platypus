@@ -38325,6 +38325,14 @@
                 "id": {
                     "type": "string"
                 },
+                "items": {
+                    "description": "Items is that in numbers, for files that are deleted or moved to the trash.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.TaskItems"
+                        }
+                    ]
+                },
                 "kind": {
                     "type": "string",
                     "enum": [
@@ -47341,6 +47349,21 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.TaskItems": {
+            "type": "object",
+            "required": [
+                "done",
+                "total"
+            ],
+            "properties": {
+                "done": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.TimelineConnection": {
             "type": "object",
             "required": [
@@ -49030,6 +49053,14 @@
             "properties": {
                 "done": {
                     "type": "integer"
+                },
+                "found": {
+                    "description": "Found is what a scan that is done found, by severity.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                        }
+                    ]
                 },
                 "total": {
                     "type": "integer"

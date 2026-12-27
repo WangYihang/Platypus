@@ -27,6 +27,12 @@ it("says how far a scan is, and what an action that nobody saw end means", () =>
     expect(hostSentence("config_audit", host("running", { job: { done: 1, total: 2, waiting: true } }))).toContain("offline");
     expect(hostSentence("inventory_read", host("failed", { error: "no lspci" }))).toBe("no lspci");
     expect(hostSentence("security_scan", host("failed", { error: "plugin_not_installed: com.platypus.sys-security" }))).toBe("The plugin is not installed on this host.");
+    expect(hostSentence("security_scan", host("succeeded", { job: { done: 1, total: 1, found: { critical: 1, high: 0, medium: 3, low: 0, info: 0 } } }))).toBe(
+        "Found: 1 critical, 3 medium. The result is on the page of the host.",
+    );
+    expect(hostSentence("service_action", host("unknown", { code: "still_working" }))).toBe(
+        "After a minute the service manager was still at it. It may have been done, or may still finish. The page of the host shows the present state.",
+    );
     expect(unknownMeaning("service_action")).toContain("present state");
 });
 

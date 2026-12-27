@@ -36,6 +36,12 @@ type ListBulkTasksRequest struct {
 
 func (r *ListBulkTasksRequest) scope() Scope { return Scope{Project: r.Project} }
 
+// TaskItems is how many of a task's items it has dealt with.
+type TaskItems struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
+}
+
 // BulkTaskView is a bulk task as the API shows it. Times are Unix
 // milliseconds, 0 when unset.
 type BulkTaskView struct {
@@ -56,6 +62,8 @@ type BulkTaskView struct {
 	// Percent is how far that host is, or was when the task was cancelled.
 	// Absent if it does not say.
 	Percent *int `json:"percent,omitempty"`
+	// Items is that in numbers, for files that are deleted or moved to the trash.
+	Items *TaskItems `json:"items,omitempty"`
 	// CanCancel: something of it can still be stopped. CanRetry: it ended, and
 	// it can be started again.
 	CanCancel bool `json:"can_cancel,omitempty"`
@@ -295,9 +303,9 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 		CancelledAtMs: t.CancelledAt, CancelledBy: t.CancelledBy, FinishedAtMs: t.FinishedAt,
 	}
 	kind := s.bulk.kinds[t.Kind]
-	v.Hostname, v.Percent = t.Hostname, percentOf(t)
+	v.Hostname, v.Percent, v.Items = t.Hostname, percentOf(t), itemsOf(t)
 	v.CanCancel = t.FinishedAt == 0 && (kind.cancel != nil && t.CancelledAt == 0 || t.Counts[storage.BulkQueued] > 0)
-	v.CanRetry = t.FinishedAt != 0 && kind.retry != nil
+	v.CanRetry = t.FinishedAt != 0 && kind.retry != nil && (!kind.retryKnown || t.Counts[storage.BulkUnknown] == 0)
 	for _, state := range storage.BulkStates {
 		v.Counts[state] = t.Counts[state]
 	}
@@ -327,8 +335,8 @@ func percentOf(t *storage.BulkTask) *int {
 			done, total = j.Done, j.Total
 		}
 	case bulkKindFileDelete, bulkKindFileTrash:
-		if r := pathsRemovedOf(&h); r != nil {
-			done, total = uint64(max(r.Done+r.Left, 0)), uint64(max(r.Total, 0))
+		if n := itemsOf(t); n != nil {
+			done, total = uint64(max(n.Done, 0)), uint64(max(n.Total, 0))
 		}
 	case bulkKindAgentUpgrade:
 		if u := upgradeOutcomeOf(&h); u != nil {
@@ -340,6 +348,19 @@ func percentOf(t *storage.BulkTask) *int {
 	}
 	p := int(math.Round(100 * min(float64(done)/float64(total), 1)))
 	return &p
+}
+
+// itemsOf is how far the only host of t is with deleting files or moving them to
+// the trash, nil for anything else.
+func itemsOf(t *storage.BulkTask) *TaskItems {
+	if t.Kind != bulkKindFileDelete && t.Kind != bulkKindFileTrash {
+		return nil
+	}
+	r := pathsRemovedOf(&storage.BulkTaskHost{Result: t.Progress})
+	if r == nil {
+		return nil
+	}
+	return &TaskItems{Done: r.Done + r.Left, Total: r.Total}
 }
 
 // username is the name of a user, also of a deleted one, or "" when there is no
