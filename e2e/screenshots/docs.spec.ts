@@ -245,14 +245,21 @@ test("AI clients", async ({ page }) => {
         permissions: [...read.map((slug) => permission(slug)), permission("hosts:exec", "--mcp-allow-exec"), permission("inventory:secrets", "--mcp-allow-secret-values")],
         presets: [{ id: "look", scopes: ["hosts:read"] }, { id: "read", scopes: read }, { id: "run", scopes: [...read, "hosts:exec"] }],
     } }));
+    let names = ["Daily inspection", "Incident helper", "Staging deploys"];
     await page.route(/\/account\/pat(\?.*)?$/, (r) => r.fulfill({ json: { tokens: [
-        token("Claude Code, cloud", ["hosts:read"], { mcp_client: "claude-code/2.1.355", last_used_at: at(0, -0.1) }),
-        token("Codex, laptop", read, { mcp_client: "codex-mcp-client/0.98.0", last_used_at: at(0, -5) }),
-        token("Claude Code, staging", [...read, "hosts:exec"], { mcp_client: "claude-code/2.1.355", last_used_at: at(-1), all_projects: false, projects: ["staging"] }),
+        token(names[0]!, ["hosts:read"], { mcp_client: "cloud-agent/1.4.0", last_used_at: at(0, -0.1) }),
+        token(names[1]!, read, { mcp_client: "cloud-agent/1.4.0", last_used_at: at(0, -5) }),
+        token(names[2]!, [...read, "hosts:exec"], { mcp_client: "cloud-agent/1.3.2", last_used_at: at(-1), all_projects: false, projects: ["staging"] }),
     ] } }));
     await page.setViewportSize({ width: 1120, height: 700 });
     await page.goto("/account/ai-agents");
-    await shoot(page, "ai-agents", page.getByRole("row", { name: /Claude Code, staging/ }), page.getByTestId("mcp-settings"));
+    await shoot(page, "ai-agents", page.getByRole("row", { name: /Staging deploys/ }), page.getByTestId("mcp-settings"));
+    // The names are data, so the Chinese picture needs its own.
+    names = ["巡检 agent", "故障排查 agent", "预发布环境 agent"];
+    await page.reload();
+    await expect(page.getByRole("row", { name: /预发布环境 agent/ })).toBeVisible();
+    await speak(page, "zh-CN");
+    await picture(page, path.join(ZH_SCREENSHOT_DIR, "ai-agents.webp"));
 });
 
 test("transfers on a phone", async ({ page }) => {

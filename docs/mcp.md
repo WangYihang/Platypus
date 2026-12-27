@@ -137,6 +137,20 @@ your computer. So the server has to be reachable from the internet, on port 443
 and with a trusted certificate, and **Anthropic keeps the token**. In a Team or
 Enterprise plan only an owner can add it, and everybody who uses it acts as you.
 
+### Cloud agents
+
+These agents run on the machines of their provider. So the server has to be reachable from the internet, with a trusted
+certificate, and the provider keeps the token. Their documentation describes a server of your own with a token;
+**we have not tested them**.
+
+| Cloud agent | Where to set it up | Good to know |
+|---|---|---|
+| [Claude Code in the cloud](https://code.claude.com/docs/en/mcp#how-connectors-reach-claude-code) | As a connector on claude.ai, see [Claude app](#claude-app) | It does not get the servers of the Claude Code on your computer |
+| [Cursor's cloud agents](https://cursor.com/docs/cloud-agent/capabilities) (Grok Build) | In the MCP menu of [the web app](https://cursor.com/agents), as HTTP | They do not read `~/.cursor/mcp.json` |
+| [GitHub Copilot's cloud agent](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/configure-mcp-servers) | In the settings of the repository; the token as an Agents secret with a name that begins with `COPILOT_MCP_` | **It uses the tools without asking you first**: start with *Look at hosts* |
+
+Codex in the cloud does not work for now: it signs in with OAuth and cannot send a token of your own.
+
 ### Other clients
 
 Any client that supports remote (Streamable HTTP) servers with a header of your

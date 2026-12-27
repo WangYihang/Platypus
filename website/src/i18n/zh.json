@@ -1,5 +1,5 @@
 {
-  "website/src/i18n/landing.zh.yaml": "f7260f8232cd62e6",
+  "website/src/i18n/landing.zh.yaml": "8eb3d60450d42bb7",
   "website/src/i18n/features.zh.yaml": "89a6d73c5022ec60",
   "website/src/i18n/download.zh.yaml": "a218245395e5fbc9",
   "website/src/i18n/quickstart.zh.yaml": "a4e15a683b0f05ed",
@@ -236,7 +236,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/mcp.md": {
-    "hash": "a5ad68da31d1069d",
+    "hash": "0c71b60f56eadd03",
     "date": "2026-12-27"
   },
   "docs/zh/notifications.md": {

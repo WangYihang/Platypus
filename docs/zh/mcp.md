@@ -125,6 +125,19 @@ VS Code 写在 `~/.copilot/mcp-config.json` 里：
 连接服务端的是 Anthropic 的服务器，不是你的电脑。所以服务端必须能从互联网访问，使用 443 端口和受信任的证书，
 而且**令牌保存在 Anthropic**。在 Team 或 Enterprise 套餐里，只有所有者（owner）能添加它，而使用它的每个人都以你的身份操作。
 
+### 云端 agent
+
+云端 agent 运行在服务商的机器上，所以服务端必须能从互联网访问，并使用受信任的证书；令牌由服务商保存。
+这些服务商的文档说明可以用令牌连接自己的 MCP 服务器，**我们还没有测试**。
+
+| 云端 agent | 在哪里设置 | 须知 |
+|---|---|---|
+| [Claude Code 云端会话](https://code.claude.com/docs/en/mcp#how-connectors-reach-claude-code) | 在 claude.ai 上添加连接器，见 [Claude 应用](#claude-应用) | 不会使用你电脑上的 Claude Code 所配置的服务器 |
+| [Cursor 云端 agent](https://cursor.com/docs/cloud-agent/capabilities)（Grok Build） | 在[网页版](https://cursor.com/agents)的 MCP 菜单里，类型为 HTTP | 不读取 `~/.cursor/mcp.json` |
+| [GitHub Copilot 云端 agent](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/configure-mcp-servers) | 在仓库设置里；令牌保存为 Agents 密钥，名称以 `COPILOT_MCP_` 开头 | **它使用工具前不会询问**：请先从*查看主机*开始 |
+
+Codex 云端目前不能使用：它通过 OAuth 登录，不能发送你自己的令牌。
+
 ### 其他客户端
 
 只要客户端支持远程（Streamable HTTP）服务器，并且可以自定义请求头，就能使用。JSON 通常和 VS Code 的一样，去掉 `tools` 即可。
