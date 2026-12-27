@@ -19,6 +19,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.9.0)
 
+- (web, server) **Removing a host, deleting a project and syncing the plugin directory go on when you leave the page.** The dialog for a host can be left too; what is still on
+  the host, and the command that deletes it, then come as a message that stays until you close it. Who syncs the directory while it is being synced gets the end of that sync.
 - (web, server) **Deleting many files, or moving them to the trash, is one [task](docs/transfers.md#deleting-many-files).** The page sent one request for each item: whoever left it, or
   met one that could not be deleted, left the rest where it was. Now the server goes through all of them and says which stayed and why; *Retry…* is for those. **API**: new
   `POST …/agents/{agent_id}/fs/delete` and `…/fs/trash` take up to 1000 `paths` and answer 202 with a bulk task of the new kinds `file_delete` and `file_trash`, whose host has `removed`.

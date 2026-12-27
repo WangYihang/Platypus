@@ -188,6 +188,8 @@ func (s *Service) deleteProject(ctx context.Context, c *Call, req *DeleteProject
 		return nil, Errorf(apierror.CodeConflict, "the CA of this project signs the server's own TLS certificate, "+
 			"which agents of every project may trust: it cannot be deleted while the server uses it (--server-cert-project)")
 	}
+	// It takes a while for a large project: not to be left by who closes the page.
+	ctx = context.WithoutCancel(ctx)
 	p, err := s.db.Projects().Delete(ctx, req.Project)
 	if errors.Is(err, storage.ErrNotFound) {
 		return nil, Errorf(apierror.CodeNotFound, "project not found")
@@ -206,8 +208,7 @@ func (s *Service) deleteProject(ctx context.Context, c *Call, req *DeleteProject
 		}
 	}
 	if s.recordings != nil {
-		// Also when the caller does not wait for it.
-		if left := s.recordings.DeleteFiles(context.WithoutCancel(ctx), p.Recordings); left > 0 {
+		if left := s.recordings.DeleteFiles(ctx, p.Recordings); left > 0 {
 			c.setMeta("recording_files_left", left)
 		}
 	}

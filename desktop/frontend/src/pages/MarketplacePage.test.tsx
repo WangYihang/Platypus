@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
 vi.mock("../lib/api/marketplace", async (orig) => ({
@@ -8,6 +9,7 @@ vi.mock("../lib/api/marketplace", async (orig) => ({
     searchPlugins: vi.fn(async () => []),
     marketplaceStatus: vi.fn(),
     turnOnOfficialDirectory: vi.fn(async () => 1),
+    refreshCatalog: vi.fn(),
 }));
 vi.mock("../lib/useAccess", async () => {
     const { toAccess } = await import("../lib/permissions");
@@ -20,7 +22,7 @@ vi.mock("../components/HostPicker", () => ({ default: (p: { onChange: (id: strin
 vi.mock("../lib/queries/hosts", () => ({ useHost: (_project: string, id: string) => ({ data: id ? { id, os: held.os } : undefined }) }));
 const held = vi.hoisted(() => ({ settings: true, install: true, os: "linux" }));
 
-import { type MarketplaceStatus, marketplaceStatus, turnOnOfficialDirectory } from "../lib/api/marketplace";
+import { type MarketplaceStatus, marketplaceStatus, refreshCatalog, turnOnOfficialDirectory } from "../lib/api/marketplace";
 import { listSystemPlugins } from "../lib/api/system_plugins";
 import MarketplacePage from "./MarketplacePage";
 
@@ -31,10 +33,10 @@ function Address() {
     return <output>{pathname + search}</output>;
 }
 
-function show(status: MarketplaceStatus) {
+function show(status: MarketplaceStatus, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
     vi.mocked(marketplaceStatus).mockResolvedValue(status);
-    render(
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    return render(
+        <QueryClientProvider client={client}>
             <MemoryRouter>
                 <MarketplacePage />
                 <Address />
@@ -71,6 +73,22 @@ it.each([true, false])("offers the official directory to those who may turn it o
     if (!button) return;
     fireEvent.click(button);
     await waitFor(() => expect(turnOnOfficialDirectory).toHaveBeenCalledOnce());
+});
+
+it("goes on syncing when the page is left, and does not start twice", async () => {
+    const success = vi.spyOn(toast, "success");
+    let end: (count: number) => void = () => {};
+    vi.mocked(refreshCatalog).mockReturnValue(new Promise((resolve) => (end = resolve)));
+    const [status, client] = [{ configured: true, official: false, official_available: false, status: synced }, new QueryClient()];
+    const page = show(status, client);
+    fireEvent.click(await screen.findByRole("button", { name: "Sync index" }));
+    page.unmount();
+    const again = show(status, client);
+    expect(await screen.findByRole("button", { name: "Sync index" })).toBeDisabled();
+    again.unmount();
+    end(3);
+    await waitFor(() => expect(success).toHaveBeenCalledOnce());
+    expect(refreshCatalog).toHaveBeenCalledOnce();
 });
 
 const plugin = { name: "Redis", version: "1.0.0", capabilities: [], scopes: [], os_targets: ["linux"] };

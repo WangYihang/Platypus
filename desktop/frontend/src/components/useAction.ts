@@ -11,6 +11,9 @@ export const OFFER_AFTER_MS = 2_000;
  *  then close nothing and go nowhere. */
 export type StillHere = () => boolean;
 
+/** What an action returns that has told the end itself, after it was left. */
+export const TOLD = Symbol("told");
+
 interface Leaving {
     /** What the messages call the action. */
     what: string;
@@ -46,8 +49,9 @@ export function useAction({ what: title, close, onLeave, stays = false }: Leavin
         setError(null);
         const timer = setTimeout(() => here() && setSlow(true), OFFER_AFTER_MS);
         try {
-            await action(here);
+            const end = await action(here);
             if (here()) then?.();
+            else if (end === TOLD) toast.dismiss(own.message);
             else toast.success(t("common:background.done", { what }), { id: own.message });
         } catch (e) {
             if (here() && mounted.current) setError(e);

@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 
 vi.mock("@/lib/api", () => ({ stopAgent: vi.fn(), removeHost: vi.fn(), joinKeysOfHost: vi.fn(), revokeJoinKey: vi.fn() }));
 vi.mock("@/lib/useAccess", async () => {
@@ -8,7 +10,7 @@ vi.mock("@/lib/useAccess", async () => {
     return { useAccess: () => accessAs("admin") };
 });
 
-import { type Host, type JoinKey, joinKeysOfHost, removeHost, revokeJoinKey, stopAgent } from "@/lib/api";
+import { type Host, type JoinKey, type RemovedHost, joinKeysOfHost, removeHost, revokeJoinKey, stopAgent } from "@/lib/api";
 import { ApiError } from "@/lib/apiError";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
@@ -73,6 +75,22 @@ describe("<RemoveHostDialog>", () => {
         await click("Remove host");
         expect(revokeJoinKey).toHaveBeenCalledWith("p1", "plt_one");
         expect(vi.mocked(revokeJoinKey).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(removeHost).mock.invocationCallOrder[0]!);
+    });
+
+    it("can be left, and then says in a message what is still on the host", async () => {
+        const [warning, success] = [vi.spyOn(toast, "warning"), vi.spyOn(toast, "success")];
+        let answer: (r: RemovedHost) => void = () => {};
+        vi.mocked(removeHost).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+        await remove();
+        await userEvent.click(await screen.findByRole("button", { name: "Continue in the background" }, { timeout: 4000 }));
+        answer({ agent: "no_answer", left: [] });
+        await waitFor(() => expect(warning).toHaveBeenCalledWith("web-1 is removed", expect.objectContaining({ duration: Infinity })));
+        expect(success).not.toHaveBeenCalled();
+        // Whoever left the dialog is not taken to another page.
+        expect(onDone).toHaveBeenCalledExactlyOnceWith(false);
+        renderWithQueryClient(<>{(warning.mock.calls[0]![1] as { description: ReactNode }).description}</>);
+        expect(screen.getByText(cleanupCommand("linux"))).toBeInTheDocument();
+        expect(screen.queryByRole("dialog")).toBeNull();
     });
 
     it("gives the command for files that are still there", async () => {

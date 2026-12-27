@@ -3,9 +3,11 @@ package plugin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -270,5 +272,32 @@ func TestCatalog_RefreshBounds(t *testing.T) {
 		if row, ok, err := cat.Get(t.Context(), id, "1"); err != nil || !ok || row.Homepage != want {
 			t.Errorf("%s: homepage %q (%v, %v), want %q", id, row.Homepage, ok, err, want)
 		}
+	}
+}
+
+// Who asks while the index is being fetched waits for that one.
+func TestCatalog_RefreshOnceAtATime(t *testing.T) {
+	var once sync.Once
+	asking, answer := make(chan struct{}), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		once.Do(func() { close(asking) })
+		<-answer
+		_ = json.NewEncoder(w).Encode(Index{GeneratedAt: 1, Plugins: []IndexEntry{}})
+	}))
+	defer srv.Close()
+	cat := New(newTestDB(t), srv.URL)
+	errs := make(chan error, 2)
+	go func() {
+		_, err := cat.Refresh(t.Context())
+		errs <- err
+	}()
+	<-asking
+	waiting := cat.running.DoChan(srv.URL, func() (any, error) { return 0, errors.New("a second one ran") })
+	close(answer)
+	if err := <-errs; err != nil {
+		t.Error(err)
+	}
+	if got := <-waiting; got.Err != nil {
+		t.Error(got.Err)
 	}
 }

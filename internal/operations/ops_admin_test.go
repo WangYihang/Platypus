@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -250,5 +251,20 @@ func TestAdminOperationsCallHooks(t *testing.T) {
 	}
 	if users != nil || level != logfwd.LevelWarn {
 		t.Fatalf("hooks ran on refusal: %v %v", users, level)
+	}
+}
+
+// Who deletes a project may leave: it is deleted all the same.
+func TestDeleteProject_GoesOn(t *testing.T) {
+	f := newAdminFixture(t)
+	gone, leave := context.WithCancel(t.Context())
+	leave()
+	// Past the authorization, as nobody leaves before it.
+	c := &Call{Caller: f.callers["global-admin"], Resource: authz.Resource{ProjectID: "A"}}
+	if _, err := f.svc.deleteProject(gone, c, &DeleteProjectRequest{Project: "A"}); err != nil {
+		t.Error(err)
+	}
+	if _, err := f.db.Projects().GetByID(t.Context(), "A"); !errors.Is(err, storage.ErrNotFound) {
+		t.Errorf("the project: %v", err)
 	}
 }

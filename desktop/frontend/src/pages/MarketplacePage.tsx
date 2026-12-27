@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { CircleAlert, CloudDownload, Store } from "lucide-react";
 import { toast } from "sonner";
@@ -27,6 +27,8 @@ import StateView from "@/components/StateView";
 import PageShell from "@/components/PageShell";
 import { locale, useT, word } from "@/i18n";
 
+const REFRESH = ["marketplace", "refresh"];
+
 // The plugins of the marketplace, from the server's copy of the index
 // (PLATYPUS_PLUGIN_INDEX, internal/core/plugin/catalog.go). Without an index the page says
 // what to do. Installing starts at a host's Plugins view. Below are those of the server.
@@ -51,12 +53,16 @@ export default function MarketplacePage() {
 
     // Fetches the index, after turning the official one on if asked to.
     const refresh = useMutation({
+        mutationKey: REFRESH,
         mutationFn: (turnOn: boolean) => (turnOn ? turnOnOfficialDirectory() : refreshCatalog()),
         onSuccess: (count) => toast.success(t("plugins:market.synced", { count })),
         onError: (err) => toast.error(humanizeError(err)),
         // A failed sync is recorded too.
         onSettled: () => queryClient.invalidateQueries({ queryKey: ["marketplace"] }),
     });
+
+    // Also when it was started before the page was left.
+    const refreshing = useIsMutating({ mutationKey: REFRESH }) > 0;
 
     const listed = plugins.data && plugins.data.length > 0;
     return (
@@ -65,7 +71,7 @@ export default function MarketplacePage() {
             subtitle={status.data?.configured && <Subtitle {...status.data} />}
             actions={
                 status.data?.configured && (
-                    <Button size="sm" variant="outline" onClick={() => refresh.mutate(false)} loading={refresh.isPending}>
+                    <Button size="sm" variant="outline" onClick={() => refresh.mutate(false)} loading={refreshing}>
                         <CloudDownload />
                         {t("plugins:market.sync")}
                     </Button>
@@ -94,7 +100,7 @@ export default function MarketplacePage() {
             ) : query ? (
                 <StateView state="no-match" what={t("plugins:plugins")} onClear={() => setQuery("")} />
             ) : (
-                <NoPlugins {...status.data} onTurnOn={() => refresh.mutate(true)} turningOn={refresh.isPending} />
+                <NoPlugins {...status.data} onTurnOn={() => refresh.mutate(true)} turningOn={refreshing} />
             )}
             <IncludedPlugins query={query} />
         </PageShell>

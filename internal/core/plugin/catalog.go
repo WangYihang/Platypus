@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/jedisct1/go-minisign"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -52,6 +53,8 @@ type Catalog struct {
 	indexKey minisign.PublicKey
 	// systemKey is the key file of the server's system bundle.
 	systemKey []byte
+	// running lets those who ask for a refresh while one runs share its end.
+	running singleflight.Group
 }
 
 // New constructs a Catalog. indexURL points at the public index.json;
@@ -203,9 +206,15 @@ func (c *Catalog) dropOthers(ctx context.Context, url string) error {
 // Refresh fetches the index in use and replaces every cached row. The whole
 // refresh runs in a single transaction so a partial failure leaves
 // the previous catalog intact, unless it was another index's
-// (DropOthers). Returns the number of plugin-version rows landed.
+// (DropOthers). Returns the number of plugin-version rows landed. Who asks
+// while the same index is being fetched gets the answer of that one.
 func (c *Catalog) Refresh(ctx context.Context) (int, error) {
 	url := c.index()
+	n, err, _ := c.running.Do(url, func() (any, error) { return c.refresh(ctx, url) })
+	return n.(int), err
+}
+
+func (c *Catalog) refresh(ctx context.Context, url string) (int, error) {
 	if err := c.dropOthers(ctx, url); err != nil || url == "" {
 		return 0, err
 	}

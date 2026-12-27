@@ -7,7 +7,7 @@ import Field from "@/components/Field";
 import FormDialog from "@/components/FormDialog";
 import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
-import type { StillHere } from "@/components/useAction";
+import { type StillHere, TOLD } from "@/components/useAction";
 import {
     type AgentSupervisor,
     type Host,
@@ -51,7 +51,7 @@ export default function AgentEnd({ host, live, asking, onOpenChange, onStopped, 
         <>
             <ArchiveHostDialog {...asks("archive")} onDone={onLeft} />
             <StopAgentDialog {...asks("stop")} onDone={onStopped} />
-            <RemoveHostDialog {...asks("remove")} live={live} onDone={() => onLeft()} />
+            <RemoveHostDialog {...asks("remove")} live={live} onDone={onLeft} />
         </>
     );
 }
@@ -145,7 +145,7 @@ export function StopAgentDialog({ host, open, onOpenChange, onDone }: Omit<Props
 
 // RemoveHostDialog wants the name typed, removes the host, and shows what is
 // left on it.
-export function RemoveHostDialog({ host, live, open, onOpenChange, onDone }: Props & { onDone: () => void }) {
+export function RemoveHostDialog({ host, live, open, onOpenChange, onDone }: Props & { onDone: (leavePage: boolean) => void }) {
     const t = useT();
     const told = useTold();
     const [typed, setTyped] = useState("");
@@ -153,12 +153,21 @@ export function RemoveHostDialog({ host, live, open, onOpenChange, onDone }: Pro
     const rejoin = useRejoin(host, open);
     const name = hostName(host);
 
-    async function remove() {
+    async function remove(here: StillHere) {
         await rejoin.revoke();
-        try {
-            setRemoved(await removeHost(host.project_id, host.id));
-        } catch (e) {
+        const answer = await removeHost(host.project_id, host.id).catch((e) => {
             throw told(e);
+        });
+        if (here()) return setRemoved(answer);
+        onDone(false);
+        // What is left to do on the host is said only once: the message stays until it is closed.
+        if (answer.agent !== "removed" || answer.left.length > 0 || answer.supervisor) {
+            toast.warning(t("host:remove.done", { host: name }), {
+                description: <div className="grid min-w-0 gap-2"><Removed removed={answer} host={host} /></div>,
+                duration: Infinity,
+                closeButton: true,
+            });
+            return TOLD;
         }
     }
 
@@ -176,7 +185,6 @@ export function RemoveHostDialog({ host, live, open, onOpenChange, onDone }: Pro
                 confirmDisabled={typed.trim() !== name}
                 destructive
                 onConfirm={remove}
-                stays
             >
                 <OthersAtWork projectID={host.project_id} hostIDs={[host.id]} />
                 {rejoin.hint}
@@ -185,7 +193,7 @@ export function RemoveHostDialog({ host, live, open, onOpenChange, onDone }: Pro
                 </Field>
             </ConfirmDialog>
             {removed && (
-                <Outcome title={t("host:remove.done", { host: name })} onClose={onDone}>
+                <Outcome title={t("host:remove.done", { host: name })} onClose={() => onDone(true)}>
                     <Removed removed={removed} host={host} />
                 </Outcome>
             )}

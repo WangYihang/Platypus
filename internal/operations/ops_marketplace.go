@@ -138,7 +138,8 @@ func (s *Service) refreshMarketplace(ctx context.Context, c *Call, _ *RefreshMar
 	if err != nil {
 		return nil, err
 	}
-	n, err := m.Refresh(ctx)
+	// It goes on when the caller leaves, and has a time limit of its own.
+	n, err := m.Refresh(context.WithoutCancel(ctx))
 	if errors.Is(err, corepkg.ErrStore) {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: corepkg.ErrStore.Error(), Err: err}
 	}
