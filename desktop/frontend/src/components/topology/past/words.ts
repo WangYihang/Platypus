@@ -274,8 +274,9 @@ export function whyNow(s: Speaker, link: Link | undefined, changes: readonly Cha
     return tidied({ title: t("topology:past.sinceWay", { time: `${today ? "" : `${day(t, link.from)} `}${clock(link.from)}` }), more: more.filter((x) => typeof x === "string") });
 }
 
-/** That the way of a host is slow, and nobody has left it yet. */
+/** That the way of a host is slow, and nobody has left it yet. It is a state, and
+ *  not among the changes that are counted. */
 export function tellSlow({ t, nameOf }: Speaker, { host, behind, was, now }: SlowWay): Told {
     const title = t("topology:past.slowWay", { host: between(nameOf(host)), who: between(counted(t, "host", behind)) });
-    return tidied({ title, more: [t("topology:past.slower", { a: spaced(rttText(was)!), b: spaced(rttText(now)!) })] });
+    return tidied({ title, more: [t("topology:past.slowNow", { a: spaced(rttText(was)!), b: spaced(rttText(now)!) })] });
 }
