@@ -83,3 +83,20 @@ people:
   commit: 1 commit, in [year]
   next: Become the next contributor
   become: Become a sponsor
+# The rows of the table are in docs/comparison.md; src/lib/comparison.ts chooses them.
+compare:
+  h: Compared with other tools
+  p: Each of these tools is made for a different purpose. The table shows some of the functions; of Teleport and JumpServer it shows the free edition.
+  feature: Function
+  legend: { yes: Supported, partly: "In part, or with work of your own", paid: Paid edition only, no: "Not made for this, or not in its documentation" }
+  source: From the official documentation and repositories of each product, read on 27 and 28 December 2026.
+  all: Full comparison with notes and sources
+  measured:
+    h: Measured with Platypus
+    p: The other products have not been measured, so there is no comparison of speed.
+    all: All measurements
+    items:
+      - { value: "5,000 hosts", what: on one server, how: "Simulated hosts, PostgreSQL, 4 cores for all together; measured once" }
+      - { value: "2.3 GB", what: memory of the server at most, how: "In the same measurement with 5,000 hosts, without a year of data" }
+      - { value: "3.3 s", what: for one command on 500 hosts, how: In the same measurement }
+      - { value: "32–33 MB", what: "memory of an agent, normally", how: "On a small and on a busy host; 99 MB at most" }

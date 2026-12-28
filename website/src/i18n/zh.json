@@ -1,5 +1,5 @@
 {
-  "website/src/i18n/landing.zh.yaml": "7215fcb7be6af9ea",
+  "website/src/i18n/landing.zh.yaml": "cf4deb2fd16d2e3a",
   "website/src/i18n/features.zh.yaml": "2986781c59697b6b",
   "website/src/i18n/download.zh.yaml": "a218245395e5fbc9",
   "website/src/i18n/quickstart.zh.yaml": "b5d83d427d17c79f",
@@ -166,8 +166,8 @@
     "date": "2026-12-25"
   },
   "docs/zh/comparison.md": {
-    "hash": "c7db3d37e608b552",
-    "date": "2026-12-27"
+    "hash": "dfb9cfbd942a99f3",
+    "date": "2026-12-28"
   },
   "docs/zh/configuration.md": {
     "hash": "8f8c35b734231c7c",

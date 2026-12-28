@@ -15,6 +15,7 @@ import Voices from "../components/Voices.astro";
 import People from "../components/People.astro";
 import Sponsors from "../components/Sponsors.astro";
 import Screens from "../components/Screens.astro";
+import Compare from "../components/Compare.astro";
 import Film from "../components/Film.astro";
 import { Image } from "astro:assets";
 import { filmsOn } from "../lib/films.ts";
@@ -85,6 +86,8 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
       <Film film={film} lang={lang} caption={false} />
     </section>
   )}
+
+  <Compare t={t.compare} lang={lang} />
 
   <Voices t={t.comments} lang={lang} pause={t.stage.pause} play={t.stage.play} />
 

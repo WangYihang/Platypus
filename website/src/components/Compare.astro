@@ -1,0 +1,86 @@
+---
+// Some rows of the comparison in the docs, and what we measured ourselves.
+import { type Status, compact } from "../lib/comparison.ts";
+import { main, urlOf } from "../lib/docs.ts";
+import { type Lang, inLang } from "../lib/i18n.ts";
+import { keys } from "../lib/util.ts";
+import type { Words } from "../lib/words.ts";
+
+interface Props { t: Words<"landing">["compare"]; lang: Lang }
+const { t, lang } = Astro.props;
+const { products, rows } = compact(lang);
+const shown = keys(t.legend).filter((s) => rows.some((r) => r.cells.some((c) => c.status === s)));
+const paths: Record<Status, string> = { yes: "m3 8.5 3.2 3.2L13 5", partly: "M8 2.5a5.5 5.5 0 1 0 0 11z", paid: "m8 2 6 6-6 6-6-6z", no: "M4.5 8h7" };
+---
+<section class="wrap compare" aria-labelledby="compare">
+  <svg class="signs" aria-hidden="true">{keys(paths).map((s) => <symbol id={`sign-${s}`} viewBox="0 0 16 16"><path d={paths[s]} fill={s === "partly" ? "currentColor" : undefined} />{s === "partly" && <circle cx="8" cy="8" r="5.5" />}</symbol>)}</svg>
+  <div class="head">
+    <h2 id="compare" tabindex="-1">{t.h}</h2>
+    <p>{t.p}</p>
+  </div>
+  {/* The roles stay when the table becomes a grid on a phone. */}
+  <table role="table" aria-labelledby="compare">
+    <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">{t.feature}</th>{products.map((p) => <th role="columnheader" scope="col">{p}</th>)}</tr></thead>
+    <tbody role="rowgroup">
+      {rows.map((r) => (
+        <tr role="row">
+          <th role="rowheader" scope="row">{r.name}</th>
+          {r.cells.map((c, i) => <td role="cell" class={c.status}><svg aria-hidden="true"><use href={`#sign-${c.status}`} /></svg><span class="vh">{c.word}</span><span class="name" aria-hidden="true">{products[i]}</span></td>)}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <ul class="legend small">{shown.map((s) => <li class={s}><svg aria-hidden="true"><use href={`#sign-${s}`} /></svg>{t.legend[s]}</li>)}</ul>
+  <p class="small">{t.source} <a href={inLang(lang, urlOf(main, "comparison.md"))}>{t.all}</a></p>
+  <div class="measured">
+    <h3>{t.measured.h}</h3>
+    <dl>{t.measured.items.map((m) => <div><dt>{m.what}</dt><dd class="value">{m.value}</dd><dd class="small">{m.how}</dd></div>)}</dl>
+    <p class="small">{t.measured.p} <a href={inLang(lang, urlOf(main, "performance.md"))}>{t.measured.all}</a></p>
+  </div>
+</section>
+<style>
+  .compare { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 112px; }
+  .head { display: grid; gap: 14px; margin-bottom: 8px; }
+  p, li, dt { color: var(--color-text-secondary); }
+  p a { color: var(--color-text-primary); }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 15px; line-height: 1.45; }
+  th { font-weight: 400; text-align: left; }
+  tr > :first-child { width: 28%; padding-left: 0; }
+  :is(th, td) { padding: 13px 8px; border-bottom: 1px solid var(--color-border); }
+  thead th { color: var(--color-text-secondary); font-size: 14px; }
+  thead th:nth-child(2) { color: var(--color-text-primary); font-weight: 600; }
+  svg { display: inline-block; flex: none; width: 16px; height: 16px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+  .signs { display: none; }
+  .yes { color: var(--color-text-primary); }
+  .partly, .paid { color: var(--color-text-secondary); }
+  .no { color: var(--color-text-muted); }
+  .name { display: none; }
+  .small { text-wrap: pretty; }
+  ul { display: flex; flex-wrap: wrap; gap: 6px 28px; padding: 0; list-style: none; }
+  li { display: flex; align-items: center; gap: 8px; }
+  .measured { display: grid; gap: 20px; margin-top: 36px; }
+  h3 { font-size: 18px; }
+  dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 32px; padding-block: 20px; border-block: 1px solid var(--color-border); }
+  dl div { display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: 4px; }
+  dt { order: 1; font-size: 15px; line-height: 1.45; }
+  dd { margin: 0; line-height: 1.5; color: var(--color-text-muted); }
+  .value { font-size: 24px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
+  dd.small { order: 2; }
+  @media (max-width: 900px) {
+    .compare { margin-top: 64px; }
+    dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  /* On a phone each row is its name and below it the six products. */
+  @media (max-width: 760px) {
+    table, tbody { display: block; }
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 6px; padding-block: 16px; border-bottom: 1px solid var(--color-border); }
+    tbody tr:first-child { border-top: 1px solid var(--color-border); }
+    tbody :is(th, td) { padding: 0; border: 0; }
+    tbody tr > :first-child { grid-column: 1 / -1; width: auto; }
+    td { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+    .name { display: inline; }
+    ul { display: grid; }
+    dl { gap: 24px 20px; }
+  }
+</style>
