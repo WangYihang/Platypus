@@ -71,7 +71,8 @@ export function useGuest(projectID: string, id: string, uninvited: boolean) {
     const [ended, setEnded] = useState<Ended>();
     const [pointer, setPointer] = useState<Pointer>();
     const [silent, setSilent] = useState(false);
-    /** Came before there was something to draw on. */
+    /** Came before there was something to draw on. In development a guest's terminal
+     *  starts empty: StrictMode mounts it twice, and the first one took this. */
     const early = useRef<((on: Screen) => void)[]>([]);
     const setScreen = useCallback((on: Screen | null) => {
         screen.current = on;

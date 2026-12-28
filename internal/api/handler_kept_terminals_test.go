@@ -187,8 +187,13 @@ func TestKeptTerminal_OnAnotherReplica(t *testing.T) {
 // While nobody is there the output slows down after some time, until somebody
 // comes, and the server answers programs that ask the terminal.
 func TestKeptTerminal_Unattended(t *testing.T) {
-	defer func(burst, rate int64) { unattendedBurst, unattendedRate = burst, rate }(unattendedBurst, unattendedRate)
-	unattendedBurst, unattendedRate = 10, 1
+	defer func(was []paceStep) { unattendedRates = was }(unattendedRates)
+	unattendedRates = []paceStep{{after: 10, rate: 4}, {after: 20, rate: 1}}
+	for printed, want := range map[int64]time.Duration{10: 0, 11: 2 * time.Second, 20: 2 * time.Second, 21: 8 * time.Second} {
+		if got := unattendedPause(printed, 8); got != want {
+			t.Errorf("8 bytes, %d in all: a pause of %v, want %v", printed, got, want)
+		}
+	}
 	s := &hostShell{kept: true, terminalBridge: &terminalBridge{ctx: t.Context()}, toAnswer: make(chan []byte, 1)}
 	s.seen.back = make(chan struct{})
 	s.pace(10)

@@ -63,8 +63,8 @@ A program that asks its terminal something (where is the cursor?) gets the answe
 - **The phone** looks as soon as the page is seen again or the network is back: it sends `9`. Without an answer within 2 seconds it drops the connection and attaches again. Later tries follow after 1, 2, 5 and then every 10 seconds while the page is seen.
 - **The server** lets the new connection replace the old one at once, dead or not. So a dead one is never waited for. By itself it notices after 1 minute without an answer to its pings (today 5), as losing a browser costs nothing any more.
 - **A slow browser** holds the output back, as today, so that `cat` of a large file arrives whole. If it takes nothing for 10 seconds it is detached and the shell goes on.
-- **While nobody is there** a program may print 256 MB at full speed and then 1 MB/s, so that a long build is not held up and the recording stays complete. A forgotten `yes` then writes about **87 GB** of recording in the 24 hours until its shell ends.
-  Proposed: a third step to 64 KB/s after 4 GB unattended, which no build prints. That makes it about 10 GB.
+- **While nobody is there** a program may print 256 MB at full speed, then 1 MB/s, and 64 KB/s after 4 GB, which no build prints. So a long build is not held up and the recording stays complete.
+  A forgotten `yes` then prints about 10 GB in the 24 hours until its shell ends. On disk that is **about 16 GB**: a recording is not compressed, and escapes the end of each line (measured: 1.67 bytes for each byte of `yes`, 1.04 for the output of a build). Without the third step it would be about 150 GB.
 
 ## Two devices, and the size
 
@@ -92,7 +92,7 @@ Who comes back after the end reads why, if the page is still open; else the tab 
 - **`rz` and `sz`**: files go to the browser, so a transfer ends when it goes and the shell gets its prompt back. One that starts with nobody there is refused at once.
 - **Containers**: the same code. The guard that ends the shell in the container belongs to the shell, no longer to the connection.
 - **Several replicas**: `host_work` names the replica that has the shell. Any other passes the WebSocket on, as for guests. The list needs `kept`, `detached_at`, the container and the shell in that table: one migration. A replica that stops ends its shells.
-- **Limits**: 16 open shells for each user, instead of 8 for each page; a 17th answers 409.
+- **Limits**: 16 open shells for each user, instead of 8 for each page; a 17th answers 409. They are counted before the WebSocket opens and stored after, so two that open at the same moment can make it 17; closing that is not worth a second way to refuse.
 
 ## Seeing and ending shells left open
 

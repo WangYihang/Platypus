@@ -26,12 +26,14 @@ import (
 var (
 	// keptUnattended is how long a shell goes on while nobody has it.
 	keptUnattended = operations.KeptUnattended
-	// unattendedBurst is what it may print meanwhile at full speed, and
-	// unattendedRate, in bytes a second, what then: its recording is complete,
-	// and must not fill the disk.
-	unattendedBurst int64 = 256 << 20
-	unattendedRate  int64 = 1 << 20
+	// unattendedRates are the bytes a second that it may print meanwhile, once
+	// it printed more than after: its recording is complete, and must not fill
+	// the disk. Before the first it has full speed. A long build stays below the
+	// second.
+	unattendedRates = []paceStep{{after: 256 << 20, rate: 1 << 20}, {after: 4 << 30, rate: 64 << 10}}
 )
+
+type paceStep struct{ after, rate int64 }
 
 // errClosedByUser ends a shell whose user closed its tab.
 var errClosedByUser = errors.New("closed")
@@ -183,18 +185,30 @@ func (s *hostShell) pace(n int) {
 		return
 	}
 	s.seen.printed += int64(n)
-	slow, back := s.seen.printed > unattendedBurst, s.seen.back
+	printed, back := s.seen.printed, s.seen.back
 	s.seen.Unlock()
-	if !slow {
+	pause := unattendedPause(printed, n)
+	if pause == 0 {
 		return
 	}
-	wait := time.NewTimer(time.Duration(n) * time.Second / time.Duration(unattendedRate))
+	wait := time.NewTimer(pause)
 	defer wait.Stop()
 	select {
 	case <-wait.C:
 	case <-back:
 	case <-s.ctx.Done():
 	}
+}
+
+// unattendedPause is how long to wait after n bytes, the last of printed.
+func unattendedPause(printed int64, n int) time.Duration {
+	var pause time.Duration
+	for _, step := range unattendedRates {
+		if printed > step.after {
+			pause = time.Duration(n) * time.Second / time.Duration(step.rate)
+		}
+	}
+	return pause
 }
 
 // toBrowser is what the shell sends to whoever is there. A browser that does not

@@ -49,7 +49,7 @@ page comes back to it by itself with the screen as it is then.
 - It also ends when you sign out where you used it last, lose the permission, when the agent or the server restarts, or
   after 24 hours in which none of your devices had it.
 - You can have 16 terminals open, in all projects together.
-- A program that prints without end is slowed down to 1 MB/s once it has printed 256 MB with nobody there, because all of it is recorded.
+- A program that prints without end is slowed down to 1 MB/s once it has printed 256 MB with nobody there, and to 64 KB/s after 4 GB, because all of it is recorded.
 - Terminals of the command line and the SDKs end with their connection.
 
 Your sign-in ends 24 hours after you last used the web UI. A terminal that a browser shows or a
