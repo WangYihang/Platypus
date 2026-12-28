@@ -22,29 +22,35 @@ stage:
   play: Play
   places: { web-01: Frankfurt, files-01: Singapore, pi-home: São Paulo }
 screens:
-  label: Pictures of the web interface
-  skip: Skip the pictures
+  label: Common problems, and what Platypus does about them
+  skip: Skip this part
   all: All features
-  note: The hosts, users and findings in the pictures are examples.
+  note: The videos show the web interface of Platypus. The hosts, users and data in them are examples.
   items:
-    - h: Overview
-      p: "What needs attention in a project comes first: findings, offline hosts, updates. Below are the hosts and the recent activity."
-      alt: "The overview of a project: security findings, a host waiting for approval and offline hosts first, then the fleet's figures and recent activity"
-    - h: Map
-      p: "The hosts on a map, flat or as a globe. The places come from their IP addresses and are approximate."
-      alt: "A globe with groups of hosts in Frankfurt, San Jose and São Paulo, and a list of the places beside it"
-    - h: Terminal
-      p: A terminal opens below the page and stays open when you go to another page.
-      alt: A terminal on a host with a few commands, open below the list of ports the host listens on
-    - h: Remote desktop
-      p: "Connects to the desktop of a host over RDP or VNC in the browser; sessions are recorded and can be played back."
-      alt: "The recording of a desktop being played back: a Linux desktop with a page of metrics and a file of alert rules, the pointer and the typed keys on it, and the time bar below"
-    - h: Resource usage
-      p: "CPU, memory, load, disks and network, for the last hour up to the last 30 days."
-      alt: "The usage of a host over 24 hours: CPU, memory, load and what it waited for"
-    - h: Task on many hosts
-      p: "One command on many hosts, with the output and the exit code of each. It goes on when you close the page."
-      alt: "A task: one command on seven hosts, with the outcome and exit code of each"
+    - h: A host sits in a private network, and SSH cannot reach it
+      p: The agent connects out to the server, so the host needs no public IP address and no open port. You then open its terminal in the browser.
+      only: The host must be able to reach the server.
+      alt: "files-01, a host in a private network, is picked from the list of hosts; its terminal opens below the page and runs a few commands"
+    - h: The same command has to run on dozens of hosts, one by one
+      p: Select the hosts and run it once. The result, the output and the exit code of every host are on one page. The task goes on when you close it.
+      only: Hosts that are offline do not run it; the result lists them separately.
+      alt: "Eight web servers are selected and run nginx -t: seven succeed, web-05 fails, with its error message"
+    - h: After an incident, nobody knows who did what
+      p: "Terminals in the browser, SSH sessions through Platypus and remote desktops (RDP, VNC) are recorded by default and can be played back. The activity log has the user, the host, the action and the time."
+      only: "VS Code, scp and commands without a terminal are not recorded, only noted in the activity log. What is typed is recorded too; by default only administrators can see it."
+      alt: "A list of recordings of terminals, of ssh and of a remote desktop. The one of the desktop is opened and moved to its middle: it shows the pointer, a circle at each click and the keys, while 0.02 in an alert rule becomes 0.50 and is saved"
+    - h: A full disk is noticed only once it is full
+      p: From the growth of the last 17 days, Platypus estimates when a disk will be full, and alerts 7 days ahead.
+      only: It needs at least 17 days of data and steady growth, and shows disks that will be full within 14 days.
+      alt: "An alert: the database disk of db-01 will soon be full. On the page of the host its use grows from 32% to 88% in 30 days; the line below says that it will be full in about 6 days"
+    - h: Tracing one error means reading logs host by host
+      p: Search the logs of up to 100 hosts at once, with the results in one list, sorted by time. The logs are read from the hosts and not stored on the server.
+      only: Linux hosts only, for now.
+      alt: "The logs of all hosts are searched for an order number: five lines from four hosts, sorted by time; in one the database reports too many clients"
+    - h: A new vulnerability is out, and it is unclear which hosts are affected
+      p: "The installed packages are compared with the vulnerabilities the distribution has published. You see the affected hosts and the version with the fix. The comparison runs on your server."
+      only: Off until an administrator turns it on. For Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux and RHEL.
+      alt: "A search for the number of an OpenSSL vulnerability lists nine affected hosts, with the version each has and the version with the fix"
 agent:
   h: Let a cloud agent manage your hosts
   p: "A cloud agent runs on its provider's machines and usually has no way into your network. Connect Claude Code in the cloud, Cursor's cloud agents or GitHub Copilot's cloud agent to the Platypus server, and it reaches your hosts, also those without internet access."

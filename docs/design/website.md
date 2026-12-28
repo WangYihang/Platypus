@@ -28,7 +28,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 
 | Page | What it is for | Where the content comes from |
 | --- | --- | --- |
-| `/`, `/zh/` | What Platypus is, one look at it, and who is behind it | The words in `src/i18n`; the globe from the web UI; the pictures from `docs/screenshots` |
+| `/`, `/zh/` | What Platypus is, one look at it, and who is behind it | The words in `src/i18n`; the globe from the web UI; the clips from `MEDIA` |
 | `/features/`, `/zh/features/` | What one can do with it, with links to the docs | The words in `src/i18n`; the pictures from `docs/screenshots`; the number of tested distributions from the results |
 | `/quickstart/`, `/zh/quickstart/` | Start the server, create the first admin, add a host | The words in `src/i18n`; the commands from `docs/install.md` |
 | `/demo/` | Try the web UI in the browser, on invented data | `desktop/frontend/demo`, from the same commit; see [below](#the-demo-in-the-browser) |
@@ -47,7 +47,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 
 The navigation is eight tabs, Overview, Features, Demo, Quick start, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. On a phone the tabs take up to two rows, and Overview is left out: the name above them leads there.
 
-The first page has, in this order: the first screen with the buttons and the figures, the pictures, the section on cloud agents, a film if there is one in the language, the comments, the contributors and sponsors.
+The first page has, in this order: the first screen with the buttons and the figures, the common problems, the section on cloud agents, a film if there is one in the language, the comments, the contributors and sponsors.
 
 ## The first screen
 
@@ -57,9 +57,11 @@ It costs about 20 KB, compressed. The script is loaded when the picture is seen 
 
 ## Pictures
 
-Under the first screen, `Screens.astro` shows six screens of the web interface, one at a time. The titles are links to the pictures, which stand in a row with scroll-snap, so it works without a script. With it, the row moves on every 6 seconds while it is in view, waits for the mouse and the keyboard, and stops for good once a visitor picks a screen. It stands still with reduced motion. Only the first picture is fetched with the page, then always the next one. A link leads to the features page, which shows other screens, so that no picture is seen twice. All of them are from `docs/screenshots`, taken with `task e2e:screenshots` and made-up data.
+Under the first screen, `Screens.astro` shows six problems of looking after hosts, each with what Platypus does about it, the condition for it, and a silent clip of 6 to 8 seconds of the web interface. On a wide window the clip stays in the middle while the texts go by; on a phone it is a plain sequence that shows a square part of each clip.
 
-A Chinese page shows the picture of the same name in `docs/zh/screenshots`, and the English one if there is none. The same run takes both: it changes the language of the page as it stands. It needs a Chinese font on the machine; the ones in the repository were taken with Noto Sans CJK.
+The clips and their posters are at `MEDIA`, as `pain-<name>-<zh|en>-v1.mp4` and `.webp` (1824x1140, H.264, no sound); a changed clip gets a new version in its name. `MEDIA_URL` sets another address for a preview, and its server must answer range requests. Nothing of them is in the HTML, since a page loads nothing from another host: the script fetches a poster when it comes near, and without the script there are only the texts. A clip is fetched when its turn comes, plays once and ends on its poster, and stops when it is out of view. With reduced motion, with a data saver or when a clip does not come, the poster is all there is; the button beside the marks plays the clip anyway. They are recorded from a released server with made-up data, so a claim in the texts must be true for that release.
+
+The pictures on the other pages are from `docs/screenshots`, taken with `task e2e:screenshots` and made-up data. A Chinese page shows the picture of the same name in `docs/zh/screenshots`, and the English one if there is none. The same run takes both: it changes the language of the page as it stands. It needs a Chinese font on the machine; the ones in the repository were taken with Noto Sans CJK.
 
 ## Films
 

@@ -1,17 +1,23 @@
 ---
-// Pictures of the web interface. On a wide window the picture stays in the
-// middle while the texts beside it go by, and it changes with them; scrolling
-// itself is left alone. On a phone, and without the script, it is a plain
-// sequence of pictures with their texts.
-import { Image } from "astro:assets";
-import type { ImageMetadata } from "astro";
+// What goes wrong when one looks after hosts, each with a clip of the web
+// interface that shows what Platypus does about it. On a wide window the clip
+// stays in the middle while the texts beside it go by, and it changes with
+// them; scrolling itself is left alone. On a phone, and without the script, it
+// is a plain sequence. The page itself loads nothing from another host: the
+// script fetches a poster when it is near and a clip when its turn comes. The
+// clip ends on its poster, which is all there is with reduced motion, with a
+// data saver and when the clip does not come.
+import { MEDIA } from "../../site.config.ts";
+import { type Lang, ZH } from "../lib/i18n.ts";
 import { must } from "../lib/util.ts";
 import type { Words } from "../lib/words.ts";
 
-interface Picture { src: ImageMetadata; x: number; narrow?: number; top: number; narrowTop?: number; zoom: number }
-interface Props { t: Words<"landing">["screens"]; pictures: Picture[]; all: string; /** The heading after this section. */ next: string }
-const { t, pictures, all, next } = Astro.props;
-const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "${x.h}"`) }));
+/** `narrow` is what a phone shows of it, where only a part fits: from there on, in % of the way to the right. */
+interface Clip { name: string; narrow: number }
+interface Props { t: Words<"landing">["screens"]; clips: Clip[]; lang: Lang; pause: string; play: string; all: string; /** The heading after this section. */ next: string }
+const { t, clips, lang, pause, play, all, next } = Astro.props;
+const items = t.items.map((x, i) => ({ ...x, ...must(clips[i], `the clip "${x.h}"`) }));
+const file = (name: string) => `${MEDIA}/pain-${name}-${lang === ZH ? "zh" : "en"}-v1`;
 ---
 <section class="screens" aria-label={t.label}>
   <div class="story" style={`--count: ${items.length}`}>
@@ -23,9 +29,10 @@ const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "
     </nav>
     {items.map((x, i) => (
       <div class="part" data-on={i === 0 ? "" : undefined}>
-        <div class="text" id={`screen-${i + 1}`} style={`--row: ${i + 1}`}><strong>{x.h}</strong><p set:html={x.p} /></div>
-        <div class="pin"><div class="frame" style={`--x: ${x.x}%; --narrow: ${x.narrow ?? x.x}%; --top: ${x.top}%; --narrow-top: ${x.narrowTop ?? x.top}%; --zoom: ${x.zoom}`}>
-          <Image src={x.src} alt={x.alt} widths={[700, 1200, 1800, 2400, 2880]} sizes="(max-width: 900px) 100vw, (max-width: 1500px) 80vw, 1400px" />
+        <div class="text" id={`screen-${i + 1}`} style={`--row: ${i + 1}`}><strong>{x.h}</strong><p>{x.p}</p><p class="only">{x.only}</p></div>
+        <div class="pin"><div class="frame" style={`--narrow: ${x.narrow}%`} data-clip={`${file(x.name)}.mp4`}>
+          <img data-src={`${file(x.name)}.webp`} alt={x.alt} width="1824" height="1140" decoding="async" />
+          <button type="button" hidden aria-label={play} data-pause={pause} data-play={play}><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M5 3v10l8-5z" /><path class="stop" d="M4 3h3v10H4zM9 3h3v10H9z" /></svg></button>
         </div></div>
       </div>
     ))}
@@ -36,13 +43,64 @@ const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "
   const root = document.querySelector<HTMLElement>(".screens")!;
   const parts = [...root.querySelectorAll<HTMLElement>(".part")], texts = parts.map((p) => p.querySelector<HTMLElement>(".text")!);
   const links = [...root.querySelectorAll<HTMLAnchorElement>("nav li a")];
+  const frames = parts.map((p) => p.querySelector<HTMLElement>(".frame")!);
   let at = 0;
+
+  // One clip at a time: the one of the text on a wide window, else the one that
+  // is in view. It starts anew each time. Who pauses one gets no other by itself.
+  const pinned = matchMedia("(min-width: 901px) and (min-height: 580px)");
+  const saver = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  let alone = !saver && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let now: HTMLElement | undefined, wait = 0;
+  const inView = new Set<HTMLElement>();
+  const plays = (frame: HTMLElement, on: boolean) => {
+    const button = frame.querySelector("button")!;
+    frame.toggleAttribute("data-plays", on);
+    button.setAttribute("aria-label", (on ? button.dataset.pause : button.dataset.play)!);
+  };
+  const play = (frame: HTMLElement) => {
+    let video = frame.querySelector("video");
+    if (!video) {
+      video = document.createElement("video");
+      const mine = video;
+      mine.muted = mine.playsInline = true;
+      mine.setAttribute("aria-hidden", "true"); // The picture has the text.
+      mine.addEventListener("playing", () => { mine.dataset.on = ""; plays(frame, true); });
+      for (const end of ["pause", "ended"]) mine.addEventListener(end, () => plays(frame, false));
+      mine.addEventListener("error", () => { plays(frame, false); mine.remove(); }); // The picture is still there.
+      mine.src = frame.dataset.clip!;
+      frame.querySelector("img")!.after(mine);
+    }
+    video.play().catch(() => undefined);
+  };
+  const turn = () => {
+    const next = pinned.matches ? (inView.size > 0 ? frames[at] : undefined) : frames.find((f) => inView.has(f));
+    if (next === now) return;
+    now?.querySelector("video")?.pause();
+    now = next;
+    clearTimeout(wait);
+    // Not for one that is only passed by.
+    if (next && alone) wait = window.setTimeout(() => {
+      const video = next.querySelector("video");
+      if (video) video.currentTime = 0;
+      play(next);
+    }, 250);
+  };
+  const look = new IntersectionObserver((all) => { for (const x of all) inView[x.isIntersecting ? "add" : "delete"](x.target as HTMLElement); turn(); }, { threshold: 0.6 });
+  for (const frame of frames) {
+    look.observe(frame);
+    const button = frame.querySelector("button")!;
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      alone = !frame.hasAttribute("data-plays");
+      if (alone) play(frame); else frame.querySelector("video")?.pause();
+    });
+  }
 
   const fetchPicture = (i: number) => {
     const img = parts[i]?.querySelector("img");
     if (!img) return Promise.resolve();
-    parts[i]!.dataset.near = "";
-    img.loading = "eager";
+    if (!img.src) img.src = img.dataset.src!;
     return img.decode().catch(() => undefined);
   };
   const show = (i: number) => {
@@ -53,12 +111,18 @@ const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "
     void fetchPicture(i).then(() => {
       if (i !== at) return;
       parts.forEach((p, k) => p.toggleAttribute("data-on", k === i));
+      turn();
       for (const k of [i + 1, i - 1]) void fetchPicture(k);
     });
   };
   // The text at the middle of what the header leaves of the window.
   const middle = new IntersectionObserver((all) => { for (const x of all) if (x.isIntersecting) show(texts.findIndex((y) => y === x.target)); }, { rootMargin: "-55% 0px -45%" });
   for (const x of texts) middle.observe(x);
+
+  // Nothing is fetched with the page: a picture when it is seen, and from the first scrolling on a window earlier.
+  const near = (rootMargin: string) => { const o = new IntersectionObserver((all) => { for (const x of all) if (x.isIntersecting) void fetchPicture(frames.indexOf(x.target as HTMLElement)); }, { rootMargin }); for (const f of pinned.matches ? frames.slice(0, 1) : frames) o.observe(f); };
+  near("0px");
+  addEventListener("scroll", () => near("100% 0px"), { once: true, passive: true });
 
   // Going to a step takes the focus from its link; it comes back, for the next one.
   for (const a of links) a.addEventListener("click", () => setTimeout(() => a.focus({ preventScroll: true })));
@@ -77,13 +141,23 @@ const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "
   .part { display: grid; grid-template-columns: 312px minmax(0, 1fr); gap: 16px 56px; align-items: center; }
   .part + .part { margin-top: 72px; }
   .text { display: grid; gap: 14px; scroll-margin-top: calc(min(100vh - 150px, 570px) / 2 - 65px); }
-  strong { font-size: 40px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
-  .text p { font-size: 18px; line-height: 1.65; color: var(--color-text-secondary); text-wrap: pretty; }
-  .frame { position: relative; isolation: isolate; overflow: hidden; max-width: max(320px, (100vh - 150px) * 1.6); aspect-ratio: 16 / 10; background: var(--color-surface); border-radius: var(--radius-lg); }
+  strong { font-size: 30px; line-height: 1.3; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; font-weight: 600; letter-spacing: -0.02em; }
+  .text p { font-size: 17px; line-height: 1.65; color: var(--color-text-secondary); text-wrap: pretty; }
+  .text .only { font-size: 14px; color: var(--color-text-muted); }
+  .frame { position: relative; isolation: isolate; max-width: max(320px, (100vh - 150px) * 1.6); aspect-ratio: 16 / 10; background: var(--color-surface); border-radius: var(--radius-lg); }
   .frame::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--color-border); border-radius: inherit; }
-  img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--x) 0; transform-origin: var(--x) calc(var(--top) / (1 - 1 / var(--zoom))); }
+  .frame > img, .frame > :global(video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--narrow) 0; border-radius: inherit; }
+  .frame > :global(video) { opacity: 0; transition: opacity 0.25s; }
+  .frame > :global(video[data-on]) { opacity: 1; }
+  .frame button { position: absolute; z-index: 1; right: 12px; bottom: 12px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: var(--color-text-primary); background: var(--color-background); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); cursor: pointer; }
+  .frame button[hidden] { display: none; }
+  .frame button:hover { border-color: var(--color-text-secondary); }
+  .frame button svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+  .frame:not([data-plays]) .stop, .frame[data-plays] .go { display: none; }
   .below { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 32px; }
   .below p { font-size: 13px; }
+  .frame > img:not([src]) { visibility: hidden; }
+  @media (scripting: none) { .pin { display: none; } .part { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 1240px) { .screens { padding-right: 24px; } .part { grid-template-columns: 272px minmax(0, 1fr); column-gap: 32px; } }
 
   /* Each text has a row of --step, and all pictures lie in one cell beside all
@@ -100,11 +174,6 @@ const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "
     /* The new picture fades in over the old one, which goes when it is covered. */
     .pin { opacity: 0; visibility: hidden; transition: opacity 0s 0.45s, visibility 0s 0.45s; }
     [data-on] > .pin { z-index: 1; opacity: 1; visibility: visible; transition: opacity 0.45s ease-out, visibility 0s; }
-    img { transition: transform 0s 0.45s; }
-    [data-on] > .pin img { transform: scale(var(--zoom)); transition: transform 0.5s var(--ease) 0.1s; }
-
-    /* Lazy pictures behind the first one would be fetched with it. */
-    .part:not([data-on], [data-near]) img { display: none; }
 
     /* Below the picture: where one is, and the way past all of them. */
     nav { z-index: 2; pointer-events: none; }
@@ -115,26 +184,25 @@ const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "
     li a::before { content: ""; display: block; width: 26px; height: 3px; border-radius: 2px; background: var(--color-border-strong); transition: background-color 0.3s; }
     li a:hover::before { background: var(--color-text-secondary); }
     li a[aria-current]::before { background: var(--color-text-primary); }
+    .frame button { inset: auto auto -45px 212px; border-color: transparent; color: var(--color-text-secondary); }
     .past { display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px; font-size: 14px; color: var(--color-text-secondary); text-decoration: none; pointer-events: auto; }
     .past:hover { color: var(--color-text-primary); }
-    svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .past svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
     .below { margin-top: 72px; padding-left: 368px; }
   }
-  @media (scripting: enabled) and (min-width: 901px) and (max-width: 1240px) and (min-height: 580px) { .story { grid-template-columns: 272px minmax(0, 1fr); column-gap: 32px; } strong { font-size: 34px; } .below { padding-left: 304px; } }
+  @media (scripting: enabled) and (min-width: 901px) and (max-width: 1240px) and (min-height: 580px) { .story { grid-template-columns: 272px minmax(0, 1fr); column-gap: 32px; } strong { font-size: 26px; } .below { padding-left: 304px; } }
   @media (max-width: 700px), (max-width: 900px) and (orientation: portrait) {
     .part { grid-template-columns: minmax(0, 1fr); }
     .part + .part { margin-top: 56px; }
     .pin { order: -1; }
-    .frame { max-width: max(280px, (100vh - 150px) * 4 / 3); aspect-ratio: 4 / 3; }
-    img { --near: max(1.25, var(--zoom)); object-position: var(--narrow) 0; transform-origin: var(--narrow) calc(var(--narrow-top) / (1 - 1 / var(--near))); transform: scale(var(--near)); }
-    .text { gap: 6px; scroll-margin-top: calc(min(75vw - 24px, 100vh - 150px) + 32px); }
-    strong { font-size: 26px; }
+    .frame { max-width: max(280px, 100vh - 150px); aspect-ratio: 1; }
+    .text { gap: 6px; scroll-margin-top: calc(min(100vw - 32px, 100vh - 150px) + 32px); }
+    strong { font-size: 24px; }
     .text p { font-size: 16px; }
   }
-  @media (max-height: 579px) { strong { font-size: 28px; } .text p { font-size: 16px; } }
+  @media (max-height: 579px) { strong { font-size: 26px; } .text p { font-size: 16px; } }
   @media (max-width: 700px) { .screens { padding-inline: 16px; } }
   @media (prefers-reduced-motion: reduce) {
-    .screens :is(.text, .pin, img, a) { transition: none !important; }
-    .screens [data-on] > .pin img { transform: none; }
+    .screens :is(.text, .pin, a) { transition: none !important; }
   }
 </style>

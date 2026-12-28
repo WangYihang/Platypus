@@ -21,16 +21,14 @@ import { filmsOn } from "../lib/films.ts";
 import { titlesOf } from "../lib/paths.ts";
 import { main, urlOf } from "../lib/docs.ts";
 
-// Each with how near to go up to it, and what then shows of it: from x on, in %
-// of the way to the right (`narrow` on a phone, where less of it fits), and
-// below the topmost `top` % (`narrowTop` on a phone). So the edges are between the lines of text.
-const screens = [
-  { name: "project-overview", x: 0, top: 13, zoom: 1.25 },
-  { name: "hosts-globe", x: 100, narrow: 54, top: 12.6, zoom: 1.22 },
-  { name: "host-terminal", x: 0, top: 27, zoom: 1.37 },
-  { name: "desktop-recording", x: 50, narrow: 100, top: 1.5, narrowTop: 4.6, zoom: 1.02 },
-  { name: "host-usage", x: 98, narrow: 49, top: 12.6, zoom: 1.2 },
-  { name: "bulk-task", x: 0, top: 12.6, zoom: 1.2 },
+// Each with what a phone shows of it (Screens.astro).
+const clips = [
+  { name: "reach", narrow: 0 },
+  { name: "task", narrow: 0 },
+  { name: "audit", narrow: 25 },
+  { name: "disk", narrow: 0 },
+  { name: "logs", narrow: 0 },
+  { name: "cve", narrow: 0 },
 ];
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const newest = readRelease();
@@ -61,7 +59,7 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
     <Stage t={t.stage} />
   </div>
 
-  <Screens t={t.screens} pictures={screens.map((s) => ({ ...s, src: picture(s.name, lang) }))} all={inLang(lang, "/features/")} next="#cloud-agent" />
+  <Screens t={t.screens} {clips} {lang} pause={t.stage.pause} play={t.stage.play} all={inLang(lang, "/features/")} next="#cloud-agent" />
 
   <section class="wrap film" aria-labelledby="cloud-agent">
     <div>
