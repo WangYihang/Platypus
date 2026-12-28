@@ -530,19 +530,25 @@ func TestBulkInstallPluginOverInstalled(t *testing.T) {
 	fl.set(f.hostA.AgentID, p.installedAs(t, "1.0.0", capsV1, []string{"fs.read"}, false))
 	b := p.upBuild("1.1.0", capsV2)
 	b.GrantedCapabilities = []string{"fs.read"}
-	res, err := f.svc.BulkInstallPlugin.Do(context.Background(), f.callers["admin"], &BulkInstallPluginRequest{
+	req := &BulkInstallPluginRequest{
 		Project: "A", Agents: []string{f.hostA.AgentID}, Source: "inline",
 		Resolve: func(context.Context) (*PluginBuild, error) { return b, nil },
-	})
+	}
+	res, err := f.svc.BulkInstallPlugin.Do(context.Background(), f.callers["admin"], req)
 	if err != nil || res.Replies[0].Status != BulkInstallNeedsApproval || res.Replies[0].FromVersion != "1.0.0" {
 		t.Fatalf("bulk install: %+v, %v", res, err)
+	}
+	// A dry run says also that the host's version was withdrawn.
+	f.svc.market, req.DryRun = fakeMarket{withdrawn: map[string]string{"1.0.0": "sends data away"}}, true
+	if res, err = f.svc.BulkInstallPlugin.Do(context.Background(), f.callers["admin"], req); err != nil || res.Replies[0].WithdrawnReason != "sends data away" {
+		t.Errorf("dry run: %+v, %v", res, err)
 	}
 }
 
 // fakeMarket is a marketplace index of fixed rows.
 type fakeMarket struct {
 	rows      []corepkg.PluginRow
-	withdrawn map[string]string // by version, of plugin x
+	withdrawn map[string]string // by version, of plugin x and upPlugin
 }
 
 func (m fakeMarket) Search(context.Context, string) ([]corepkg.PluginRow, error) { return m.rows, nil }
@@ -559,7 +565,7 @@ func (fakeMarket) LastRefresh(context.Context) (corepkg.RefreshStatus, bool, err
 	return corepkg.RefreshStatus{}, false, nil
 }
 func (m fakeMarket) Withdrawn(_ context.Context, id string) (map[string]string, error) {
-	if id != "x" {
+	if id != "x" && id != upPlugin {
 		return nil, nil
 	}
 	return m.withdrawn, nil

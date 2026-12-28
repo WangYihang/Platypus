@@ -1680,6 +1680,11 @@ export interface BulkInstallReply {
      * dry run ready.
      */
     status: "installed" | "failed" | "in_progress" | "incompatible" | "offline" | "needs_approval" | "up_to_date" | "ready";
+    /**
+     * WithdrawnReason says, in a dry run, why the plugin index withdrew
+     * FromVersion, if it did.
+     */
+    withdrawn_reason?: string;
 }
 
 export interface BulkInstallRequest {

@@ -38120,6 +38120,10 @@
                         "up_to_date",
                         "ready"
                     ]
+                },
+                "withdrawn_reason": {
+                    "description": "WithdrawnReason says, in a dry run, why the plugin index withdrew\nFromVersion, if it did.",
+                    "type": "string"
                 }
             }
         },

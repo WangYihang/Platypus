@@ -1516,6 +1516,9 @@ type BulkInstallReply struct {
 	// dry run ready.
 	// One of: installed, failed, in_progress, incompatible, offline, needs_approval, up_to_date, ready
 	Status string `json:"status"`
+	// WithdrawnReason says, in a dry run, why the plugin index withdrew
+	// FromVersion, if it did.
+	WithdrawnReason string `json:"withdrawn_reason,omitzero"`
 }
 
 type BulkInstallRequest struct {

@@ -21,6 +21,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (cli) **[Install a plugin by its name](docs/command-line.md#install-a-plugin)** on one host or many: `platypus-cli plugin install NAME --host HOST` or `--tag KEY=VALUE`. It lists every command, path and
   address that the plugin asks for, and installs it only after `y`; `--yes` is for scripts. It takes the plugins of the marketplace, and those that come with the server but are not on every host.
   `platypus-cli plugin search [WORD]` lists them. A plugin that you built is installed from its files as before, now also with `--host NAME` instead of `--agent ID`.
+  A host that runs a version which the index has withdrawn keeps it: the command says so, gives the command to replace it, and ends with exit code 5.
 - (api) `POST …/agents/bulk/install_plugin` takes the source `system` for a plugin that comes with the server, and `dry_run`, which says what would become of each host and sends nothing.
   `GET /marketplace/plugins/{id}/versions/{version}` also reads a plugin that comes with the server, and has `os_targets` and `arch_targets`. `GET /marketplace/status` is in the SDKs.
 

@@ -170,7 +170,11 @@ func (p *installPlan) fates(l *listing, where string) {
 			}
 			add(what, h)
 		case present:
-			add("left alone, with version "+h.FromVersion, h)
+			what := "left alone, with version " + h.FromVersion
+			if h.WithdrawnReason != "" {
+				what += ", which was withdrawn: " + reasonOf(h.WithdrawnReason)
+			}
+			add(what, h)
 		case leftOut:
 			add("left out, "+cut(h.why, 200), h)
 		}
@@ -179,4 +183,8 @@ func (p *installPlan) fates(l *listing, where string) {
 		say(groups[what], what)
 	}
 	say(p.with(offline), "offline, which will fail and can be tried again")
+	if cmd := p.replace(); cmd != "" { // in one line, to copy
+		l.line(0, "To replace what was withdrawn with %s:", p.info.Version)
+		l.WriteString("  " + cmd + "\n")
+	}
 }

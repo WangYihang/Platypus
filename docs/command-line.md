@@ -168,6 +168,8 @@ web-2 | installed
   newer version keeps it, unless you name an older one. Hosts that have the version already are left alone, so the
   command can be repeated.
 - A host that is offline or whose agent is too old gets nothing. The others get the plugin, and the exit code is 5.
+- **A withdrawn version** on a host stays, and the exit code is 5. The command says why the version was withdrawn, and
+  how to replace it with the newest one that is offered. If there is none, uninstall the plugin in the web UI.
 
 You need the permission `plugins:manage`. A file or directory with the name comes first: it is
 [a plugin that you built](plugins/USERS.md#cli).

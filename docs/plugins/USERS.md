@@ -311,7 +311,7 @@ harmless. From v2.10.0 on:
   the files of a plugin when you install it. The website sees the server's
   address, the time, and which plugin it is. No id, name or version is sent.
 - Turning the setting off removes the list, and with it the trust in the keys
-  it named. Installed plugins run on.
+  it named. Installed plugins run on, and withdrawn versions are no longer marked.
 - The server takes the list only when Platypus has signed it and when it is not
   older than the last one. Otherwise the page says what is wrong, and the
   server keeps the list it had.

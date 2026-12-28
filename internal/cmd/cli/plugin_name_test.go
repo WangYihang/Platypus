@@ -26,6 +26,7 @@ type market struct {
 	replies map[string]string // of a dry run, by agent and version
 	refuse  string            // the answer to a real install, with 409
 	result  string            // the state of the host in the task
+	updates string            // the plugins that hosts have
 	sent    []api.BulkInstallRequest
 }
 
@@ -63,6 +64,7 @@ func (m *market) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"/marketplace/plugins":                       `{"plugins":[` + m.plugins + `]}`,
 		"/marketplace/plugins/" + jail + "/versions": `{"versions":[{"version":"3.0.0"},{"version":"2.0.0"},{"version":"2.0.0-rc.1"},{"version":"1.5.0"}]}`,
 		"/projects/p1/bulk_tasks/t1":                 `{"id":"t1","kind":"plugin_install","state":"finished","hosts":1}`,
+		"/projects/p1/plugins/updates":               `{"plugins":[` + m.updates + `]}`,
 		"/projects/p1/bulk_tasks/t1/hosts":           `{"hosts":[{"seq":0,"hostname":"new","host_id":"h1","state":"` + m.result + `"}]}`,
 	}[path]
 	if id, version, ok := strings.Cut(strings.TrimPrefix(path, "/marketplace/plugins/"), "/versions/"); ok {
@@ -204,6 +206,38 @@ func TestInstallVersion(t *testing.T) {
 	if r.code != 0 || len(m.sent) != 1 || m.sent[0].Version != "1.5.0" || !slices.Equal(m.sent[0].AgentIDs, []string{"a-had"}) ||
 		!strings.Contains(r.errOut, "newest version is 2.0.0") || !strings.Contains(r.errOut, "left alone, with version 2.0.0: new") {
 		t.Errorf("%+v, sent %+v", r, m.sent)
+	}
+}
+
+// A withdrawn version stays, but never without a word: the command to replace it
+// has nothing in it that a host could have written for a shell.
+func TestInstallWithdrawn(t *testing.T) {
+	m := newMarket(t)
+	m.replies["a-had 2.0.0"] = `"status":"ready","from_version":"4.0.0","withdrawn_reason":"sends data\naway."`
+	args := []string{"plugin", "install", "fail2ban", "--host", "had", "--yes"}
+	r := cli(t, "", args...)
+	if r.code != exitNotAll || len(m.sent) != 0 || !strings.Contains(r.errOut, "with version 4.0.0, which was withdrawn: sends data away: had\n") ||
+		!strings.Contains(r.errOut, "\n  platypus-cli plugin install "+jail+" --version 2.0.0 --host had\n") {
+		t.Errorf("%+v, sent %+v", r, m.sent)
+	}
+	if r = cli(t, "", append(args, "--host", "new")...); r.code != exitNotAll || len(m.sent) != 1 || !slices.Equal(m.sent[0].AgentIDs, []string{"a-new"}) {
+		t.Errorf("with another host: %+v, sent %+v", r, m.sent)
+	}
+	if r = cli(t, "", append(args, "--version", "2.0.0")...); r.code != 0 || len(m.sent) != 2 {
+		t.Errorf("replaced: %+v, sent %+v", r, m.sent)
+	}
+
+	h := plannedHost{HostResponse: &api.HostResponse{ID: "h9", Hostname: "x;reboot"}, fate: present}
+	h.WithdrawnReason = "x"
+	p := installPlan{info: &api.MarketplaceBuildInfo{PluginID: jail, Version: "2.0.0"}, hosts: []plannedHost{h}}
+	if got := p.replace(); !strings.HasSuffix(got, " --host h9") {
+		t.Errorf("command %q", got)
+	}
+
+	m.plugins = ""
+	m.updates = `{"plugin_id":"` + jail + `","installed":[{"version":"4.0.0","withdrawn_reason":"sends data away"}],"withdrawn_hosts":[{"id":"h2","name":"had"}]}`
+	if r = cli(t, "", args...); r.code != exitNotAll || !strings.Contains(r.errOut, jail+" 4.0.0 was withdrawn (sends data away), and there is no other version. Uninstall it") {
+		t.Errorf("no other version: %+v", r)
 	}
 }
 

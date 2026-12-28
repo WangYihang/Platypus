@@ -4564,6 +4564,11 @@ definitions:
         - up_to_date
         - ready
         type: string
+      withdrawn_reason:
+        description: |-
+          WithdrawnReason says, in a dry run, why the plugin index withdrew
+          FromVersion, if it did.
+        type: string
     required:
     - agent_id
     - status

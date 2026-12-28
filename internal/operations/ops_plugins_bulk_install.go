@@ -103,6 +103,9 @@ type BulkInstallReply struct {
 	Progress []InstallProgress `json:"progress,omitempty"`
 	// FromVersion is the version the agent had, if any.
 	FromVersion string `json:"from_version,omitempty"`
+	// WithdrawnReason says, in a dry run, why the plugin index withdrew
+	// FromVersion, if it did.
+	WithdrawnReason string `json:"withdrawn_reason,omitempty"`
 	// ScopeChange is the change over the installed plugin, if any;
 	// approve a needs_approval agent by sending its digest back.
 	ScopeChange *ScopeChange `json:"scope_change,omitempty"`
@@ -335,11 +338,14 @@ func (s *Service) dryPush(ctx context.Context, c *Call, p *pushPlan) (*BulkInsta
 		return again
 	})
 	out := &BulkInstallResult{PluginID: p.build.PluginID, Version: p.build.Version, Replies: make([]BulkInstallReply, len(hosts))}
+	withdrawn := s.WithdrawnVersions(ctx, p.build.PluginID)
 	var g errgroup.Group
 	g.SetLimit(dryRunConcurrency)
 	for i, h := range hosts {
 		g.Go(func() error {
-			out.Replies[i], _ = s.checkHost(ctx, h, p)
+			r, _ := s.checkHost(ctx, h, p)
+			r.WithdrawnReason = withdrawn[r.FromVersion]
+			out.Replies[i] = r
 			return nil
 		})
 	}

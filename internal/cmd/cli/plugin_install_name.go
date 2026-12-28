@@ -30,6 +30,9 @@ func (c *pluginInstallCmd) byName(rc *runContext, name string) error {
 		return err
 	}
 	o, err := findOffer(rc, client, name)
+	if errors.Is(err, platypus.ErrNotFound) {
+		return cmp.Or(onlyWithdrawn(rc, client, project, name), err)
+	}
 	if err != nil {
 		return err
 	}
@@ -251,8 +254,11 @@ func (p *installPlan) others() []execResult {
 	var out []execResult
 	for _, h := range p.with(present, leftOut) {
 		r := execResult{Host: hostName(h.HostResponse), HostID: h.ID, State: "succeeded"}
-		if h.fate == leftOut {
+		switch {
+		case h.fate == leftOut:
 			r.State, r.Error = "failed", h.why
+		case h.WithdrawnReason != "":
+			r.State, r.Error = "failed", fmt.Sprintf("it keeps version %s, which was withdrawn: %s", h.FromVersion, reasonOf(h.WithdrawnReason))
 		}
 		out = append(out, r)
 	}
