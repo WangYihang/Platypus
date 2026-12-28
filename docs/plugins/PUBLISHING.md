@@ -1,8 +1,10 @@
 # Publishing a plugin
 
-How to get your plugin into the directory of the Platypus website. Submissions
-are **not open yet**: this page describes how they will work. Until then,
-people can [install your plugin from its files](USERS.md#web-ui).
+How to get your plugin into the directory of the Platypus website. Servers can
+use the directory from v2.10.0 on, once an administrator
+[turns it on](USERS.md#the-official-directory). The website lists plugins of
+other people from the release of v2.10.0 on. Without the directory, people can
+[install your plugin from its files](USERS.md#web-ui).
 
 You keep your source, your releases and your key. This repository gets one
 small file that names them, by pull request. A check looks at the package, a
@@ -20,8 +22,8 @@ not at once.
    each at most) and `description`, say what it is for with
    `runtime.os_targets`, and ask only for what you need. A reviewer will ask
    about `"*"` and `/`.
-3. Write `plugin.yaml` as plain YAML, without anchors, tags and fields that
-   Platypus does not know.
+3. Write `plugin.yaml` as plain YAML, without anchors, aliases, tags and fields
+   that Platypus does not know.
 4. Put `plugin.yaml`, the `.wasm` and its `.minisig` where they can be
    downloaded over https without a login, for example in a GitHub release.
    Limits: 1 MiB, 20 MiB and 8 KiB.
@@ -65,7 +67,8 @@ pnpm check:registry --base origin/main
 
 Then open a pull request that changes this one file. Add
 `?expand=1&template=plugin_submission.md` to the address of the page where you
-write it, to get the list of what to say.
+write it, to get the list of what to say. The check may not start by itself on
+GitHub; a maintainer then runs it.
 
 **A new version** is a new item in `versions`. Leave the old ones as they are:
 a version that was reviewed cannot change.
@@ -103,19 +106,29 @@ true:
 - the current agent has every host function and feature the wasm needs.
 
 It then prints what each new version may do, with every path, command and
-address, what changed since the version before, and which other plugins have
-the same name.
+address, which secrets it can be given, what changed since the version before,
+which other plugins have the same name, and names with letters that look like others.
 
 It never runs the plugin. It downloads over https only, from public addresses
 only, with a limit for size and time.
 
 ## For the reviewer
 
-1. **Look at the list of changed files first.** A submission changes one file
-   in `website/registry`. If it changes a script or a workflow as well, the
-   check may be a different one, and its result says nothing.
-2. Read the report in the summary of the *Plugin registry* job, above all what
-   is under "Look at".
+1. On an up-to-date `main`, run the check on your own computer, with the number
+   of the pull request:
+
+   ```sh
+   scripts/task plugins:check -- 123
+   ```
+
+   It reads only the entries out of the pull request and checks them with the
+   scripts of your `main`, so a script that the pull request changes is not run.
+   It checks out nothing, and its downloads go to a temporary folder that is
+   deleted at the end. A pull request that changes anything but one entry is
+   wrong.
+2. Read the report, above all what is under "Look at". The *Plugin registry*
+   job on GitHub, when it runs, prints the same. It uses the scripts of the pull
+   request, so look at the list of changed files before you believe it.
 3. Is the publisher who they say they are? For a new version: did the
    publisher send it? The signature shows that the owner of the key made both
    files, not that they asked for this listing. The repository of the plugin
@@ -124,6 +137,11 @@ only, with a limit for size and time.
    does in its source?
 5. The check cannot tell whether the wasm was built from that source, and it
    does not look for harmful code. The review is of what a plugin may do.
+6. Merge the commit that the report names, not a later one:
+
+   ```sh
+   gh pr merge 123 --squash --match-head-commit <commit>
+   ```
 
 Merging publishes nothing. The maintainer does that with
 [a new signed index](SIGNING.md#the-index-of-the-plugin-directory).

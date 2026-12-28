@@ -128,6 +128,12 @@
         "raw": "JSON 格式的设置",
         "notJSON": "内容不是 JSON 对象。"
     },
+    "category": {
+        "look": "查看",
+        "manage": "管理",
+        "audit": "检查",
+        "other": "其他"
+    },
     "market": {
         "synced_other": "插件市场已同步，共 {{count}} 个插件版本",
         "subtitle": "插件索引中的社区插件。请在主机的“插件”页面安装。",

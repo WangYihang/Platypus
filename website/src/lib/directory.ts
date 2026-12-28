@@ -5,8 +5,9 @@
 // shown come from the manifest inside each package, in the words and with the
 // risk of the web UI (desktop/frontend/src/lib/capabilityData.ts). The Chinese of
 // the rest is in src/i18n/directory.zh.yaml.
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import { type Package, type SystemPlugin, readTree, short } from "../../scripts/plugins.ts";
+import { EMBEDDED, type Package, type SystemPlugin, keyIDs, readTree, short } from "../../scripts/plugins.ts";
 import { type Entry, FETCHED, indexed } from "../../scripts/registry.ts";
 import { type Directory, WEB, readChineseDirectory, readPluginIndex } from "./data.ts";
 import { at, must, unique } from "./util.ts";
@@ -50,6 +51,10 @@ export const levelsIn = (lang: Lang) => {
 /** A package, and where it comes from. */
 type Source = { kind: "builtin"; pkg: SystemPlugin } | { kind: "registry"; pkg: Package; entry: Entry } | { kind: "example"; pkg: Package };
 
+// The key as the server shows it; a manifest may spell it in another way.
+const SYSTEM_KEY = must(readFileSync(path.join(EMBEDDED, "publisher.pub"), "utf8").split("\n")[1], "the key in publisher.pub");
+const keyOf = (s: Source) => (s.kind === "example" ? s.pkg.manifest.signature.key_id : keyIDs(s.kind === "registry" ? s.entry.public_key : SYSTEM_KEY)[1].toLowerCase());
+
 // A package of a function, for one or more operating systems.
 // What has no Chinese yet, such as a plugin by somebody else, stays English.
 function pack(source: Source, lang: Lang) {
@@ -59,7 +64,7 @@ function pack(source: Source, lang: Lang) {
     const mine = rows.filter((r) => r.plugins.some((q) => q.id === p.id)).map((r) => ({ ...r, ...at(texts.features, r.id) }));
     return {
         id: p.id, name: own?.name ?? m.name.replace(/ \((system|linux|darwin|windows)\)$/, ""), version: p.version, versions: p.versions,
-        kind, category: entry?.category, repository: entry?.repository, optional: Boolean(platforms?.optional), license: m.license, author: m.author.name, keyID: m.signature.key_id,
+        kind, category: entry?.category, repository: entry?.repository, optional: Boolean(platforms?.optional), license: m.license, author: m.author.name, keyID: keyOf(source),
         description: unwrap(m.description), first: first(m.description), reads: own?.reads ?? platforms?.reads,
         rows: mine, permissions: permissions(m, lang), systems: p.os.length ? p.os.map((o) => OS[o]) : kind === "builtin" ? systemsOf(mine) : [],
     };

@@ -599,7 +599,7 @@ Distribution paths:
   list (**Install plugin…**), or on every host with a tag:
   see [USERS.md](USERS.md#installing-on-many-agents).
 
-- **Marketplace** (not open yet): a pull request adds your plugin to the
+- **The official directory** (from v2.10.0): a pull request adds your plugin to the
   directory of the Platypus website, after a check and a review; see
   [PUBLISHING.md](PUBLISHING.md).
 

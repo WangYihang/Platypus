@@ -129,6 +129,12 @@
         "raw": "Settings as JSON",
         "notJSON": "This is no JSON object."
     },
+    "category": {
+        "look": "Look",
+        "manage": "Manage",
+        "audit": "Audit",
+        "other": "Other"
+    },
     "market": {
         "synced_one": "Marketplace synced: {{count}} plugin version",
         "synced_other": "Marketplace synced: {{count}} plugin versions",

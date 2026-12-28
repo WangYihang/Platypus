@@ -3,6 +3,24 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
+## Unreleased
+
+### Upgrading
+
+- Nothing to do for the plugin directory: it is off, and a server that leaves it off sends the website no request. An index set with `PLATYPUS_PLUGIN_INDEX` stays in use.
+
+### Added
+
+- (plugins, ui) **The official plugin directory is open** (#552): plugins by other people, each version looked at by a person and the list signed by Platypus. A server admin
+  turns it on with **Use the official directory** on the *Marketplace* page (`plugins.official_index`). The server then asks platypus.overflow.host for the list once a day and downloads the
+  plugins that are installed; the website sees the server's address, the time and the plugin. See [the guide](docs/plugins/USERS.md#the-official-directory).
+- (plugins) Anyone can submit a plugin, by pull request: [how](docs/plugins/PUBLISHING.md). `scripts/task plugins:check -- <number>` checks one on the maintainer's computer.
+
+### Changed
+
+- (plugins, ui) When the official directory cannot be reached or has no list yet, the *Marketplace* page says so without an error, and the server tries again every hour. New value `not_published`
+  of `status.last_status` in `GET /api/v1/marketplace/status`.
+
 ## v2.9.0 (2026-12-28)
 
 ### Upgrading (v2.9.0)

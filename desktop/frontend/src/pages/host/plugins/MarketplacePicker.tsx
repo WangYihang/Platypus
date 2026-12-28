@@ -36,9 +36,18 @@ export function useTagFilter(plugins: MarketplacePlugin[]) {
     };
 }
 
+// The categories of the official directory (website/registry/schema.json). The
+// tags of another index are shown as they are.
+const CATEGORIES = ["look", "manage", "audit", "other"] as const;
+
 /** The tag chips of useTagFilter; nothing when no plugin has a tag. */
 export function TagChips({ filter }: { filter: ReturnType<typeof useTagFilter> }) {
+    const tr = useT();
     if (filter.tags.length === 0) return null;
+    const label = (tag: string) => {
+        const known = CATEGORIES.find((c) => c === tag);
+        return known ? tr(`plugins:category.${known}`) : tag;
+    };
     return (
         <div data-testid="marketplace-tags" style={{ display: "flex", flexWrap: "wrap", gap: space[1] }}>
             {filter.tags.map((t) => (
@@ -50,7 +59,7 @@ export function TagChips({ filter }: { filter: ReturnType<typeof useTagFilter> }
                     aria-pressed={filter.active === t}
                     onClick={() => filter.toggle(t)}
                 >
-                    {t}
+                    {label(t)}
                 </Button>
             ))}
         </div>

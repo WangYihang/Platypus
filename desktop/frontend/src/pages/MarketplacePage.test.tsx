@@ -80,10 +80,11 @@ it.each([true, false])("offers the official directory to those who may turn it o
 });
 
 it("keeps the list, calmly, while the official directory cannot be reached", async () => {
-    vi.mocked(searchPlugins).mockResolvedValueOnce([listed]);
+    vi.mocked(searchPlugins).mockResolvedValueOnce([{ ...listed, tags: ["look", "smart"] }]);
     show({ configured: true, official: true, official_available: true, status: { ...synced, last_status: "fetch_error", last_error: "dial tcp" } });
     expect(await screen.findByText("the official directory cannot be reached; the list from before stays")).toBeInTheDocument();
     expect(screen.getByText("Disk health")).toBeInTheDocument();
+    for (const name of ["Look", "smart"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
     expect(screen.queryByText(/dial tcp|0 plugin versions/)).toBeNull();
 });
 

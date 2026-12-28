@@ -236,9 +236,9 @@ can't grant more than the plugin asked for, only less.
 
 ## Setting up a marketplace
 
-The [official directory](#the-official-directory) is not open yet, and a new
-server has no plugin index: its **Marketplace** page says so. You do not need
-one for the built-in plugins, which hosts get automatically, nor for a plugin
+A new server has no plugin index, and its **Marketplace** page says so. From v2.10.0
+on, that page also offers the [official directory](#the-official-directory). You do not need
+either for the built-in plugins, which hosts get automatically, nor for a plugin
 you [install from files](#web-ui).
 
 To list your own plugins there, publish an index and start the server
@@ -296,7 +296,7 @@ it.
 
 It lists plugins by other people that somebody has reviewed
 ([how](PUBLISHING.md#for-the-reviewer)), which is no promise that they are
-harmless. It is not open yet, and servers do not offer it until it is. Then:
+harmless. From v2.10.0 on:
 
 - It is off until a server admin presses **Use the official directory** on the
   **Marketplace** page. The setting is `plugins.official_index`.
@@ -308,6 +308,8 @@ harmless. It is not open yet, and servers do not offer it until it is. Then:
 - The server takes the list only when Platypus has signed it and when it is not
   older than the last one. Otherwise the page says what is wrong, and the
   server keeps the list it had.
+- When the website cannot be reached or has no list yet, the page says that and
+  nothing else changes. The server tries again once an hour.
 - An index set with `PLATYPUS_PLUGIN_INDEX` is used instead.
 
 ### Withdrawn versions

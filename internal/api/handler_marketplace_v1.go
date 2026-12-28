@@ -71,7 +71,7 @@ func (h *MarketplaceHandler) Versions(c *gin.Context) {
 
 // Status handles GET /api/v1/marketplace/status. Returns the
 // last-sync row so the UI can render "Last refreshed at HH:MM
-// (status: ok / http_error / parse_error)", and whether an index is
+// (status: ok / not_published / http_error / …)", and whether an index is
 // configured at all.
 //
 // @Summary     Say when the marketplace was last refreshed
