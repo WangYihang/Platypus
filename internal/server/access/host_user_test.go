@@ -82,6 +82,9 @@ var openWithHostUser = lines(`
 	GET /api/v1/projects/:pid/scripts
 	GET /api/v1/projects/:pid/scripts/:id
 	GET /api/v1/projects/:pid/transfers
+	GET /api/v1/projects/:pid/terminals/:id/ws
+	DELETE /api/v1/projects/:pid/terminals/:id
+	GET /api/v1/terminals
 	POST /api/v1/projects/:pid/agents/bulk/connect
 	POST /api/v1/projects/:pid/agents/bulk/sys_info
 	POST /api/v1/projects/:pid/bulk_tasks/:id/cancel

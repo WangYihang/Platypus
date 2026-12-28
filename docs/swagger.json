@@ -9349,7 +9349,7 @@
         },
         "/api/v1/projects/{pid}/agents/{agent_id}/terminal/ws": {
             "get": {
-                "description": "A WebSocket with a new shell on the host, which ends with the connection. A\nprogram sends its token in the Authorization header; a browser cannot, and sends\nit as the subprotocol \"Bearer.\u003ctoken\u003e\" next to \"tty\". Every message is binary:\none character for its kind, then the content.\nTo the server: \"1\" is the size as {\"columns\": 80, \"rows\": 24}, which has to come\nfirst and again when it changes; \"0\" is what the user types.\nFrom the server: \"4\" is the shell that started, once; \"0\" is output. Ignore\nother kinds: \"2\" and \"3\" are file transfers of the web UI, \"6\" is for sharing the\nterminal there.\nWhen the shell exits, the WebSocket closes with code 1000 and the reason\n\"exit:\" and the exit code, such as \"exit:7\"; -1 is a shell that a signal ended.\nOther ends: 1012 the server restarts, 4001 the shell did not start, 4002 the\nagent connected again, 4003 the connection to the host was lost, 4004 the\naccess ended.\nTerminals are in the activity log, and recorded if the server does that. Needs\nhosts:exec.",
+                "description": "A WebSocket with a new shell on the host, which ends with the connection unless\nkeep is true: attach_terminal says how to come back to one. A\nprogram sends its token in the Authorization header; a browser cannot, and sends\nit as the subprotocol \"Bearer.\u003ctoken\u003e\" next to \"tty\". Every message is binary:\none character for its kind, then the content.\nTo the server: \"1\" is the size as {\"columns\": 80, \"rows\": 24}, which has to come\nfirst and again when it changes; \"0\" is what the user types.\nFrom the server: \"4\" is the shell that started, once; \"0\" is output. Ignore\nother kinds: \"2\" and \"3\" are file transfers of the web UI, \"5\" and \"6\" are for its\ndisplay, and \"7\" is {\"id\"}, the ID of the terminal.\nWhen the shell exits, the WebSocket closes with code 1000 and the reason\n\"exit:\" and the exit code, such as \"exit:7\"; -1 is a shell that a signal ended.\nOther ends: 1012 the server restarts, 4001 the shell did not start, 4002 the\nagent connected again, 4003 the connection to the host was lost, 4004 the\naccess ended.\nTerminals are in the activity log, and recorded if the server does that. Needs\nhosts:exec.",
                 "tags": [
                     "agents"
                 ],
@@ -9383,6 +9383,18 @@
                         "description": "The full ID or the name of a Docker or Podman container of the host: the shell, bash or else sh, runs in it",
                         "name": "container",
                         "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "The shell goes on without the connection: until it is ended, or nobody attached for 24 hours",
+                        "name": "keep",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "With keep: a random name for this window. Another one has to take the terminal",
+                        "name": "page",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -9408,7 +9420,7 @@
                         }
                     },
                     "409": {
-                        "description": "several containers have the name, or Kubernetes runs it",
+                        "description": "several containers have the name, or Kubernetes runs it, or with keep you have 16 terminals open",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -30162,6 +30174,130 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/terminals/{id}": {
+            "delete": {
+                "description": "Ends a terminal that you opened with keep=true, on whatever device. Needs hosts:exec.",
+                "tags": [
+                    "agents"
+                ],
+                "summary": "End your terminal",
+                "operationId": "close_terminal",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "ID of the terminal, from list_terminals",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "it is not open, or not yours",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:exec"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/terminals/{id}/ws": {
+            "get": {
+                "description": "A WebSocket to a terminal that you opened with keep=true, here or on another device.\nOne connection has it at a time. All is as for open_terminal, but after \"4\" to \"7\"\ncomes \"8\", the whole screen with the lines above it, in place of all that was shown\nbefore. \"9\" to the server comes back at once, to see whether the connection works.\nIt closes with code 4005 when another page has the terminal now, or had it since\nthis one, unless take is true. When the terminal ended within the last hour it\ncloses with the code and reason of that.\nNeeds hosts:exec.",
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Come back to your terminal",
+                "operationId": "attach_terminal",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "ID of the terminal, from list_terminals",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The random name of this window",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Take the terminal from another page",
+                        "name": "take",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "never: it answers 101 and becomes the WebSocket"
+                    },
+                    "400": {
+                        "description": "not a WebSocket",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "it is not open, or not yours",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:exec"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/topology": {
             "get": {
                 "description": "The hosts of the project and how they are connected, live and as last\nstored. Needs hosts:read.",
@@ -31394,6 +31530,32 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/internal_api.systemPluginsResponse"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/terminals": {
+            "get": {
+                "description": "The terminals that you opened with keep=true, on all devices and in all projects\nwhere you have hosts:exec, the oldest first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "agents"
+                ],
+                "summary": "List your open terminals",
+                "operationId": "list_terminals",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.KeptTerminals"
                         }
                     }
                 },
@@ -42469,6 +42631,10 @@
                     "description": "Automatic: a schedule or a new host began the task, not a person. The user\nis then the one who set it up.",
                     "type": "boolean"
                 },
+                "detached_at_ms": {
+                    "description": "DetachedAtMs is since when a terminal goes on without a browser; absent\nwhile one shows it.",
+                    "type": "integer"
+                },
                 "host_id": {
                     "type": "string"
                 },
@@ -43696,6 +43862,62 @@
                 "search": {
                     "description": "Search: the project's hosts carry others, so a new host finds them in its\nnetwork. Without it a key needs the server's address.",
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.KeptTerminal": {
+            "type": "object",
+            "required": [
+                "host_id",
+                "id",
+                "project_id",
+                "shell",
+                "started_at_ms"
+            ],
+            "properties": {
+                "container": {
+                    "type": "string"
+                },
+                "container_id": {
+                    "description": "ContainerID and Container are absent for a shell on the host itself.",
+                    "type": "string"
+                },
+                "detached_at_ms": {
+                    "description": "DetachedAtMs is since when no browser has it; absent while one does.",
+                    "type": "integer"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "host_user": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "shell": {
+                    "description": "Shell is the one that started; empty for a moment before.",
+                    "type": "string"
+                },
+                "started_at_ms": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.KeptTerminals": {
+            "type": "object",
+            "required": [
+                "terminals"
+            ],
+            "properties": {
+                "terminals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.KeptTerminal"
+                    }
                 }
             }
         },

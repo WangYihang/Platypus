@@ -5,6 +5,8 @@ package screen
 import (
 	"bytes"
 	"fmt"
+	"regexp"
+	"runtime/debug"
 	"strings"
 	"unicode/utf8"
 
@@ -12,13 +14,28 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/ansi/parser"
+
+	"github.com/WangYihang/Platypus/internal/log"
 )
 
 // maxAbove bounds the lines that scrolled out of the screen, in bytes.
 const maxAbove = 256 << 10
 
-// maxBegun is longer than a sequence that is not a picture.
-const maxBegun = 4 << 10
+const (
+	// maxBegun is longer than a sequence that is not a picture.
+	maxBegun = 4 << 10
+	// maxLink is the longest address of a link: each cell of it has it.
+	maxLink = 1 << 10
+	// maxRun is how much is read at once of what may be one character: a host
+	// can put any number of accents on a letter.
+	maxRun = 512
+	// MaxCols and MaxRows are more than the largest display has in small letters.
+	MaxCols, MaxRows = 640, 240
+)
+
+// harmless are the answers that a program gets: numbers, and no text that a
+// host could have chosen for whoever types into the shell next.
+var harmless = regexp.MustCompile(`^(\x1b\[[?>]?[\d;]*(\$y|[Rnct])|\x1b\]1[012];rgb:[\da-f/]+(\x07|\x1b\\))+$`)
 
 // kept are the modes that a browser has to be told: those that decide what its
 // keys, its mouse and what is pasted send. All are off in a new one.
@@ -27,6 +44,7 @@ var kept = []int{1, 9, 45, 66, 1000, 1002, 1003, 1004, 1005, 1006, 1015, 1016, 2
 // Screen is one terminal. It is not safe for use by several at a time.
 type Screen struct {
 	vt         *cvt.Emulator
+	answer     func([]byte)
 	cols, rows int
 	// above are the lines that scrolled out, each with its line end: as bytes
 	// they take a fraction of the memory of cells.
@@ -43,8 +61,17 @@ type Screen struct {
 // New is an empty terminal. answer takes what it says to a program that asks,
 // such as for the place of the cursor; nil drops it.
 func New(cols, rows int, answer func([]byte)) *Screen {
-	s := &Screen{vt: cvt.NewEmulator(cols, rows), cols: cols, rows: rows, modes: map[int]bool{}}
-	go s.answers(answer)
+	s := &Screen{answer: answer}
+	s.cols, s.rows = Fit(cols, rows)
+	s.start()
+	return s
+}
+
+// start gives s an empty emulator of its size.
+func (s *Screen) start() {
+	s.vt, s.modes = cvt.NewEmulator(s.cols, s.rows), map[int]bool{}
+	s.under, s.begun, s.pen, s.top, s.bottom = "", nil, uv.Style{}, 0, 0
+	go answers(s.vt, s.answer)
 	s.vt.Scrollback().SetSink(s.scrolledOut)
 	mode := func(on bool) func(ansi.Mode) {
 		return func(m ansi.Mode) {
@@ -58,15 +85,30 @@ func New(cols, rows int, answer func([]byte)) *Screen {
 		AltScreen: func(bool) { s.top, s.bottom = 0, 0 },
 	})
 	s.listen()
-	return s
 }
 
-// answers reads what the emulator says, which waits for that.
-func (s *Screen) answers(answer func([]byte)) {
+// restart is for a panic of the emulator: what a host prints must not end its
+// shell, nor the server. The screen is empty then, the lines above stay.
+func (s *Screen) restart() {
+	if r := recover(); r != nil {
+		log.L.Error("screen.panic", "panic", fmt.Sprint(r), "stack", string(debug.Stack()))
+		_ = s.vt.Close()
+		s.start()
+	}
+}
+
+// Fit is the size of a terminal that this size of a window gets.
+func Fit(cols, rows int) (int, int) {
+	return min(max(cols, 1), MaxCols), min(max(rows, 1), MaxRows)
+}
+
+// answers reads what the emulator says, which waits for that: answer must not
+// wait for anything.
+func answers(vt *cvt.Emulator, answer func([]byte)) {
 	buf := make([]byte, 256)
 	for {
-		n, err := s.vt.Read(buf)
-		if n > 0 && answer != nil {
+		n, err := vt.Read(buf)
+		if answer != nil && harmless.Match(buf[:n]) {
 			answer(bytes.Clone(buf[:n]))
 		}
 		if err != nil {
@@ -80,7 +122,11 @@ func (s *Screen) answers(answer func([]byte)) {
 func (s *Screen) listen() {
 	s.vt.RegisterCsiHandler(ansi.Command('?', 0, 'h'), func(p ansi.Params) bool {
 		for i := range p {
-			if n, _, _ := p.Param(i, 0); !s.vt.IsAltScreen() && (n == 47 || n == 1047 || n == 1049) {
+			n, _, _ := p.Param(i, 0)
+			if n == 2026 && len(p) == 1 {
+				return true // it would show an old screen until the program says so
+			}
+			if !s.vt.IsAltScreen() && (n == 47 || n == 1047 || n == 1049) {
 				s.under = s.lines() + s.cursor()
 			}
 		}
@@ -101,6 +147,19 @@ func (s *Screen) listen() {
 		uv.ReadStyle(p, &s.pen)
 		return false
 	})
+	s.refuse()
+}
+
+// refuse keeps out what would let a host fill the memory of the server or keep
+// it busy. No browser shows pictures here either.
+func (s *Screen) refuse() {
+	s.vt.RegisterDcsHandler('q', func(ansi.Params, []byte) bool { return true })
+	s.vt.RegisterApcHandler(func([]byte) bool { return true })
+	s.vt.RegisterOscHandler(8, func(link []byte) bool { return len(link) > maxLink })
+	s.vt.RegisterCsiHandler('b', func(p ansi.Params) bool {
+		n, _, _ := p.Param(0, 1)
+		return n > s.cols*s.rows
+	})
 }
 
 func (s *Screen) scrolledOut(l uv.Line) {
@@ -112,9 +171,32 @@ func (s *Screen) scrolledOut(l uv.Line) {
 }
 
 // Write takes output of the shell.
-func (s *Screen) Write(p []byte) (int, error) {
+func (s *Screen) Write(p []byte) (_ int, err error) {
+	defer s.restart()
 	s.begun = unfinished(append(s.begun, p...))
-	return s.vt.Write(p)
+	n := len(p)
+	for len(p) > 0 {
+		piece := p[:runEnd(p)]
+		if _, err := s.vt.Write(piece); err != nil {
+			return 0, err
+		}
+		p = p[len(piece):]
+	}
+	return n, nil
+}
+
+// runEnd is how much of p the emulator may read at once: up to a run of maxRun
+// bytes that are no ASCII, as the end of a piece also ends a character.
+func runEnd(p []byte) int {
+	run := 0
+	for i, b := range p {
+		if b < utf8.RuneSelf {
+			run = 0
+		} else if run++; run >= maxRun && utf8.RuneStart(b) {
+			return i
+		}
+	}
+	return len(p)
 }
 
 // unfinished is what p ends with that says nothing without its rest.
@@ -143,6 +225,18 @@ func unfinished(p []byte) []byte {
 
 // Resize follows the window. Lines wrap again, as in xterm.
 func (s *Screen) Resize(cols, rows int) {
+	cols, rows = Fit(cols, rows)
+	if cols == s.cols && rows == s.rows {
+		return
+	}
+	defer func(was *cvt.Emulator) {
+		if s.vt != was { // it panicked, and is of the old size
+			_ = s.vt.Close()
+			s.cols, s.rows = cols, rows
+			s.start()
+		}
+	}(s.vt)
+	defer s.restart()
 	if s.vt.IsAltScreen() {
 		under := New(s.cols, s.rows, nil)
 		_, _ = under.Write([]byte(s.under))

@@ -20,6 +20,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/share"
@@ -150,6 +151,12 @@ func echoShell(t *testing.T, links *core.AgentLinkService, agentID string) {
 
 func openShared(t *testing.T) *shared {
 	t.Helper()
+	return openSharedOn(t, nil)
+}
+
+// openSharedOn is openShared on a server that dr stops.
+func openSharedOn(t *testing.T, dr *drain.State) *shared {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	f := newAgentRouteFixture(t, "agent-shared")
 	f.RBAC.accessRecheck = 10 * time.Millisecond
@@ -164,20 +171,29 @@ func openShared(t *testing.T) *shared {
 	})
 	RegisterV2TerminalRoute(r, links, f.RBAC, recording.New(f.DB, t.TempDir(), true), hub)
 	RegisterV1ShareRoutes(r, f.RBAC, hub, nil, FileArchiveDeps{})
-	s := &shared{agentRouteFixture: f, srv: httptest.NewServer(r)}
+	s := &shared{agentRouteFixture: f, srv: httptest.NewServer(dr.Handler(r))}
 	t.Cleanup(func() {
 		s.srv.Close()
 		open.Wait()
 	})
-	s.term, _ = dialPage(t, s.srv, f.Token, f.URL("/terminal/ws"))
+	s.term, _ = dialPage(t, s.srv, f.Token, f.URL("/terminal/ws?keep=true&page=first"))
 	s.term.send(websocket.MessageBinary, `1{"columns":80,"rows":24}`)
 	var m shareMessage
 	if err := json.Unmarshal([]byte(s.term.until(`7{"id"`)[1:]), &m); err != nil {
 		t.Fatal(err)
 	}
 	s.id = m.ID
+	shell := hub.Get(s.id).Stream.(*hostShell)
+	t.Cleanup(func() {
+		_ = s.term.ws.CloseNow()
+		shell.endWith(errClosedByUser)
+		<-shell.over
+		shell.note() // after those that run
+	})
 	s.owner, _ = dialPage(t, s.srv, f.Token, s.path(ownerPage))
 	s.owner.until(`"shared":false`)
+	s.term.send(websocket.MessageBinary, "0the screen")
+	s.term.until("the screen")
 	return s
 }
 
@@ -200,13 +216,6 @@ func (s *shared) user(t *testing.T, name, role string) string {
 	return mintSessionForTest(t, s.DB, u)
 }
 
-// answerScreen is the owner's browser, which draws what it has.
-func (s *shared) answerScreen(screen string) {
-	s.term.t.Helper()
-	q := s.term.until(`7{"screen"`)
-	s.term.send(websocket.MessageBinary, strings.TrimSuffix(q, "}")+`,"data":"`+screen+`"}`)
-}
-
 // A guest gets the screen and what follows, types only while the owner lets
 // them, and leaves with the end of the sharing.
 func TestSharedTerminal(t *testing.T) {
@@ -220,7 +229,6 @@ func TestSharedTerminal(t *testing.T) {
 
 	g, _ := dialPage(t, s.srv, lina, s.path("/ws"))
 	g.until(`"about"`, `"owner":"agent-route-admin"`, `"host":"host-agent-shared"`)
-	s.answerScreen("the screen")
 	g.until("the screen")
 	s.term.send(websocket.MessageBinary, "0uptime")
 	g.until("uptime")
@@ -283,7 +291,6 @@ func TestSharedTerminal_Admin(t *testing.T) {
 	s := openShared(t)
 	admin := s.user(t, "zhaomin", "admin")
 	g, _ := dialPage(t, s.srv, admin, s.path("/ws?uninvited=true"))
-	s.answerScreen("the screen")
 	g.until("the screen")
 	s.owner.until(`"name":"zhaomin","uninvited":true`)
 	_ = s.owner.ws.CloseNow()
@@ -319,7 +326,6 @@ func TestSharedTerminal_AccessEnds(t *testing.T) {
 	s.owner.send(websocket.MessageText, `{"type":"share"}`)
 	s.owner.until(`"shared":true`)
 	g, _ := dialPage(t, s.srv, lina, s.path("/ws"))
-	s.answerScreen("")
 	g.send(websocket.MessageText, `{"type":"ask"}`)
 	s.owner.until(`"asks":true`)
 	s.owner.send(websocket.MessageText, `{"type":"allow","guest":1}`)
@@ -348,7 +354,6 @@ func TestSharedTerminal_HostUser(t *testing.T) {
 	s.owner.send(websocket.MessageText, `{"type":"share"}`)
 	s.owner.until(`"shared":true`)
 	g, _ := dialPage(t, s.srv, li, s.path("/ws"))
-	s.answerScreen("the screen")
 	g.until(`"you":"looks"`, `"barred":true`)
 	g.until("the screen")
 	// A page of their own asks and types all the same.
@@ -364,7 +369,6 @@ func TestSharedTerminal_HostUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	g, _ = dialPage(t, s.srv, li, s.path("/ws"))
-	s.answerScreen("the screen")
 	g.send(websocket.MessageText, `{"type":"ask"}`)
 	s.owner.until(`"asks":true`)
 	s.owner.send(websocket.MessageText, `{"type":"allow","guest":2}`)
@@ -416,7 +420,6 @@ func TestSharedTerminal_OnAnotherReplica(t *testing.T) {
 	owner.send(websocket.MessageText, `{"type":"share"}`)
 	owner.until(`"shared":true`)
 	g, _ := dialPage(t, other, lina, s.path("/ws"))
-	s.answerScreen("the screen")
 	g.until("the screen")
 	owner.send(websocket.MessageText, `{"type":"unshare"}`)
 	g.wantClosed(shareEndedCloseCode, share.Unshared)

@@ -84,6 +84,7 @@ signed in
 	POST /api/v1/plugins/inspect
 	GET /api/v1/projects
 	GET /api/v1/system-plugins
+	GET /api/v1/terminals
 	POST /api/v1/ws/ticket
 	GET /notify
 a person
@@ -252,6 +253,8 @@ hosts:exec
 	POST /api/v1/projects/:pid/agents/:agent_id/exec
 	GET /api/v1/projects/:pid/agents/:agent_id/ssh/ws
 	GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws
+	DELETE /api/v1/projects/:pid/terminals/:id
+	GET /api/v1/projects/:pid/terminals/:id/ws
 	POST /api/v1/projects/:pid/agents/bulk/connect
 	POST /api/v1/projects/:pid/agents/bulk/exec
 	GET /api/v1/projects/:pid/bulk_tasks/:id

@@ -55,10 +55,34 @@ func (o *Owner) Leave() {
 		if s.owner != o {
 			return nil
 		}
-		s.owner = nil
-		s.sendAway(Unseen, func(g *Guest) bool { return g.uninvited })
-		return s.endTyping(OwnerAway)
+		return s.ownerAway()
 	})
+}
+
+func (s *Share) ownerAway() func() {
+	s.owner = nil
+	s.sendAway(Unseen, func(g *Guest) bool { return g.uninvited })
+	return s.endTyping(OwnerAway)
+}
+
+// NewOwner: from now on the owner is there with this sign-in, or, if it is "",
+// is not there. A page that is open belongs to the one before.
+func (s *Share) NewOwner(signIn string) {
+	s.change(func() func() {
+		s.SignIn = signIn
+		if s.owner == nil {
+			return nil
+		}
+		s.owner.close(Replaced)
+		return s.ownerAway()
+	})
+}
+
+// OwnedWith is whether this is the sign-in of the owner.
+func (s *Share) OwnedWith(signIn string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return signIn != "" && s.SignIn == signIn
 }
 
 // Share begins to share, or stops it.

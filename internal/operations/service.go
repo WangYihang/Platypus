@@ -578,6 +578,9 @@ type Service struct {
 	ListHostSessions *Op[ListHostSessionsRequest, Sessions]
 	Dispatch         *Op[DispatchRequest, DispatchResult]
 	OpenTerminal     *Op[TerminalRequest, Terminal]
+	AttachTerminal   *Op[KeptRequest, Seat]
+	CloseTerminal    *Op[KeptRequest, Done]
+	ListTerminals    *Op[KeptListRequest, KeptTerminals]
 	LookOn           *Op[SharedRequest, Viewer]
 	ShareTerminal    *Op[SharedOwnerRequest, Done]
 	EndTerminal      *Op[SharedRequest, Done]
@@ -866,6 +869,7 @@ func New(d Deps) *Service {
 	s.registerRestore()
 	s.registerTerminal()
 	s.registerShared()
+	s.registerKeptTerminals()
 	s.registerDesktops()
 	s.registerTunnels()
 	s.registerSSH()

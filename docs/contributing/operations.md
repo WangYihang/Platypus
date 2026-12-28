@@ -233,6 +233,10 @@ handler whether a cut stream was a drain moving the link, and `Closed`
 writes the `shell.close` activity row (the operation writes
 `shell.open`, refused attempts included). The WebSocket bridge, the
 recording and the drain handling stay in the handler.
+With `keep` the shell goes on without its connection: `attach_terminal`
+and `close_terminal` ask again for `hosts:exec` on its host and find only
+the caller's own, `list_terminals` lists those, and the access is checked
+for the sign-in that attached last ([design](../design/terminal-stays.md)).
 Who looks on at it or types into it comes through `look_on_terminal`; its
 `Viewer` checks the access of that person for as long as they are there
 ([design](../design/share-terminal.md)). A recording's

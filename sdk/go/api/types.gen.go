@@ -4256,8 +4256,11 @@ type HostVulnerabilityCheck struct {
 type HostWorkItem struct {
 	// Automatic: a schedule or a new host began the task, not a person. The user
 	// is then the one who set it up.
-	Automatic bool   `json:"automatic"`
-	HostID    string `json:"host_id"`
+	Automatic bool `json:"automatic"`
+	// DetachedAtMs is since when a terminal goes on without a browser; absent
+	// while one shows it.
+	DetachedAtMs int64  `json:"detached_at_ms,omitzero"`
+	HostID       string `json:"host_id"`
 	// HostUser is as whom it is done on the host; absent for the agent's user.
 	HostUser string `json:"host_user,omitzero"`
 	// ID tells the entries apart.
@@ -5079,6 +5082,25 @@ type JoinPolicyRequest struct {
 type JoinedByLink struct {
 	// MadeBy is empty when that user was deleted.
 	MadeBy string `json:"made_by"`
+}
+
+type KeptTerminal struct {
+	Container string `json:"container,omitzero"`
+	// ContainerID and Container are absent for a shell on the host itself.
+	ContainerID string `json:"container_id,omitzero"`
+	// DetachedAtMs is since when no browser has it; absent while one does.
+	DetachedAtMs int64  `json:"detached_at_ms,omitzero"`
+	HostID       string `json:"host_id"`
+	HostUser     string `json:"host_user,omitzero"`
+	ID           string `json:"id"`
+	ProjectID    string `json:"project_id"`
+	// Shell is the one that started; empty for a moment before.
+	Shell       string `json:"shell"`
+	StartedAtMs int64  `json:"started_at_ms"`
+}
+
+type KeptTerminals struct {
+	Terminals []KeptTerminal `json:"terminals"`
 }
 
 type Key struct {

@@ -78,6 +78,27 @@ func (c *Client) ArchiveHost(ctx context.Context, pid string, hid string, body *
 	return call[ArchiveHostAnswer](ctx, c, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid), body: body})
 }
 
+// AttachTerminalQuery is what AttachTerminal can be asked for.
+type AttachTerminalQuery struct {
+	// The random name of this window
+	Page string `url:"page"`
+	// Take the terminal from another page
+	Take *bool `url:"take"`
+}
+
+// AttachTerminal: Come back to your terminal
+// A WebSocket to a terminal that you opened with keep=true, here or on another device.
+// One connection has it at a time. All is as for open_terminal, but after "4" to "7"
+// comes "8", the whole screen with the lines above it, in place of all that was shown
+// before. "9" to the server comes back at once, to see whether the connection works.
+// It closes with code 4005 when another page has the terminal now, or had it since
+// this one, unless take is true. When the terminal ended within the last hour it
+// closes with the code and reason of that.
+// Needs hosts:exec.
+func (c *Client) AttachTerminal(ctx context.Context, pid string, id string, q *AttachTerminalQuery) error {
+	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/terminals/" + url.PathEscape(id) + "/ws", query: query(q)})
+}
+
 // Bootstrap: Create the first administrator
 // Works once, on a server without users, with the secret from its data
 // directory. Signs the new administrator in.
@@ -427,6 +448,12 @@ func (c *Client) CheckHostPackageFiles(ctx context.Context, pid string, hid stri
 		return nil, err
 	}
 	return answer, nil
+}
+
+// CloseTerminal: End your terminal
+// Ends a terminal that you opened with keep=true, on whatever device. Needs hosts:exec.
+func (c *Client) CloseTerminal(ctx context.Context, pid string, id string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/terminals/" + url.PathEscape(id)})
 }
 
 // CommentAlert: Comment on an alert
@@ -3613,6 +3640,13 @@ func (c *Client) ListSettings(ctx context.Context) (*ListSettingsAnswer, error) 
 // ListSystemPlugins: List the plugins that come with the server
 func (c *Client) ListSystemPlugins(ctx context.Context) (*SystemPluginsResponse, error) {
 	return call[SystemPluginsResponse](ctx, c, request{method: "GET", path: "/api/v1/system-plugins"})
+}
+
+// ListTerminals: List your open terminals
+// The terminals that you opened with keep=true, on all devices and in all projects
+// where you have hosts:exec, the oldest first.
+func (c *Client) ListTerminals(ctx context.Context) (*KeptTerminals, error) {
+	return call[KeptTerminals](ctx, c, request{method: "GET", path: "/api/v1/terminals"})
 }
 
 // ListTransfersQuery is what ListTransfers can be asked for.

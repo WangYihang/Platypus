@@ -118,6 +118,9 @@ type HostWorkItem struct {
 	// TaskID is there only for who may open the task.
 	TaskID      string `json:"task_id,omitempty"`
 	StartedAtMs int64  `json:"started_at_ms" jsonschema:"Unix milliseconds."`
+	// DetachedAtMs is since when a terminal goes on without a browser; absent
+	// while one shows it.
+	DetachedAtMs int64 `json:"detached_at_ms,omitempty" jsonschema:"Since when no browser shows the terminal, which goes on; Unix milliseconds."`
 }
 
 // HostWorkList is who works on the hosts now, the longest first.
@@ -151,7 +154,7 @@ func (s *Service) listHostWork(ctx context.Context, c *Call, _ *HostWorkRequest)
 		w := found[i]
 		out.Work[i] = HostWorkItem{
 			ID: w.ID, HostID: w.HostID, Kind: w.Kind, UserID: w.UserID, Username: w.Username, HostUser: w.HostUser, Mine: w.UserID == c.Caller.UserID && !w.Automatic,
-			Automatic: w.Automatic, TaskKind: w.TaskKind, StartedAtMs: w.StartedAtMs,
+			Automatic: w.Automatic, TaskKind: w.TaskKind, StartedAtMs: w.StartedAtMs, DetachedAtMs: w.DetachedAtMs,
 		}
 		if w.TaskID == "" {
 			continue

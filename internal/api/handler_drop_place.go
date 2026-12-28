@@ -107,7 +107,7 @@ func (h *shareHandler) owned(c *gin.Context, caller *operations.Caller) *share.S
 		return nil
 	}
 	sh := h.hub.Get(c.Param("id"))
-	if sh == nil || sh.SignIn != caller.TokenID {
+	if sh == nil || !sh.OwnedWith(caller.TokenID) {
 		writeCode(c, apierror.CodeNotFound, "it is not open with this sign-in")
 		return nil
 	}

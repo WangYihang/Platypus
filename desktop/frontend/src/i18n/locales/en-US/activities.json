@@ -173,6 +173,7 @@
         "service.control": "Control service",
         "shell.open": "Open terminal",
         "shell.close": "Terminal closed",
+        "shell.attach": "Come back to terminal",
         "shell.end_by_other": "End someone else's terminal",
         "shell.join": "Join shared terminal",
         "shell.leave": "Leave shared terminal",

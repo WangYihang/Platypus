@@ -65,6 +65,7 @@ type transferTerminal struct {
 	typed    chan string // all the host got, once the terminal closed
 	casts    string
 	shown    strings.Builder
+	hub      *share.Hub
 	revoke   func(keep ...string) // takes all permissions but these away
 }
 
@@ -95,9 +96,14 @@ func openTransferTerminalOn(t *testing.T, f *agentRouteFixture, steps []hostStep
 
 func openRecordedTerminal(t *testing.T, f *agentRouteFixture, rec *recording.Manager, steps []hostStep, perms ...string) *transferTerminal {
 	t.Helper()
+	return openTerminalWith(t, f, rec, "", steps, perms...)
+}
+
+func openTerminalWith(t *testing.T, f *agentRouteFixture, rec *recording.Manager, query string, steps []hostStep, perms ...string) *transferTerminal {
+	t.Helper()
 	tt := &transferTerminal{
 		agentRouteFixture: f, recorder: &FakeTransferRecorder{}, audit: activity.New(f.DB),
-		typed: make(chan string, 1),
+		typed: make(chan string, 1), hub: share.NewHub(),
 	}
 	activity.SetRecorder(tt.audit)
 	t.Cleanup(func() { activity.SetRecorder(nil) })
@@ -128,12 +134,12 @@ func openRecordedTerminal(t *testing.T, f *agentRouteFixture, rec *recording.Man
 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	RegisterV2TerminalRoute(r, links, f.RBAC, rec, share.NewHub(), WithTerminalTransfers(FileArchiveDeps{
+	RegisterV2TerminalRoute(r, links, f.RBAC, rec, tt.hub, WithTerminalTransfers(FileArchiveDeps{
 		Recorder: tt.recorder, Cancels: NewTransferCancelRegistry(), Activity: operations.NewTransferAudit(tt.audit),
 	}))
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
-	tt.ws, _, err = websocket.Dial(t.Context(), strings.Replace(srv.URL, "http", "ws", 1)+f.URL("/terminal/ws"),
+	tt.ws, _, err = websocket.Dial(t.Context(), strings.Replace(srv.URL, "http", "ws", 1)+f.URL("/terminal/ws"+query),
 		&websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + token}}})
 	if err != nil {
 		t.Fatal(err)
@@ -304,6 +310,31 @@ func TestTerminalTransfer_Upload(t *testing.T) {
 	}
 	if len(rows) != 1 || rows[0].Action != "upload.file" || rows[0].Outcome != storage.OutcomeSuccess || rows[0].TargetLabel != "up.txt" {
 		t.Errorf("activity = %+v", rows)
+	}
+}
+
+// The browser goes away while it is asked: sz ends, the shell does not.
+func TestTerminalTransfer_EndsWithTheBrowser(t *testing.T) {
+	f := newAgentRouteFixture(t, "agent-zmodem")
+	tt := openTerminalWith(t, f, nil, "?keep=true", append(szOffer[:2:2], hostStep{zAbort, "\r\n$ "}))
+	tt.want(t, transferMessage{Type: "offer", Name: "hello.txt", Size: 6})
+	_ = tt.ws.CloseNow()
+	var id string
+	if err := f.DB.QueryRowContext(t.Context(), `SELECT id FROM host_work`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	shell := tt.hub.Get(id).Stream.(*hostShell)
+	for shell.transferring() {
+		time.Sleep(time.Millisecond)
+	}
+	select {
+	case <-shell.over:
+		t.Error("the shell ended")
+	default:
+	}
+	shell.endWith(errClosedByUser)
+	if typed := <-tt.typed; !strings.Contains(typed, zAbort) {
+		t.Errorf("sz was not told: %q", typed)
 	}
 }
 
@@ -559,7 +590,7 @@ func TestTerminalDownload_AnnouncedSize(t *testing.T) {
 				ctx: t.Context(), toWS: func(byte, []byte) error { return nil }, caller: &operations.Caller{},
 				deps: &FileArchiveDeps{Recorder: &FakeTransferRecorder{}, Cancels: NewTransferCancelRegistry(), IDGenerator: func() string { return "id" }},
 			}
-			tr := &terminalTransfer{terminalBridge: b, ctx: t.Context(), cancel: func() {}}
+			tr := &terminalTransfer{terminalBridge: b, caller: b.caller, deps: b.deps, ctx: t.Context(), cancel: func() {}}
 			d := &terminalDownload{t: tr, size: c.size, row: tr.begin(storage.TransferDirectionDownload, "f", c.size)}
 			n, err := io.Copy(struct{ io.Writer }{d}, io.LimitReader(zeros{}, c.sent))
 			if err = d.Close(err); (err == nil) != c.ok {

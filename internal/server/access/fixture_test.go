@@ -228,6 +228,7 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	_, err = s.db.Tunnels().Connect(ctx, tunnel.ID, "x", now)
 	must(t, err)
 	must(t, s.db.HostWork().Begin(ctx, &storage.HostWork{ID: id("shared/:id"), ProjectID: p.id, HostID: p.host.ID, UserID: member.ID, Kind: storage.WorkTerminal, StartedAtMs: ms}))
+	must(t, s.db.HostWork().Begin(ctx, &storage.HostWork{ID: id("terminals/:id"), ProjectID: p.id, HostID: p.host.ID, UserID: member.ID, Kind: storage.WorkTerminal, StartedAtMs: ms, Kept: true}))
 	if p.mark == p.id {
 		s.addProjectObjects(t, p, now)
 	} else { // the project has them already

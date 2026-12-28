@@ -10,12 +10,10 @@ import (
 	"path"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/coder/websocket"
 	"github.com/google/uuid"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
@@ -143,21 +141,20 @@ type terminalBridge struct {
 	output <-chan []byte
 	toWS   func(op byte, payload []byte) error
 	rec    *recording.Session
-	// shared gives the output to guests too, in the same order: showing is held
-	// for each piece. Nil in tests of the transfers.
-	shared  *sharedTerminal
+	// shell gives the output to guests and its screen too, in the same order:
+	// showing is held for each piece. Nil in tests of the transfers.
+	shell   *hostShell
 	showing sync.Mutex
 	deps    *FileArchiveDeps
-	caller  *operations.Caller
 	host    operations.HostTarget
 
-	writeMu sync.Mutex  // one frame at a time to stream
-	reading atomic.Bool // the input pump waits for the browser
+	writeMu sync.Mutex // one frame at a time to stream
 
 	questions int // asked so far
 
 	mu     sync.Mutex
-	active *terminalTransfer // nil: input goes to the shell
+	caller *operations.Caller // the user, as they came last
+	active *terminalTransfer  // nil: input goes to the shell
 	// paused: a start header was not from sz or rz. No other is believed
 	// until the user enters a line, which may start one.
 	paused bool
@@ -231,13 +228,18 @@ func (b *terminalBridge) show(p []byte) error {
 	if len(p) == 0 {
 		return nil
 	}
+	if b.shell != nil {
+		b.shell.pace(len(p))
+	}
 	b.showing.Lock()
 	defer b.showing.Unlock()
 	b.rec.WriteOutput(p)
-	if b.shared != nil {
-		b.shared.guests.Output(p)
+	if b.shell == nil {
+		return b.toWS(termOpcodeInput, p)
 	}
-	return b.toWS(termOpcodeInput, p)
+	b.shell.show(p)
+	_ = b.toWS(termOpcodeInput, p) // it goes on without a browser
+	return nil
 }
 
 // notice shows a line of the server itself, in place of what sz or rz left
@@ -368,6 +370,22 @@ func (b *terminalBridge) input(name string, p []byte) error {
 	return b.typeIn(p)
 }
 
+// sit: from now on it is this sign-in of the user that transfers files.
+func (b *terminalBridge) sit(caller *operations.Caller) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.caller = caller
+}
+
+// endTransfer ends the transfer that runs: its browser is gone.
+func (b *terminalBridge) endTransfer() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.active != nil {
+		b.active.cancel()
+	}
+}
+
 func (b *terminalBridge) transferring() bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -409,6 +427,9 @@ func (b *terminalBridge) fromBrowser(op byte, payload []byte) {
 // terminalTransfer is one run of sz or rz.
 type terminalTransfer struct {
 	*terminalBridge
+	// caller and deps are of who was there when it began.
+	caller  *operations.Caller
+	deps    *FileArchiveDeps
 	ctx     context.Context
 	cancel  context.CancelFunc
 	end     context.CancelCauseFunc // cancel with a reason
@@ -470,8 +491,12 @@ func (b *terminalBridge) transfer(kind zmodem.Kind, rest []byte) (after []byte, 
 	ctx, end := context.WithCancelCause(b.ctx)
 	cancel := func() { end(nil) }
 	defer cancel()
+	b.mu.Lock()
+	caller := b.caller
+	b.mu.Unlock()
+	deps := b.deps.by(caller)
 	t := &terminalTransfer{
-		terminalBridge: b, ctx: ctx, cancel: cancel, end: end, kind: kind, firstID: b.questions + 1,
+		terminalBridge: b, caller: caller, deps: &deps, ctx: ctx, cancel: cancel, end: end, kind: kind, firstID: b.questions + 1,
 		answers: make(chan transferMessage, 1), data: make(chan []byte, uploadAhead),
 	}
 	b.mu.Lock()
@@ -512,6 +537,8 @@ func (t *terminalTransfer) reason(err error) string {
 	case errors.Is(err, errHostBlocked):
 	case operations.AccessEnded(t.ctx):
 		return "file transfer ended: " + operations.ErrAccessEnded.Error()
+	case errors.Is(err, errTerminalClosed):
+		return "file transfer canceled: no browser shows this terminal"
 	case t.ctx.Err() != nil, errors.Is(err, context.Canceled):
 		return "file transfer canceled"
 	}
@@ -857,29 +884,4 @@ func fileSize(n int64) string {
 		return fmt.Sprintf("%d B", n)
 	}
 	return fmt.Sprintf("%.1f %s", v, units[unit])
-}
-
-// newTerminalBridge returns the bridge of one terminal, which ends with
-// shellCtx. ctx is that of ws. deps is nil when transfers are off.
-func newTerminalBridge(ctx, shellCtx context.Context, ws *websocket.Conn, stream io.WriteCloser, term *operations.Terminal, caller *operations.Caller, deps *FileArchiveDeps, rec *recording.Session) *terminalBridge {
-	if deps != nil {
-		own := deps.by(caller)
-		deps = &own
-	}
-	var wsMu sync.Mutex
-	runCtx, stop := context.WithCancelCause(shellCtx)
-	return &terminalBridge{
-		ctx: runCtx, stop: stop, stream: stream, rec: rec, deps: deps, caller: caller,
-		host: operations.HostTarget{Project: term.Host.ProjectID, AgentID: term.Host.AgentID},
-		// toWS serialises the single browser-facing write stream.
-		toWS: func(op byte, payload []byte) error {
-			wsMu.Lock()
-			defer wsMu.Unlock()
-			// With ctx: ending a write drops the connection.
-			if err := ws.Write(ctx, websocket.MessageBinary, append([]byte{op}, payload...)); err != nil {
-				return fmt.Errorf("%w: %w", errTerminalClosed, err)
-			}
-			return nil
-		},
-	}
 }

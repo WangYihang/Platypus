@@ -137,3 +137,39 @@ func TestHostWork_Forget(t *testing.T) {
 		})
 	}
 }
+
+// A user's kept terminals in all projects within reach, with whether somebody has
+// them; the list of who works on a host says that too.
+func TestHostWork_Kept(t *testing.T) {
+	db := newTestDB(t)
+	ctx := t.Context()
+	u, other := seedUser(t, db, "lina", user.RoleAdmin), seedUser(t, db, "wei", user.RoleAdmin)
+	p, q := seedProject(t, db, "p", "P", u), seedProject(t, db, "q", "Q", u)
+	web, far := seedHost(t, db, p.ID, "web"), seedHost(t, db, q.ID, "far")
+	for i, w := range []storage.HostWork{
+		{ID: "a", HostID: web.ID, UserID: u.ID, Kept: true, ContainerID: "c1", Container: "redis"},
+		{ID: "b", HostID: far.ID, UserID: u.ID, Kept: true}, {ID: "cli", HostID: web.ID, UserID: u.ID}, {ID: "his", HostID: web.ID, UserID: other.ID, Kept: true},
+	} {
+		w.ProjectID, w.Kind, w.StartedAtMs = p.ID, storage.WorkTerminal, int64(i)
+		if w.HostID == far.ID {
+			w.ProjectID = q.ID
+		}
+		if err := db.HostWork().Begin(ctx, &w); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.HostWork().SetKept(ctx, "a", "/bin/bash", 7); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := db.HostWork().Kept(ctx, storage.AllHosts(), u.ID)
+	if err != nil || len(kept) != 2 || kept[1].ID != "b" || kept[1].ProjectID != q.ID {
+		t.Fatalf("%v, %+v", err, kept)
+	}
+	if a := kept[0]; a.ID != "a" || a.Shell != "/bin/bash" || a.DetachedAtMs != 7 || a.ContainerID != "c1" || a.Container != "redis" {
+		t.Errorf("%+v", a)
+	}
+	list, err := db.HostWork().List(ctx, storage.AllHosts(), p.ID, web.ID, time.Now(), 10)
+	if err != nil || len(list) != 3 || list[0].DetachedAtMs != 7 || list[1].DetachedAtMs != 0 {
+		t.Errorf("%v, %+v", err, list)
+	}
+}

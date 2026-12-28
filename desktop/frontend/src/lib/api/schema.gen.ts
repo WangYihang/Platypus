@@ -4523,6 +4523,11 @@ export interface HostWorkItem {
      * is then the one who set it up.
      */
     automatic: boolean;
+    /**
+     * DetachedAtMs is since when a terminal goes on without a browser; absent
+     * while one shows it.
+     */
+    detached_at_ms?: number;
     host_id: string;
     /** HostUser is as whom it is done on the host; absent for the agent's user. */
     host_user?: string;
@@ -5405,6 +5410,25 @@ export interface JoinPolicyRequest {
 export interface JoinedByLink {
     /** MadeBy is empty when that user was deleted. */
     made_by: string;
+}
+
+export interface KeptTerminal {
+    container?: string;
+    /** ContainerID and Container are absent for a shell on the host itself. */
+    container_id?: string;
+    /** DetachedAtMs is since when no browser has it; absent while one does. */
+    detached_at_ms?: number;
+    host_id: string;
+    host_user?: string;
+    id: string;
+    project_id: string;
+    /** Shell is the one that started; empty for a moment before. */
+    shell: string;
+    started_at_ms: number;
+}
+
+export interface KeptTerminals {
+    terminals: KeptTerminal[];
 }
 
 export interface Key {

@@ -6,6 +6,7 @@ import (
 	"io"
 	"math"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -36,6 +37,8 @@ type TerminalRequest struct {
 	// Container is the ID or the name of a container of the host, in which
 	// the shell then runs.
 	Container string `json:"container,omitempty"`
+	// Keep: the shell goes on when the connection ends (kept_terminals.go).
+	Keep bool `json:"keep,omitempty"`
 }
 
 func (r *TerminalRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -52,7 +55,13 @@ type Terminal struct {
 	// Container is where the shell runs; nil is the host itself.
 	Container *storage.Container
 	hostLink
-	caller Caller
+	// seat is who has the terminal now, or had it last.
+	seat atomic.Pointer[Seat]
+	// away: nobody has it now.
+	away atomic.Bool
+	// note writes the shell, and since when nobody has it, for the lists. Nil
+	// if the terminal is not kept.
+	note func(shell string, detachedAt time.Time)
 	// as is as whom the shell runs, for as long as the terminal is open.
 	as     authz.HostUser
 	opened time.Time
@@ -72,7 +81,12 @@ func (t *Terminal) HostUser() string { return t.as.Name() }
 
 // Started records the shell the agent actually started, for the
 // shell.close audit row.
-func (t *Terminal) Started(shell string) { t.shell = shell }
+func (t *Terminal) Started(shell string) {
+	t.shell = shell
+	if t.note != nil {
+		t.note(shell, time.Time{})
+	}
+}
 
 // StartedAs notes the process of the shell on the host.
 func (t *Terminal) StartedAs(pid int64) { t.pid = pid }
@@ -105,7 +119,7 @@ func unrecorded(in activity.Input) {
 
 // row is a row of the activity log about this terminal.
 func (t *Terminal) row(action string) activity.Input {
-	return sessionRow(t.Host, &t.caller, action, nil)
+	return sessionRow(t.Host, t.caller(), action, nil)
 }
 
 func sessionRow(host *storage.Host, caller *Caller, action string, meta map[string]any) activity.Input {
@@ -131,7 +145,7 @@ func (t *Terminal) Shared(on bool) {
 	if on {
 		action = "shell.share"
 	}
-	activity.Record(sessionRow(t.Host, &t.caller, action, map[string]any{"terminal": t.WorkID}))
+	activity.Record(sessionRow(t.Host, t.caller(), action, map[string]any{"terminal": t.WorkID}))
 }
 
 // OpenShell opens the agent's process stream (a PTY running req), which
@@ -176,10 +190,10 @@ func (l *hostLink) Displaced() bool {
 }
 
 // Closed writes the terminal's "shell.close" activity row: its
-// lifetime since it was opened and, when runErr is a failure (not a
-// cancellation or EOF), the error. The "shell.open" row is the
+// lifetime since it was opened, why it ended and, when runErr is a failure (not
+// a cancellation or EOF), the error. The "shell.open" row is the
 // operation's own.
-func (t *Terminal) Closed(runErr error) {
+func (t *Terminal) Closed(why string, runErr error) {
 	dur := time.Since(t.opened).Milliseconds()
 	in := t.row("shell.close")
 	in.DurationMs = &dur
@@ -192,6 +206,9 @@ func (t *Terminal) Closed(runErr error) {
 	}
 	if name := t.HostUser(); name != "" {
 		meta["host_user"] = name
+	}
+	if why != "" {
+		meta["why"] = why
 	}
 	if len(meta) > 0 {
 		in.Meta = meta
@@ -235,6 +252,11 @@ func (s *Service) openTerminal(ctx context.Context, c *Call, req *TerminalReques
 			shells = []string{"bash", "sh"}
 		}
 	}
+	if req.Keep {
+		if err := s.mayKeepOneMore(ctx, c); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.mayAct(ctx); err != nil {
 		return nil, err
 	}
@@ -242,7 +264,12 @@ func (s *Service) openTerminal(ctx context.Context, c *Call, req *TerminalReques
 	// or the head of the per-OS default chain. The handler records the
 	// shell that actually started (which may be a fallback) on close.
 	c.setMeta("shell", shells[0])
-	return &Terminal{Host: c.Host, Shells: shells, Container: container, hostLink: hostLink{s.links, sess, agentID}, caller: *c.Caller, as: c.hostAs(), opened: time.Now(), hostAccess: s.newUsedAccess(c, storage.WorkTerminal)}, nil
+	t := &Terminal{Host: c.Host, Shells: shells, Container: container, hostLink: hostLink{s.links, sess, agentID}, as: c.hostAs(), opened: time.Now()}
+	t.hostAccess = t.firstSeat(s.seat(c, storage.WorkTerminal))
+	if req.Keep {
+		s.keep(t)
+	}
+	return t, nil
 }
 
 // resolveShells turns a caller-named shell (or "") and the host's OS

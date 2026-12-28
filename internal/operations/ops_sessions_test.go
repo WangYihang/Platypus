@@ -308,7 +308,7 @@ func TestTerminalActivityRows(t *testing.T) {
 		t.Fatalf("open shell: %v", err)
 	}
 	_ = stream.Close()
-	term.Closed(nil)
+	term.Closed("", nil)
 	rec.Close()
 	pid := "A"
 	rows, _, err := f.db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{ProjectID: &pid, Categories: []string{storage.CategorySession}})

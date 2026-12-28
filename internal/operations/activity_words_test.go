@@ -50,7 +50,7 @@ func TestActivitiesOfAHostHaveWords(t *testing.T) {
 	need["file.direct"] = true // internal/api writes it
 	delete(need, "")
 	for action := range need {
-		if kind, _, _ := strings.Cut(action, "."); kind == "shell" {
+		if kind, _, _ := strings.Cut(action, "."); kind == "shell" && action != "shell.attach" { // a remote desktop ends with its page
 			need[desktopRow(action)] = true
 		}
 	}

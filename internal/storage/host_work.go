@@ -43,6 +43,14 @@ type HostWork struct {
 	HostUser    string
 	StartedAtMs int64
 
+	// Kept: a terminal that goes on without a browser. DetachedAtMs is since
+	// when it has none, or 0.
+	Kept         bool
+	DetachedAtMs int64
+	// Of a kept terminal, for who opened it. ContainerID and Container are
+	// where the shell runs, if not on the host itself.
+	Shell, ContainerID, Container string
+
 	// ReplicaID is the replica that holds it. Of Get only.
 	ReplicaID string
 	// Of List only.
@@ -64,9 +72,9 @@ func (db *DB) HostWork() *HostWorkRepo { return &HostWorkRepo{db: db.Pool, repli
 // Begin stores w, which this replica holds until End.
 func (r *HostWorkRepo) Begin(ctx context.Context, w *HostWork) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO host_work (id, project_id, host_id, user_id, kind, host_user, replica_id, started_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		w.ID, w.ProjectID, w.HostID, w.UserID, w.Kind, w.HostUser, r.replicaID, w.StartedAtMs)
+		INSERT INTO host_work (id, project_id, host_id, user_id, kind, host_user, replica_id, started_at, kept, container_id, container)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		w.ID, w.ProjectID, w.HostID, w.UserID, w.Kind, w.HostUser, r.replicaID, w.StartedAtMs, boolToInt(w.Kept), w.ContainerID, w.Container)
 	return err
 }
 
@@ -152,6 +160,25 @@ func (r *HostWorkRepo) Get(ctx context.Context, reach HostReach, id string) (*Ho
 	return w, err
 }
 
+// SetKept writes which shell of a kept terminal started, and since when no
+// browser has it.
+func (r *HostWorkRepo) SetKept(ctx context.Context, id, shell string, detachedAtMs int64) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE host_work SET shell = ?, detached_at = ? WHERE id = ?`, shell, detachedAtMs, id)
+	return err
+}
+
+// Kept returns the kept terminals of a user, the oldest first.
+func (r *HostWorkRepo) Kept(ctx context.Context, reach HostReach, userID string) ([]*HostWork, error) {
+	reached, args := reach.ofRows("host_work")
+	return r.list(ctx, `
+		SELECT id, project_id, host_id, host_user, started_at, detached_at, shell, container_id, container
+		  FROM host_work WHERE kept = 1 AND user_id = ?`+reached+` ORDER BY started_at, id`,
+		func(rows *sql.Rows, w *HostWork) error {
+			w.Kind, w.UserID, w.Kept = WorkTerminal, userID, true
+			return rows.Scan(&w.ID, &w.ProjectID, &w.HostID, &w.HostUser, &w.StartedAtMs, &w.DetachedAtMs, &w.Shell, &w.ContainerID, &w.Container)
+		}, append([]any{userID}, args...)...)
+}
+
 // OthersInSessions returns the hosts of a project where somebody else than the
 // user has a terminal, a desktop or SSH open.
 func (r *HostWorkRepo) OthersInSessions(ctx context.Context, projectID, userID string) (map[string]bool, error) {
@@ -186,15 +213,15 @@ func (r *HostWorkRepo) List(ctx context.Context, reach HostReach, projectID, hos
 	args := []any{projectID, hostID, hostID}
 	reached, reachArgs := reach.ofRows("w")
 	out, err := r.list(ctx, `
-		SELECT w.id, w.kind, w.task_id, w.task_kind, w.automatic, w.host_user, w.host_id, w.user_id, COALESCE(u.username, ''), w.started_at
+		SELECT w.id, w.kind, w.task_id, w.task_kind, w.automatic, w.host_user, w.detached_at, w.host_id, w.user_id, COALESCE(u.username, ''), w.started_at
 		  FROM (
-			SELECT id, kind, '' AS task_id, '' AS task_kind, 0 AS automatic, host_user, project_id, host_id, user_id, started_at
+			SELECT id, kind, '' AS task_id, '' AS task_kind, 0 AS automatic, host_user, detached_at, project_id, host_id, user_id, started_at
 			  FROM host_work WHERE `+notListed+`
 			UNION ALL
-			SELECT id, '`+WorkTunnel+`', '', '', 0, '', project_id, host_id, user_id, connected_at
+			SELECT id, '`+WorkTunnel+`', '', '', 0, '', 0, project_id, host_id, user_id, connected_at
 			  FROM tunnels WHERE connected_at > 0
 			UNION ALL
-			SELECT t.id || ':' || h.seq, '`+WorkTask+`', t.id, t.kind, CASE WHEN t.scheduled + t.new_hosts > 0 THEN 1 ELSE 0 END, t.host_user,
+			SELECT t.id || ':' || h.seq, '`+WorkTask+`', t.id, t.kind, CASE WHEN t.scheduled + t.new_hosts > 0 THEN 1 ELSE 0 END, t.host_user, 0,
 			       t.project_id, h.host_id, t.created_by, COALESCE(h.started_at, t.created_at)
 			  FROM bulk_task_hosts h JOIN bulk_tasks t ON t.id = h.task_id
 			 WHERE h.state = '`+BulkRunning+`'
@@ -203,7 +230,7 @@ func (r *HostWorkRepo) List(ctx context.Context, reach HostReach, projectID, hos
 		 ORDER BY w.started_at, w.id LIMIT ?`,
 		func(rows *sql.Rows, w *HostWork) error {
 			var automatic int
-			err := rows.Scan(&w.ID, &w.Kind, &w.TaskID, &w.TaskKind, &automatic, &w.HostUser, &w.HostID, &w.UserID, &w.Username, &w.StartedAtMs)
+			err := rows.Scan(&w.ID, &w.Kind, &w.TaskID, &w.TaskKind, &automatic, &w.HostUser, &w.DetachedAtMs, &w.HostID, &w.UserID, &w.Username, &w.StartedAtMs)
 			w.Automatic = automatic != 0
 			return err
 		}, slices.Concat(args, reachArgs, []any{limit})...)

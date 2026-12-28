@@ -173,6 +173,7 @@
         "service.control": "控制服务",
         "shell.open": "打开终端",
         "shell.close": "终端已关闭",
+        "shell.attach": "接回终端",
         "shell.end_by_other": "结束他人的终端",
         "shell.join": "加入共享的终端",
         "shell.leave": "离开共享的终端",

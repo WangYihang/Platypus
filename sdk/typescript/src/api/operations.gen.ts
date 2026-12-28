@@ -85,6 +85,21 @@ export class Operations {
     }
 
     /**
+     * Come back to your terminal
+     * A WebSocket to a terminal that you opened with keep=true, here or on another device.
+     * One connection has it at a time. All is as for open_terminal, but after "4" to "7"
+     * comes "8", the whole screen with the lines above it, in place of all that was shown
+     * before. "9" to the server comes back at once, to see whether the connection works.
+     * It closes with code 4005 when another page has the terminal now, or had it since
+     * this one, unless take is true. When the terminal ended within the last hour it
+     * closes with the code and reason of that.
+     * Needs hosts:exec.
+     */
+    attachTerminal(pid: string, id: string, query?: AttachTerminalQuery): Promise<void> {
+        return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/terminals/${encodeURIComponent(id)}/ws`, { query });
+    }
+
+    /**
      * Create the first administrator
      * Works once, on a server without users, with the secret from its data
      * directory. Signs the new administrator in.
@@ -344,6 +359,14 @@ export class Operations {
      */
     checkHostPackageFiles(pid: string, hid: string): Promise<t.PackageFileCheck | t.StillReadingJSON> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/package-audit/check-files`);
+    }
+
+    /**
+     * End your terminal
+     * Ends a terminal that you opened with keep=true, on whatever device. Needs hosts:exec.
+     */
+    closeTerminal(pid: string, id: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/terminals/${encodeURIComponent(id)}`);
     }
 
     /**
@@ -2490,6 +2513,15 @@ export class Operations {
     }
 
     /**
+     * List your open terminals
+     * The terminals that you opened with keep=true, on all devices and in all projects
+     * where you have hosts:exec, the oldest first.
+     */
+    listTerminals(): Promise<t.KeptTerminals> {
+        return this.#http.json("GET", `/api/v1/terminals`);
+    }
+
+    /**
      * List the file transfers of a project
      * Newest first. Needs files:read.
      */
@@ -3879,6 +3911,14 @@ export class Operations {
     usePasswordLink(body: t.LinkPasswordRequest): Promise<t.UserBody> {
         return this.#http.json("POST", `/api/v1/auth/link/password`, { body });
     }
+}
+
+/** What attachTerminal can be asked for. */
+export interface AttachTerminalQuery {
+    /** The random name of this window */
+    page?: string;
+    /** Take the terminal from another page */
+    take?: boolean;
 }
 
 /** What buildCrl can be asked for. */

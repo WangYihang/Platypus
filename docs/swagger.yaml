@@ -7814,6 +7814,11 @@ definitions:
           Automatic: a schedule or a new host began the task, not a person. The user
           is then the one who set it up.
         type: boolean
+      detached_at_ms:
+        description: |-
+          DetachedAtMs is since when a terminal goes on without a browser; absent
+          while one shows it.
+        type: integer
       host_id:
         type: string
       host_user:
@@ -8790,6 +8795,47 @@ definitions:
     required:
     - enabled
     - search
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.KeptTerminal:
+    properties:
+      container:
+        type: string
+      container_id:
+        description: ContainerID and Container are absent for a shell on the host
+          itself.
+        type: string
+      detached_at_ms:
+        description: DetachedAtMs is since when no browser has it; absent while one
+          does.
+        type: integer
+      host_id:
+        type: string
+      host_user:
+        type: string
+      id:
+        type: string
+      project_id:
+        type: string
+      shell:
+        description: Shell is the one that started; empty for a moment before.
+        type: string
+      started_at_ms:
+        type: integer
+    required:
+    - host_id
+    - id
+    - project_id
+    - shell
+    - started_at_ms
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.KeptTerminals:
+    properties:
+      terminals:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.KeptTerminal'
+        type: array
+    required:
+    - terminals
     type: object
   github_com_WangYihang_Platypus_internal_operations.LogEntry:
     properties:
@@ -25643,15 +25689,16 @@ paths:
   /api/v1/projects/{pid}/agents/{agent_id}/terminal/ws:
     get:
       description: |-
-        A WebSocket with a new shell on the host, which ends with the connection. A
+        A WebSocket with a new shell on the host, which ends with the connection unless
+        keep is true: attach_terminal says how to come back to one. A
         program sends its token in the Authorization header; a browser cannot, and sends
         it as the subprotocol "Bearer.<token>" next to "tty". Every message is binary:
         one character for its kind, then the content.
         To the server: "1" is the size as {"columns": 80, "rows": 24}, which has to come
         first and again when it changes; "0" is what the user types.
         From the server: "4" is the shell that started, once; "0" is output. Ignore
-        other kinds: "2" and "3" are file transfers of the web UI, "6" is for sharing the
-        terminal there.
+        other kinds: "2" and "3" are file transfers of the web UI, "5" and "6" are for its
+        display, and "7" is {"id"}, the ID of the terminal.
         When the shell exits, the WebSocket closes with code 1000 and the reason
         "exit:" and the exit code, such as "exit:7"; -1 is a shell that a signal ended.
         Other ends: 1012 the server restarts, 4001 the shell did not start, 4002 the
@@ -25683,6 +25730,16 @@ paths:
         in: query
         name: container
         type: string
+      - description: 'The shell goes on without the connection: until it is ended,
+          or nobody attached for 24 hours'
+        in: query
+        name: keep
+        type: boolean
+      - description: 'With keep: a random name for this window. Another one has to
+          take the terminal'
+        in: query
+        name: page
+        type: string
       responses:
         "200":
           description: 'never: it answers 101 and becomes the WebSocket'
@@ -25701,7 +25758,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: several containers have the name, or Kubernetes runs it
+          description: several containers have the name, or Kubernetes runs it, or
+            with keep you have 16 terminals open
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
@@ -40698,6 +40756,97 @@ paths:
         enabled: true
       x-permissions:
       - projects:settings
+  /api/v1/projects/{pid}/terminals/{id}:
+    delete:
+      description: Ends a terminal that you opened with keep=true, on whatever device.
+        Needs hosts:exec.
+      operationId: close_terminal
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: ID of the terminal, from list_terminals
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: missing hosts:exec
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: it is not open, or not yours
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: End your terminal
+      tags:
+      - agents
+      x-permissions:
+      - hosts:exec
+  /api/v1/projects/{pid}/terminals/{id}/ws:
+    get:
+      description: |-
+        A WebSocket to a terminal that you opened with keep=true, here or on another device.
+        One connection has it at a time. All is as for open_terminal, but after "4" to "7"
+        comes "8", the whole screen with the lines above it, in place of all that was shown
+        before. "9" to the server comes back at once, to see whether the connection works.
+        It closes with code 4005 when another page has the terminal now, or had it since
+        this one, unless take is true. When the terminal ended within the last hour it
+        closes with the code and reason of that.
+        Needs hosts:exec.
+      operationId: attach_terminal
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: ID of the terminal, from list_terminals
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      - description: The random name of this window
+        in: query
+        name: page
+        type: string
+      - description: Take the terminal from another page
+        in: query
+        name: take
+        type: boolean
+      responses:
+        "200":
+          description: 'never: it answers 101 and becomes the WebSocket'
+        "400":
+          description: not a WebSocket
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:exec
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: it is not open, or not yours
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Come back to your terminal
+      tags:
+      - agents
+      x-permissions:
+      - hosts:exec
   /api/v1/projects/{pid}/topology:
     get:
       description: |-
@@ -41562,6 +41711,24 @@ paths:
       summary: List the plugins that come with the server
       tags:
       - plugins
+  /api/v1/terminals:
+    get:
+      description: |-
+        The terminals that you opened with keep=true, on all devices and in all projects
+        where you have hosts:exec, the oldest first.
+      operationId: list_terminals
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.KeptTerminals'
+      security:
+      - BearerAuth: []
+      summary: List your open terminals
+      tags:
+      - agents
   /api/v1/transfers:
     get:
       description: Newest first. Needs files:read on the server.

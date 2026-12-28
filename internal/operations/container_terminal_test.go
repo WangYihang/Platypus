@@ -41,7 +41,7 @@ func TestOpenTerminal_Container(t *testing.T) {
 		t.Errorf("terminal %+v with %v", term.Container, term.Shells)
 	}
 	term.Started("/bin/sh")
-	term.Closed(nil)
+	term.Closed("", nil)
 	for _, action := range []string{"shell.open", "shell.close"} {
 		if rows := d.rows(t, action); len(rows) == 0 || !strings.Contains(rows[0].Meta, `"container":"web"`) || !strings.Contains(rows[0].Meta, webID) {
 			t.Errorf("%s does not say which container: %+v", action, rows)

@@ -6,6 +6,7 @@ package share
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -77,7 +78,10 @@ type Person interface {
 // Config is what is open, and whose it is.
 type Config struct {
 	ID string
-	// SignIn is that of the owner: another one is not their page.
+	// UserID is the owner. Of a terminal only.
+	UserID string
+	// SignIn is that of the owner: another one is not their page. NewOwner
+	// changes it.
 	SignIn string
 	// About gives what a guest's page is told first, as JSON.
 	About func() any
@@ -97,14 +101,43 @@ type Config struct {
 	Toggled func(shared bool)
 }
 
+// endingsKept is how long the hub remembers how something ended.
+const endingsKept = time.Hour
+
+// Ending is how something of a user ended, for a page of theirs that comes back.
+type Ending struct {
+	UserID string
+	Code   int
+	Reason string
+	at     time.Time
+}
+
 // Hub has everything that is open on this replica, shared or not.
 type Hub struct {
-	mu   sync.Mutex
-	open map[string]*Share
+	mu      sync.Mutex
+	open    map[string]*Share
+	endings map[string]Ending
 }
 
 // NewHub returns an empty hub.
-func NewHub() *Hub { return &Hub{open: map[string]*Share{}} }
+func NewHub() *Hub { return &Hub{open: map[string]*Share{}, endings: map[string]Ending{}} }
+
+// Remember notes how what has this ID ended.
+func (h *Hub) Remember(id string, e Ending) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	e.at = time.Now()
+	maps.DeleteFunc(h.endings, func(_ string, old Ending) bool { return e.at.Sub(old.at) > endingsKept })
+	h.endings[id] = e
+}
+
+// Ending is how what the user had under this ID ended, if that is known.
+func (h *Hub) Ending(id, userID string) (Ending, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	e, ok := h.endings[id]
+	return e, ok && e.UserID == userID
+}
 
 // Open adds something, until its Close.
 func (h *Hub) Open(cfg Config) *Share {
