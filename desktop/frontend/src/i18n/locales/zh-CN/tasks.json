@@ -129,6 +129,7 @@
         "environment": "这条命令带有环境变量（{{names}}），变量的值没有保存。如需再次执行，请重新发送命令。",
         "title": "重试这个任务",
         "description": "会用相同的请求新建一个任务，在以下主机上执行：",
+        "remaining_other": "会新建一个任务，只处理剩余的 {{count}} 项。",
         "submit_other": "在 {{count}} 台主机上重试",
         "choice": "{{hosts}}（{{n}} 台）",
         "open": "重试…"

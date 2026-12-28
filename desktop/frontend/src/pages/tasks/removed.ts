@@ -18,6 +18,12 @@ export function removalTitle(kind: "file_delete" | "file_trash", title: string):
     return n ? t(`tasks:title.some_${kind}`, { n, path: `${folder}…` }) : t(`tasks:title.${kind}`, { path: title });
 }
 
+/** How many a removal has not taken away: only those are tried again. */
+export const remaining = ({ kind }: BulkTask, hosts: readonly BulkTaskHost[] | null) => {
+    const did = isRemovalKind(kind) ? hosts?.[0]?.removed : undefined;
+    return did && did.total - did.done;
+};
+
 /** How far it got, in a sentence; "" before it has begun. */
 export function removedSentence(kind: BulkTaskKind, { removed, state, code = "", error = "" }: BulkTaskHost): string {
     if (!removed) return "";

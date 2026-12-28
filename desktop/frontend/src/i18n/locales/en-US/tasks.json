@@ -138,6 +138,8 @@
         "environment": "This command had environment values ({{names}}), which are not kept. To repeat it, send it again.",
         "title": "Retry this task",
         "description": "It starts a new task with the same request, on the hosts:",
+        "remaining_one": "It starts a new task, for the {{count}} remaining item only.",
+        "remaining_other": "It starts a new task, for the {{count}} remaining items only.",
         "submit_one": "Retry on {{count}} host",
         "submit_other": "Retry on {{count}} hosts",
         "choice": "{{hosts}} ({{n}})",

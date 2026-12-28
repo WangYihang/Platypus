@@ -182,6 +182,20 @@ describe("a finished command", () => {
     });
 });
 
+it("retries what a removal left, and says how many", async () => {
+    const task: BulkTask = { ...exec, kind: "file_delete", title: "30 in /srv/", hostname: "alpha", hosts: 1, counts: { failed: 1 }, request: { paths: ["/srv/a"] } };
+    vi.mocked(getBulkTask).mockResolvedValue(task);
+    vi.mocked(listBulkTaskHosts).mockResolvedValue({ items: [row(1, "alpha", { state: "failed", code: "some_left", removed: { done: 1, left: 2, total: 30 } })] });
+    vi.mocked(retryBulkTask).mockResolvedValue({ ...task, id: "t2" });
+    const user = userEvent.setup();
+    show();
+    await user.click(await screen.findByRole("button", { name: "Retry…" }));
+    const dialog = await screen.findByTestId("retry-dialog");
+    expect(dialog).toHaveTextContent("for the 29 remaining items only");
+    await user.click(within(dialog).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(retryBulkTask).toHaveBeenCalledWith("p1", "t1", { states: ["failed:!needs_approval"] }));
+});
+
 it("cancels what has not started, and says that the rest goes on", async () => {
     vi.mocked(getBulkTask).mockResolvedValue({
         ...exec,
