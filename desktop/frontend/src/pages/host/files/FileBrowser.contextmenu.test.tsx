@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -133,6 +133,24 @@ describe.each(["grid", "list"])("FileBrowser context menu (%s view)", (viewMode)
 
         expect(await findByRole("menuitem", { name: /^New file/ })).toBeInTheDocument();
         expect(queryByRole("menuitem", { name: /^Rename/ })).not.toBeInTheDocument();
+    });
+
+    it("acts on the entry of a long press without a contextmenu event", async () => {
+        const { findByText, findByRole } = renderBrowser();
+        fireEvent.click(await findByText("a.txt"));
+        const b = await findByText("b.txt");
+        vi.useFakeTimers();
+        try {
+            // jsdom has no pointerType of its own.
+            fireEvent(b, Object.assign(new MouseEvent("pointerdown", { bubbles: true }), { pointerType: "touch" }));
+            act(() => void vi.runOnlyPendingTimers());
+        } finally {
+            vi.useRealTimers();
+        }
+        fireEvent.click(await findByRole("menuitem", { name: /^Delete/ }));
+        const asks = await findByRole("alertdialog");
+        expect(asks).toHaveTextContent("b.txt");
+        expect(asks).not.toHaveTextContent("a.txt");
     });
 
     it("keeps a multi-selection when right-clicking inside it", async () => {

@@ -1,4 +1,4 @@
-import { type ComponentProps, useCallback, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type SyntheticEvent, useCallback, useMemo, useRef, useState } from "react";
 import { DndContext } from "@dnd-kit/core";
 import type { SortingState } from "@tanstack/react-table";
 import { PanelRightOpen } from "lucide-react";
@@ -264,14 +264,16 @@ export default function FileBrowser({
         const name = entryNameAt(target);
         return visibleEntries.find((e) => e.name === name) ?? null;
     };
-    function onListingContextMenu(ev: React.MouseEvent) {
-        const entry = entryAt(ev.target);
-        setMenuEntry(entry);
-        if (entry && !selected.has(entry.name)) setSelected(new Set([entry.name]));
+    // A long press opens the menu too, in Safari without a contextmenu event:
+    // what was pressed is noted first, and selected once the menu opens.
+    const pressed = useRef<FileEntryDTO | null>(null);
+    function press(ev: SyntheticEvent) {
+        pressed.current = entryAt(ev.target);
+        setMenuEntry(pressed.current);
     }
-    // A long press opens the menu too, in Safari without a contextmenu event.
-    function onListingTouch(ev: React.PointerEvent) {
-        if (ev.pointerType === "touch") setMenuEntry(entryAt(ev.target));
+    function onMenu(open: boolean) {
+        const name = pressed.current?.name;
+        if (open && name !== undefined && !selected.has(name)) setSelected(new Set([name]));
     }
     const menuTargets = menuTargetsOf(menuEntry, selected, selectedEntries);
 
@@ -531,6 +533,7 @@ export default function FileBrowser({
                 copyName: (e) => copyName(e.name, t("files:done.copiedName")),
                 openInTerminal: onOpenTerminal ? handleOpenInTerminal : undefined,
             })}
+            onOpenChange={onMenu}
             onDownload={handleDownloadClick}
             onDelete={change.remove}
             {...change.create}
@@ -538,8 +541,8 @@ export default function FileBrowser({
             <div
                 ref={listingRef}
                 className="h-full w-full overflow-auto rounded-md border"
-                onContextMenu={onListingContextMenu}
-                onPointerDown={onListingTouch}
+                onContextMenu={press}
+                onPointerDown={(ev) => ev.pointerType === "touch" && press(ev)}
             >
                 {dir.error ? (
                     <DirectoryError dir={dir} root={root} />
