@@ -2,7 +2,7 @@ import { type FormEvent, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { Search as SearchIcon, Square } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { FilterMenu } from "@/components/DataTableToolbar";
 import Field from "@/components/Field";
@@ -26,9 +26,18 @@ const EXAMPLES: Record<LogSearch["source"], string> = {
     container: "shop-api",
 };
 
-const SOURCES = ["journal", "file", "container"] as const;
-
 const CHOSEN = "chosen";
+
+/** What the form was sent with. */
+interface Sent {
+    chosen: readonly string[];
+    which: string;
+    text: string;
+    source: LogSearch["source"];
+    name: string;
+    hours: string;
+    between: readonly [number, number];
+}
 
 interface Props {
     projectID: string;
@@ -40,18 +49,20 @@ interface Props {
 // LogSearchForm asks what to look for, on which hosts, when and where.
 export default function LogSearchForm({ projectID, running, start, stop }: Props) {
     const t = useT();
-    // The last search is in the address, for a reload.
-    const [params, setParams] = useSearchParams();
-    const [chosen, setChosen] = useState<readonly string[]>(() => params.getAll("host"));
+    const [params] = useSearchParams();
+    const navigate = useNavigate();
+    // The last search, for a reload. Not in the address: its text would get into logs of proxies.
+    const at = useLocation();
+    const last = (at.state as { sent?: Sent } | null)?.sent;
+    const [chosen, setChosen] = useState<readonly string[]>(() => last?.chosen ?? params.getAll("host"));
     // "" is all hosts, tag:… those with a tag.
-    const [which, setWhich] = useState(chosen.length > 0 ? CHOSEN : (params.get("on") ?? ""));
-    const [text, setText] = useState(params.get("text") ?? "");
-    const [source, setSource] = useState(() => SOURCES.find((s) => s === params.get("source")) ?? "journal");
-    const [name, setName] = useState(params.get("name") ?? "");
+    const [which, setWhich] = useState(last?.which ?? (chosen.length > 0 ? CHOSEN : ""));
+    const [text, setText] = useState(last?.text ?? "");
+    const [source, setSource] = useState<LogSearch["source"]>(last?.source ?? "journal");
+    const [name, setName] = useState(last?.name ?? "");
+    const [hours, setHours] = useState(last?.hours ?? "1");
     const [opened] = useState(Date.now);
-    const [asked] = useState(() => [Number(params.get("from")), Number(params.get("until"))] as const);
-    const [hours, setHours] = useState(() => (asked[0] && asked[1] ? "" : Object.keys(HOURS).find((h) => h === params.get("hours")) ?? "1"));
-    const [between, setBetween] = useState(hours ? ([opened - 3_600_000, opened] as const) : asked);
+    const [between, setBetween] = useState(last?.between ?? ([opened - 3_600_000, opened] as const));
     const { data: values } = useHostFilters(projectID);
     const picker = useHostFilter(projectID, chosen, { several: true });
 
@@ -74,14 +85,8 @@ export default function LogSearchForm({ projectID, running, start, stop }: Props
     });
     function submit(e: FormEvent) {
         e.preventDefault();
-        setParams(
-            [
-                ...(which === CHOSEN ? chosen.map((id) => ["host", id]) : [["on", which]]),
-                ["text", text], ["source", source], ["name", name.trim()],
-                ...(hours ? [["hours", hours]] : [["from", `${between[0]}`], ["until", `${between[1]}`]]),
-            ].filter(([, value]) => value) as [string, string][],
-            { replace: true },
-        );
+        const sent: Sent = { chosen, which, text, source, name, hours, between };
+        void navigate(at, { replace: true, state: { sent } });
         begin.mutate();
     }
 
@@ -122,7 +127,7 @@ export default function LogSearchForm({ projectID, running, start, stop }: Props
                             setSource(v as LogSearch["source"]);
                             setName("");
                         }}
-                        options={SOURCES.map((value) => ({ value, label: t(`logSearch:form.sources.${value}`) }))}
+                        options={(["journal", "file", "container"] as const).map((value) => ({ value, label: t(`logSearch:form.sources.${value}`) }))}
                     />
                 </Field>
             </div>

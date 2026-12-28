@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { type Location, MemoryRouter, useLocation } from "react-router-dom";
 
 import { type Host, type LogSearchHost, getHost, listHostFilters, listMatchingHosts, searchLogs } from "@/lib/api";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
@@ -80,9 +80,9 @@ it("keeps what was found when it is stopped, and leaves out the list until then"
 it("offers a search that broke off again, and keeps the form over a reload", async () => {
     vi.mocked(searchLogs).mockRejectedValueOnce(new TypeError("network error")).mockResolvedValue({ hosts: 3, entries: 0, masked_values: 0 });
     const user = userEvent.setup();
-    let address = "";
+    let at: Partial<Location> = {};
     const Address = () => {
-        address = useLocation().search;
+        at = useLocation();
         return null;
     };
     const page = renderWithQueryClient(<MemoryRouter initialEntries={["/?host=web"]}><LogSearchPage /><Address /></MemoryRouter>);
@@ -94,7 +94,9 @@ it("offers a search that broke off again, and keeps the form over a reload", asy
     const [first, second] = vi.mocked(searchLogs).mock.calls;
     expect(second![1]).toEqual(first![1]);
     page.unmount();
-    open(address);
+    // The text stays out of the address, which proxies and the browser keep.
+    expect(at.search).toBe("?host=web");
+    renderWithQueryClient(<MemoryRouter initialEntries={[at]}><LogSearchPage /></MemoryRouter>);
     expect(screen.getByLabelText("Text")).toHaveValue("a-1 & b");
     expect(screen.getAllByRole("combobox")[0]).toHaveTextContent("Chosen hosts (1)");
 });
