@@ -38,6 +38,7 @@
             "container": "Name of the container"
         }
     },
+    "broken": "The search did not finish",
     "progress_one": "{{done}} of {{count}} host done. If you stop, what was found stays.",
     "progress_other": "{{done}} of {{count}} hosts done. If you stop, what was found stays.",
     "found_one": "{{count}} entry found on {{hosts}} of the hosts.",

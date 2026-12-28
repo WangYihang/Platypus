@@ -36,6 +36,7 @@
             "container": "容器名称"
         }
     },
+    "broken": "搜索未完成",
     "progress_other": "已完成 {{done}} 台，共 {{count}} 台。停止后保留已经找到的内容。",
     "found_other": "{{hosts}} 台主机上找到 {{count}} 条，最新的在前。",
     "clocks": "时间按本地时区显示，以各主机的时钟为准。",

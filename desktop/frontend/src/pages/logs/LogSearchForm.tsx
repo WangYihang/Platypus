@@ -26,6 +26,8 @@ const EXAMPLES: Record<LogSearch["source"], string> = {
     container: "shop-api",
 };
 
+const SOURCES = ["journal", "file", "container"] as const;
+
 const CHOSEN = "chosen";
 
 interface Props {
@@ -38,16 +40,18 @@ interface Props {
 // LogSearchForm asks what to look for, on which hosts, when and where.
 export default function LogSearchForm({ projectID, running, start, stop }: Props) {
     const t = useT();
-    const [params] = useSearchParams();
+    // The last search is in the address, for a reload.
+    const [params, setParams] = useSearchParams();
     const [chosen, setChosen] = useState<readonly string[]>(() => params.getAll("host"));
     // "" is all hosts, tag:… those with a tag.
-    const [which, setWhich] = useState(chosen.length > 0 ? CHOSEN : "");
-    const [text, setText] = useState("");
-    const [source, setSource] = useState<LogSearch["source"]>("journal");
-    const [name, setName] = useState("");
-    const [hours, setHours] = useState("1");
+    const [which, setWhich] = useState(chosen.length > 0 ? CHOSEN : (params.get("on") ?? ""));
+    const [text, setText] = useState(params.get("text") ?? "");
+    const [source, setSource] = useState(() => SOURCES.find((s) => s === params.get("source")) ?? "journal");
+    const [name, setName] = useState(params.get("name") ?? "");
     const [opened] = useState(Date.now);
-    const [between, setBetween] = useState([opened - 3_600_000, opened] as const);
+    const [asked] = useState(() => [Number(params.get("from")), Number(params.get("until"))] as const);
+    const [hours, setHours] = useState(() => (asked[0] && asked[1] ? "" : Object.keys(HOURS).find((h) => h === params.get("hours")) ?? "1"));
+    const [between, setBetween] = useState(hours ? ([opened - 3_600_000, opened] as const) : asked);
     const { data: values } = useHostFilters(projectID);
     const picker = useHostFilter(projectID, chosen, { several: true });
 
@@ -70,6 +74,14 @@ export default function LogSearchForm({ projectID, running, start, stop }: Props
     });
     function submit(e: FormEvent) {
         e.preventDefault();
+        setParams(
+            [
+                ...(which === CHOSEN ? chosen.map((id) => ["host", id]) : [["on", which]]),
+                ["text", text], ["source", source], ["name", name.trim()],
+                ...(hours ? [["hours", hours]] : [["from", `${between[0]}`], ["until", `${between[1]}`]]),
+            ].filter(([, value]) => value) as [string, string][],
+            { replace: true },
+        );
         begin.mutate();
     }
 
@@ -110,7 +122,7 @@ export default function LogSearchForm({ projectID, running, start, stop }: Props
                             setSource(v as LogSearch["source"]);
                             setName("");
                         }}
-                        options={(["journal", "file", "container"] as const).map((value) => ({ value, label: t(`logSearch:form.sources.${value}`) }))}
+                        options={SOURCES.map((value) => ({ value, label: t(`logSearch:form.sources.${value}`) }))}
                     />
                 </Field>
             </div>

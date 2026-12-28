@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 
 import { type Host, type LogSearchHost, getHost, listHostFilters, listMatchingHosts, searchLogs } from "@/lib/api";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
@@ -75,4 +75,26 @@ it("keeps what was found when it is stopped, and leaves out the list until then"
     await user.click(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(texts()).toEqual(["third A-1", "first a-1"]));
     expect(screen.getByRole("alert")).toHaveTextContent("Stopped: 1 of 2 hosts were not searched to the end");
+});
+
+it("offers a search that broke off again, and keeps the form over a reload", async () => {
+    vi.mocked(searchLogs).mockRejectedValueOnce(new TypeError("network error")).mockResolvedValue({ hosts: 3, entries: 0, masked_values: 0 });
+    const user = userEvent.setup();
+    let address = "";
+    const Address = () => {
+        address = useLocation().search;
+        return null;
+    };
+    const page = renderWithQueryClient(<MemoryRouter initialEntries={["/?host=web"]}><LogSearchPage /><Address /></MemoryRouter>);
+    await user.type(screen.getByLabelText("Text"), "a-1 & b{Enter}");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Cannot reach the server. Check your connection.");
+    await user.click(within(alert).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText("Cannot reach the server. Check your connection.")).toBeNull());
+    const [first, second] = vi.mocked(searchLogs).mock.calls;
+    expect(second![1]).toEqual(first![1]);
+    page.unmount();
+    open(address);
+    expect(screen.getByLabelText("Text")).toHaveValue("a-1 & b");
+    expect(screen.getAllByRole("combobox")[0]).toHaveTextContent("Chosen hosts (1)");
 });

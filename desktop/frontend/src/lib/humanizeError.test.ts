@@ -144,3 +144,9 @@ describe("humanizeError — by the server's code", () => {
         }
     });
 });
+
+it.each(["Failed to fetch", "network error", "Error in input stream", "Load failed"])("says in the user's language that the connection broke: %s", (sent) => {
+    expect(humanizeError(new TypeError(sent))).toBe("Cannot reach the server. Check your connection.");
+    // What a host says about its own network stays.
+    expect(humanizeError(new ApiError(400, '{"error":"network error"}'))).toBe("Network error");
+});

@@ -17,7 +17,9 @@ function isNetworkError(e: unknown): boolean {
         /NetworkError/i.test(msg) ||
         /ECONNREFUSED/i.test(msg) ||
         /ENOTFOUND/i.test(msg) ||
-        /Load failed/i.test(msg) // Safari's fetch-failure flavour
+        /Load failed/i.test(msg) || // Safari's fetch-failure flavour
+        // An answer that breaks off: Chrome, Firefox, Safari.
+        (e instanceof TypeError && /^(network error|Error in input stream|The network connection was lost\.?)$/i.test(msg))
     );
 }
 
