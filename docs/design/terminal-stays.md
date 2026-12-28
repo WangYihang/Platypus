@@ -125,6 +125,15 @@ Two rows of seven keys, 40 px high, under every terminal on a touch screen (`hov
 
 ## Copying by touch
 
+Proposed, not built. xterm draws its own selection and knows no touch.
+
+![](terminal-stays/4-copy-390.png)
+
+- *选择文本*, at the end of the line with the note about recording, puts the text of the terminal over it: the screen and up to all the lines above that the page has, as plain text, at its end. It is as it was at that moment; the terminal goes on below.
+- Selecting and copying is that of the phone, so it works the same on Android and iOS, and without HTTPS. *全部复制* takes all of it and needs HTTPS. *完成* goes back.
+- A line that the terminal broke is one line again when it is copied.
+- The keyboard closes, which leaves more lines to select from.
+
 ## Room in the first load
 
 It was 278.2 of 280 kB. The panel is now a part that loads right after the page, and with attaching built the first load is 276.8 kB. With the keys it is 277.4 kB.
