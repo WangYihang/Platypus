@@ -94,7 +94,7 @@ server faces a network that you do not trust.
 - Set up: [install](./docs/install.md), [configuration](./docs/configuration.md), [Docker Compose](./docs/deploy-compose.md), [Kubernetes](./docs/deploy-kubernetes.md), [hardening](./docs/hardening.md)
 - Run: [upgrading](./docs/upgrading.md), [backups](./docs/backup.md), [permissions](./docs/permissions.md), [metrics and health checks](./docs/observability.md)
 - [Which feature works on which system](https://platypus.overflow.host/platforms/)
-- [What is new in 2.9.0](./docs/whats-new.md), also for those who know version 1
+- [What is new in 2.10.0](./docs/whats-new.md), also for those who know version 1
 - [All guides](https://platypus.overflow.host/docs/install/), also [in Chinese](https://platypus.overflow.host/zh/docs/install/)
 
 ## Contributing
