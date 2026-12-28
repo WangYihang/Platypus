@@ -1,0 +1,369 @@
+diff --git a/desktop/frontend/src/i18n/locales/en-US/terminal.json b/desktop/frontend/src/i18n/locales/en-US/terminal.json
+index 84ffc5e81..cb4dbbde2 100644
+--- a/desktop/frontend/src/i18n/locales/en-US/terminal.json
++++ b/desktop/frontend/src/i18n/locales/en-US/terminal.json
+@@ -87,5 +87,14 @@
+         "again": "Open a new terminal"
+     },
+     "notTyped": "The terminal opened in its usual folder: the name of this folder has characters that cannot be typed into {{shell}}.",
+-    "hostUser": "Runs as the user {{user}} of the host, as your role says"
++    "hostUser": "Runs as the user {{user}} of the host, as your role says",
++    "keys": {
++        "label": "Terminal keys",
++        "up": "Up",
++        "down": "Down",
++        "left": "Left",
++        "right": "Right",
++        "paste": "Paste"
++    },
++    "back": "Connected again. The shell went on while you were away for {{time}}."
+ }
+diff --git a/desktop/frontend/src/i18n/locales/zh-CN/terminal.json b/desktop/frontend/src/i18n/locales/zh-CN/terminal.json
+index 3339bb0d9..1d56301af 100644
+--- a/desktop/frontend/src/i18n/locales/zh-CN/terminal.json
++++ b/desktop/frontend/src/i18n/locales/zh-CN/terminal.json
+@@ -87,5 +87,14 @@
+         "again": "打开新的终端"
+     },
+     "notTyped": "终端已在默认文件夹中打开：所选文件夹的名称包含无法输入到 {{shell}} 的字符。",
+-    "hostUser": "按你的角色，以主机用户 {{user}} 的身份运行"
++    "hostUser": "按你的角色，以主机用户 {{user}} 的身份运行",
++    "keys": {
++        "label": "终端按键",
++        "up": "上",
++        "down": "下",
++        "left": "左",
++        "right": "右",
++        "paste": "粘贴"
++    },
++    "back": "已重新连接。离开的 {{time}}内，shell 持续运行。"
+ }
+diff --git a/desktop/frontend/src/layout/ProjectShell.tsx b/desktop/frontend/src/layout/ProjectShell.tsx
+index 68437c7a3..54d05c0e4 100644
+--- a/desktop/frontend/src/layout/ProjectShell.tsx
++++ b/desktop/frontend/src/layout/ProjectShell.tsx
+@@ -14,6 +14,7 @@ import { Outlet, useLocation, useMatch, useNavigate } from "react-router-dom";
+ 
+ import { qk } from "../lib/queryKeys";
+ import { cn } from "../lib/cn";
++import { useTouchTyping } from "@/lib/useMediaQuery";
+ import { useTerminals } from "../terminal/terminals";
+ 
+ import ServerAddressNotice from "../components/ServerAddressNotice";
+@@ -206,6 +207,7 @@ function ShellChrome({
+     setCreateOpen: (open: boolean) => void;
+     children: ReactNode;
+ }) {
++    const typing = useTouchTyping();
+     const t = useT();
+     const [addOpen, setAddOpen] = useState(false);
+     const [paletteOpen, setPaletteOpen] = useState(false);
+@@ -229,7 +231,7 @@ function ShellChrome({
+             >
+                 {t("layout:skip")}
+             </a>
+-            <header className="shrink-0 border-b border-border bg-rail">
++            <header className={cn("shrink-0 border-b border-border bg-rail", typing && "hidden")}>
+                 <TopBar
+                     user={user}
+                     serverURL={serverURL}
+@@ -250,7 +252,7 @@ function ShellChrome({
+                 <TerminalDock />
+                 <TransfersDrawer />
+             </div>
+-            <StatusBar />
++            {!typing && <StatusBar />}
+             <OnceOpened open={paletteOpen}>
+                 <CommandPalette
+                     open={paletteOpen}
+@@ -291,6 +293,7 @@ function OnceOpened({ open, children }: { open: boolean; children: ReactNode })
+ function MainColumn({ children }: { children: ReactNode }) {
+     const { hostID } = useRouteHost();
+     const maximized = useTerminals((s) => s.maximized);
++    const typing = useTouchTyping();
+     const { pathname } = useLocation();
+     // The link that led here may be gone. After a dialog has closed.
+     const shown = useRef(pathname);
+@@ -301,7 +304,7 @@ function MainColumn({ children }: { children: ReactNode }) {
+         return () => clearTimeout(timer);
+     }, [pathname]);
+     return (
+-        <main id="main" tabIndex={-1} className={cn("min-h-0 flex-1 overflow-auto outline-none", maximized && "hidden")}>
++        <main id="main" tabIndex={-1} className={cn("min-h-0 flex-1 overflow-auto outline-none", (maximized || typing) && "hidden")}>
+             <div
+                 data-testid="shell-content-frame"
+                 className={cn("mx-auto flex h-full flex-col", !hostID && "max-w-360")}
+diff --git a/desktop/frontend/src/lib/useMediaQuery.ts b/desktop/frontend/src/lib/useMediaQuery.ts
+index 837b19c15..be7a50382 100644
+--- a/desktop/frontend/src/lib/useMediaQuery.ts
++++ b/desktop/frontend/src/lib/useMediaQuery.ts
+@@ -12,6 +12,18 @@ export function useMediaQuery(query: string): boolean {
+     return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
+ }
+ 
++/** Typed on with a finger: there is no other keyboard. */
++export const useIsTouch = () => useMediaQuery("(hover: none) and (pointer: coarse)");
++
++/** The keyboard of the phone covers the lower part of the page. */
++export function useTouchTyping(): boolean {
++    const subscribe = useCallback((onChange: () => void) => {
++        window.visualViewport?.addEventListener("resize", onChange);
++        return () => window.visualViewport?.removeEventListener("resize", onChange);
++    }, []);
++    return useSyncExternalStore(subscribe, () => (window.visualViewport?.height ?? Infinity) < window.screen.height * 0.7 && document.activeElement?.closest(".xterm") !== null);
++}
++
+ const PHONE = "(max-width: 767px)";
+ 
+ /** Narrower than the md: breakpoint. */
+diff --git a/desktop/frontend/src/pages/Terminal.tsx b/desktop/frontend/src/pages/Terminal.tsx
+index 97293aea1..576e3b8d4 100644
+--- a/desktop/frontend/src/pages/Terminal.tsx
++++ b/desktop/frontend/src/pages/Terminal.tsx
+@@ -22,6 +22,7 @@ import { cdCommand, shellName } from "../lib/terminalShells";
+ import { touchScroll } from "@/lib/touchScroll";
+ import { keepEarlyInput } from "@/terminal/earlyInput";
+ import { tellPaneSize } from "@/terminal/paneSize";
++import { terminals, withHeld } from "@/terminal/touchKeys";
+ import { useTerminals } from "../terminal/terminals";
+ import { xtermTheme } from "../terminal/theme";
+ import { useTransfers } from "../terminal/useTransfers";
+@@ -118,7 +119,8 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, host,
+         xterm.open(containerRef.current);
+         // It has the keyboard before there is a connection.
+         const typed = keepEarlyInput();
+-        xterm.onData(typed.input);
++        xterm.onData((data) => typed.input(withHeld(data)));
++        terminals.set(shellId, xterm);
+         // A hidden terminal (another tab active, the dock collapsed) has no
+         // layout, but FitAddon still reads a width from the computed style
+         // ("100%" → 100px) and shrinks xterm to ~10 columns, which reflows
+@@ -277,6 +279,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, host,
+             if (id) {
+                 CloseTerminal(id).catch(() => {});
+             }
++            terminals.delete(shellId);
+             xterm.dispose();
+         };
+     }, [projectID, sessionHash, shellId, shell, container, ready, onTransfer, stopTransfer]);
+diff --git a/desktop/frontend/src/terminal/DockTabs.tsx b/desktop/frontend/src/terminal/DockTabs.tsx
+index 36a7b0521..b4c63a698 100644
+--- a/desktop/frontend/src/terminal/DockTabs.tsx
++++ b/desktop/frontend/src/terminal/DockTabs.tsx
+@@ -11,12 +11,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+ import { pickFor } from "@/drop/pickers";
+ import { listRecordings } from "@/lib/api";
+ import { cn } from "@/lib/cn";
++import { useIsTouch } from "@/lib/useMediaQuery";
+ import { qk } from "@/lib/queryKeys";
+ import { NOT_OF_PAGE } from "@/lib/refreshPage";
+ import { shellName } from "@/lib/terminalShells";
+ import { useT, withTexts } from "@/i18n";
+ 
+ import DockControls from "./DockControls";
++import KeyRow from "./KeyRow";
+ import NewTerminalButton from "./NewTerminalButton";
+ import PanelTabs, { PanelDivider } from "./PanelTabs";
+ import ShellShare from "./ShellShare";
+@@ -31,6 +33,7 @@ const OpenTerminal = lazyPart(withTexts(() => import("./OpenTerminal"), "drop",
+ export default function DockTabs({ toggle }: { toggle: () => void }) {
+     const t = useT();
+     const { shells, activeID, open: dockOpen, part, focus, activate, closeShell } = useTerminals();
++    const touch = useIsTouch();
+     const [closing, setClosing] = useState<ShellEntry | null>(null);
+     const active = shells.find((s) => s.id === activeID);
+     const log = dockOpen && part === "log";
+@@ -79,7 +82,7 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
+                                     <span
+                                         data-testid="terminal-started-shell"
+                                         title={t("terminal:startedShell", { shell: s.startedShell, asked: s.shell || t("terminal:hostDefault") })}
+-                                        className="font-mono text-xs text-text-secondary"
++                                        className="font-mono text-xs text-text-secondary max-md:hidden"
+                                     >
+                                         {shellName(s.startedShell)}
+                                     </span>
+@@ -119,6 +122,7 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
+                                 <OpenTerminal shell={s} focus={open && s.id === activeID ? focus : 0} />
+                             </Suspense>
+                         </div>
++                        {touch && !s.over && s.id === activeID && <KeyRow shellId={s.id} />}
+                     </TabsContent>
+                 ))}
+             </div>
+diff --git a/desktop/frontend/src/terminal/KeyRow.tsx b/desktop/frontend/src/terminal/KeyRow.tsx
+new file mode 100644
+index 000000000..320f08c74
+--- /dev/null
++++ b/desktop/frontend/src/terminal/KeyRow.tsx
+@@ -0,0 +1,71 @@
++import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
++import { type PointerEvent, type ReactNode, useEffect, useRef } from "react";
++
++import { cn } from "@/lib/cn";
++import { useT } from "@/i18n";
++
++import { type Held, terminals, useTouchKeys } from "./touchKeys";
++
++const REPEAT_AFTER_MS = 400;
++const REPEAT_MS = 60;
++
++/** The keys that the keyboard of a phone does not have. */
++export default function KeyRow({ shellId }: { shellId: string }) {
++    const t = useT();
++    const { held, toggle } = useTouchKeys();
++    const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
++    const stop = () => clearTimeout(timer.current);
++    useEffect(() => stop, []);
++    const type = (data: string) => terminals.get(shellId)?.input(data);
++    const arrow = (letter: string) => type(`\x1b${terminals.get(shellId)?.modes.applicationCursorKeysMode ? "O" : "["}${letter}`);
++    const hold = (letter: string) => {
++        arrow(letter);
++        const again = () => {
++            arrow(letter);
++            timer.current = setTimeout(again, REPEAT_MS);
++        };
++        timer.current = setTimeout(again, REPEAT_AFTER_MS);
++    };
++    const paste = async () => terminals.get(shellId)?.paste(await navigator.clipboard.readText());
++
++    const key = (label: ReactNode, press: () => void, name?: string, on?: boolean) => (
++        <button
++            type="button"
++            tabIndex={-1}
++            aria-label={name}
++            aria-pressed={on}
++            className={cn(
++                "flex h-10 touch-none items-center justify-center bg-rail text-sm text-text-primary select-none active:bg-accent [&>svg]:size-4",
++                on && "bg-primary font-medium text-primary-foreground active:bg-primary",
++            )}
++            // The terminal keeps the focus, and with it the keyboard of the phone stays.
++            onPointerDown={(e: PointerEvent) => {
++                e.preventDefault();
++                press();
++            }}
++            onPointerUp={stop}
++            onPointerCancel={stop}
++        >
++            {label}
++        </button>
++    );
++    const holds = (label: string, which: Held) => key(label, () => toggle(which), undefined, held[which]);
++    return (
++        <div role="toolbar" aria-label={t("terminal:keys.label")} onMouseDown={(e) => e.preventDefault()} className="grid shrink-0 grid-cols-7 gap-px border-t border-border bg-border">
++            {key("Esc", () => type("\x1b"))}
++            {key("Tab", () => type("\t"))}
++            {key("|", () => type("|"))}
++            {key("/", () => type("/"))}
++            {key("~", () => type("~"))}
++            {key(<ArrowUp />, () => hold("A"), t("terminal:keys.up"))}
++            {key(t("terminal:keys.paste"), () => void paste())}
++            {holds("Ctrl", "ctrl")}
++            {holds("Shift", "shift")}
++            {holds("Alt", "alt")}
++            {key("-", () => type("-"))}
++            {key(<ArrowLeft />, () => hold("D"), t("terminal:keys.left"))}
++            {key(<ArrowDown />, () => hold("B"), t("terminal:keys.down"))}
++            {key(<ArrowRight />, () => hold("C"), t("terminal:keys.right"))}
++        </div>
++    );
++}
+diff --git a/desktop/frontend/src/terminal/ShellStrips.tsx b/desktop/frontend/src/terminal/ShellStrips.tsx
+index b9c049fc7..94efc6ff2 100644
+--- a/desktop/frontend/src/terminal/ShellStrips.tsx
++++ b/desktop/frontend/src/terminal/ShellStrips.tsx
+@@ -1,9 +1,10 @@
+-import { useEffect } from "react";
++import { RefreshCw } from "lucide-react";
++import { useEffect, useState } from "react";
+ import { toast } from "sonner";
+ 
+ import { useT } from "@/i18n";
+ import ActStrips from "@/share/ActStrips";
+-import ShareBar from "@/share/ShareBar";
++import ShareBar, { Strip } from "@/share/ShareBar";
+ 
+ import OverStrip from "./OverStrip";
+ import { type ShellEntry, useTerminals } from "./terminals";
+@@ -23,8 +24,16 @@ export default function ShellStrips({ shell, shown }: { shell: ShellEntry; shown
+             });
+         }
+     }, [shown, asks, shell.id, shell.label, activate, t]);
++    // Only for the picture: the page sets it when it attaches again.
++    const [away, setAway] = useState("");
++    useEffect(() => {
++        const back = (e: Event) => setAway((e as CustomEvent<string>).detail);
++        window.addEventListener("terminal-back", back);
++        return () => window.removeEventListener("terminal-back", back);
++    }, []);
+     return (
+         <>
++            {away && <Strip icon={<RefreshCw className="text-text-secondary" />}>{t("terminal:back", { time: away })}</Strip>}
+             {shell.over && <OverStrip shell={shell} over={shell.over} />}
+             {shell.share && <ShareBar what="terminal" share={shell.share} onDone={() => activate(shell.id)} />}
+             <ActStrips acts={shell.acts} onClose={() => { closeActs(shell.id); activate(shell.id); }} />
+diff --git a/desktop/frontend/src/terminal/TerminalDock.tsx b/desktop/frontend/src/terminal/TerminalDock.tsx
+index 28be4f7ec..925502c0b 100644
+--- a/desktop/frontend/src/terminal/TerminalDock.tsx
++++ b/desktop/frontend/src/terminal/TerminalDock.tsx
+@@ -19,6 +19,7 @@ import { preferenceDefaults, usePreference } from "@/lib/preferences";
+ import { focusOr, lastUsed } from "@/lib/returnFocus";
+ import { keyLabel, useShortcuts } from "@/lib/shortcuts";
+ import { useAccess } from "@/lib/useAccess";
++import { useTouchTyping } from "@/lib/useMediaQuery";
+ import { useSeamDrag } from "@/lib/useSeamDrag";
+ import { useT, withTexts } from "@/i18n";
+ 
+@@ -45,7 +46,9 @@ const clampHeight = (h: number) => Math.round(Math.max(MIN_HEIGHT, Math.min(wind
+ // no shell. The log follows the page from host to host.
+ export default function TerminalDock() {
+     const t = useT();
+-    const { shells, open, maximized, log, seeHost, closeAll } = useTerminals();
++    const { shells, open, maximized: large, log, seeHost, closeAll } = useTerminals();
++    const typing = useTouchTyping();
++    const maximized = large || typing;
+     const { project } = useShell();
+     const { host } = useRouteHost();
+     const access = useAccess(project?.id);
+diff --git a/desktop/frontend/src/terminal/touchKeys.ts b/desktop/frontend/src/terminal/touchKeys.ts
+new file mode 100644
+index 000000000..f2156e74c
+--- /dev/null
++++ b/desktop/frontend/src/terminal/touchKeys.ts
+@@ -0,0 +1,37 @@
++import type { Terminal } from "@xterm/xterm";
++import { create } from "zustand";
++
++/** The keys that hold for the next one, as on a keyboard they are held down. */
++export type Held = "ctrl" | "alt" | "shift";
++
++interface TouchKeys {
++    held: Record<Held, boolean>;
++    toggle: (key: Held) => void;
++    letGo: () => void;
++}
++
++const NONE = { ctrl: false, alt: false, shift: false };
++
++export const useTouchKeys = create<TouchKeys>((set) => ({
++    held: NONE,
++    toggle: (key) => set(({ held }) => ({ held: { ...held, [key]: !held[key] } })),
++    letGo: () => set({ held: NONE }),
++}));
++
++/** The terminals by the id of their shell. */
++export const terminals = new Map<string, Terminal>();
++
++const CSI = /^\x1b[[O]([A-D])$/; // oxlint-disable-line no-control-regex -- an arrow
++
++/** What is sent for data that was typed while keys are held, which it lets go. */
++export function withHeld(data: string): string {
++    const { held, letGo } = useTouchKeys.getState();
++    if (!held.ctrl && !held.alt && !held.shift) return data;
++    letGo();
++    const arrow = CSI.exec(data)?.[1];
++    if (arrow) return `\x1b[1;${1 + (held.shift ? 1 : 0) + (held.alt ? 2 : 0) + (held.ctrl ? 4 : 0)}${arrow}`;
++    if (data === "\t" && held.shift) return "\x1b[Z";
++    if (data.length !== 1) return data; // pasted
++    const key = held.ctrl && /[@-_a-z ?]/.test(data) ? (data === "?" ? "\x7f" : String.fromCharCode(data.toUpperCase().charCodeAt(0) & 31)) : held.shift ? data.toUpperCase() : data;
++    return held.alt ? `\x1b${key}` : key;
++}

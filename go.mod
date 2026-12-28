@@ -5,6 +5,7 @@ go 1.27.4
 toolchain go1.27.5
 
 require (
+	charm.land/cvt v1.1.0
 	charm.land/huh/v2 v2.0.3
 	codeberg.org/go-pdf/fpdf v0.12.0
 	filippo.io/age v1.4.0
@@ -12,6 +13,8 @@ require (
 	github.com/WangYihang/Platypus/sdk/go/v2 v2.0.0
 	github.com/XSAM/otelsql v0.44.0
 	github.com/alecthomas/kong v1.17.0
+	github.com/charmbracelet/ultraviolet v0.0.0-20261216112014-4a8c41abade1
+	github.com/charmbracelet/x/ansi v0.12.1
 	github.com/coder/websocket v1.8.17
 	github.com/creack/pty v1.1.24
 	github.com/extism/go-sdk v1.7.1
@@ -84,8 +87,6 @@ require (
 	github.com/cenkalti/backoff/v7 v7.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/charmbracelet/colorprofile v0.4.3 // indirect
-	github.com/charmbracelet/ultraviolet v0.0.0-20260811164956-006e29f97886 // indirect
-	github.com/charmbracelet/x/ansi v0.12.1 // indirect
 	github.com/charmbracelet/x/exp/ordered v0.1.0 // indirect
 	github.com/charmbracelet/x/exp/strings v0.1.0 // indirect
 	github.com/charmbracelet/x/term v0.2.2 // indirect
