@@ -51,6 +51,21 @@ plugin-index: https://plugins.example.com/index.json
 
 三种都没有设置时，服务端在第一次启动时创建 `<data-dir>/ca.kek`，并在日志中给出警告，因为这时密钥和数据放在一起。
 
+### 数据和密钥的位置
+
+[安装](install.md)中的各种方式：
+
+| 方式 | 数据 | KEK |
+| --- | --- | --- |
+| 单个文件 | 启动时所在目录下的 `./data` | `./data/ca.kek` |
+| 单个文件，作为系统服务 | `/var/lib/platypus` | `/etc/platypus/ca.kek` |
+| Docker | `platypus_data` 卷 | 同一个卷 |
+| Docker Compose，使用单个 `compose.yaml` | `platypus_platypus_data` 卷 | `platypus_platypus_key` 卷 |
+| Helm | pod 的卷 | 名为 `platypus-kek` 的 Secret |
+
+同时获得两者副本的人，可以解密 CA 的私钥。KEK 丢失后，所有 agent 都需要重新安装，
+因此请保留[备份](backup.md)，其中包含 KEK。
+
 `--dev` 只是为了方便本地开发：允许跨域的 WebSocket 连接（用于 Vite 开发服务器），自动创建
 `<data-dir>/ca.kek`，自动查找插件市场的索引。在容器中运行不需要它。
 

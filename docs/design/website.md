@@ -108,7 +108,7 @@ Names, links and pictures come from strangers. Pictures are taken from `avatars.
 
 The first page has no commands, only buttons to the quick start, the demo in the browser and the docs. The demo says itself that its data is invented, and the quick start links to the one in containers. A section has a title that names what Platypus does, one sentence, the picture or film and at most one link: limits and conditions are in the guide behind it.
 
-`docs/install.md` is an ordinary page. Each section with commands is one way to run the server; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other.
+`docs/install.md` is an ordinary page. Each section that begins with commands is one way to run the server, so the one on removing it, which begins with text, is none; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other.
 
 `/quickstart/` is the short path for newcomers, in three steps. It has six choices: Linux and macOS are the one file, Windows is the `.exe` of the release, and the others are ways of `docs/install.md`. `src/lib/system.ts` reads the system from the user agent, here and on the download page, and the quick start marks and chooses it. Phones and unknown systems get Linux without the mark. The choices are radio buttons, so they work without a script and with the arrow keys; a choice by hand goes into the address after the `#`, for sharing, and nowhere else.
 

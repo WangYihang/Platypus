@@ -54,6 +54,14 @@ docker compose exec -T -e PLATYPUS_BACKUP_PASSWORD platypus-server \
   platypus-server backup > platypus.tar.gz.age
 ```
 
+**Docker**, with the `docker run` of [Install](install.md#docker):
+
+```bash
+read -rs PLATYPUS_BACKUP_PASSWORD && export PLATYPUS_BACKUP_PASSWORD
+docker exec -e PLATYPUS_BACKUP_PASSWORD platypus \
+  platypus-server backup > platypus.tar.gz.age
+```
+
 **systemd**, after `platypus-server install`:
 
 ```bash

@@ -47,6 +47,14 @@ docker compose exec -T -e PLATYPUS_BACKUP_PASSWORD platypus-server \
   platypus-server backup > platypus.tar.gz.age
 ```
 
+**Docker**，用[安装](install.md#docker)中的 `docker run` 启动的：
+
+```bash
+read -rs PLATYPUS_BACKUP_PASSWORD && export PLATYPUS_BACKUP_PASSWORD
+docker exec -e PLATYPUS_BACKUP_PASSWORD platypus \
+  platypus-server backup > platypus.tar.gz.age
+```
+
 **systemd**，用 `platypus-server install` 安装的：
 
 ```bash

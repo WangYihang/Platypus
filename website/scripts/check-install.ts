@@ -41,9 +41,13 @@ const versions: Record<string, string | undefined> = {
     [`${DEMO} (image)`]: demo.services.server.image.split(":")[1],
     "deploy/helm/platypus/Chart.yaml (appVersion)": readYaml(z.object({ appVersion: z.string() }), "deploy/helm/platypus/Chart.yaml").appVersion,
 };
-for (const code of page.matchAll(/^```(?:bash|sh)\n([\s\S]*?)^```/gm)) for (const [v] of (code[1] ?? "").matchAll(/\bv\d+\.\d+\.\d+[\w.-]*/g)) versions[`docs/install.md: ${v}`] = v;
+// Every version in the commands, that of the chart has no "v" before it.
+for (const f of ["docs/install.md", "docs/zh/install.md"]) {
+    const named = [...read(f).matchAll(/^```(?:bash|sh)\n([\s\S]*?)^```/gm)].flatMap((m) => [...(m[1] ?? "").matchAll(/(?<![\w.])v?\d+\.\d+\.\d+[\w.-]*/g)].map(([v]) => v));
+    for (const v of named) versions[`${f}: ${v}`] = `v${v.replace(/^v/, "")}`;
+    if (!read(f).includes(`charts/platypus --version ${RELEASE.slice(1)} `)) wrong.push(`${f}: helm install does not name ${RELEASE.slice(1)}`);
+}
 for (const [where, v] of Object.entries(versions)) if (v !== RELEASE) wrong.push(`${where} is ${v}, website/site.config.ts says ${RELEASE}`);
-for (const f of ["docs/install.md", "docs/zh/install.md"]) if (!read(f).split("\n## ")[0]?.includes(RELEASE.slice(1))) wrong.push(`${f}: the note above the ways does not name ${RELEASE.slice(1)}`);
 
 // The quick file is the full one with fewer choices.
 if (quickImage !== image) wrong.push(`${QUICK}: image is ${quickImage}, ${FULL} has ${image}`);
@@ -83,12 +87,14 @@ for (const [name] of `${page}${defaults(read(QUICK))}${read(DEMO)}`.matchAll(/\b
 // one for the secret, one by one when they start the single file.
 const plain = (html: string) => html.replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#38;", "&").replaceAll("&amp;", "&");
 const ways = page.split(/^## /m).slice(1).flatMap((s) => {
-    const [first, admin] = [s, s.split(/^\*\*/m)[1] ?? ""].map((x) => x.match(/^```bash\n([\s\S]*?)\n```/m)?.[1]);
+    const [first, admin] = [0, 1].map((i) => s.split(/^(?:\*\*|<details>)/m)[i] ?? "").map((x) => x.match(/^```bash\n([\s\S]*?)\n```/m)?.[1]);
     return first ? [{ title: s.split("\n")[0], commands: admin ? [first, admin] : first.split("\n") }] : [];
 });
 if (ways.map((w) => w.title).join() !== "One file,Docker,Docker Compose,Helm") wrong.push("docs/install.md: the ways changed, src/layouts/Quickstart.astro has to follow");
-const [start, password, remove, images, guest, ...rest] = [...page.matchAll(/^```sh\n([\s\S]*?)\n```/gm)].flatMap((m) => m[1] ?? []);
-if (!guest?.startsWith("docker run --rm ") || rest.length) wrong.push('docs/install.md: the "sh" blocks changed, demoOf in src/lib/docs.ts has to follow');
+const blocks = [...page.matchAll(/^```sh\n([\s\S]*?)\n```/gm)].flatMap((m) => m[1] ?? []);
+const guest = blocks.find((b) => b.startsWith("docker run --rm "));
+const [start, password, remove, images, ...rest] = blocks.filter((b) => b !== guest);
+if (!guest || !images || rest.length) wrong.push('docs/install.md: the "sh" blocks changed, demoOf in src/lib/docs.ts has to follow');
 const installing = [...ways.flatMap((w) => w.commands), ".\\platypus-server_windows_amd64.exe"]; // release.ts knows whether that file exists
 for (const { name, wanted } of ["", "zh/"].flatMap((l) => [{ name: `${l}quickstart`, wanted: [...installing, guest ?? ""] }, { name: `${l}try`, wanted: [start, password, remove, images].map((c) => c ?? "") }])) {
     const file = path.join("website/dist", name, "index.html");

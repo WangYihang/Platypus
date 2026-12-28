@@ -53,7 +53,7 @@ host:
 more:
   h: 详细说明和问题反馈
   items:
-    - '<a href="/zh/docs/install/">安装</a>：各安装方式的数据和密钥位置，以及升级和卸载方法。'
+    - '<a href="/zh/docs/install/">安装</a>：各安装方式的命令，以及备份、升级和卸载方法。'
     - '<a href="/zh/docs/quickstart/">单个文件的详细说明</a>：服务端启动时创建的内容、作为系统服务运行的方法，以及服务端无法访问 GitHub 时的处理方法。'
     - '<a href="/platforms/">兼容性</a>：支持的系统、处理器和版本，以及测试情况。'
     - '<a href="/zh/download/">下载</a>：全部程序，附 sha256 和签名。'

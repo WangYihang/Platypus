@@ -1,7 +1,6 @@
 # Install
 
-There are four ways to run the server. If you only want to look at Platypus, start
-with the [demo in containers](#just-have-a-look), which you can remove with one command.
+There are four ways to run the server:
 
 | Way | Take it when |
 |---|---|
@@ -10,13 +9,10 @@ with the [demo in containers](#just-have-a-look), which you can remove with one 
 | [Docker Compose](#docker-compose) | You want to keep it running with Docker |
 | [Helm](#helm) | You have a Kubernetes cluster |
 
-All of them install 2.10.0. Read [hardening](hardening.md) before the server faces a
-network that you do not trust.
-
 Put the name or address of your server in place of `platypus.example.com`:
-browsers and hosts must reach it there on port 9443, and it goes into every
-install command for a host. The server makes its own certificate, so the
-browser warns you once.
+browsers and hosts must reach it there on port 9443. The server makes its own
+certificate, so the browser warns you once. Read [hardening](hardening.md)
+before the server faces a network that you do not trust.
 
 ## One file
 
@@ -28,39 +24,22 @@ platypus-server
 ```
 
 **First admin.** The server prints its address and a secret. Open the address
-and paste the secret, which is the part after `#bootstrap=`. It is also in
-`./data/bootstrap.secret`.
+and paste the secret, which is the part after `#bootstrap=`.
 
-**Data and key.** Both are in `./data`, below the folder you started it in. The
-key `./data/ca.kek` decrypts the keys of the server's CA. That is fine for
-trying it out.
-
-**Keep it running (Linux with systemd).** This sets up a service with data and
-key in separate places: `/var/lib/platypus` and `/etc/platypus/ca.kek`. It
-starts empty, without what is in `./data`.
+**Keep it running (Linux with systemd).** Stop the server that you started, then
+set up a service. It starts with no data:
 
 ```bash
 sudo platypus-server install --external-addr platypus.example.com:9443
 sudo cat /var/lib/platypus/bootstrap.secret
 ```
 
+Open `https://platypus.example.com:9443` and paste the secret that the second
+command prints.
+
 **Upgrade.** [Back up](backup.md) first. Run the `curl` command again, then
 start the server again; as a service with
 `sudo systemctl restart platypus-server`.
-
-**Remove.** Stop the server and delete the program and the data:
-
-```bash
-sudo rm /usr/local/bin/platypus-server
-rm -r data
-```
-
-Of the service, all data and the key included:
-
-```bash
-sudo systemctl disable --now platypus-server
-sudo rm -rf /etc/systemd/system/platypus-server.service /etc/platypus /var/lib/platypus /var/lib/private/platypus
-```
 
 Full guide: [quickstart](quickstart.md).
 
@@ -80,24 +59,9 @@ that this prints:
 docker cp platypus:/app/data/bootstrap.secret - | tar -xO
 ```
 
-**Data and key.** Both are in the volume `platypus_data`. Whoever gets a copy of
-that volume also has the key, `ca.kek`, which decrypts the keys of the server's
-CA. If that matters, take [Docker Compose](#docker-compose), which keeps them
-apart.
-
-**Upgrade.** [Back up](backup.md) first. Then remove the container, which
-keeps the volume, and run the first command with the new version:
-
-```bash
-docker stop platypus && docker rm platypus
-```
-
-**Remove**, all data included:
-
-```bash
-docker rm -f platypus
-docker volume rm platypus_data
-```
+**Upgrade.** [Back up](backup.md) first. Remove the container with
+`docker stop platypus && docker rm platypus`, which keeps the data, and run the
+first command with the new version.
 
 ## Docker Compose
 
@@ -109,9 +73,6 @@ echo PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 > .env
 docker compose up -d --wait
 ```
 
-The file belongs to the newest release and names its version. Each release from
-v2.1.0 on has its own, at `https://github.com/WangYihang/Platypus/releases/download/<version>/compose.yaml`.
-
 **First admin.** Open `https://platypus.example.com:9443` and paste the secret
 that this prints:
 
@@ -119,36 +80,10 @@ that this prints:
 docker compose cp platypus-server:/app/data/bootstrap.secret - | tar -xO
 ```
 
-**Data and key.** The server makes the key by itself and keeps it on a volume of
-its own, `platypus_platypus_key`; the data is in `platypus_platypus_data`. So a
-copy of the data alone does not decrypt the keys of the server's CA. Without the
-key they are lost, so keep a copy of it somewhere else:
+**Upgrade.** Take the [script](upgrading.md#with-one-command), which also backs up.
 
-```bash
-docker compose cp platypus-server:/home/nonroot/ca.kek - | tar -xO
-```
-
-**Upgrade.** This says what will happen, and then backs up, upgrades, and goes back if
-the new version does not start ([more](upgrading.md#with-one-command)):
-
-```bash
-curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/upgrade.sh
-sh upgrade.sh --dry-run
-sh upgrade.sh
-```
-
-It does not touch `compose.yaml`. If the changelog says that this file has changed,
-download it again afterwards and run `docker compose up -d --wait`.
-
-**Remove**, all data and the key included:
-
-```bash
-docker compose down --volumes
-```
-
-For production, with your own key, automatic HTTPS and monitoring, take the
-[full Compose setup](deploy-compose.md). It can
-[go on with the data of this one](deploy-compose.md#from-the-quick-file).
+Full guide, with automatic HTTPS and monitoring:
+[Deploying with Docker Compose](deploy-compose.md).
 
 ## Helm
 
@@ -172,10 +107,6 @@ kubectl -n platypus debug -q -i platypus-0 --image=busybox:1.37 \
   --target=platypus --profile=restricted -- cat /proc/1/root/app/data/bootstrap.secret
 ```
 
-**Data and key.** The data is on a volume, the key in the Secret `platypus-kek`.
-Without the key the keys of the server's CA are lost, so keep a copy of it
-somewhere else.
-
 **Upgrade.** [Back up](backup.md) first. Then:
 
 ```bash
@@ -183,23 +114,40 @@ helm upgrade platypus oci://ghcr.io/wangyihang/charts/platypus --version <new ve
   -n platypus --reset-then-reuse-values
 ```
 
-**Remove**, all data and the key included:
+Full guide, with Ingress and your own certificate:
+[Deploying on Kubernetes](deploy-kubernetes.md).
 
-```bash
-helm uninstall platypus -n platypus
-kubectl delete namespace platypus
+## Add the first host
+
+In the web UI, open the project and choose **Enroll agent**. It gives you one
+command to run on the host. With one file or Helm, the server needs GitHub for
+this, to fetch the agent. The host then waits under *Hosts* until you
+**Approve** it.
+
+With no machine at hand, a container can be the host, on any machine with
+Docker. This opens a shell in one; paste the command from the server there:
+
+```sh
+docker run --rm -it --hostname guest-1 --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 200 buildpack-deps:26.04-curl
 ```
 
-Ingress, your own certificate, several replicas and monitoring are in
-[Deploying on Kubernetes](deploy-kubernetes.md).
+`exit` ends and removes the container. The host stays in the list as offline;
+open it and choose **Archive host** to take it out.
+
+## Back up
+
+Set up a [backup](backup.md) once you have hosts. If the key that encrypts the
+keys of the server's CA is lost, every agent has to be installed again; a backup
+has it. [Where the data and the key are](configuration.md#where-the-data-and-the-key-are).
 
 ## Just have a look
 
 [deploy/compose/demo/compose.yaml](../deploy/compose/demo/compose.yaml) starts
 the server and three demo hosts in containers, on your own computer only. It
-needs Docker 28 or later. The hosts hold invented mistakes for Platypus to find.
-[Where to look, what the containers may do and what leaves your
+needs Docker 28 or later. [What the containers may do and what leaves your
 computer](https://platypus.overflow.host/try/) is on a page of its own.
+
+<details><summary>Commands</summary>
 
 In an empty folder (in Windows PowerShell with `curl.exe` in place of `curl`):
 
@@ -227,20 +175,59 @@ The same with the downloaded images, except those that other containers use:
 docker compose down --volumes --rmi all
 ```
 
-## Add the first host
+</details>
 
-In the web UI, open the project and choose **Enroll agent**. It gives you one
-command to run on the host. The Docker image has the agents in it; with one file
-or Helm, the server fetches them from GitHub when they are first needed. The host
-then waits under *Hosts* until you
-**Approve** it.
+## Remove
 
-With no machine at hand, a container can be the host, on any machine with
-Docker. This opens a shell in one; paste the command from the server there:
+These commands delete the server with all data and its key. The agents stay on
+the hosts: [remove the hosts](agent-link.md#stopping-an-agent-or-removing-a-host)
+in the web UI first, while they are online.
 
-```sh
-docker run --rm -it --hostname guest-1 --cap-drop ALL --security-opt no-new-privileges --memory 256m --pids-limit 200 buildpack-deps:26.04-curl
+<details><summary>One file</summary>
+
+Stop the server. In the folder you started it in:
+
+```bash
+sudo rm /usr/local/bin/platypus-server
+rm -r data
 ```
 
-`exit` ends and removes the container. The host stays in the list as offline;
-open it and choose **Archive host** to take it out.
+</details>
+
+<details><summary>One file, as a service</summary>
+
+```bash
+sudo systemctl disable --now platypus-server
+sudo rm -rf /etc/systemd/system/platypus-server.service /etc/platypus /var/lib/platypus /var/lib/private/platypus
+sudo rm -f /usr/local/bin/platypus-server /usr/local/bin/platypus-server.old
+```
+
+</details>
+
+<details><summary>Docker</summary>
+
+```bash
+docker rm -f platypus
+docker volume rm platypus_data
+```
+
+</details>
+
+<details><summary>Docker Compose</summary>
+
+In the folder of `compose.yaml`:
+
+```bash
+docker compose down --volumes
+```
+
+</details>
+
+<details><summary>Helm</summary>
+
+```bash
+helm uninstall platypus -n platypus
+kubectl delete namespace platypus
+```
+
+</details>
