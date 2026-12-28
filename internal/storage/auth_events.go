@@ -34,6 +34,7 @@ const (
 	AuthKindLogin         = "login"
 	AuthKindLoginFailed   = "login_failed"
 	AuthKindInvalidUser   = "invalid_user"
+	AuthKindDisconnect    = "disconnect"
 	AuthKindSessionActive = "session_active"
 	AuthKindSudo          = "sudo"
 	AuthKindSu            = "su"
@@ -42,7 +43,7 @@ const (
 // AuthEventKinds are the kinds the collector returns, but for
 // session_active: who is logged in now is no event.
 var AuthEventKinds = []string{
-	AuthKindLogin, AuthKindLoginFailed, "logout", AuthKindInvalidUser, "login_denied", "max_attempts", "disconnect",
+	AuthKindLogin, AuthKindLoginFailed, "logout", AuthKindInvalidUser, "login_denied", "max_attempts", AuthKindDisconnect,
 	"session_opened", "session_closed", "pam_auth_failed", AuthKindSudo, AuthKindSu, "boot", "shutdown",
 }
 
@@ -192,9 +193,9 @@ func (r *AuthEventRepo) Insert(ctx context.Context, hostID, projectID string, ev
 			return 0, errors.New("host_auth_events: event without a key, source or kind")
 		}
 	}
-	total := 0
+	total, failed := 0, failedByPair(events)
 	for part := range slices.Chunk(events, authEventsAtOnce) {
-		n, err := r.insertPart(ctx, hostID, projectID, part, collectedAtUnix)
+		n, err := r.insertPart(ctx, hostID, projectID, part, failed, collectedAtUnix)
 		total += n
 		if err != nil {
 			return total, err
@@ -208,13 +209,15 @@ func (r *AuthEventRepo) Insert(ctx context.Context, hostID, projectID string, ev
 // breaks off between two parts, the next one leaves out what is there.
 const authEventsAtOnce = 1000
 
-func (r *AuthEventRepo) insertPart(ctx context.Context, hostID, projectID string, events []*AuthEvent, collectedAtUnix int64) (int, error) {
+func (r *AuthEventRepo) insertPart(
+	ctx context.Context, hostID, projectID string, events []*AuthEvent, failed map[string][]*AuthEvent, collectedAtUnix int64,
+) (int, error) {
 	// On PostgreSQL two collections of a host can write at once. Rows
 	// the other one wrote first are left out by the conflict, and a
 	// duplicate of such a row would refer to nothing: start again, now
 	// seeing them.
 	for range 5 {
-		n, ok, err := r.insertOnce(ctx, hostID, projectID, events, collectedAtUnix)
+		n, ok, err := r.insertOnce(ctx, hostID, projectID, events, failed, collectedAtUnix)
 		if ok || err != nil {
 			return n, err
 		}
@@ -223,7 +226,7 @@ func (r *AuthEventRepo) insertPart(ctx context.Context, hostID, projectID string
 }
 
 func (r *AuthEventRepo) insertOnce(
-	ctx context.Context, hostID, projectID string, events []*AuthEvent, collectedAtUnix int64,
+	ctx context.Context, hostID, projectID string, events []*AuthEvent, failed map[string][]*AuthEvent, collectedAtUnix int64,
 ) (int, bool, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -234,7 +237,7 @@ func (r *AuthEventRepo) insertOnce(
 	if err != nil {
 		return 0, false, err
 	}
-	near.countNames(events)
+	near.countAttempts(events, failed)
 	rows := make([][]any, 0, len(events))
 	for _, e := range events {
 		if near.known[e.EventKey] {
@@ -320,7 +323,7 @@ func (n *nearEvents) nearest(e *AuthEvent, key string) string {
 
 // loadNearEvents reads what is stored within twice the window of events:
 // a possible primary, and its other duplicates; and the rest of the connection of
-// a name without an account.
+// an attempt that failed without a password.
 func loadNearEvents(ctx context.Context, tx *sql.Tx, hostID string, events []*AuthEvent) (*nearEvents, error) {
 	n := &nearEvents{known: map[string]bool{}, primaries: map[string][]*AuthEvent{}, claimed: map[[2]string]int64{}}
 	spans := timeSpans(events, 2*authDupWindow)
@@ -380,8 +383,8 @@ func timeSpans(events []*AuthEvent, margin int64) [][2]int64 {
 	spans := make([][2]int64, len(events))
 	for i, e := range events {
 		spans[i] = [2]int64{e.TsUs - margin, e.TsUs + margin}
-		if e.Kind == AuthKindInvalidUser {
-			spans[i][1] = e.TsUs + authConnection
+		if e.attemptReason() != "" {
+			spans[i] = [2]int64{e.TsUs - authConnection, e.TsUs + authConnection}
 		}
 	}
 	slices.SortFunc(spans, func(a, b [2]int64) int { return cmp.Compare(a[0], b[0]) })
