@@ -47,6 +47,9 @@ test("every page has it once, also on a phone", async ({ page }) => {
 test("a list loads again and keeps its filters, scroll position and ticks", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await fakeFleet(page, { more: 120 });
+    // The real server behind the made-up hosts says when its own agent changes,
+    // and the list then loads again by itself.
+    await page.routeWebSocket(/\/notify/, () => {});
     await loginAsAdmin(page);
     await page.goto(`${P}/hosts?status=online`);
     const table = page.getByTestId("hosts-table");
