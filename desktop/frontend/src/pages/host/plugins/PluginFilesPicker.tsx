@@ -28,6 +28,7 @@ import DataList from "@/components/DataList";
 import Card from "@/components/Card";
 import Mono from "@/components/Mono";
 import { useT } from "@/i18n";
+import { pluginName } from "@/lib/pluginName";
 
 export type PluginFilesState = ReturnType<typeof usePluginFiles>;
 
@@ -179,7 +180,7 @@ function ManifestSummary({ info }: { info: PluginBundleInfo }) {
         <Card header={t("plugins:files.manifest")} data-testid="plugin-manifest">
             <DataList
                 items={[
-                    { label: t("plugins:files.plugin"), value: `${info.name} (${info.plugin_id})` },
+                    { label: t("plugins:files.plugin"), value: `${pluginName({ ...info, id: info.plugin_id })} (${info.plugin_id})` },
                     { label: t("plugins:version"), value: <Mono>{info.version}</Mono> },
                     { label: t("plugins:files.author"), value: info.author || "—" },
                     { label: t("plugins:files.keyID"), value: <Mono>{info.manifest_key_id}</Mono> },

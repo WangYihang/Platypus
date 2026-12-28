@@ -3,7 +3,7 @@ import { afterEach, expect, it } from "vitest";
 
 import { loadTexts, setLanguage } from "@/i18n";
 import zh from "@/i18n/locales/zh-CN/plugins.json";
-import { pluginName } from "./pluginName";
+import { pluginAbout, pluginName } from "./pluginName";
 
 const MANIFESTS = import.meta.glob("../../../../plugins/system/*/plugin.yaml", { query: "?raw", import: "default", eager: true });
 
@@ -19,4 +19,13 @@ it("names every plugin that comes with the server in both languages, and leaves 
     expect(pluginName(own)).toBe("Databases");
     const families = Object.keys(MANIFESTS).map((path) => path.split("/").at(-2)!.replace(/-(linux|darwin|windows)$/, ""));
     expect(Object.keys(zh.name).sort()).toEqual([...new Set(families)].sort());
+});
+
+it("takes the texts that a plugin by others brings, and its English where it has none", async () => {
+    const plugin = { id: "io.github.ann.disk", name: "Disk", description: "Fills up.", translations: { zh: { name: "磁盘" } } };
+    expect([pluginName(plugin), pluginAbout(plugin)]).toEqual(["Disk", "Fills up."]);
+    await setLanguage("zh-CN");
+    expect([pluginName(plugin), pluginAbout(plugin)]).toEqual(["磁盘", "Fills up."]);
+    // Ours are described by the web UI alone.
+    expect(pluginName({ ...plugin, id: "com.platypus.sys-databases-linux" })).toBe("数据库");
 });

@@ -4622,6 +4622,8 @@ export interface InspectResponse {
      */
     secret_fields?: string[];
     sig_file: string;
+    /** Translations are by language code, such as zh. */
+    translations?: Record<string, ManifestText>;
     version: string;
     /** WithdrawnReason is set if the plugin index withdrew the version. */
     withdrawn_reason?: string;
@@ -4991,6 +4993,11 @@ export interface InstalledPlugin {
      * for which an upgrade's scope change is unknown.
      */
     declared_scopes?: CapabilityScope[];
+    /**
+     * Description and Translations (by language code, such as zh) are only of
+     * plugins by others; absent from agents before 2.10.0.
+     */
+    description?: string;
     enabled: boolean;
     granted_capabilities: string[];
     id: string;
@@ -5009,6 +5016,7 @@ export interface InstalledPlugin {
     source_url?: string;
     /** TakesSettings: the plugin has settings that can be saved for the host. */
     takes_settings?: boolean;
+    translations?: Record<string, ManifestText>;
     version: string;
     /** WithdrawnReason is set if the plugin index withdrew the version. */
     withdrawn_reason?: string;
@@ -5658,6 +5666,11 @@ export interface MachineHardware {
     virtual?: boolean;
 }
 
+export interface ManifestText {
+    description?: string;
+    name?: string;
+}
+
 export interface MarkNetworkMachineRequest {
     /** Expected: it is known what the machine is, and it needs no agent. */
     expected: boolean;
@@ -5689,6 +5702,8 @@ export interface MarketplaceBuildInfo {
      */
     secret_fields?: string[];
     sig_file: string;
+    /** Translations are by language code, such as zh. */
+    translations?: Record<string, ManifestText>;
     version: string;
 }
 
@@ -7367,6 +7382,7 @@ export type ReportState = "included" | "not_collected" | "not_permitted" | "left
 export interface ReportingPlugin {
     id: string;
     name: string;
+    translations?: Record<string, ManifestText>;
 }
 
 export interface RescanRequest {

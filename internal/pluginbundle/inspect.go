@@ -25,6 +25,8 @@ type BundleInfo struct {
 	// SecretFields are JSON pointers of the settings that take a secret of the
 	// project: the plugin can read the value of each that it is given.
 	SecretFields []string `json:"secret_fields,omitempty"`
+	// Translations are by language code, such as zh.
+	Translations map[string]ManifestText `json:"translations,omitempty"`
 }
 
 // CapabilityScope is one requested capability family with the
@@ -55,6 +57,7 @@ func InspectBundle(manifest, pubkey []byte) (*BundleInfo, error) {
 		Description: m.Description, Entry: m.Runtime.Entry, SigFile: m.Signature.SigFile,
 		ManifestKeyID: m.Signature.KeyID, Capabilities: m.CapabilityScopes(),
 		RequiresFeatures: m.RequiresFeatures, SecretFields: m.Config.SecretFields,
+		Translations: m.Translations,
 	}
 	if len(pubkey) == 0 {
 		return info, nil
@@ -68,6 +71,7 @@ func InspectBundle(manifest, pubkey []byte) (*BundleInfo, error) {
 		return info, fmt.Errorf("%w: the manifest names %q, the public key is %s",
 			ErrPublisherKeyIDMismatch, m.Signature.KeyID, keyID)
 	}
+	info.ManifestKeyID = keyID // a manifest may spell the same id in the other byte order
 	return info, nil
 }
 

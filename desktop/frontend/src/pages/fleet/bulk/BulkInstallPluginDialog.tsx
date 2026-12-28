@@ -128,6 +128,8 @@ function PickBuild({ files: state, onApprove }: { files: PluginFilesState; onApp
                         pluginID={info.plugin_id}
                         pluginVersion={info.version}
                         pluginName={info.name}
+                        description={info.description}
+                        translations={info.translations}
                         declared={info.capabilities}
                         onApprove={(granted) =>
                             onApprove({

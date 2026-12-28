@@ -36,8 +36,8 @@ not at once.
 key. Every package has a file `plugin.yaml`, and a GitHub release takes a name only once: make one release for each
 plugin and version, with a tag such as `disk-v1.0.0`.
 
-The name, the description and the report of a plugin are in one language, for which we suggest English
-([why](AUTHORS.md#a-page-for-what-your-plugin-finds)).
+Write the name and the description in English. A Chinese translation is welcome and goes into the same file
+([how](AUTHORS.md#a-page-for-what-your-plugin-finds)).
 
 ## The file
 

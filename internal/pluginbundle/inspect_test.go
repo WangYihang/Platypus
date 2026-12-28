@@ -19,6 +19,11 @@ func TestInspectBundle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("InspectBundle: %v", err)
 	}
+	// `plugin sign --set-key-id` spells the id in the other byte order.
+	other, err := InspectBundle(SetKeyID(manifest, pk), pub)
+	if err != nil || other.ManifestKeyID != info.PublisherKeyID {
+		t.Fatalf("the manifest names %q, the key is %s, err = %v", other.ManifestKeyID, info.PublisherKeyID, err)
+	}
 	if info.ID != "com.example.nginx-status" || info.Version != "1.4.2" || info.PublisherKeyID != HumanKeyID(pk) {
 		t.Fatalf("info = %+v", info)
 	}

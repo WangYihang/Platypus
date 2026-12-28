@@ -125,6 +125,8 @@ export default function InstallFromFilesDialog({
                     pluginID={info.plugin_id}
                     pluginVersion={info.version}
                     pluginName={info.name}
+                    description={info.description}
+                    translations={info.translations}
                     declared={info.capabilities}
                     secretFields={info.secret_fields}
                     onApprove={(granted) => install.mutate({ granted })}

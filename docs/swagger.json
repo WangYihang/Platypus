@@ -43176,6 +43176,10 @@
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope"
                     }
                 },
+                "description": {
+                    "description": "Description and Translations (by language code, such as zh) are only of\nplugins by others; absent from agents before 2.10.0.",
+                    "type": "string"
+                },
                 "enabled": {
                     "type": "boolean"
                 },
@@ -43228,6 +43232,12 @@
                 "takes_settings": {
                     "description": "TakesSettings: the plugin has settings that can be saved for the host.",
                     "type": "boolean"
+                },
+                "translations": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText"
+                    }
                 },
                 "version": {
                     "type": "string"
@@ -46281,6 +46291,12 @@
                 },
                 "name": {
                     "type": "string"
+                },
+                "translations": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText"
+                    }
                 }
             }
         },
@@ -48181,6 +48197,17 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },
@@ -53151,6 +53178,13 @@
                 "sig_file": {
                     "type": "string"
                 },
+                "translations": {
+                    "description": "Translations are by language code, such as zh.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText"
+                    }
+                },
                 "version": {
                     "type": "string"
                 },
@@ -54472,6 +54506,13 @@
                 },
                 "sig_file": {
                     "type": "string"
+                },
+                "translations": {
+                    "description": "Translations are by language code, such as zh.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText"
+                    }
                 },
                 "version": {
                     "type": "string"

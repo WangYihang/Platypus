@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strings"
 
 	"google.golang.org/protobuf/proto"
 
@@ -44,8 +45,15 @@ func (l *loaded) info() *v2pb.PluginInfo {
 	l.manifest.DescribeSettings(info)
 	info.Digest = digestOf(info)
 	info.Enabled = l.entry.Enabled
+	if !strings.HasPrefix(l.id, systemIDPrefix) {
+		info.Description = l.manifest.Description
+		info.Translations = pluginbundle.TextsToProto(l.manifest.Translations)
+	}
 	return info
 }
+
+// systemIDPrefix starts the ids of our own plugins, which the web UI describes.
+const systemIDPrefix = "com.platypus."
 
 // digestOf names what info says of a plugin.
 func digestOf(info *v2pb.PluginInfo) string {

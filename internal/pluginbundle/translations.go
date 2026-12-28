@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 const (
@@ -56,4 +58,28 @@ func checkTranslated(where, text string, limit int, allowed string) []error {
 		errs = append(errs, fmt.Errorf("%s has invisible characters", where))
 	}
 	return errs
+}
+
+// TextsToProto and TextsFromProto turn translations into those of
+// PluginInfo and back.
+func TextsToProto(in map[string]ManifestText) map[string]*v2pb.PluginText {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]*v2pb.PluginText, len(in))
+	for lang, text := range in {
+		out[lang] = &v2pb.PluginText{Name: text.Name, Description: text.Description}
+	}
+	return out
+}
+
+func TextsFromProto(in map[string]*v2pb.PluginText) map[string]ManifestText {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]ManifestText, len(in))
+	for lang, text := range in {
+		out[lang] = ManifestText{Name: text.GetName(), Description: text.GetDescription()}
+	}
+	return out
 }

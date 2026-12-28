@@ -8,7 +8,7 @@ switched off and removed, and its answers are for the API only
 (`POST …/agents/bulk/plugin_call`).
 
 **Built: one view for all of them.** A plugin may have a method
-`report`. It takes `{}`, changes nothing and answers in JSON. *Plugins* on the host then has
+`report`. It takes `{"lang": "en"}`, changes nothing and answers in JSON. *Plugins* on the host then has
 **Show report** beside it. The view knows nothing of the plugin:
 
 | In the JSON | On the page |
@@ -19,8 +19,12 @@ switched off and removed, and its answers are for the API only
 | `level`: `ok`, `warning`, `critical` | A coloured dot; any other word, such as `unknown`, is text |
 
 Keys and codes are English. The web UI has words in both languages for those of the plugins of this
-project (`pluginReport.json`); of others it shows the key in plain letters. Everything is
-shown as text: no links, no pictures, no HTML.
+project (`pluginReport.json`); others bring their own ([how](../plugins/AUTHORS.md#a-page-for-what-your-plugin-finds)), or it shows the
+key in plain letters. Everything is shown as text: no links, no pictures, no HTML.
+
+**Languages of plugins by others (#690).** The page asks `report` with `{"lang": "zh"}`, and the plugin writes its sentences itself. A table of
+fixed texts in the manifest would need templates, as notes have numbers in them. Headings come as `_labels` in the answer; name and
+description are in the manifest, under the signature.
 
 For this the agent now says which methods a plugin has (`methods` in the list of plugins). It needs
 `rpc:invoke` and is recorded as `plugin.call.bulk`, as every call of a plugin is.

@@ -4355,7 +4355,9 @@ type InspectResponse struct {
 	// project: the plugin can read the value of each that it is given.
 	SecretFields []string `json:"secret_fields,omitzero"`
 	SigFile      string   `json:"sig_file"`
-	Version      string   `json:"version"`
+	// Translations are by language code, such as zh.
+	Translations map[string]ManifestText `json:"translations,omitzero"`
+	Version      string                  `json:"version"`
 	// WithdrawnReason is set if the plugin index withdrew the version.
 	WithdrawnReason string `json:"withdrawn_reason,omitzero"`
 }
@@ -4702,11 +4704,14 @@ type InstalledPlugin struct {
 	// DeclaredScopes is the installed manifest's requested families
 	// with their declared scope; absent from agents built before #475,
 	// for which an upgrade's scope change is unknown.
-	DeclaredScopes      []CapabilityScope `json:"declared_scopes,omitzero"`
-	Enabled             bool              `json:"enabled"`
-	GrantedCapabilities []string          `json:"granted_capabilities"`
-	ID                  string            `json:"id"`
-	InstallUnix         int64             `json:"install_unix"`
+	DeclaredScopes []CapabilityScope `json:"declared_scopes,omitzero"`
+	// Description and Translations (by language code, such as zh) are only of
+	// plugins by others; absent from agents before 2.10.0.
+	Description         string   `json:"description,omitzero"`
+	Enabled             bool     `json:"enabled"`
+	GrantedCapabilities []string `json:"granted_capabilities"`
+	ID                  string   `json:"id"`
+	InstallUnix         int64    `json:"install_unix"`
 	// Methods are those of the manifest; absent from older agents.
 	Methods        []string `json:"methods,omitzero"`
 	Name           string   `json:"name"`
@@ -4720,8 +4725,9 @@ type InstalledPlugin struct {
 	SettingsNeed string `json:"settings_need,omitzero"`
 	SourceURL    string `json:"source_url,omitzero"`
 	// TakesSettings: the plugin has settings that can be saved for the host.
-	TakesSettings bool   `json:"takes_settings,omitzero"`
-	Version       string `json:"version"`
+	TakesSettings bool                    `json:"takes_settings,omitzero"`
+	Translations  map[string]ManifestText `json:"translations,omitzero"`
+	Version       string                  `json:"version"`
 	// WithdrawnReason is set if the plugin index withdrew the version.
 	WithdrawnReason string `json:"withdrawn_reason,omitzero"`
 }
@@ -5324,6 +5330,11 @@ type MachineHardware struct {
 	Virtual bool `json:"virtual,omitzero"`
 }
 
+type ManifestText struct {
+	Description string `json:"description,omitzero"`
+	Name        string `json:"name,omitzero"`
+}
+
 type MarkNetworkMachineRequest struct {
 	// Expected: it is known what the machine is, and it needs no agent.
 	Expected bool `json:"expected"`
@@ -5349,7 +5360,9 @@ type MarketplaceBuildInfo struct {
 	// project: the plugin can read the value of each that it is given.
 	SecretFields []string `json:"secret_fields,omitzero"`
 	SigFile      string   `json:"sig_file"`
-	Version      string   `json:"version"`
+	// Translations are by language code, such as zh.
+	Translations map[string]ManifestText `json:"translations,omitzero"`
+	Version      string                  `json:"version"`
 }
 
 type MatchBlock struct {
@@ -6966,8 +6979,9 @@ const (
 )
 
 type ReportingPlugin struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID           string                  `json:"id"`
+	Name         string                  `json:"name"`
+	Translations map[string]ManifestText `json:"translations,omitzero"`
 }
 
 type RescanRequest struct {

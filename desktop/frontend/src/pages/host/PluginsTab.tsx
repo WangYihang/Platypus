@@ -526,6 +526,7 @@ function PluginRow({
             id={plugin.id}
             name={pluginName(plugin)}
             version={plugin.version}
+            description={pluginAbout(plugin)}
             capabilities={plugin.granted_capabilities}
             badges={
                 <>
