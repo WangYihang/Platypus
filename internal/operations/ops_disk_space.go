@@ -71,6 +71,8 @@ type DiskSpaceFileSystem struct {
 	UsedBytes  uint64 `json:"used_bytes" jsonschema:"All that is not free, as in df."`
 	Inodes     uint64 `json:"inodes" jsonschema:"How many files it can have; 0 when there is no fixed number."`
 	InodesUsed uint64 `json:"inodes_used"`
+	// UsedPercent is left out by agents before 2.11.
+	UsedPercent float32 `json:"used_percent,omitempty" jsonschema:"As in df: used / (used + available), so without the space kept for root."`
 }
 
 // DiskSpaceSearched is when a search ran and how far it came.
@@ -412,6 +414,7 @@ func diskSpaceFileSystem(fs *v2pb.DiskSpaceFileSystem) DiskSpaceFileSystem {
 	return DiskSpaceFileSystem{
 		Mountpoint: fs.GetMountpoint(), Device: fs.GetDevice(), Type: fs.GetType(),
 		TotalBytes: fs.GetTotalBytes(), UsedBytes: fs.GetUsedBytes(), Inodes: fs.GetInodes(), InodesUsed: fs.GetInodesUsed(),
+		UsedPercent: fs.GetUsedPercent(),
 	}
 }
 

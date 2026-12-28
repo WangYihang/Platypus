@@ -16,13 +16,13 @@ import { formatBytes } from "@/lib/format";
 import { written } from "@/lib/nouns";
 import { qk } from "@/lib/queryKeys";
 import { clockTime, formatSeconds } from "@/lib/time";
+import { diskPercent } from "@/lib/usage";
 
 import DiskForecastLine from "../DiskForecastLine";
 import { HostActionButton } from "../HostContext";
 import type { PluginUIProps } from "../plugins/registry";
 import Result from "./Result";
 
-const share = (fs: FileSystemSpace) => (fs.total_bytes ? (100 * fs.used_bytes) / fs.total_bytes : 0);
 const took = (ms: number) => (ms < 1000 ? t("diskSpace:search.instant") : formatSeconds(ms / 1000));
 
 /** What uses the space of a file system (#582). Nothing is read from the host
@@ -41,7 +41,7 @@ export default function DiskSpaceView({ projectID, hostID, active }: PluginUIPro
     if (all.length === 0) {
         return why ?? <StateView state="empty" title={t("diskSpace:none.title")} description={t("diskSpace:none.why")} />;
     }
-    const fullest = all.reduce((a, b) => (share(b) > share(a) ? b : a));
+    const fullest = all.reduce((a, b) => (diskPercent(b) > diskPercent(a) ? b : a));
     const chosen = all.find((fs) => fs.mountpoint === params.get("mount")) ?? fullest;
     return (
         <div className="flex flex-col gap-5">
@@ -59,7 +59,7 @@ export default function DiskSpaceView({ projectID, hostID, active }: PluginUIPro
                         className="max-w-full font-mono text-xs"
                         value={chosen.mountpoint}
                         onChange={(mount) => setParams({ mount }, { replace: true })}
-                        options={all.map((fs) => ({ value: fs.mountpoint, label: `${fs.mountpoint}  ${Math.round(share(fs))}%` }))}
+                        options={all.map((fs) => ({ value: fs.mountpoint, label: `${fs.mountpoint}  ${Math.round(diskPercent(fs))}%` }))}
                     />
                 )}
             />
@@ -88,7 +88,7 @@ function FileSystem({ projectID, hostID, fs, blocked, choose }: Props) {
         <>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                 {choose(!!search.progress)}
-                <UsageBar value={share(fs)} label={t("diskSpace:usageOf", { mount: fs.mountpoint })} />
+                <UsageBar value={diskPercent(fs)} label={t("diskSpace:usageOf", { mount: fs.mountpoint })} />
                 <span className="text-text-secondary">
                     <Trans
                         k="diskSpace:used"

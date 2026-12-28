@@ -44,7 +44,7 @@ func diskSpaceAgent(t *testing.T, f *fixture, features ...string) {
 }
 
 func diskSpaceAnswer(mountpoint string) *v2pb.DiskSpaceReply {
-	root := &v2pb.DiskSpaceFileSystem{Mountpoint: "/", Device: "/dev/vda1", Type: "btrfs", TotalBytes: 1000, UsedBytes: 900}
+	root := &v2pb.DiskSpaceFileSystem{Mountpoint: "/", Device: "/dev/vda1", Type: "btrfs", TotalBytes: 1000, UsedBytes: 900, UsedPercent: 96}
 	switch mountpoint {
 	case "":
 		return &v2pb.DiskSpaceReply{FileSystems: &v2pb.DiskSpaceFileSystems{FileSystems: []*v2pb.DiskSpaceFileSystem{root, {Mountpoint: "/srv", Type: "ext4"}}}}
@@ -86,7 +86,7 @@ func TestDiskSpace(t *testing.T) {
 		return f.svc.GetHostDiskSpace.Do(ctx, c, &HostDiskSpaceRequest{HostTarget: target, Mountpoint: mountpoint, Path: path})
 	}
 	list, err := get(&rest, "", "")
-	if err != nil || list.Unavailable != nil || len(list.FileSystems) != 2 || list.FileSystems[0].LastSearch != nil || list.FileSystems[0].UsedBytes != 900 {
+	if err != nil || list.Unavailable != nil || len(list.FileSystems) != 2 || list.FileSystems[0].LastSearch != nil || list.FileSystems[0].UsedBytes != 900 || list.FileSystems[0].UsedPercent != 96 {
 		t.Fatalf("list = %+v, %v", list, err)
 	}
 	if _, err := get(&rest, "/", ""); KindOf(err) != apierror.CodeNotFound {

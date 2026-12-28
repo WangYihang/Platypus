@@ -4,7 +4,7 @@ import UsageBar from "@/components/UsageBar";
 import type { Host, HostSysInfo } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { systemOf } from "@/lib/hostSystem";
-import { isHighUsage } from "@/lib/usage";
+import { diskPercent, isHighUsage } from "@/lib/usage";
 
 import { formatBytes, renderUptime } from "./format";
 import { reported } from "./reported";
@@ -81,7 +81,7 @@ function load({ os, load1, load5, load15, num_cpu }: Known): Metric | undefined 
 function disk({ disks = [] }: Known) {
     const [fullest] = disks
         .filter((d) => d.total_bytes)
-        .map((d) => ({ at: d.mountpoint, percent: ((d.used_bytes ?? 0) / (d.total_bytes ?? 1)) * 100 }))
+        .map((d) => ({ at: d.mountpoint, percent: diskPercent(d) }))
         .sort((a, b) => b.percent - a.percent);
     if (!fullest) return undefined;
     return gauge(

@@ -176,6 +176,8 @@ func collectDisks(ctx context.Context, resp *v2pb.SysInfoResponse) {
 			TotalBytes: d.usage.Total,
 			UsedBytes:  d.usage.Used,
 			Label:      volumeLabel(d.part.Mountpoint),
+
+			UsedPercent: float32(d.usage.UsedPercent),
 		})
 	}
 }

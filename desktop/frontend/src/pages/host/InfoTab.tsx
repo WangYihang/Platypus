@@ -21,6 +21,7 @@ import {
 import { type Host, type HostSysInfo, type RemoteIpInfo } from "@/lib/api";
 import { systemOf } from "@/lib/hostSystem";
 import { clockTime, fromNow, fromNowPrecise, hostPending } from "@/lib/time";
+import { diskPercent } from "@/lib/usage";
 
 import { MachineIDHolder, SameHardware } from "../fleet/HostConflict";
 import ControlProof from "./ControlProof";
@@ -289,7 +290,7 @@ function Storage({ sysInfo }: { sysInfo: HostSysInfo | null }) {
                                 <TableCell>
                                     {d.total_bytes ? (
                                         <UsageBar
-                                            value={((d.used_bytes ?? 0) / d.total_bytes) * 100}
+                                            value={diskPercent(d)}
                                             width={160}
                                             label={t("host:info.usageOf", { mount: d.mountpoint ?? "" })}
                                         />

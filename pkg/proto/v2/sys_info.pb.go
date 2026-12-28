@@ -330,7 +330,10 @@ type DiskPartition struct {
 	TotalBytes uint64                 `protobuf:"varint,4,opt,name=total_bytes,json=totalBytes,proto3" json:"total_bytes,omitempty"`
 	UsedBytes  uint64                 `protobuf:"varint,5,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
 	// The volume's name, which only Windows reports.
-	Label         string `protobuf:"bytes,6,opt,name=label,proto3" json:"label,omitempty"`
+	Label string `protobuf:"bytes,6,opt,name=label,proto3" json:"label,omitempty"`
+	// Of what users can have, as in df: used / (used + available), so without
+	// the blocks kept for root. Agents before 2.11 leave it out.
+	UsedPercent   float32 `protobuf:"fixed32,7,opt,name=used_percent,json=usedPercent,proto3" json:"used_percent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -405,6 +408,13 @@ func (x *DiskPartition) GetLabel() string {
 		return x.Label
 	}
 	return ""
+}
+
+func (x *DiskPartition) GetUsedPercent() float32 {
+	if x != nil {
+		return x.UsedPercent
+	}
+	return 0
 }
 
 // UserSession identifies a currently-logged-in user. Empty on
@@ -1308,7 +1318,7 @@ const file_sys_info_proto_rawDesc = "" +
 	"\x05is_up\x18\x06 \x01(\bR\x04isUp\x12\x1f\n" +
 	"\vis_loopback\x18\a \x01(\bR\n" +
 	"isLoopback\x12\x18\n" +
-	"\aoutside\x18\b \x01(\bR\aoutside\"\xb5\x01\n" +
+	"\aoutside\x18\b \x01(\bR\aoutside\"\xd8\x01\n" +
 	"\rDiskPartition\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x1e\n" +
 	"\n" +
@@ -1319,7 +1329,8 @@ const file_sys_info_proto_rawDesc = "" +
 	"totalBytes\x12\x1d\n" +
 	"\n" +
 	"used_bytes\x18\x05 \x01(\x04R\tusedBytes\x12\x14\n" +
-	"\x05label\x18\x06 \x01(\tR\x05label\"p\n" +
+	"\x05label\x18\x06 \x01(\tR\x05label\x12!\n" +
+	"\fused_percent\x18\a \x01(\x02R\vusedPercent\"p\n" +
 	"\vUserSession\x12\x12\n" +
 	"\x04user\x18\x01 \x01(\tR\x04user\x12\x1a\n" +
 	"\bterminal\x18\x02 \x01(\tR\bterminal\x12\x12\n" +

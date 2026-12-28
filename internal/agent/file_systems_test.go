@@ -1,6 +1,11 @@
 package agent
 
-import "testing"
+import (
+	"math"
+	"testing"
+
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+)
 
 func TestFileSystemUsage(t *testing.T) {
 	read := FileSystemUsage()
@@ -13,6 +18,21 @@ func TestFileSystemUsage(t *testing.T) {
 			if d.GetMountpoint() == "" || d.GetUsedPercent() < 0 || d.GetUsedPercent() > 100 {
 				t.Errorf("file system %v", d)
 			}
+		}
+	}
+}
+
+// The pages of a host show the percentage that its alerts go by.
+func TestDisksAreAsFullAsForTheAlerts(t *testing.T) {
+	shown := map[string]float32{}
+	var info v2pb.SysInfoResponse
+	collectDisks(t.Context(), &info)
+	for _, d := range info.Disks {
+		shown[d.GetMountpoint()] = d.GetUsedPercent()
+	}
+	for _, d := range fileSystemUsage(t.Context()) {
+		if got, ok := shown[d.GetMountpoint()]; !ok || math.Abs(float64(got-d.GetUsedPercent())) > 1 {
+			t.Errorf("%s is %v%% full, %v%% for the alerts", d.GetMountpoint(), got, d.GetUsedPercent())
 		}
 	}
 }

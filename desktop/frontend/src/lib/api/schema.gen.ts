@@ -2781,6 +2781,11 @@ export interface DiskPartition {
     mountpoint?: string;
     total_bytes?: number;
     used_bytes?: number;
+    /**
+     * Of what users can have, as in df: used / (used + available), so without
+     * the blocks kept for root. Agents before 2.11 leave it out.
+     */
+    used_percent?: number;
 }
 
 export interface DiskSpaceDeleted {
@@ -2818,6 +2823,8 @@ export interface DiskSpaceFileSystem {
     total_bytes: number;
     type: string;
     used_bytes: number;
+    /** UsedPercent is left out by agents before 2.11. */
+    used_percent?: number;
 }
 
 export interface DiskSpaceKnown {
@@ -3328,6 +3335,8 @@ export interface FileSystemSpace {
     total_bytes: number;
     type: string;
     used_bytes: number;
+    /** UsedPercent is left out by agents before 2.11. */
+    used_percent?: number;
 }
 
 export interface FileVersionView {

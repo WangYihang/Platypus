@@ -132,6 +132,7 @@ func (m mount) describe(ctx context.Context) *v2pb.DiskSpaceFileSystem {
 	out := &v2pb.DiskSpaceFileSystem{Mountpoint: text(m.path), Device: text(m.from), Type: m.fstype}
 	if u, err := diskinfo.UsageWithContext(ctx, m.path); err == nil {
 		out.TotalBytes, out.UsedBytes, out.Inodes, out.InodesUsed = u.Total, u.Used, u.InodesTotal, u.InodesUsed
+		out.UsedPercent = float32(u.UsedPercent)
 	}
 	return out
 }

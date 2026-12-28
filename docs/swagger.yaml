@@ -5452,6 +5452,9 @@ definitions:
         type: string
       used_bytes:
         type: integer
+      used_percent:
+        description: UsedPercent is left out by agents before 2.11.
+        type: number
     required:
     - device
     - inodes
@@ -6105,6 +6108,9 @@ definitions:
         type: string
       used_bytes:
         type: integer
+      used_percent:
+        description: UsedPercent is left out by agents before 2.11.
+        type: number
     required:
     - device
     - inodes
@@ -19272,6 +19278,11 @@ definitions:
         type: integer
       used_bytes:
         type: integer
+      used_percent:
+        description: |-
+          Of what users can have, as in df: used / (used + available), so without
+          the blocks kept for root. Agents before 2.11 leave it out.
+        type: number
     type: object
   v2pb.GPUInfo:
     properties:
