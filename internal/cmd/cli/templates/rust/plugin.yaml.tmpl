@@ -21,7 +21,7 @@ requires_features: [fixed_commands]
 {{- end }}
 
 rpc:
-  - name: hello
+  - name: report
     request:  { proto: bytes }
     response: { proto: bytes }
 
@@ -33,7 +33,7 @@ capabilities:
 
 # Optional install-time configuration. The wizard renders this
 # as a form: "Greeting prefix" (string), "Shout" (boolean toggle).
-# Operators who don't override the defaults get "Hello, <name>!".
+# With the defaults the report says "Hello from {{.ID}}!".
 # See docs/plugins/CONFIG_AUTHORING.md for the deeper guide.
 config:
   schema_version: 1
@@ -42,7 +42,7 @@ config:
     properties:
       greeting:
         type: string
-        description: "Word prefixed before the name. Default: Hello"
+        description: "First word of the greeting. Default: Hello"
         default: "Hello"
       shout:
         type: boolean

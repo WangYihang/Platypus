@@ -17,6 +17,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (cli) `--version` is only for `platypus-cli` itself. After a command it is an error, except after `plugin install`, where it chooses the version of the plugin.
 
+### Fixed (v2.10.0)
+
+- (cli) `platypus-cli plugin new` makes a plugin with a method `report`, which has a page in the web UI, and its hints show how to call each host function. They named functions that do not exist.
+
 ## v2.9.0 (2026-12-28)
 
 ### Upgrading (v2.9.0)

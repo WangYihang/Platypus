@@ -12,44 +12,40 @@ use serde::Deserialize;
 {{- end }}
 {{- if .WithConfig }}
 
-/// helloConfig mirrors the manifest's config.schema. Fields default
-/// to their schema defaults via Default::default(); the plugin
-/// rebuilds the struct from JSON on each invocation.
+/// Settings mirrors the manifest's config.schema. What is missing gets the
+/// default.
 #[derive(Deserialize)]
 #[serde(default)]
-struct HelloConfig {
+struct Settings {
     greeting: String,
     shout:    bool,
 }
 
-impl Default for HelloConfig {
+impl Default for Settings {
     fn default() -> Self {
         Self { greeting: "Hello".to_string(), shout: false }
     }
 }
 {{- end }}
 
+/// report is what the page of the plugin on a host shows: a JSON object, a line
+/// for each value and a table for each list of objects. See "A page for what
+/// your plugin finds" in docs/plugins/AUTHORS.md.
 #[plugin_fn]
-pub fn hello(name: String) -> FnResult<String> {
-    let name = if name.is_empty() { "world".to_string() } else { name };
+pub fn report(_input: String) -> FnResult<String> {
 {{- if .WithConfig }}
-
-    // Read the operator's resolved config (post-secret-substitution).
-    // Absent → fall back to schema defaults.
-    let cfg: HelloConfig = match config::get("platypus_config")? {
+    // The settings that the operator made, with their secrets filled in.
+    let settings: Settings = match config::get("platypus_config")? {
         Some(raw) => serde_json::from_str(&raw).unwrap_or_default(),
-        None      => HelloConfig::default(),
+        None      => Settings::default(),
     };
-
-    let mut out = format!("{}, {} from {{.ID}}!", cfg.greeting, name);
-    if cfg.shout { out = out.to_uppercase(); }
+    let mut greeting = format!("{} from {{.ID}}!", settings.greeting);
+    if settings.shout { greeting = greeting.to_uppercase(); }
 {{- else }}
-
-    let out = format!("Hello, {} from {{.ID}}!", name);
+    let greeting = "Hello from {{.ID}}!";
 {{- end }}
-
-    log_info(&format!("{{.ID}} invoked name={} reply={}", name, out));
-    Ok(out)
+    log_info("report");
+    Ok(serde_json::json!({ "greeting": greeting }).to_string())
 }
 
 // host_log writes to the agent's per-plugin log: the plugin's Logs in
@@ -75,8 +71,8 @@ fn log_info(msg: &str) {
 }
 {{- if .CapabilityHints }}
 
-// Capability scaffolds — uncomment and adapt as you implement
-// each granted capability. The manifest's allowlist is the
-// upper bound; whatever you call here must stay inside it.
+// How to call the host for each capability of plugin.yaml. The declarations go
+// here, the calls into a method. Every answer is JSON:
+// {"ok": true, "data": …} or {"ok": false, "error": "capability_denied: …"}.
 {{.CapabilityHints}}
 {{- end }}
