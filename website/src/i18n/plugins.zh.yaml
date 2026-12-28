@@ -3,7 +3,6 @@
 crumb: 插件
 and: " 和 "
 gap: "" # 两句话之间不加空格
-colon: ：
 comma: 、
 categories: { Core: 基本功能, Look: 查看, Manage: 管理, Audit: 检查, Other: 其他, Examples: 示例 }
 kinds: { builtin: 内置, registry: 插件市场, example: 示例 }
@@ -12,11 +11,10 @@ list:
   title: 插件，Platypus
   description: Platypus 内置插件和插件市场中的插件，以及各插件所需的权限。
   h1: 插件
-  lead: agent 在主机上读取信息和执行操作，主要由插件完成。服务端内置 {functions} 项功能的插件，同一功能在不同系统上通常使用不同的插件，共 {packages} 个。
+  lead: agent 的大部分功能由插件提供，其中 {functions} 项由服务端内置。
   examples: 另有 {n} 个示例，用于展示插件包的结构。
-  others: 另有 {n} 个插件，可按需安装，均经过人工审核。
+  others: 插件市场另有 {n} 个。
   nobody: 插件市场中目前尚无插件。
-  how: 插件发布流程
   search: 搜索插件
   placeholder: 按名称或用途搜索
   system: 操作系统
@@ -28,27 +26,20 @@ list:
   clear: 清除筛选条件
   risk:
     h: 风险等级说明
-    p: 插件的风险等级取其所需权限中的最高等级，与网页界面中授予权限时显示的等级一致，表示恶意插件获得该权限后可能进行的操作。例如，“查看磁盘用量”为高风险，因为需要运行命令：在 Linux 和 macOS 上是 df，在 Windows 上是 PowerShell。每个插件的页面都列出其可以使用的命令和路径。
+    p: 风险等级取插件所需权限中的最高等级，表示恶意插件获得该权限后可能进行的操作。
   publish:
     h: 发布插件
-    closed:
-      - '目前尚不接受提交。计划的流程为：构建插件并签名，然后提交 pull request，写明插件文件的地址和发布者的公钥。自动检查将核对校验和、验证签名并列出插件所需的权限，每个版本还需经过人工审核。在此之前，可参照<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）编写插件，并通过文件安装。'
-      - 目前尚无官方插件市场。管理员设置插件索引的地址之前，服务端的插件市场为空。
-    open:
-      - '源代码、发布的文件和密钥均由发布者自行保管。请参照<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）编写插件并签名，然后提交 pull request，写明插件文件的地址和发布者的公钥。检查程序会核对校验和、验证签名并列出插件所需的权限，每个版本还需经过人工审核。具体步骤见<a href="{repository}/blob/main/docs/plugins/PUBLISHING.md">插件发布指南</a>（英文）。'
-      - 自 v2.10.0 起，服务端可以提供此处列出的插件。管理员需要先在“插件市场”页面开启官方目录；开启之前，服务端不会向本网站发送任何请求。
+    p: '通过 pull request 提交已签名的插件，每个版本均经过自动检查和人工审核。步骤见<a href="{repository}/blob/main/docs/plugins/PUBLISHING.md">插件发布指南</a>（英文）。'
 page:
   title: "{title}，Platypus 插件"
   all: 所有插件
   install: 安装
-  nothing: 无需安装。
-  nothing_on: 在 {systems} 上无需安装。
-  brings: 服务端内置此插件，并自动安装到所有适用的主机。
-  optional: 在 {systems} 上，服务端内置此插件，但不自动安装，可在主机的“插件”页面中添加。
+  brings: 服务端内置此插件，并自动安装到适用的主机。
+  optional: 在 {systems} 上不自动安装，可在主机的“插件”页面中添加。
   others:
-    who: 此插件由 {author} 编写，不随 Platypus 一起安装。
-    reviewed: 收录前已人工查看 {version} 版所需的权限，但这不代表代码没有问题。安装前请查看下面的权限。
-    how: 服务端需为 v2.10.0 或更高版本。由管理员在“插件市场”页面开启官方目录后，在主机的“插件”页面点击“从插件市场安装”。
+    who: 由 {author} 编写，不随 Platypus 安装。
+    reviewed: 收录前已人工查看 {version} 版的权限，但不保证代码没有问题。
+    how: 管理员在“插件市场”页面开启官方目录后（需要 v2.10.0 或更高版本），在主机的“插件”页面点击“从插件市场安装”。
     command: '也可以<a href="/docs/command-line/#install-a-plugin">使用命令行安装</a>，并将 web-01 替换为主机名称：'
   example: '<strong>此插件为示例。</strong><a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）介绍构建、用自有密钥签名和通过文件安装的方法。'
   may: 权限
@@ -56,17 +47,16 @@ page:
   everything: 运行 agent 的用户能访问的所有内容：
   package: 包名
   version: 版本
-  older: 旧版本：
   publisher: 发布者
   license: 许可证
   source: 源代码
   on_github: 在 GitHub 上查看
-  author: 作者的说明
-  author_english: 作者的说明（英文）
-  from: 以上权限来自插件包中的清单文件。
-  granted: 对于内置插件，服务端授予全部权限。
-  asked: 安装时，服务端会再次显示此列表，agent 只允许插件使用已授予的权限。
-  scale: '风险等级表示恶意插件获得该权限后可能进行的操作（<a href="/plugins/#risk">说明</a>）。发布者的签名同时覆盖代码和此权限列表。'
+  author: 说明
+  author_english: 说明（英文）
+  details: 插件包信息
+  granted: 服务端向内置插件授予全部权限。
+  asked: 安装时会再次显示权限，agent 只允许插件使用已授予的权限。
+  scale: 风险等级说明
   risk: 风险等级
   read: 了解更多
   guide: 文档
