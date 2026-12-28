@@ -145,6 +145,9 @@ func (h Host) ownProgram(ctx context.Context) (*exec.Cmd, error) {
 			return nil, err
 		}
 		cmd.Args = append(cmd.Args, ids...)
+	} else if sh := runas.LoginShell(ctx); sh != "" {
+		// Not that of the agent: cron gives it /bin/sh.
+		cmd.Env = append(os.Environ(), "SHELL="+sh)
 	}
 	return cmd, nil
 }

@@ -127,6 +127,23 @@ func NameOf(ctx context.Context, uid uint32) (string, error) {
 	return found.Username, nil
 }
 
+// LoginShell is the shell that the host has for the user of this process, ""
+// when the host does not say.
+func LoginShell(ctx context.Context) string {
+	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
+	defer cancel()
+	id := strconv.Itoa(os.Geteuid())
+	line, known, err := getent(ctx, id)
+	if err != nil || !known {
+		return ""
+	}
+	u, err := parsePasswd(id, line)
+	if err != nil {
+		return ""
+	}
+	return u.shell
+}
+
 // SignedIn is only for Windows: elsewhere the agent becomes any user.
 func SignedIn(context.Context, string) (*User, error) {
 	return nil, refuse(CodeCannotSwitch, "only on Windows does the agent work as who is signed in")

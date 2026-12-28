@@ -85,3 +85,6 @@ func InDo() bool {
 	}
 	return !errors.Is(err, windows.ERROR_NO_TOKEN)
 }
+
+// LoginShell is only for systems where the user of the host has one.
+func LoginShell(context.Context) string { return "" }
