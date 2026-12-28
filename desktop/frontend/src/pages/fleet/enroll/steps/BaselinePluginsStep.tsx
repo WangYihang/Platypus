@@ -22,6 +22,7 @@ import StateView from "@/components/StateView";
 import { ScopeLines } from "@/components/CapabilityConfirmDialog";
 import ChoiceCard from "@/components/ChoiceCard";
 import { useT } from "@/i18n";
+import { pluginAbout, pluginName } from "@/lib/pluginName";
 
 interface Props {
     /** PluginSpec drafts the operator has selected so far. The
@@ -173,7 +174,7 @@ function Presets({ list, selected, onPick }: { list: SystemPlugin[]; selected: s
                     selected={chosen === optional.length}
                     onClick={() => onPick(optional.map((p) => p.id))}
                 >
-                    {t("enrollment:plugins.all.what", { plugins: optional.map((p) => p.name).join(t("common:comma")) })}
+                    {t("enrollment:plugins.all.what", { plugins: [...new Set(optional.map(pluginName))].join(t("common:comma")) })}
                 </ChoiceCard>
             )}
         </div>
@@ -248,7 +249,7 @@ function PluginRow({
             >
                 <Checkbox
                     id={`baseline-${plugin.id}`}
-                    aria-label={plugin.name}
+                    aria-label={`${pluginName(plugin)} (${plugin.id})`}
                     checked={selected}
                     onCheckedChange={onToggleSelected}
                     className="mt-1"
@@ -274,7 +275,7 @@ function PluginRow({
                                 alignItems: "center",
                             }}
                         >
-                            {plugin.name}
+                            {pluginName(plugin)}
                             <Mono color={palette.textMuted}>
                                 v{plugin.version}
                             </Mono>
@@ -302,7 +303,7 @@ function PluginRow({
                                 color: palette.textSecondary,
                             }}
                         >
-                            {plugin.description}
+                            {pluginAbout(plugin)}
                         </span>
                     )}
                     {caps.length > 0 && (

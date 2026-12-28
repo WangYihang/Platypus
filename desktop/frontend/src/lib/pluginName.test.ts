@@ -9,7 +9,7 @@ const MANIFESTS = import.meta.glob("../../../../plugins/system/*/plugin.yaml", {
 
 afterEach(() => setLanguage("en-US"));
 
-it("names every plugin that comes with the server in both languages, and leaves others", async () => {
+it("names and describes every plugin that comes with the server in both languages, and leaves others", async () => {
     await loadTexts("plugins");
     const own = { id: "com.example.sys-databases-linux", name: "Databases" };
     const ours = { id: "com.platypus.sys-databases-linux", name: "Databases (PostgreSQL, MySQL, Redis)" };
@@ -19,4 +19,5 @@ it("names every plugin that comes with the server in both languages, and leaves 
     expect(pluginName(own)).toBe("Databases");
     const families = Object.keys(MANIFESTS).map((path) => path.split("/").at(-2)!.replace(/-(linux|darwin|windows)$/, ""));
     expect(Object.keys(zh.name).sort()).toEqual([...new Set(families)].sort());
+    expect(Object.keys(zh.about).sort()).toEqual(Object.keys(zh.name).sort());
 });
