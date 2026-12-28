@@ -13,7 +13,7 @@ list:
   h1: 插件
   lead: agent 的大部分功能由插件提供，其中 {functions} 项由服务端内置。
   examples: 另有 {n} 个示例，用于展示插件包的结构。
-  others: 插件市场另有 {n} 个。
+  builtin: 内置功能
   nobody: 插件市场中目前尚无插件。
   search: 搜索插件
   placeholder: 按名称或用途搜索
@@ -21,7 +21,7 @@ list:
   any_system: 所有系统
   category: 类别
   any_category: 所有类别
-  shown: "{n} 项功能"
+  shown: "{n} 项"
   no_match: 没有符合条件的插件。
   clear: 清除筛选条件
   risk:
