@@ -167,7 +167,7 @@ what is not freed.
 
 ### Sending a file to the stream
 
-A plugin that serves `STREAM_TYPE_FILE_READ` can let the agent answer, which is
+A plugin that serves `STREAM_TYPE_FILE_READ` (only one that comes with Platypus may) can let the agent answer, which is
 some ten times faster than reading and writing each piece. Write nothing
 yourself and call `host_fs_read_range` once, with `to_stream`:
 

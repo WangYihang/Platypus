@@ -3,7 +3,9 @@ package plugin
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -173,5 +175,51 @@ func TestAgentRefusesInstalledPluginsSignedTheOldWay(t *testing.T) {
 	l.pool.release(inst, false)
 	if data, err := os.ReadFile(filepath.Join(paths.StateDir(signedID), "mine")); err != nil || string(data) != "kept" {
 		t.Fatalf("its data: %q, %v", data, err)
+	}
+}
+
+// A plugin of somebody else that an earlier agent installed does not serve
+// the host's terminals any more: it is not loaded.
+func TestAgentDoesNotLoadForeignHostStreams(t *testing.T) {
+	ctx := context.Background()
+	sk, pk, err := pluginbundle.GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for stream, want := range map[string]int{"PLUGIN_STREAM": 1, "PROCESS_OPEN": 0} {
+		paths := NewPaths(t.TempDir())
+		manifest := append(scopedManifest(pk, "1.0.0"), "\nstreams:\n  - {name: s, stream_type: STREAM_TYPE_"+stream+", host_handler: \"wasm:s\"}\n"...)
+		// SignPackage refuses it now, so this is what it made before.
+		sig, err := pluginbundle.Sign(sk, edgeNoopWasm, fmt.Sprintf("platypus-plugin:1 %s@1.0.0 manifest-sha256:%x", signedID, sha256.Sum256(manifest)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := paths.VersionDir(signedID, "1.0.0")
+		for file, data := range map[string][]byte{
+			filepath.Join(dir, "plugin.yaml"):                   manifest,
+			filepath.Join(dir, "noop.wasm"):                     edgeNoopWasm,
+			filepath.Join(dir, "noop.wasm.minisig"):             []byte(pluginbundle.EncodeSignature(sig)),
+			paths.PublisherKeyFile(pluginbundle.HumanKeyID(pk)): []byte(pluginbundle.EncodePublicKey(pk, "")),
+		} {
+			if err := errors.Join(os.MkdirAll(filepath.Dir(file), 0o700), os.WriteFile(file, data, 0o600)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cat, err := LoadCatalog(paths.CatalogFile())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := cat.Upsert(CatalogEntry{ID: signedID, Version: "1.0.0", Enabled: true, PublisherKeyID: pluginbundle.HumanKeyID(pk)}); err != nil {
+			t.Fatal(err)
+		}
+		reg, err := New(Options{Paths: paths})
+		if err != nil {
+			t.Fatal(err)
+		}
+		reg.Load(ctx)
+		if n := len(reg.List()); n != want || reg.HasTerminals() {
+			t.Errorf("%s: loaded %d, terminals %v", stream, n, reg.HasTerminals())
+		}
+		reg.Close(ctx)
 	}
 }

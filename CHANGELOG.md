@@ -31,6 +31,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.10.0)
 
+- (plugins) Only the plugins that come with Platypus can serve the streams of a host, such as terminals and files. Other plugins serve `STREAM_TYPE_PLUGIN_STREAM`; one that names
+  another type is refused, and one that is installed already is not loaded.
 - (plugins, ui) When the official directory cannot be reached or has no list yet, the *Marketplace* page says so without an error, and the server tries again every hour. New value `not_published`
   of `status.last_status` in `GET /api/v1/marketplace/status`.
 - (cli) `--version` is only for `platypus-cli` itself. After a command it is an error, except after `plugin install`, where it chooses the version of the plugin.

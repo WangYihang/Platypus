@@ -274,9 +274,9 @@ const loops = "\x00asm\x01\x00\x00\x00" + // header
 
 func installLoops(t *testing.T) *plugin.Registry {
 	t.Helper()
-	const id = "com.example.loops"
+	const id = "com.platypus.loops"
 	return installInventoryPluginBytes(t, id, "1.0.0", "loops.wasm", []byte(loops), []byte(`api_version: 1
-id: com.example.loops
+id: com.platypus.loops
 name: Loops
 version: 1.0.0
 author: {name: Test, email: test@example.com}
@@ -301,13 +301,13 @@ func TestStream_ComputingForeverEndsAtLimit(t *testing.T) {
 	t.Parallel()
 	reg := installLoops(t)
 	s := openStream(t.Context(), t, reg, v2pb.StreamType_STREAM_TYPE_PLUGIN_STREAM,
-		&v2pb.PluginStreamRequest{PluginId: "com.example.loops", StreamName: "spin"})
+		&v2pb.PluginStreamRequest{PluginId: "com.platypus.loops", StreamName: "spin"})
 	go func() { _, _ = io.Copy(io.Discard, s) }()
 	if err := s.ended(t, reg); err == nil || !strings.Contains(err.Error(), "max_invocation_ms") {
 		t.Errorf("got %v, want the limit", err)
 	}
 	// The same for a call, whose limit is as it was.
-	resp := reg.Invoke(t.Context(), &v2pb.PluginCallRequest{PluginId: "com.example.loops", Method: "spin"})
+	resp := reg.Invoke(t.Context(), &v2pb.PluginCallRequest{PluginId: "com.platypus.loops", Method: "spin"})
 	if !strings.Contains(resp.GetError(), "deadline") {
 		t.Errorf("call: got %q, want the limit", resp.GetError())
 	}
@@ -318,7 +318,7 @@ func TestStream_ComputingForeverEndsAtLimit(t *testing.T) {
 func TestStream_WritingEndsWithPeer(t *testing.T) {
 	t.Parallel()
 	for name, req := range map[v2pb.StreamType]proto.Message{
-		v2pb.StreamType_STREAM_TYPE_PLUGIN_STREAM: &v2pb.PluginStreamRequest{PluginId: "com.example.loops", StreamName: "flood"},
+		v2pb.StreamType_STREAM_TYPE_PLUGIN_STREAM: &v2pb.PluginStreamRequest{PluginId: "com.platypus.loops", StreamName: "flood"},
 		v2pb.StreamType_STREAM_TYPE_FILE_SCAN:     &v2pb.FileScanRequest{},
 	} {
 		t.Run(name.String(), func(t *testing.T) {
