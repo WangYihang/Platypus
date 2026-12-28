@@ -530,13 +530,14 @@ export async function listPluginReports(pid: string, agentID: string): Promise<a
     return plugins;
 }
 
-/** What the plugin found, as it says it: any JSON. */
-export async function getPluginReport(pid: string, agentID: string, pluginID: string): Promise<unknown> {
+/** What the plugin found, as it says it: any JSON. It may write its texts in
+ *  the language, such as zh. */
+export async function getPluginReport(pid: string, agentID: string, pluginID: string, lang: string): Promise<unknown> {
     const { results } = await postJSON<api.BulkPluginCallResponse>(`/api/v1/projects/${encodeURIComponent(pid)}/agents/bulk/plugin_call`, {
         agent_ids: [agentID],
         plugin_id: pluginID,
         method: REPORT_METHOD,
-        payload: btoa("{}"),
+        payload: btoa(JSON.stringify({ lang })),
         timeout_ms: 30_000,
     } satisfies api.BulkPluginCallRequest, WAIT.host);
     const [answer] = results;

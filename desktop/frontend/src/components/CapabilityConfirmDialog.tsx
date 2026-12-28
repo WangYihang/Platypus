@@ -25,7 +25,9 @@ import {
     sortCapabilities,
     withoutFamily,
 } from "@/lib/capabilities";
+import type { PluginBundleInfo } from "@/lib/api/agents/plugins";
 import { pluginCommand } from "@/lib/pluginCommand";
+import { pluginAbout, pluginName } from "@/lib/pluginName";
 import { severityTone } from "@/lib/severity";
 import ChoiceCard from "@/components/ChoiceCard";
 import StateView from "@/components/StateView";
@@ -49,7 +51,10 @@ export interface CapabilityConfirmDialogProps {
     onOpenChange: (open: boolean) => void;
     pluginID: string;
     pluginVersion: string;
+    /** As the plugin calls itself; the title has the name in the language of the page. */
     pluginName: string;
+    description?: string;
+    translations?: PluginBundleInfo["translations"];
     // Undefined until it is read: nothing can be approved unseen.
     declared: DeclaredCapability[] | undefined;
     // Its settings that can have secrets of the project.
@@ -77,7 +82,9 @@ export default function CapabilityConfirmDialog({
     onOpenChange,
     pluginID,
     pluginVersion,
-    pluginName,
+    pluginName: ownName,
+    description,
+    translations,
     declared: read,
     secretFields,
     error,
@@ -87,6 +94,8 @@ export default function CapabilityConfirmDialog({
     onApprove,
 }: CapabilityConfirmDialogProps) {
     const t = useT();
+    const name = pluginName({ id: pluginID, name: ownName, translations });
+    const about = pluginAbout({ id: pluginID, description, translations });
     const declared = read ?? NOTHING;
     // Ticked families. A Set for O(1) toggle, reset whenever the
     // dialog's subject changes — re-using state across opens would
@@ -161,7 +170,7 @@ export default function CapabilityConfirmDialog({
                         <Trans
                             k={installed ? "plugins:grant.change" : "plugins:grant.title"}
                             parts={{
-                                name: <>{pluginName}</>,
+                                name: <>{name}</>,
                                 version: (
                                     <span className="font-mono text-xs text-muted-foreground">
                                         v{pluginVersion}
@@ -175,9 +184,12 @@ export default function CapabilityConfirmDialog({
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="px-1 text-xs font-mono text-muted-foreground">
-                    {pluginID}
+                {/* A translated name must not pass for another plugin. */}
+                <div className="px-1 text-xs wrap-anywhere text-muted-foreground">
+                    {name !== ownName && !ticked && <>{ownName} · </>}
+                    <span className="font-mono">{pluginID}</span>
                 </div>
+                {about && <p title={about} className="line-clamp-3 px-1 text-sm">{about}</p>}
 
                 {!read ? (
                     <StateView state="loading" what={t("plugins:grant.what")} error={error} onRetry={onRetry} />

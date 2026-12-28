@@ -8357,6 +8357,11 @@ definitions:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope'
         type: array
+      description:
+        description: |-
+          Description and Translations (by language code, such as zh) are only of
+          plugins by others; absent from agents before 2.10.0.
+        type: string
       enabled:
         type: boolean
       granted_capabilities:
@@ -8399,6 +8404,10 @@ definitions:
         description: 'TakesSettings: the plugin has settings that can be saved for
           the host.'
         type: boolean
+      translations:
+        additionalProperties:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText'
+        type: object
       version:
         type: string
       withdrawn_reason:
@@ -10735,6 +10744,10 @@ definitions:
         type: string
       name:
         type: string
+      translations:
+        additionalProperties:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText'
+        type: object
     required:
     - id
     - name
@@ -12208,6 +12221,13 @@ definitions:
         type: array
     required:
     - family
+    type: object
+  github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText:
+    properties:
+      description:
+        type: string
+      name:
+        type: string
     type: object
   github_com_WangYihang_Platypus_internal_readyscripts.InBothLanguages:
     properties:
@@ -15988,6 +16008,11 @@ definitions:
         type: array
       sig_file:
         type: string
+      translations:
+        additionalProperties:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText'
+        description: Translations are by language code, such as zh.
+        type: object
       version:
         type: string
       withdrawn_reason:
@@ -17005,6 +17030,11 @@ definitions:
         type: array
       sig_file:
         type: string
+      translations:
+        additionalProperties:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText'
+        description: Translations are by language code, such as zh.
+        type: object
       version:
         type: string
     required:

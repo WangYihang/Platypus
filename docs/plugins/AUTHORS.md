@@ -500,7 +500,7 @@ are rejected at manifest validation.
 ### A page for what your plugin finds
 
 A plugin with a method `report` gets the button **Show report** on the **Plugins** page of a host, and an entry in
-the side list of the host. The method is called with `{}`, changes nothing, and answers with a JSON object:
+the side list of the host. The method changes nothing and answers with a JSON object:
 
 ```json
 {"size_bytes": 2048, "disks": [{"level": "warning", "name": "sda", "ends_unix": 1798479636}]}
@@ -509,6 +509,40 @@ the side list of the host. The method is called with `{}`, changes nothing, and 
 - A list of objects is a table, everything else a line. Values are shown as text.
 - The end of a name says what a number is: `_unix`, `_bytes`, `_seconds`, `_percent`.
 - `level` is `ok`, `warning` or `critical`.
+<<<<<<< HEAD
+=======
+- Everything is shown in your order. Put `notes` before a list that may be long.
+
+- A number without such an end gets separators, as in 12,345. Send a pid, a port or an id as text.
+- `null` is shown as a dash, and a column with nothing but `null` is left out. So say `null` for what is not known,
+  never 0, and why in a list `notes` with `about` and `note`.
+- The page shows 1,000 rows of a table. An answer over 1 MiB does not arrive at all: set a limit, and say what is left out.
+
+**Headings and languages.** From Platypus 2.10.0 on, the page calls `report` with the language it is shown in, `{"lang": "zh"}` or
+`{"lang": "en"}`; before, with `{}`. Write your notes in that language, and in English for every other one. With `_labels` you give
+your keys their headings, also in English, for example to name a unit that the page does not know:
+
+```json
+{"_labels": {"cards": "显卡", "temperature_celsius": "温度（°C）"}, "cards": [{"name": "Tesla T4", "temperature_celsius": 41}]}
+```
+
+- Send `_labels` only when you were asked with `lang`: an older page shows it as data.
+- A heading is plain text of at most 60 characters. A key without one gets the word that the web UI has for it, such as
+  `name`, `address`, `version` or `notes` (`desktop/frontend/src/i18n/locales/*/pluginReport.json`), or else the key itself: `failed_total` reads *Failed total*.
+- Values are never translated, except the three levels and the codes in that file. The rest of the page keeps its own words.
+
+The name and the description of the plugin are in the manifest, in English and, if you like, in Chinese. The signature covers them:
+
+```yaml
+translations:
+  zh:
+    name: 磁盘监控                   # at most 60 characters
+    description: 监控每个文件系统的使用情况。   # at most 4,000
+```
+
+Leave out what is the same in both; the English one is shown then. The install dialog always shows the English name and the id too.
+Agents and servers before 2.10.0 ignore the block.
+>>>>>>> 46d459c1a (feat(plugins): plugins by others are shown in the language of the page (#690))
 
 The call may take 30 seconds. More is in [the design](../design/optional-plugin-pages.md).
 

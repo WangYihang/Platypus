@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -429,7 +430,7 @@ func TestListPluginsRecordsInstalledKeys(t *testing.T) {
 			Plugins: []*v2pb.PluginInfo{
 				{Id: "a", PublisherKeyId: "aaaaaaaaaaaaaaaa"},
 				{Id: "b", PublisherKeyId: "aaaaaaaaaaaaaaaa"},
-				{Id: "c", Name: "Disk", Enabled: true, PublisherKeyId: known.id, Methods: []string{"report"}},
+				{Id: "c", Name: "Disk", Enabled: true, PublisherKeyId: known.id, Methods: []string{"report"}, Translations: map[string]*v2pb.PluginText{"zh": {Name: "磁盘"}}},
 				{Id: "sys", PublisherKeyId: pluginbundle.SystemPublisherKeyID(), Methods: []string{"report"}},
 			},
 		}}})
@@ -444,7 +445,7 @@ func TestListPluginsRecordsInstalledKeys(t *testing.T) {
 	}
 	// An operator may ask for a report, but not see the plugins: the one that is switched off is not offered.
 	reports, err := f.svc.PluginReports.Do(context.Background(), f.callers["operator"], &PluginsRequest{Project: "A", AgentID: f.hostA.AgentID})
-	if err != nil || !slices.Equal(reports.Plugins, []ReportingPlugin{{ID: "c", Name: "Disk"}}) {
+	if err != nil || !reflect.DeepEqual(reports.Plugins, []ReportingPlugin{{ID: "c", Name: "Disk", Translations: map[string]pluginbundle.ManifestText{"zh": {Name: "磁盘"}}}}) {
 		t.Errorf("reports: %+v, %v", reports, err)
 	}
 	rows, err := f.db.PluginPublishers().List(context.Background())

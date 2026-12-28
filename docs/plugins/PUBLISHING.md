@@ -31,6 +31,9 @@ not at once.
    repository, which belongs to the same GitHub account. This shows that the
    key is yours.
 
+Write the name and the description in English. A Chinese translation is welcome and goes into the same file
+([how](AUTHORS.md#a-page-for-what-your-plugin-finds)).
+
 ## The file
 
 `website/registry/<id>.yaml`, one per plugin:

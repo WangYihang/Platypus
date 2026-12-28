@@ -45,3 +45,19 @@ it("shows text as text", async () => {
     expect(await screen.findByText('<img src=x onerror="alert(1)">')).toBeInTheDocument();
     expect(document.querySelector("img")).toBeNull();
 });
+
+it("asks in the language of the page and takes the headings of the plugin, but no other words", async () => {
+    show({
+        _labels: { heat: "Temperature (°C)", cards: `${"x".repeat(70)}`, broken: { a: 1 }, again: "Pay now", odd: " \u202e " },
+        heat: 41,
+        broken: 1,
+        odd: 2,
+        cards: [{ level: "ok", heat: 40 }],
+    });
+    expect((await screen.findAllByText("Temperature (°C)")).map((e) => e.tagName)).toContain("TH");
+    expect(screen.getByRole("heading", { name: "x".repeat(60) })).toBeInTheDocument();
+    expect(screen.getByText("Broken")).toBeInTheDocument();
+    expect(screen.getByText("Odd")).toBeInTheDocument();
+    expect(screen.queryByText(/labels|Pay now/i)).toBeNull();
+    expect(getPluginReport).toHaveBeenLastCalledWith("p1", "a1", "io.github.ann.disk", "en");
+});

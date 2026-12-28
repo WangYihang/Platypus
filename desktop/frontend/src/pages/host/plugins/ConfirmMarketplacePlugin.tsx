@@ -36,6 +36,8 @@ export default function ConfirmMarketplacePlugin({
             pluginID={picked.plugin_id}
             pluginVersion={picked.version}
             pluginName={picked.name}
+            description={build.data?.description}
+            translations={build.data?.translations}
             declared={build.data?.capabilities}
             secretFields={build.data?.secret_fields}
             error={build.error}

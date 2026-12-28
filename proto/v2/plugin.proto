@@ -312,6 +312,17 @@ message PluginInfo {
   // Names this copy of the plugin as it is described here, except whether it is
   // enabled. Only the agent makes and compares it. Empty from older agents.
   string digest = 15;
+  // What the plugin does, and both name and description in other languages by
+  // language code, from the manifest. Only of plugins by others: the web UI
+  // has its own words for ours. Not in the digest: agents before 2.10.0 do not
+  // send it, and settings that were saved have to stay valid.
+  string description = 16;
+  map<string, PluginText> translations = 17;
+}
+
+message PluginText {
+  string name        = 1;
+  string description = 2;
 }
 
 // PluginCapabilityScope is one capability family a manifest requests

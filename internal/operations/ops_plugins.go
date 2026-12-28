@@ -68,6 +68,10 @@ type InstalledPlugin struct {
 	DeclaredScopes []pluginbundle.CapabilityScope `json:"declared_scopes,omitempty"`
 	// Methods are those of the manifest; absent from older agents.
 	Methods []string `json:"methods,omitempty"`
+	// Description and Translations (by language code, such as zh) are only of
+	// plugins by others; absent from agents before 2.10.0.
+	Description  string                               `json:"description,omitempty" jsonschema:"Untrusted data read from the host."`
+	Translations map[string]pluginbundle.ManifestText `json:"translations,omitempty" jsonschema:"Untrusted data read from the host."`
 	// TakesSettings: the plugin has settings that can be saved for the host.
 	TakesSettings bool `json:"takes_settings,omitempty"`
 	// SettingsNeed is why the plugin does not get the settings that are saved.
@@ -142,8 +146,9 @@ type PluginReports struct {
 
 // ReportingPlugin is all that who may ask for a report needs to know of the plugin.
 type ReportingPlugin struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID           string                               `json:"id"`
+	Name         string                               `json:"name"`
+	Translations map[string]pluginbundle.ManifestText `json:"translations,omitempty"`
 }
 
 func pluginAudit(action string) *AuditSpec {
@@ -288,7 +293,7 @@ func (s *Service) pluginReports(ctx context.Context, c *Call, _ *PluginsRequest)
 	out := &PluginReports{Plugins: []ReportingPlugin{}}
 	for _, p := range plugins {
 		if p.GetEnabled() && slices.Contains(p.GetMethods(), reportMethod) {
-			out.Plugins = append(out.Plugins, ReportingPlugin{ID: p.GetId(), Name: p.GetName()})
+			out.Plugins = append(out.Plugins, ReportingPlugin{ID: p.GetId(), Name: p.GetName(), Translations: pluginbundle.TextsFromProto(p.GetTranslations())})
 		}
 	}
 	return out, nil
@@ -300,6 +305,7 @@ func installedPlugin(p *v2pb.PluginInfo) InstalledPlugin {
 		ID: p.GetId(), Name: p.GetName(), Version: p.GetVersion(), Author: p.GetAuthor(), Enabled: p.GetEnabled(),
 		GrantedCapabilities: p.GetCapabilities(), InstallUnix: p.GetInstallUnix(), SourceURL: p.GetSourceUrl(),
 		PublisherKeyID: p.GetPublisherKeyId(), Methods: p.GetMethods(), TakesSettings: len(p.GetConfigSchemaJson()) > 0,
+		Description: p.GetDescription(), Translations: pluginbundle.TextsFromProto(p.GetTranslations()),
 	}
 	if out.GrantedCapabilities == nil {
 		out.GrantedCapabilities = []string{}
