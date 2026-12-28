@@ -20,7 +20,7 @@
       "description": "Where people can read the source: a repository of that GitHub account. It has your key in the file platypus-plugin.pub.",
       "type": "string",
       "maxLength": 200,
-      "pattern": "^https://github\\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"
+      "pattern": "^https://github\\.com/[A-Za-z0-9-]+/(?!\\.\\.?$)[A-Za-z0-9._-]+$"
     },
     "public_key": {
       "description": "The second line of the .pub file that `platypus-cli plugin keygen` wrote. It signs every version listed here.",

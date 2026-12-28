@@ -134,6 +134,8 @@ test("the manifest must be the one of the entry, and readable", async () => {
     await refuses({ change: { name: "x".repeat(61) } }, /1 to 60/);
     await refuses({ change: { author: { name: " Platypus" } } }, /must be yours/);
     await refuses({ change: { runtime: { entry: "disk.wasm" } } }, /os_targets/);
+    const paths = ["/a"]; // dump writes the second one as an alias
+    await refuses({ change: { capabilities: { "fs.read": { paths }, "fs.write": { paths } } } }, /YAML alias/);
 });
 
 test("entries follow the schema and the rules", () => {
@@ -146,7 +148,7 @@ test("entries follow the schema and the rules", () => {
     assert.throws(parse({ id: "../x" }, "../x.yaml"), /id/);
     assert.throws(parse({ id: "com.platypus.sys-info" }, "com.platypus.sys-info.yaml"), /id/);
     assert.throws(parse({ description: "trust me" }), /additional properties/);
-    assert.throws(parse({ repository: "javascript:alert(1)" }), /repository/);
+    for (const repository of ["javascript:alert(1)", "https://github.com/anna/..", "https://github.com/anna/a/b"]) assert.throws(parse({ repository }), /repository/);
     assert.throws(parse({ versions: [first, first] }), /listed twice/);
     assert.throws(parse({ id: "com.example.disk" }, "com.example.disk.yaml"), /id/);
     assert.throws(parse({ repository: "https://github.com/bob/disk" }), /GitHub account anna/);
@@ -184,6 +186,7 @@ test("the report says what is new", async () => {
     const text = report(p, before);
     for (const line of ["HIGH RISK: Execute commands", "- /bin/s\\u{4bb}", "+ NEW PERMISSION: Execute commands", "+ Filesystem read: /", "The code is that of 1.0.0", '! "Execute commands" has no limit: *', '! "Filesystem read" has no limit: /']) assert.ok(text.includes(line), `${line}\n${text}`);
     assert.ok(report(before).includes("MEDIUM RISK: Filesystem read"));
+    assert.ok(text.includes(`key ${key.id}`));
 });
 
 test("a reviewed version does not change", () => {
@@ -237,7 +240,7 @@ test("a pull request is read without checking it out", () => {
     write("website/registry/c.yaml", "came later");
     const main = commit(), one = takePull("1", repo), two = takePull("2", repo);
     assert.deepEqual([one.base, one.head, one.wrong], [main, git("rev-parse", "refs/pull/1/head"), []]);
-    assert.deepEqual(readdirSync(one.dir).sort(), ["a.yaml", "b.yaml", "c.yaml"]);
+    assert.deepEqual(readdirSync(one.entries).sort(), ["a.yaml", "b.yaml", "c.yaml"]);
     assert.match(two.wrong.join(), /outside the entries.*website\/scripts\/check\.ts/);
     assert.throws(() => takePull("--upload-pack=x", repo), /say the number/);
     for (const { dir } of [one, two]) rmSync(dir, { recursive: true });

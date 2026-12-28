@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { PLUGIN_INDEX, RECORD, REPO, WEB, directoryIsOpen, readDocs, readPluginIndex } from "../src/lib/data.ts";
+import { reason } from "../src/lib/util.ts";
 import { EMBEDDED, systemPlugins, verify, verifyIndex } from "./plugins.ts";
 import { fetchAll, indexed, readEntries, safe } from "./registry.ts";
 import { prepareFigures } from "./figures.ts";
@@ -29,10 +30,13 @@ rmSync(OUT, { recursive: true, force: true });
 // package, so that its author cannot change what was reviewed.
 await prepareRelease();
 const file = path.join(REPO, PLUGIN_INDEX), signed = existsSync(file), open = directoryIsOpen();
-if (signed) verifyIndex(readFileSync(file), readFileSync(`${file}.minisig`, "utf8"));
+const stop = (why: string): never => { console.error(`\nThe website is NOT built, and the one that is online stays as it is.\n${why}\n`); process.exit(1); };
+if (signed) try { verifyIndex(readFileSync(file), readFileSync(`${file}.minisig`, "utf8")); } catch (e) {
+    stop(`${PLUGIN_INDEX}: ${reason(e)}\nServers would refuse it. Sign it again with scripts/task plugins:index and commit both files (docs/plugins/SIGNING.md).`);
+}
 const index = open ? readPluginIndex() : { plugins: [] };
 const { packages, wrong } = await fetchAll(indexed(index, readEntries().entries));
-if (wrong.length) { console.error(wrong.map((w) => `plugin index: ${safe(w)}`).join("\n")); process.exit(1); }
+if (wrong.length) stop(wrong.map((w) => `plugin index: ${safe(w)}`).join("\n"));
 for (const p of [...packages.values()].flat()) cpSync(p.dir, path.join(OUT, p.id, p.version), { recursive: true });
 // Also one that lists nothing: it can withdraw what servers have.
 if (open && signed) for (const end of ["", ".minisig"]) cpSync(file + end, path.join(OUT, `index.json${end}`), { recursive: true });

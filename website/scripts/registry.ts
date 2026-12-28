@@ -103,7 +103,9 @@ export function indexed(index: PluginIndex, entries: Entry[]): Entry[] {
 const hidden = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 function checkText(value: unknown, where: string, seen = new Set<unknown>()) {
     if (typeof value === "string" && hidden.test(where.endsWith("description") ? value.replace(/[\n\t]/g, " ") : value)) throw new Error(`${where} has invisible characters`);
-    if (typeof value !== "object" || value === null || seen.has(value)) return;
+    if (typeof value !== "object" || value === null) return;
+    // A few aliases can stand for billions of values.
+    if (seen.has(value)) throw new Error(`${where} is a YAML alias: write it out`);
     seen.add(value);
     for (const [k, v] of Object.entries(value)) { checkText(k, `a name in ${where}`, seen); checkText(v, `${where}.${k}`, seen); }
 }

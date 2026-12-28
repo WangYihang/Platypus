@@ -102,7 +102,8 @@ export function verify({ dir, id, version, manifest }: Bundle, pubFile: string) 
     if (!comment.startsWith("platypus-plugin:")) fail("the signature does not cover plugin.yaml: sign again with platypus-cli plugin sign --manifest");
     if (comment !== `platypus-plugin:1 ${id}@${version} manifest-sha256:${manifestSHA256}`) fail("the signature is for another plugin.yaml");
     return {
-        keyID: ids[0], wasmName, sigName: manifest.signature.sig_file ?? `${wasmName}.minisig`,
+        // As the server and platypus-cli show it, so that it can be compared.
+        keyID: ids[1].toLowerCase(), wasmName, sigName: manifest.signature.sig_file ?? `${wasmName}.minisig`,
         wasmSHA256: sha256(wasm), manifestSHA256,
         pubkeyB64: Buffer.from(pubText).toString("base64"),
     };

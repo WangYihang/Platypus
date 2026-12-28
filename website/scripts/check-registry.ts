@@ -9,7 +9,7 @@
 // With --pull, it checks what a pull request would make of the registry, with
 // the code that is here (scripts/pull.ts).
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "astro/zod";
@@ -18,7 +18,7 @@ import { type Permission, builtinNames, capabilityMeta, everything, permissions 
 import { must, reason, unique } from "../src/lib/util.ts";
 import { download } from "./download.ts";
 import { systemPlugins } from "./plugins.ts";
-import { takePull } from "./pull.ts";
+import { type Pull, takePull } from "./pull.ts";
 import { type CheckedBundle, type Entry, FETCHED, FILES, type Get, fetchAll, parseEntry, pubFile, readEntries, safe } from "./registry.ts";
 
 const list = z.array(z.string()).optional();
@@ -53,7 +53,7 @@ export function report(p: CheckedBundle, before?: CheckedBundle, notes: string[]
     notes.push(...disguises(p));
     const lines = [
         `name       ${safe(p.manifest.name)}`,
-        `publisher  ${safe(p.manifest.author.name)}, key ${safe(p.manifest.signature.key_id)}`,
+        `publisher  ${safe(p.manifest.author.name)}, key ${p.checked.keyID}`,
         `systems    ${p.os.join(", ")}`,
         "",
         may.length ? "It may:" : "It asks for nothing: no files, no commands, no network.",
@@ -128,11 +128,18 @@ const git = (...args: string[]) => execFileSync("git", ["-C", REPO, ...args], { 
 
 async function main() {
     const [, , how, which] = process.argv;
-    const pull = how === "--pull" ? takePull(which ?? "") : undefined;
+    let pull: Pull | undefined;
+    try { if (how === "--pull") pull = takePull(which ?? ""); } catch (e) { console.error(`The pull request cannot be read. ${reason(e).split("\n")[0]}`); process.exitCode = 1; return; }
+    try { await check(how, which, pull); } finally { if (pull) rmSync(pull.dir, { recursive: true, force: true }); }
+}
+
+async function check(how?: string, which?: string, pull?: Pull) {
+    // The files of a pull request stay out of the working tree.
+    const root = pull ? path.join(pull.dir, "packages") : FETCHED;
     const base = pull?.base ?? (how === "--base" ? git("rev-parse", "--verify", "--end-of-options", `${which}^{commit}`).trim() : undefined);
-    const { entries, wrong } = readEntries(pull?.dir);
+    const { entries, wrong } = readEntries(pull?.entries);
     wrong.push(...(pull?.wrong ?? []));
-    const got = await fetchAll(entries);
+    const got = await fetchAll(entries, { root });
     wrong.push(...got.wrong);
     const said: string[] = [];
     const all = [...[...got.packages.values()].flat(), ...systemPlugins(), ...builtinNames];
@@ -143,7 +150,7 @@ async function main() {
         wrong.push(...changed);
         if (fresh.length || entry.public_key !== old?.public_key) wrong.push(...[await keyInRepository(entry)].filter((w) => w !== undefined));
         const packages = got.packages.get(entry.id) ?? [];
-        const agent = packages.length ? askAgent(pubFile(FETCHED, entry.id), packages.map((p) => p.dir)) : [];
+        const agent = packages.length ? askAgent(pubFile(root, entry.id), packages.map((p) => p.dir)) : [];
         packages.forEach((p, i) => {
             const why = disagreement(p, must(agent[i], `the agent's answer about ${p.id}`));
             if (why) wrong.push(`${p.id} ${p.version}: ${why}`);
@@ -153,7 +160,7 @@ async function main() {
     }
     for (const id of listed) if (!entries.some((e) => e.id === id)) said.push(`${safe(id)} is not in the registry any more, or its file is wrong`);
     if (wrong.length) said.push(["WRONG", ...wrong.map((w) => `  ! ${safe(w)}`)].join("\n"));
-    if (pull) said.push(`Checked commit ${pull.head}. Merge that one: a later push was not checked.`);
+    if (pull) said.push(`Checked commit ${pull.head}.${wrong.length ? "" : " Merge that one: a later push was not checked."}`);
     said.push(`registry: ${entries.length} plugins, ${[...got.packages.values()].flat().length} packages, ${wrong.length ? `${wrong.length} problems` : "all consistent"}`);
     const text = said.join("\n\n");
     console.log(text);
