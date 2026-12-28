@@ -183,6 +183,14 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again. The upgrade ends open terminals; their tabs
 stay, with a button for a new one.
 
+## From v2.10.0 to v2.11.0
+
+The [usual steps](#upgrading-the-server) are enough, also with several replicas.
+
+- **The database**: one migration, 000162. It adds five columns to a small table and takes no time.
+- **Open terminals end** with the upgrade, as before. Those that you open afterwards [go on without the browser](terminal.md#how-long-a-terminal-stays-open): closing the page no longer ends a shell.
+- **Then upgrade the agents.** Terminals go on with the ones you have too. How full a disk is, as `df` counts it, and the login shell of `ssh` on hosts where cron starts the agent need the new ones.
+
 ## From v2.9.0 to v2.10.0
 
 The [usual steps](#upgrading-the-server) are enough, also with several replicas. **Back up first**: it is the only way to get the single failed logins back.

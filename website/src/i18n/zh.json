@@ -10,7 +10,7 @@
   "website/src/i18n/compatibility.zh.yaml": "7b3862ba1afa86a5",
   "docs/zh/install.md": "5c346fb42a8ead40",
   "docs/zh/quickstart.md": "7fbfcd966a2328a0",
-  "website/data/changelog.yaml#zh": "f7695b44b8530682",
+  "website/data/changelog.yaml#zh": "18ab9c96cc71dc1a",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -290,8 +290,8 @@
     "date": "2026-12-26"
   },
   "docs/zh/remote-desktop.md": {
-    "hash": "b9272ba18bdc9fa0",
-    "date": "2026-12-26"
+    "hash": "14c0b1e3e0c8748d",
+    "date": "2026-12-28"
   },
   "docs/zh/scripts.md": {
     "hash": "a028c9d1f32a038a",
@@ -306,19 +306,19 @@
     "date": "2026-12-25"
   },
   "docs/zh/terminal.md": {
-    "hash": "3399006bfc9e3d8b",
-    "date": "2026-12-25"
+    "hash": "65fce459ab745a47",
+    "date": "2026-12-28"
   },
   "docs/zh/transfers.md": {
     "hash": "0bc959c20c8f4e1f",
     "date": "2026-12-27"
   },
   "docs/zh/upgrading.md": {
-    "hash": "eeec9277250290db",
+    "hash": "0c4a918b16d9ac75",
     "date": "2026-12-28"
   },
   "docs/zh/whats-new.md": {
-    "hash": "7436444fe1b8e2e6",
+    "hash": "bf0940aea2bda5d8",
     "date": "2026-12-28"
   }
 }

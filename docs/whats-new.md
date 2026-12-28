@@ -1,9 +1,10 @@
-# What is new in 2.10.0
+# What is new in 2.11.0
 
-What v2.10.0 has for you, if you come from v2.9.0. Every change, with its routes and
+What the next release has for you, if you come from v2.10.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
-- **From v2.8.0**: read [what v2.9.0 brought](whats-new.md#before-you-upgrade-to-290) as well.
+- **From v2.9.0**: read [what v2.10.0 brought](whats-new.md#before-you-upgrade-to-2100) as well.
+- **From v2.8.0**: read [what v2.9.0 brought](whats-new.md#before-you-upgrade-to-290) too.
 - **From v2.2.0**: read [what v2.8.0 brought](whats-new.md#before-you-upgrade-to-280) too. The versions 2.3 to 2.7 were not released.
 - **From v2.1.0 or older**: read
   [what v2.2.0 brought](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/whats-new.md#before-you-upgrade)
@@ -13,6 +14,44 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ## Before you upgrade
 
+[Upgrading](upgrading.md#from-v2100-to-v2110) has the steps, and how to go back.
+
+- **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
+- **Until the upgrade, reload the page before you edit a file that you have opened before.** Older versions [can show it empty](#files), and saving it then overwrites the file.
+- **Closing the browser no longer ends a shell.** The x, `exit`, signing out and 24 hours without a device do.
+- **Then upgrade the agents.** The ones you have go on working.
+
+## What is new since v2.10.0
+
+### Terminals
+
+- [A terminal goes on when the browser goes away](terminal.md#how-long-a-terminal-stays-open). After a lost connection, a reload or a closed page it comes back with the screen as it is then.
+- On another device the panel has a tab for each of your open terminals. The one that you open moves there.
+- [On a phone](terminal.md#on-a-phone) the keys that its keyboard lacks are under the terminal: Esc, Tab, Ctrl, Shift, Alt, the arrows and *Paste*.
+- *Select text* shows what the terminal has printed as plain text, to select and copy by touch.
+- [A remote desktop](remote-desktop.md) connects again by itself. If it wants a password, the page asks for it again.
+
+### Files
+
+- **Fixed: a text file that was opened a second time was shown empty**, and saving it overwrote the file on the host with only what had been typed since.
+- Fixed: a saved file that was opened again within 30 seconds showed the text from before.
+- On a phone an open file fills the screen, with *Save* always in view.
+- Fixed: on an iPhone, *Delete* in the menu of a long press deleted the file that was ticked, not the one that was pressed.
+
+### Unsaved text
+
+- Files, forms, notes, comments and dialogs ask before they close with something typed. A tap beside a dialog with typed text does nothing.
+
+### Smaller repairs
+
+- The pages of a host show how full a disk is as `df` does. This needs the new agent.
+- `ssh` to a host opens the login shell of the user also when cron started the agent. This needs the new agent.
+- A log search that breaks off says so and can be repeated. Its text is no longer in the address of the page.
+- The details of an alert no longer close on a phone when you tap into the field for a comment.
+- The install script says how to install `platypus-cli` without root.
+
+## Before you upgrade to 2.10.0
+
 [Upgrading](upgrading.md#from-v290-to-v2100) has the steps, and how to go back.
 
 - **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
@@ -21,7 +60,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 - **Then upgrade the agents.** The ones you have go on working.
 - **The plugin directory is off** until an administrator turns it on. Before that, the server sends the website no request.
 
-## What is new since v2.9.0
+## What is new in 2.10.0, since v2.9.0
 
 ### The plugin directory
 

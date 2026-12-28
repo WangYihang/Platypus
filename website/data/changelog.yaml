@@ -6,6 +6,32 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
+  - heading: Unreleased
+    slug: next
+    en:
+      new:
+        - "[A terminal goes on when the browser goes away](docs/terminal.md#how-long-a-terminal-stays-open). After a lost connection, a reload or a closed page it comes back as it is then, also on another device."
+        - "[Terminals on a phone](docs/terminal.md#on-a-phone) have the keys that its keyboard lacks, such as Esc, Tab, Ctrl and the arrows, and *Select text* to copy by touch."
+        - "Files, forms, notes and dialogs ask before typed text is lost."
+        - "On a phone an open file fills the screen, with *Save* always in view."
+        - "[A remote desktop](docs/remote-desktop.md) connects again by itself after a lost connection."
+        - "Fixed: a text file that was opened a second time was shown empty, and saving it overwrote the file on the host with only what had been typed since."
+      upgrade:
+        - "Closing the browser no longer ends a shell. The x, `exit`, signing out and 24 hours without a device do."
+        - "Until the upgrade, reload the page before you edit a file that you have opened before."
+        - "Upgrade the agents after the server. The ones you have go on working."
+    zh:
+      new:
+        - "[关闭浏览器后，终端继续运行](docs/terminal.md#how-long-a-terminal-stays-open)。断线、刷新或关闭页面后重新打开，会显示当时的屏幕，也可以在其他设备上继续。"
+        - "[手机上的终端](docs/terminal.md#on-a-phone)提供手机键盘上没有的按键，例如 Esc、Tab、Ctrl 和方向键；点击“选择文本”后可以用触摸选择和复制。"
+        - "文件、表单、备注和对话框中有未保存的文字时，关闭前会先询问。"
+        - "在手机上打开的文件占满屏幕，“保存”按钮始终可见。"
+        - "[远程桌面](docs/remote-desktop.md)断线后会自动重新连接。"
+        - "修复：第二次打开的文本文件显示为空，此时保存会用新输入的内容覆盖主机上的文件。"
+      upgrade:
+        - "关闭浏览器不再结束 shell。点击 x、执行 `exit`、退出登录，或者连续 24 小时没有设备连接，才会结束。"
+        - "升级之前，再次编辑打开过的文件时，请先刷新页面。"
+        - "服务端升级后，再升级 agent。已有的 agent 可以继续使用。"
   - heading: v2.10.0
     slug: v2.10.0
     en:

@@ -3,6 +3,49 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
+## Unreleased
+
+### Upgrading (v2.11.0)
+
+- Migration 000162 adds five columns to a small table and takes no time. Several replicas can be upgraded one after another.
+- Terminals that are open end with the upgrade, as before. Those opened afterwards go on without the browser.
+- Closing the browser no longer ends a shell, only the x, `exit`, signing out and 24 hours without a device do. A user can have 16 terminals open, before 8 on each page.
+- Upgrade the agents too: only new ones send how full a disk is as `df` counts it, and start the login shell for `ssh` when cron started them.
+
+### Added (v2.11.0)
+
+- (web, server) **[A terminal goes on when the browser goes away](docs/terminal.md#how-long-a-terminal-stays-open)** (#695). After a lost connection, a reload or a closed page it comes back with the screen as it is then, also on another device.
+- (web) **[Keys for terminals on a phone](docs/terminal.md#on-a-phone)** (#696): Esc, Tab, Ctrl, Shift, Alt, the arrows and *Paste* under the terminal.
+- (web) **Text is not lost without a question** (#697): files, forms, notes, comments and dialogs ask before they close with something typed.
+- (web) *Select text* over a terminal, to copy from it by touch (#698).
+- (web) On a phone an open file fills the screen, with *Save* always in view (#697).
+- (web) [A remote desktop](docs/remote-desktop.md) connects again by itself after a lost connection (#698). A desktop with a password asks for it again.
+- (api) `GET /terminals`, `GET /projects/{pid}/terminals/{id}/ws` and `DELETE /projects/{pid}/terminals/{id}` for the terminals that go on. They need a sign-in, not an access token.
+- (api) `used_percent` of each file system in the disk space of a host.
+
+### Changed (v2.11.0)
+
+- (web) The text of a log search is no longer in the address of the page. A reload keeps it, but a copied link no longer has it.
+- (server) A program that prints without end while no browser has its terminal is slowed down to 1 MB/s after 256 MB, and to 64 KB/s after 4 GB.
+- (web) Two or more terminals on a phone have a row of their own for their tabs.
+
+### Fixed (v2.11.0)
+
+- (web) **A text file that was opened a second time was shown empty, and saving it overwrote the file on the host** with only what had been typed since. Older versions have this: before you edit a file again there, reload the page.
+- (web) A saved file that was opened again within 30 seconds showed the text from before, and saving that undid the change.
+- (web) On an iPhone, *Delete* in the menu of a long press deleted the file that was ticked, not the one that was pressed.
+- (web) On a phone the details of an alert closed on a tap into the field for a comment.
+- (web, agent) The pages of a host show how full a disk is as `df` does. They left out the space kept for root.
+- (agent) `ssh` to a host opens the login shell of the user also when cron started the agent.
+- (web) A log search that breaks off says so, and can be repeated.
+- (web) On a phone the keyboard no longer changes the first letter of a command, and pulling down over a terminal does not reload the page.
+- (cli) The install script says how to install `platypus-cli` without root.
+- (web) What has just happened no longer reads *in 40s* when the clock of the browser is behind.
+- (web) The permissions of a plugin explain the patterns in paths.
+- (web) An invitation compares the two passwords only when a field is left.
+- (server) An event in the first moment of a new browser connection was lost.
+- (server) An entry of the plugin index without tags or capabilities was stored as null.
+
 ## v2.10.0 (2026-12-29)
 
 ### Upgrading (v2.10.0)
@@ -42,7 +85,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.10.0)
 
-- (web) **A text file opened a second time on the *Files* page was shown empty**, and saving it then replaced the file on the host with what had been typed. Earlier versions have this too: reload the page before you edit a file again.
 - (cli) `platypus-cli plugin new` makes a plugin with a method `report`, which has a page in the web UI, and its hints show how to call each host function. They named functions that do not exist.
 - (web) A member whose tags match no host is told so, and no longer to install an agent.
 - (server) With several servers, a host whose agent has just gone is offline in a task, no longer a technical error.
