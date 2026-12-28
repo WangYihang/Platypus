@@ -17,11 +17,14 @@ import { useT } from "@/i18n";
 export default function RetryDialog({
     projectID,
     task,
+    left,
     onClose,
     onRetried,
 }: {
     projectID: string;
     task: BulkTask;
+    /** How many files and folders are left of a removal, on its one host. */
+    left?: number;
     onClose: () => void;
     onRetried: (next: BulkTask) => void;
 }) {
@@ -44,8 +47,8 @@ export default function RetryDialog({
             open
             onOpenChange={(o) => !o && onClose()}
             title={t("tasks:retry.title")}
-            description={t("tasks:retry.description")}
-            submitLabel={t("tasks:retry.submit", { count: n })}
+            description={left ? t("tasks:retry.remaining", { count: left }) : t("tasks:retry.description")}
+            submitLabel={left ? t("common:actions.retry") : t("tasks:retry.submit", { count: n })}
             submitDisabled={n === 0 || (command && !countTyped(n, typed))}
             destructive={command}
             onSubmit={async (here) => {
@@ -57,18 +60,20 @@ export default function RetryDialog({
             }}
             data-testid="retry-dialog"
         >
-            <div className="flex flex-col gap-2">
-                {choices.map((c) => (
-                    <div key={c.outcome}>
-                        <CheckboxLabel checked={ticked.has(c.outcome)} onChange={(on) => toggle(c.outcome, on)}>
-                            <span className="text-text-primary">
-                                {t("tasks:retry.choice", { hosts: c.label, n: c.count })}
-                            </span>
-                        </CheckboxLabel>
-                        {c.warning && <p className="pl-6 text-sm text-warning">{c.warning}</p>}
-                    </div>
-                ))}
-            </div>
+            {!left && (
+                <div className="flex flex-col gap-2">
+                    {choices.map((c) => (
+                        <div key={c.outcome}>
+                            <CheckboxLabel checked={ticked.has(c.outcome)} onChange={(on) => toggle(c.outcome, on)}>
+                                <span className="text-text-primary">
+                                    {t("tasks:retry.choice", { hosts: c.label, n: c.count })}
+                                </span>
+                            </CheckboxLabel>
+                            {c.warning && <p className="pl-6 text-sm text-warning">{c.warning}</p>}
+                        </div>
+                    ))}
+                </div>
+            )}
             {command && <TypedCount n={n} typed={typed} onChange={setTyped} />}
         </FormDialog>
     );

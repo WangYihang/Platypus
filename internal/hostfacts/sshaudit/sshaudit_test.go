@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/hostaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 func effective(source string, kv ...string) Effective {
@@ -251,6 +252,11 @@ func TestRules(t *testing.T) {
 				}
 				if f.Evidence == "" || f.Remediation == "" || f.Title == "" || f.Category != Category {
 					t.Errorf("%s: incomplete finding %+v", f.CheckID, f)
+				}
+				for _, l := range strings.Split(f.Evidence, "\n") {
+					if _, known := translate.Chinese.Detail(l); !known && strings.Contains(l, " (") && !strings.HasSuffix(f.CheckID, "invalid_key_lines") {
+						t.Errorf("no Chinese for %q", l)
+					}
 				}
 				if strings.Contains(f.Evidence, "hunter2") {
 					t.Errorf("%s: evidence holds a value that may be secret", f.CheckID)

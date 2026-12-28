@@ -15,6 +15,7 @@ import {
     type NetworkSecurityItem,
     networkSecurity,
 } from "@/lib/api";
+import { reasonText } from "@/lib/detailText";
 import { counted } from "@/lib/nouns";
 import { qk } from "@/lib/queryKeys";
 import { useTableState } from "@/lib/useTableState";
@@ -174,7 +175,7 @@ function firewallRow(f: HostFirewall) {
                     {word("system:netSecurity.firewall.states", f.state)}
                 </Badge>
                 <span className="min-w-0 text-xs wrap-anywhere text-text-secondary">
-                    {f.reason ||
+                    {(f.reason && reasonText(f.reason)) ||
                         t("system:netSecurity.firewall.rules", { backend: f.backend ?? "", rules: counted(t, "rule", f.rules, f.rules) })}
                 </span>
             </div>

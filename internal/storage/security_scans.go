@@ -99,7 +99,7 @@ func (r *SecurityScansRepo) Save(ctx context.Context, scan *SecurityScan, findin
 	if scan == nil {
 		return fmt.Errorf("security_scans: Save with nil scan")
 	}
-	scan.SeverityCounts = countSeverities(findings)
+	scan.SeverityCounts = CountSeverities(findings)
 
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -407,53 +407,6 @@ func (f *SecurityFinding) fields() []any {
 	}
 }
 
-// InventorySecurity is what a host's inventory adds to its Security
-// results.
-type InventorySecurity struct {
-	Findings []*AuditFinding
-	// Replaces: the SSHConfigCheckID findings of the latest scan are
-	// left out, for those of the SSH audit.
-	Replaces bool
-}
-
-// InventoryForHost returns the host's InventorySecurity: the findings of
-// the kinds that the policy in effect collects. They name another host only for
-// somebody who sees all.
-func (r *SecurityScansRepo) InventoryForHost(ctx context.Context, reach HostReach, hostID string) (*InventorySecurity, error) {
-	out := &InventorySecurity{}
-	for _, from := range []string{sshFindingsFrom, kindFindingsFrom} {
-		found, err := queryAuditFindings(ctx, r.db, from+` WHERE f.host_id = ?`, hostID)
-		if err != nil {
-			return nil, err
-		}
-		out.Findings = append(out.Findings, found...)
-	}
-	hideOtherHosts(reach, out.Findings)
-	var n int
-	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM host_security_latest_scans l`+policyJoin+`
-		  JOIN host_ssh_audits a ON `+sshAuditReplaces+` WHERE l.host_id = ?`, hostID).Scan(&n)
-	out.Replaces = n > 0
-	return out, err
-}
-
-// Apply merges the findings into those of the host's latest
-// scan, most severe first, and counts the result.
-func (a *InventorySecurity) Apply(findings []*SecurityFinding) ([]*SecurityFinding, SeverityCounts) {
-	out := make([]*SecurityFinding, 0, len(findings)+len(a.Findings))
-	for _, f := range findings {
-		if !a.Replaces || f.CheckID != SSHConfigCheckID {
-			out = append(out, f)
-		}
-	}
-	for _, f := range a.Findings {
-		out = append(out, &f.SecurityFinding)
-	}
-	slices.SortStableFunc(out, func(a, b *SecurityFinding) int {
-		return severityRank(a.Severity) - severityRank(b.Severity)
-	})
-	return out, countSeverities(out)
-}
-
 // latestScanRow breaks started_at ties in favour of the scan the
 // latest-scan pointer names (last saved wins), so the host tab and the
 // fleet summary agree.
@@ -503,7 +456,8 @@ func (r *SecurityScansRepo) findingsForScan(ctx context.Context, scanID string) 
 	return out, rows.Err()
 }
 
-func countSeverities(findings []*SecurityFinding) SeverityCounts {
+// CountSeverities counts findings by severity.
+func CountSeverities(findings []*SecurityFinding) SeverityCounts {
 	var c SeverityCounts
 	for _, f := range findings {
 		if n := c.of(f.Severity); n != nil {

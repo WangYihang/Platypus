@@ -72,14 +72,14 @@ func insertFollowed(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*BulkT
 	return err
 }
 
-// followJob brings the task of a job, if it has one, in line with it.
-func followJob(ctx context.Context, tx execer, id string) error {
+// followJob brings the task of a job, if it has one, in line with it. found is
+// what the job found; without it, it is counted in the job's result.
+func followJob(ctx context.Context, tx execer, id string, found *SeverityCounts) error {
 	var (
 		state, why  string
 		done, total int64
 		ended       sql.NullInt64
 		result      []byte
-		found       *SeverityCounts
 		h           = BulkTaskHost{State: BulkCancelled, Code: BulkCodeCancelled, Error: "the job is gone"}
 	)
 	err := tx.QueryRowContext(ctx, `SELECT state, error, progress_done, progress_total, finished_at, result FROM resumable_jobs WHERE id = ?`, id).
@@ -94,7 +94,9 @@ func followJob(ctx context.Context, tx execer, id string) error {
 		h.Error = why
 	case state == ResumableStateDone && why == "":
 		h.State, h.Code, h.Error = BulkSucceeded, "", ""
-		found = foundIn(result)
+		if found == nil {
+			found = foundIn(result)
+		}
 	default: // also when it is done, but its result could not be stored
 		h.State, h.Code, h.Error = BulkFailed, "", why
 	}
@@ -128,7 +130,7 @@ func (r *BulkTasksRepo) FollowEndedJobs(ctx context.Context) ([]string, error) {
 	}
 	return ids, r.inTx(ctx, "follow ended jobs", func(tx *sql.Tx) error {
 		for _, id := range ids {
-			if err := followJob(ctx, tx, id); err != nil {
+			if err := followJob(ctx, tx, id, nil); err != nil {
 				return err
 			}
 		}
@@ -138,6 +140,10 @@ func (r *BulkTasksRepo) FollowEndedJobs(ctx context.Context) ([]string, error) {
 
 // change runs q on the job id and has its task follow, if it changed the job.
 func (r *ResumableJobsRepo) change(ctx context.Context, id, q string, args ...any) (changed bool, err error) {
+	return r.changeFound(ctx, id, nil, q, args...)
+}
+
+func (r *ResumableJobsRepo) changeFound(ctx context.Context, id string, found *SeverityCounts, q string, args ...any) (changed bool, err error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, fmt.Errorf("resumable_jobs: change: %w", err)
@@ -145,7 +151,7 @@ func (r *ResumableJobsRepo) change(ctx context.Context, id, q string, args ...an
 	defer func() { _ = tx.Rollback() }()
 	n, err := execCount(ctx, tx, q, args...)
 	if err == nil && n > 0 {
-		err = followJob(ctx, tx, id)
+		err = followJob(ctx, tx, id, found)
 	}
 	if err == nil {
 		err = tx.Commit()

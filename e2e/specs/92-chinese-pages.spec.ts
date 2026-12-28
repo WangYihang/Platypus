@@ -28,7 +28,7 @@ const read = (file: string): unknown => JSON.parse(readFileSync(path.join(I18N, 
 // always allowed.
 const TERMS = `
     agent shell swap socket rootless capabilities masked rebase asciinema wasm mDNS systemd init udev
-    sudo sudoers su cron at sysctl sshd authorized_keys fstab inittab nftables iptables journal legacy publickey
+    sudo sudoers su cron at sysctl sshd permitrootlogin authorized_keys fstab inittab nftables iptables journal legacy publickey
     pacman apk apt pip Snap Flatpak containerd crictl docker ping mtr rc ntfy smartctl inode nginx Nginx Caddy xx Apache HAProxy MySQL MariaDB ci
     srv usr bin local opt www var etc env ssl pki letsencrypt kubernetes
     Node js Shell Goroutine MiB GiB IPv Ctrl Cmd Alt alt Backspace
@@ -78,14 +78,15 @@ const texts = (page: Page) =>
         return [...found].map((s) => s.trim()).filter(Boolean);
     });
 
-/** A piece of data where it is not a part of a longer word. */
-const whole = (d: string) => new RegExp(`(?<!\\w)${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`, "g");
+/** A piece of data where it is not a part of a longer word or path. */
+const whole = (d: string) => new RegExp(`(?<!\\w)${d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w/])`, "g");
 
 /** The words of a text that are neither Chinese, allowed nor data. */
 function english(text: string, data: string[]): string[] {
     let rest = oneLine(text);
     for (const d of data) if (rest.includes(d)) rest = rest.replace(whole(d), " ");
-    rest = rest.replace(/\b[a-z]+:[a-z-]+\b|SHA256:\S+/g, " ");
+    // Permissions, keys, paths and ports.
+    rest = rest.replace(/\b[a-z]+:[a-z-]+\b|SHA256:\S+|(\/[\w.-]+){2,}|\b\d+\/(tcp|udp)\b/g, " ");
     return (rest.match(/[A-Za-z][\w'’]*[A-Za-z]/g) ?? []).filter((word) => !allowed.has(word) && !/^[A-Z\d_]+$/.test(word));
 }
 

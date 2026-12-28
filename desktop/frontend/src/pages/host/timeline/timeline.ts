@@ -1,6 +1,7 @@
 import dayjs from "dayjs";
 
 import type { ActivityItem, TimelineEvent, TimelineSource, TimelineSourceName } from "@/lib/api";
+import { changeTitle } from "@/lib/detailText";
 import { listWords } from "@/lib/listWords";
 import { spaced, written } from "@/lib/nouns";
 import type { Permission } from "@/lib/permissions";
@@ -11,7 +12,7 @@ import { preparationTitle } from "@/preparation/event";
 
 import { changeLabel, kindLabel } from "../changes/changes";
 import { loginFrom } from "../plugins/sys-logins/authEventColumns";
-import { locale, t, translated, word } from "@/i18n";
+import { locale, t, word } from "@/i18n";
 import { personName } from "@/lib/personName";
 
 /** The sources, and what each needs. */
@@ -52,7 +53,7 @@ const actorOf = (a: ActivityItem) => (a.actor_type === "system" ? t("activities:
 /** What happened, in words. A command is itself. */
 export function titleOf(e: TimelineEvent): string {
     if (e.change?.item === "machine") return t("host:changes.otherMachine");
-    if (e.change) return t("host:timeline.what.change", { change: changeLabel(e.change.change), title: translated("host:changes.title", e.change.title, e.change.title) });
+    if (e.change) return t("host:timeline.what.change", { change: changeLabel(e.change.change), title: changeTitle(e.change.title) });
     if (e.command) return e.command.command;
     if (e.connection) {
         const { online, session } = e.connection;
@@ -123,15 +124,22 @@ export function fold(events: readonly TimelineEvent[], onlyConnections = false):
 
 const times = (n: number) => t("host:timeline.times", { count: n, n: written(n) });
 
+// For one failed login sshd and PAM write several lines. As the alerts, a row counts
+// those of kind login_failed, and the others only if there are none.
+function counted({ events }: Entry): Entry["events"] {
+    const [first, ...rest] = events.filter((e) => e.login?.kind === "login_failed");
+    return first ? [first, ...rest] : events;
+}
+
 /** How often it happened: a log can say so in one event. */
-export const countOf = (entry: Entry) => entry.events.reduce((n, e) => n + (e.login?.count ?? e.activity?.count ?? 1), 0);
+export const countOf = (entry: Entry) => counted(entry).reduce((n, e) => n + (e.login?.count ?? e.activity?.count ?? 1), 0);
 
 /** The title of a row. */
 export function entryTitle(entry: Entry): string {
-    const [e] = entry.events;
+    const [e] = counted(entry);
     const n = countOf(entry);
     if (n === 1) return titleOf(e);
-    if (e.source === "failed_logins") {
+    if (e.login?.kind === "login_failed") {
         const from = e.login && loginFrom(e.login);
         return from ? t("host:timeline.what.failedFrom", { count: n, n: written(n), from }) : t("host:timeline.what.failed", { count: n, n: written(n) });
     }

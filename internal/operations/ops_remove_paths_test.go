@@ -2,7 +2,7 @@ package operations
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/cluster"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -216,7 +217,6 @@ func TestDeletePaths_ServerStops(t *testing.T) {
 	}
 }
 
-// Who cancels before the first path loses none.
 // Two clicks at the same moment, and one when the retry has ended.
 func TestDeletePaths_RetriedOnce(t *testing.T) {
 	f := newHostWithFiles(t, "/srv/stays")
@@ -262,15 +262,20 @@ func TestDeletePaths_RetriedOnce(t *testing.T) {
 }
 
 func TestDeletePaths_ConnectionLost(t *testing.T) {
-	gone := &link.NotSentError{Err: errors.New("link: CallRPC open: cluster: agent not connected to that replica")}
+	gone := &link.NotSentError{Err: fmt.Errorf("link: CallRPC open: %w", cluster.ErrNotHere)}
 	r := &pathRemoval{host: &storage.Host{AgentID: "a"}, did: PathsRemoved{Total: 3, Done: 1}}
 	for _, err := range []error{gone, &core.ErrAgentNotConnected{AgentID: "a"}} {
 		if out := r.broken(err); out.state != storage.BulkFailed || out.code != bulkCodeConnectionLost || strings.Contains(out.err, "agent") {
 			t.Errorf("%v: %+v", err, out)
 		}
+		first := &pathRemoval{host: r.host, did: PathsRemoved{Total: 3}}
+		if out := first.broken(err); out.state != storage.BulkOffline || out.code != "" {
+			t.Errorf("before the first path, %v: %+v", err, out)
+		}
 	}
 }
 
+// Who cancels before the first path loses none.
 func TestDeletePaths_CancelledAtOnce(t *testing.T) {
 	f := newHostWithFiles(t, "/srv/a")
 	f.svc.bulk.probe = func(point string) error {

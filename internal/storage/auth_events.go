@@ -33,6 +33,7 @@ const (
 const (
 	AuthKindLogin         = "login"
 	AuthKindLoginFailed   = "login_failed"
+	AuthKindInvalidUser   = "invalid_user"
 	AuthKindSessionActive = "session_active"
 	AuthKindSudo          = "sudo"
 	AuthKindSu            = "su"
@@ -41,7 +42,7 @@ const (
 // AuthEventKinds are the kinds the collector returns, but for
 // session_active: who is logged in now is no event.
 var AuthEventKinds = []string{
-	AuthKindLogin, AuthKindLoginFailed, "logout", "invalid_user", "login_denied", "max_attempts", "disconnect",
+	AuthKindLogin, AuthKindLoginFailed, "logout", AuthKindInvalidUser, "login_denied", "max_attempts", "disconnect",
 	"session_opened", "session_closed", "pam_auth_failed", AuthKindSudo, AuthKindSu, "boot", "shutdown",
 }
 
@@ -91,6 +92,9 @@ type AuthEvent struct {
 	KeyFingerprint string `json:"key_fingerprint"`
 	// Count is how many times it happened, when that is more than once.
 	Count int64 `json:"count"`
+	// SumFromUs is set on a sum of Count failed logins of an hour: the time of
+	// the first. TsUs is that of the last.
+	SumFromUs int64 `json:"-"`
 	// DupOf is the id of the event another source has of the same thing.
 	DupOf string `json:"-"`
 	AuthEventDetails
@@ -120,7 +124,7 @@ func (db *DB) AuthEvents() *AuthEventRepo { return &AuthEventRepo{db: db.Pool} }
 const (
 	authEventsTable = "host_auth_events"
 	authEventCols   = `id, host_id, project_id, event_key, source, kind, ts_us, username, name_private, success, remote_ip,
-		remote_host, tty, pid, key_fingerprint, times, dup_of, collected_at_unix, details`
+		remote_host, tty, pid, key_fingerprint, times, dup_of, collected_at_unix, details, sum_from_us`
 	// authNameMax bounds what is indexed. The collector cuts names
 	// there too; an agent of someone else's may not.
 	authNameMax = 256
@@ -166,7 +170,7 @@ func (e *AuthEvent) row(collectedAtUnix int64) []any {
 	}
 	return []any{
 		e.ID, e.HostID, e.ProjectID, e.EventKey, e.Source, e.Kind, e.TsUs, e.User, boolInt(e.NamePrivate), success, e.RemoteIP,
-		e.RemoteHost, e.TTY, e.PID, e.KeyFingerprint, max(e.Count, 1), e.DupOf, collectedAtUnix, string(details),
+		e.RemoteHost, e.TTY, e.PID, e.KeyFingerprint, max(e.Count, 1), e.DupOf, collectedAtUnix, string(details), e.SumFromUs,
 	}
 }
 
@@ -291,8 +295,19 @@ func (n *nearEvents) add(e *AuthEvent, dupOf string) {
 
 // match finds the event of another source that e is a duplicate of.
 func (n *nearEvents) match(e *AuthEvent) string {
+	id := n.nearest(e, e.pairKey())
+	if id == "" && e.Source == AuthSourceBtmp {
+		// For a name without an account sshd writes one to btmp before any password.
+		first := *e
+		first.Kind = AuthKindInvalidUser
+		id = n.nearest(e, first.pairKey())
+	}
+	return id
+}
+
+func (n *nearEvents) nearest(e *AuthEvent, key string) string {
 	best, id := authDupWindow+1, ""
-	for _, p := range n.primaries[e.pairKey()] {
+	for _, p := range n.primaries[key] {
 		apart := max(p.TsUs-e.TsUs, e.TsUs-p.TsUs)
 		if apart < best && p.Source != e.Source && n.claimed[[2]string{p.ID, e.Source}] < max(p.Count, 1) {
 			best, id = apart, p.ID
@@ -468,7 +483,7 @@ func (f AuthEventFilter) scope() (string, []any) {
 }
 
 const authEventSelect = `SELECT e.id, e.host_id, e.project_id, e.source, e.kind, e.ts_us, e.username, e.name_private, e.success,
-	       e.remote_ip, e.remote_host, e.tty, e.pid, e.key_fingerprint, e.times, e.dup_of, e.details
+	       e.remote_ip, e.remote_host, e.tty, e.pid, e.key_fingerprint, e.times, e.dup_of, e.details, e.sum_from_us
 	  FROM host_auth_events e WHERE `
 
 func scanAuthEvent(row rowScanner) (*AuthEvent, error) {
@@ -478,7 +493,7 @@ func scanAuthEvent(row rowScanner) (*AuthEvent, error) {
 		details string
 	)
 	if err := row.Scan(&e.ID, &e.HostID, &e.ProjectID, &e.Source, &e.Kind, &e.TsUs, &e.User, &e.NamePrivate, &success,
-		&e.RemoteIP, &e.RemoteHost, &e.TTY, &e.PID, &e.KeyFingerprint, &e.Count, &e.DupOf, &details); err != nil {
+		&e.RemoteIP, &e.RemoteHost, &e.TTY, &e.PID, &e.KeyFingerprint, &e.Count, &e.DupOf, &details, &e.SumFromUs); err != nil {
 		return nil, err
 	}
 	if success.Valid {

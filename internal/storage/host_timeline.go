@@ -26,7 +26,7 @@ const (
 // session_closed are left out: the login says how long it lasted.
 var (
 	authKindsLogins = []string{AuthKindLogin, "logout", AuthKindSudo, AuthKindSu, "boot", "shutdown"}
-	authKindsFailed = []string{AuthKindLoginFailed, "invalid_user", "login_denied", "max_attempts", "pam_auth_failed"}
+	authKindsFailed = []string{AuthKindLoginFailed, AuthKindInvalidUser, "login_denied", "max_attempts", "pam_auth_failed"}
 )
 
 // TimelineFilter selects one page of the timeline of a host. Empty fields

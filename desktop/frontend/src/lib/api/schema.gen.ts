@@ -1200,6 +1200,12 @@ export interface AuthEventView {
     /** Sources are the logs that have the event. */
     sources: string[];
     success?: boolean;
+    /**
+     * SumFromUs is set on a sum: count failed logins with this user from this
+     * address in one hour, the first at sum_from_us and the last at ts_us.
+     * Those older than a month are kept so.
+     */
+    sum_from_us?: number;
     target_group?: string;
     target_user?: string;
     /** Truncated: names or texts were cut for a bounded (MCP) caller. */

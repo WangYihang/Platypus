@@ -4,8 +4,9 @@ import { afterEach, expect, it } from "vitest";
 import { loadTexts, setLanguage } from "@/i18n";
 
 // As text: the build of the server image checks the types without this file.
+import changes from "../../../../internal/translate/testdata/changes.json?raw";
 import stored from "../../../../internal/translate/testdata/details.json?raw";
-import { detailText, reasonText } from "./detailText";
+import { changeTitle, detailText, reasonText } from "./detailText";
 
 const examples = JSON.parse(stored) as Record<string, string>;
 
@@ -21,4 +22,11 @@ it("says the details of problems as the server does", async () => {
     expect(detailText("mds: Vulnerable: no microcode.")).toBe("mds: Vulnerable: no microcode.");
     expect(reasonText("permission denied")).toBe("没有权限");
     expect(reasonText("it broke; permission denied")).toBe("it broke; permission denied");
+});
+
+it("says what changed as the server does", async () => {
+    await setLanguage("zh-CN");
+    const titles = JSON.parse(changes) as Record<string, string>;
+    expect(Object.fromEntries(Object.keys(titles).map((sent) => [sent, changeTitle(sent)]))).toEqual(titles);
+    expect(reasonText("File /etc/motd")).toBe("File /etc/motd");
 });

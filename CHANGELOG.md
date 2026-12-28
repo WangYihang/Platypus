@@ -7,8 +7,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Upgrading (v2.10.0)
 
-- Migration 000160 adds a column. It takes no time.
-- Nothing to do for the plugin directory: it is off, and a server that leaves it off sends the website no request. An index set with `PLATYPUS_PLUGIN_INDEX` stays in use.
+- The plugin directory is off after the upgrade, and a server that leaves it off sends the website no request. An index set with `PLATYPUS_PLUGIN_INDEX` stays in use.
+- Migration 000160 adds a column and takes no time. Migration 000161 adds a column and an index, about a second for a million login events. After it the server [sums old failed logins](docs/inventory/access.md#sums-of-old-failed-logins)
+  in small steps, up to 20 million rows an hour. The rows of single failed logins older than a month are gone then: export them first if you need them.
+- **Numbers of failed logins may be lower than before.** sshd and PAM write several lines for one attempt, and the timeline and *Logins* counted them all. Now they count attempts, as the alerts do. Alerts
+  no longer count the line that sshd writes to `btmp` for a name without an account, before any password.
 
 ### Added (v2.10.0)
 
@@ -30,10 +33,22 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (plugins, ui) When the official directory cannot be reached or has no list yet, the *Marketplace* page says so without an error, and the server tries again every hour. New value `not_published`
   of `status.last_status` in `GET /api/v1/marketplace/status`.
 - (cli) `--version` is only for `platypus-cli` itself. After a command it is an error, except after `plugin install`, where it chooses the version of the plugin.
+- (server) A security scan also reads the SSH settings, what starts by itself and the network settings again, if problems on the Security page come from them. It takes under a second longer.
+- (server, web) **Failed logins older than a month are kept as sums**: one row per hour, address, user and kind, with the number of attempts and the times of the first and the last (#684). Before, a public host added a row for each, for ever. Logins that worked stay one by one. The page, `sum_from_us` in the API and `sum_from` in
+  exports say when a row is a sum.
+- (agent) A host that carried others and was away for up to a day is used again within minutes. After more than an hour it took up to 40 minutes in a project with many hosts.
 
 ### Fixed (v2.10.0)
 
 - (cli) `platypus-cli plugin new` makes a plugin with a method `report`, which has a page in the web UI, and its hints show how to call each host function. They named functions that do not exist.
+- (web) A member whose tags match no host is told so, and no longer to install an agent.
+- (server) With several servers, a host whose agent has just gone is offline in a task, no longer a technical error.
+- (web) *Run all again* on the Security page left a problem that had been solved until the next collection.
+- (server) The task of a scan named fewer problems than the page of the host.
+- (web) In Chinese, titles of changes, descriptions of roles, the evidence of the SSH audit and reasons of transfers were in English.
+- (server) Two servers can start at once on an empty PostgreSQL database.
+- (server) What a client no longer waits for is not logged as an error.
+- (web) Search boxes have room for their placeholder. The retry of a deletion says how many items are left. The topology no longer calls a slow connection a change.
 
 ## v2.9.0 (2026-12-28)
 

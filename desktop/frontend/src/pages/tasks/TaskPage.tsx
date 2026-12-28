@@ -43,7 +43,7 @@ import ScopeApprovalGroups from "./ScopeApprovalGroups";
 import { checkIsOld, isPackageKind } from "./packageUpdates";
 import { canRestore, restoreLabel } from "./restore";
 import { isOnePlace, placeOf } from "./onePlace";
-import { folderView, isRemovalKind } from "./removed";
+import { folderView, isRemovalKind, remaining } from "./removed";
 import { isFileKind } from "./sentFile";
 import { isKeyKind, keyNames } from "./sshKeys";
 import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
@@ -117,7 +117,7 @@ function Task({ project, task }: { project: Project; task: BulkTask }) {
                 </Badge>
             }
             subtitle={<About project={project} task={task} />}
-            actions={<Actions project={project} task={task} onRetried={openTask} />}
+            actions={<Actions project={project} task={task} left={remaining(task, page.items)} onRetried={openTask} />}
         >
             <div className="grid gap-2" data-testid="task-progress">
                 <TaskProgress task={task} part={runningPart(page.items ?? [])} />
@@ -184,7 +184,7 @@ function About({ project, task }: { project: Project; task: BulkTask }) {
     );
 }
 
-function Actions({ project, task, onRetried }: { project: Project; task: BulkTask; onRetried: (next: BulkTask) => void }) {
+function Actions({ project, task, left, onRetried }: { project: Project; task: BulkTask; left?: number; onRetried: (next: BulkTask) => void }) {
     const [open, setOpen] = useState<"cancel" | "retry" | "install" | "restore" | null>(null);
     const checked = task.kind === "package_check" && task.state === "finished" && !!task.counts.succeeded;
     return (
@@ -217,7 +217,7 @@ function Actions({ project, task, onRetried }: { project: Project; task: BulkTas
                 <RestoreDialog projectID={project.id} task={task} onClose={() => setOpen(null)} onStarted={onRetried} />
             )}
             {open === "retry" && (
-                <RetryDialog projectID={project.id} task={task} onClose={() => setOpen(null)} onRetried={onRetried} />
+                <RetryDialog projectID={project.id} task={task} left={left} onClose={() => setOpen(null)} onRetried={onRetried} />
             )}
         </>
     );

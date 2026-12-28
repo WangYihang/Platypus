@@ -97,6 +97,8 @@ type authCollector struct {
 	now    time.Time
 	res    AuthCollection
 	states map[string]*storage.AuthSourceState
+	// readUntilUs: what the log has until then was read before.
+	readUntilUs int64
 }
 
 // CollectAuthEvents reads what is new in a host's login records and logs
@@ -217,16 +219,24 @@ func (c *authCollector) addPage(ctx context.Context, p *authPass, pg *authEvents
 			}
 			continue
 		}
-		events = append(events, e)
+		p.events++
+		if !c.mayBeSummed(e) {
+			events = append(events, e)
+		}
 		p.lastUs = e.TsUs
 		if e.TsUs <= c.now.UnixMicro() {
 			p.newestUs = max(p.newestUs, e.TsUs)
 		}
 	}
-	p.events += len(events)
 	n, err := c.db.AuthEvents().Insert(ctx, c.host.ID, c.host.ProjectID, events, c.now.Unix())
 	c.res.NewEvents += n
 	return err
+}
+
+// mayBeSummed tells whether e was read before and is so old that it may be in a sum
+// of failed logins. It would be counted again.
+func (c *authCollector) mayBeSummed(e *storage.AuthEvent) bool {
+	return c.readUntilUs > 0 && e.TsUs <= min(c.readUntilUs, c.now.Add(-storage.AuthSumAge).UnixMicro())
 }
 
 func (c *authCollector) warn(notes ...string) {
@@ -246,7 +256,9 @@ func (c *authCollector) collectNew(ctx context.Context, s *storage.AuthSourceSta
 	if s.Source == storage.AuthSourceUtmp {
 		from[storage.AuthSourceUtmp] = 0
 	}
+	c.readUntilUs = s.WatermarkUs
 	p, err := c.read(ctx, map[string]any{"sources": sources, "since": from, "now": c.now.Unix()}, "", until)
+	c.readUntilUs = 0
 	if err != nil {
 		return err
 	}

@@ -70,7 +70,9 @@ type ResumableJob struct {
 	Error               string
 	// Result is the latest cumulative result. Left nil by List /
 	// ListActive (which skip the BLOB); populated by Get.
-	Result     []byte
+	Result []byte
+	// Found is what a scan that is done found, for its task: not stored here.
+	Found      *SeverityCounts
 	ScheduleID string
 	CreatedBy  string
 	CreatedAt  int64
@@ -379,7 +381,7 @@ func (r *ResumableJobsRepo) UpdateActive(ctx context.Context, j *ResumableJob, w
 	}
 	q += ` WHERE id = ? AND state IN (` + activeResumableStates + `)`
 	args = append(args, j.ID)
-	return r.change(ctx, j.ID, q, args...)
+	return r.changeFound(ctx, j.ID, j.Found, q, args...)
 }
 
 // Cancel moves an active job to cancelled. Returns ErrNotFound when

@@ -13,6 +13,8 @@ import (
 type AuditFinding struct {
 	SecurityFinding
 	Confidence string
+	// Kind is the inventory kind it comes from. Only InventoryForHost sets it.
+	Kind string
 }
 
 const auditFindingCols = "id, host_id, project_id, check_id, category, severity, severity_rank, confidence, title, description, evidence, remediation, scanned_at_unix"

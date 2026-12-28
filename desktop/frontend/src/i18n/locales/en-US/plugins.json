@@ -344,6 +344,8 @@
         "otherSystem": "{{plugin}} does not run on {{system}}."
     },
     "about": {
+        "sys-command-history": "The command history of each user, from shells and programs such as database clients. Nothing is redacted. Users can change or delete their history files, so it is no complete audit log.",
+        "sys-env": "The environment variables of processes and of the files that set them. Nothing is redacted.",
         "sys-databases": "Connections against the limit, replication delay and size of PostgreSQL, MySQL, MariaDB and Redis on this host. It stores and asks for no password.",
         "sys-web-servers": "The sites of Nginx and Caddy on this host with their addresses, whether the configuration is valid, when the certificates end, and the share of 5xx answers."
     },

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { ServerColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { AUTH_EVENT_KINDS, AUTH_EVENT_SOURCES, type AuthEvent } from "@/lib/api";
+import { reasonText } from "@/lib/detailText";
 import { formatSeconds } from "@/lib/time";
 
 import HiddenValue from "../shared/HiddenValue";
@@ -19,6 +20,10 @@ export const resultOptions = (t: T) => [
 export const SOURCE_OPTIONS = AUTH_EVENT_SOURCES.map((s) => ({ value: s, label: s }));
 
 export const loginFrom = (e: { remote_ip?: string; remote_host?: string }) => e.remote_ip || e.remote_host;
+
+/** That it is a sum of failed logins: old ones are kept so. */
+export const sumText = (t: T, { count, sum_from_us }: AuthEvent) =>
+    count && sum_from_us ? t("collected:logins.sum", { time: new Date(sum_from_us / 1000).toLocaleTimeString(locale()) }) : undefined;
 
 const None = () => <span className="font-sans text-text-muted">{useT()("collected:facts.none")}</span>;
 
@@ -104,11 +109,13 @@ function ended({ end, seconds }: NonNullable<AuthEvent["session"]>, t: T) {
 function Details({ event: e }: { event: AuthEvent }) {
     const t = useT();
     const parts: ReactNode[] = [];
+    const sum = sumText(t, e);
+    if (sum) parts.push(sum);
     if (e.command) parts.push(<span className="font-mono wrap-anywhere">{e.command}</span>);
     if (e.method) parts.push(e.method);
     if (e.key_fingerprint) parts.push(<span className="font-mono wrap-anywhere">{e.key_fingerprint}</span>);
     if (e.session) parts.push(ended(e.session, t));
-    if (e.reason) parts.push(e.reason);
+    if (e.reason) parts.push(reasonText(e.reason));
     if (parts.length === 0) return e.service ?? <None />;
     return (
         <span className="flex flex-wrap gap-x-3">

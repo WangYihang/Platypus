@@ -15,6 +15,7 @@ import { humanizeError } from "@/lib/humanizeError";
 import { useHostFilter } from "@/lib/queries/hosts";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
+import { sentences } from "@/lib/sentence";
 import { useAccess } from "@/lib/useAccess";
 import { type TableState, useTableState } from "@/lib/useTableState";
 
@@ -64,7 +65,7 @@ export default function AlertsPage() {
                 selection={
                     mayAcknowledge
                         ? {
-                              label: (a) => t("alerts:list.row", { title: a.title, host: a.hostname }),
+                              label: (a) => t("alerts:list.row", { title: sentences(a.title, a.texts?.title), host: a.hostname }),
                               actions: (rows) => {
                                   const open = rows.filter((a) => a.state === "open");
                                   const free = open.filter((a) => !a.taken_by);

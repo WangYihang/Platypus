@@ -40,6 +40,14 @@ describe("fold", () => {
         expect(entryTime(row!)).toBe("09:00 to 09:12");
     });
 
+    it("counts attempts, not the lines that sshd and PAM write for one", () => {
+        const line = (kind: string, count?: number) => event("failed_logins", at(9), { login: { id: `l${n++}`, kind, remote_ip: "198.51.100.7", count, sources: [] } });
+        const [row] = fold([line("pam_auth_failed", 2), failed(at(9), "x"), failed(at(9), "x"), line("pam_auth_failed"), line("invalid_user")]);
+        expect(row!.events).toHaveLength(5);
+        expect(entryTitle(row!)).toBe("2 failed logins from 198.51.100.7");
+        expect(fold([line("pam_auth_failed", 2), line("pam_auth_failed")]).map(entryTitle)).toEqual(["PAM refused from 198.51.100.7 (3 times)"]);
+    });
+
     it("keeps apart what differs, has something between, or is of another day", () => {
         expect(fold([failed(at(9), "root"), failed(at(8), "root", "203.0.113.5")])).toHaveLength(2);
         expect(fold([command(at(9), "ls"), command(at(8), "id"), command(at(7), "ls")])).toHaveLength(3);

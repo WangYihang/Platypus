@@ -3,8 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 
 import { type HostTag, type ProjectMember, listProjectMembers } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
+import type { Access } from "@/lib/permissions";
 import { useAccess } from "@/lib/useAccess";
-import type { T } from "@/i18n";
+import { type T, t } from "@/i18n";
 
 // A member can be limited to the hosts that have all of some tags, each "key"
 // or "key=value" (#612).
@@ -17,6 +18,10 @@ export function limitText(t: T, { limited, host_tags: tags }: HostLimit): string
     if (!limited) return t("common:hostLimit.all");
     return tags?.length ? t("common:hostLimit.only", { tags: tags.join(t("common:listComma")) }) : t("common:hostLimit.some");
 }
+
+/** Why a member who is limited to some tags sees no host at all. */
+export const noneInLimit = ({ hostTags }: Pick<Access, "hostTags">) =>
+    hostTags.length > 0 ? { title: t("common:hostLimit.mine"), description: t("common:hostLimit.mineWhy", { tags: hostTags.join(t("common:listComma")) }) } : undefined;
 
 const meets = (tags: readonly HostTag[], limit: readonly string[]) =>
     limit.every((want) => {

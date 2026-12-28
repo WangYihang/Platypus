@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"errors"
+	"log/slog"
 	"math"
 	"net/http"
 	"strconv"
@@ -107,7 +109,11 @@ type secondFactorJSON struct {
 func writeError(c *gin.Context, err error) {
 	code := operations.KindOf(err)
 	if code == apierror.CodeInternal {
-		log.L.ErrorContext(c.Request.Context(), "api.internal_error",
+		ctx, level := c.Request.Context(), slog.LevelError
+		if errors.Is(ctx.Err(), context.Canceled) {
+			level = slog.LevelInfo // the client left, which ended the work
+		}
+		log.L.Log(ctx, level, "api.internal_error",
 			"method", c.Request.Method, "route", c.FullPath(), "error", err.Error(), "cause", causeText(err))
 	}
 	var e *operations.Error

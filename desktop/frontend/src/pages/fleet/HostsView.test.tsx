@@ -7,10 +7,7 @@ vi.mock("../../layout/ProjectShell", () => ({
     useCurrentProject: () => ({ id: "p1", slug: "shop", name: "Shop" }),
     useShell: () => ({ projects: [], project: { id: "p1" } }),
 }));
-vi.mock("@/lib/useAccess", async () => {
-    const { accessAs } = await import("@/testing/access");
-    return { useAccess: () => accessAs("admin") };
-});
+vi.mock("@/lib/useAccess", () => ({ useAccess: vi.fn() }));
 vi.mock("./PluginUpdatesPanel", () => ({ default: () => null }));
 vi.mock("../../lib/notify", async (original) => ({
     ...(await original<typeof import("../../lib/notify")>()),
@@ -44,6 +41,8 @@ import {
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { nth } from "@/lib/list";
 import { writePreference } from "@/lib/preferences";
+import { useAccess } from "@/lib/useAccess";
+import { accessAs } from "../../testing/access";
 import { renderWithQueryClient } from "../../testing/renderWithQueryClient";
 import HostsView from "./HostsView";
 
@@ -104,6 +103,7 @@ const values = {
 beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    vi.mocked(useAccess).mockReturnValue(accessAs("admin"));
     vi.mocked(listHostPage).mockResolvedValue({ items: [alpha, beta], total: 2 });
     vi.mocked(listHostFilters).mockResolvedValue(values);
     vi.mocked(listPendingApprovals).mockResolvedValue([]);
@@ -246,6 +246,14 @@ describe("<HostsView>", () => {
         expect(await screen.findByText("No hosts yet")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Enroll agent" })).toBeInTheDocument();
         expect(screen.queryByRole("searchbox")).toBeNull();
+    });
+
+    it("says to a member with some hosts why there are none", async () => {
+        vi.mocked(listHostPage).mockResolvedValue({ items: [], total: 0 });
+        vi.mocked(useAccess).mockReturnValue({ ...accessAs("admin"), hostTags: ["env=prod"] });
+        show();
+        expect(await screen.findByText("You can only access hosts with env=prod, and no host has that now.")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Enroll agent" })).toBeNull();
     });
 
     it("says how far a new host is, and nothing of an upgrade (#677)", async () => {

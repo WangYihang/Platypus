@@ -15,7 +15,8 @@ to one hour after. Alerts and *Logins* have that link too.
 
 - **Failed logins** are left out until you tick them.
 - Repeated events share a row: failed logins from one address, the same command
-  again, an agent that reconnected. The row opens to list them.
+  again, an agent that reconnected. The row opens to list them. Of failed logins
+  it counts the attempts, as the alerts do, not every line that sshd and PAM wrote.
 - **Changes** and the **sessions** of the agent have no page of their own: choose
   the source. The number beside *Timeline* counts the live sessions and opens
   their list. Under *Filter* are the area and the type of a change.

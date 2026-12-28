@@ -4123,6 +4123,12 @@ definitions:
         type: array
       success:
         type: boolean
+      sum_from_us:
+        description: |-
+          SumFromUs is set on a sum: count failed logins with this user from this
+          address in one hour, the first at sum_from_us and the last at ts_us.
+          Those older than a month are kept so.
+        type: integer
       target_group:
         type: string
       target_user:

@@ -73,7 +73,7 @@ it("tells of a slow way that nobody has left, until something else happens", () 
         return slowWay({ hosts }, new Map([["gw", { parent: "", ns: gw * 1e6 }]]), links);
     };
     const now = slow(380)!;
-    expect(tellSlow({ t, nameOf: (id) => id, items }, now)).toEqual({ title: "The connection of gw has become slow, and with it 1 host connected through it", more: ["latency up from 6 ms to 380 ms"] });
+    expect(tellSlow({ t, nameOf: (id) => id, items }, now)).toEqual({ title: "The connection of gw is slow, and with it that of 1 host connected through it", more: ["6 ms when it was made, now 380 ms"] });
     expect([slow(90), slow(380, "")]).toEqual([undefined, undefined]);
     const item = { from: 0, to: 10, changes: [] } as unknown as Item;
     expect([isAfter(undefined, now, 5), isAfter(item, now, 20), isAfter(item, now, 5)]).toEqual([false, false, true]);

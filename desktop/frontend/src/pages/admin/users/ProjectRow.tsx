@@ -5,6 +5,7 @@ import HostsField from "@/components/HostsField";
 import OptionSelect from "@/components/OptionSelect";
 import RoleSelect from "@/components/RoleSelect";
 import type { Project } from "@/lib/api";
+import { roleDescription } from "@/lib/roleDescription";
 import { useProjectRoles } from "@/lib/useRoles";
 import { useT } from "@/i18n";
 
@@ -66,7 +67,7 @@ export default function ProjectRow({
                 />
                 {children}
             </div>
-            {role?.description && <p className="text-xs text-text-muted">{role.description}</p>}
+            {role?.description && <p className="text-xs text-text-muted">{roleDescription(role)}</p>}
             <div className="flex flex-wrap items-center gap-2 text-sm">
                 {t("common:end.label")}
                 <EndField value={value.ends_at} onChange={(ends_at) => onChange({ ...value, ends_at })} />
