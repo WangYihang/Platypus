@@ -1,37 +1,37 @@
 {
-  "tag": "v2.9.0",
+  "tag": "v2.10.0",
   "prerelease": false,
-  "date": "2026-12-28T00:03:13Z",
+  "date": "2026-12-28T22:55:06Z",
   "files": [
     {
       "name": "agent-manifest.json",
-      "size": 3282,
-      "sha256": "b9b24c970dbe392ad79f3d9a0af59b2472de896bc9a62d1f32d95025bb013b53"
+      "size": 3283,
+      "sha256": "0c2f0fcbc0513fd6f358165684900583b7b140a968e00d1eca17db7923c0cdd9"
     },
     {
       "name": "agent-manifest.json.sig",
       "size": 64,
-      "sha256": "93267c9f6f1f45144264ca631305d08e0e2aa516923f5977bb67fe7d03026c8c"
+      "sha256": "dca4050f03f6c23857ec9da8d79bbd87e50955577eb3324fa3f557bd6ef677bd"
     },
     {
       "name": "checksums.txt",
-      "size": 3619,
-      "sha256": "8636c1a88ec0e815fc82411fd46aeb2fd3e3384a37d6dcfd29203fcb6f1b725a"
+      "size": 3620,
+      "sha256": "ab2e2d9b7f8ee2f63f2aaea95d0ea5c9643c67947e1b7dc97e9ebbc88d7a3865"
     },
     {
       "name": "checksums.txt.sig",
       "size": 64,
-      "sha256": "052c1ad706c12096623737a3d940ed1d45784a6baf63ff4a9d7366e10d2087f1"
+      "sha256": "e6cb36071fc7f2f2daf4d5c1ebc5c4f4301193cadb676c110c2c9f1c7197fd2d"
     },
     {
       "name": "compose.yaml",
-      "size": 1722,
-      "sha256": "01365f68d54abd972bc81b7097bb07f8b8f085d89e87a240a050ed31fd7c34aa"
+      "size": 1723,
+      "sha256": "68fa1076b515f4c420898ac6fa0b3ab668779328cee94e14275777a977897702"
     },
     {
       "name": "install.sh",
-      "size": 6641,
-      "sha256": "a4463d2564a038b0a4b50429e8efe62f0b6229ddeb42a7fb828cb784411d81b9"
+      "size": 6642,
+      "sha256": "19cbd8743940a9d61506d77db23e9c392b24c37f1053249c9ffeb849c94bfb01"
     },
     {
       "name": "ip2region_v4.xdb",
@@ -49,174 +49,174 @@
       "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
     },
     {
-      "name": "platypus-2.9.0.tgz",
-      "size": 548531,
-      "sha256": "b10fd49208e355fb5536b3df076baa6ec261d81d4cc0cb595bd985b0687572bb"
+      "name": "platypus-2.10.0.tgz",
+      "size": 548556,
+      "sha256": "b660b26d4d718aebdf9d8bc6cf720a32f7a1e8b003c15d5b14e9a7076628a6ec"
     },
     {
       "name": "platypus-agent_android_arm64",
-      "size": 29491494,
-      "sha256": "5e981f7ef47ee839951be6bca5ae024fa8cd250eddc4266f56b428729cc3ffe4"
+      "size": 29557030,
+      "sha256": "28e8b801ac4e8bf7002f311b4d0d5272a38e74725cbf00b92a1671ddee929892"
     },
     {
       "name": "platypus-agent_darwin_amd64",
-      "size": 28786064,
-      "sha256": "cc826312067257fac9819f0ba17db6e4d74fccfa6b9e9e5db403f49f8a173040"
+      "size": 28807104,
+      "sha256": "382686bf894777c24d64b0761806383fc0b090ae388cf4477171fa538644b410"
     },
     {
       "name": "platypus-agent_darwin_arm64",
-      "size": 27063234,
-      "sha256": "97a3ca82d8e80598747b17866a71a84c6d5c62eba751cd328308c2adc8e89a91"
+      "size": 27080258,
+      "sha256": "17c34ca6a8fb42402107e27eea29d95a4ff3188c00bb7d6c00b5127621d268b5"
     },
     {
       "name": "platypus-agent_freebsd_amd64",
-      "size": 27574442,
-      "sha256": "7ba3592c5406026f7e8cfe15716c33908455b3891baf8bf545b6ae9b6eec9e6e"
+      "size": 27590826,
+      "sha256": "820a29b0797d98390f1ac53734a00bac3defbd58a2327daa3d04e4e23622a8a7"
     },
     {
       "name": "platypus-agent_freebsd_arm64",
-      "size": 25624746,
-      "sha256": "eb7636a4e0b4d49f4df8e868bc793ec52a8a6b0647521ce89b91cf6abdefcb13"
+      "size": 25690282,
+      "sha256": "cd96ce813995a4aba72e92bc38f0c471be1014b8fe0fc8ea54b691ad16a0911d"
     },
     {
       "name": "platypus-agent_linux_386",
-      "size": 25493664,
-      "sha256": "f38be573b8db923e360a3f21fb4ade15eab16f667cfe1f720a3c234fbd4975af"
+      "size": 25510048,
+      "sha256": "70f39f7d194696c2b6ebbca566c1ac2d7b6c1b6757308e9df93737f8f74d43f7"
     },
     {
       "name": "platypus-agent_linux_amd64",
-      "size": 28135584,
-      "sha256": "d893b73c5429dfcc902c5db0f262c4210656d00f21ea9f91f735e448edbe7f50"
+      "size": 28151968,
+      "sha256": "b31cf3eb6eb59047c3a7342729a5a0bf25dcbae22bc68984d4dc67b784f8af9e"
     },
     {
       "name": "platypus-agent_linux_arm",
       "size": 25690272,
-      "sha256": "b8fe6172aa965f09a49550132260c8677a43b123e412d63e700109b375cd29bb"
+      "sha256": "e7a4c12a486a0b686216f3a75ade852fb00db1bdb2b58b06976c3a5a88bdc0ac"
     },
     {
       "name": "platypus-agent_linux_arm64",
       "size": 26149024,
-      "sha256": "11ac38cd767df0375a643b0cf5a930fd6428fc39f813ace5441a306ac94e386c"
+      "sha256": "fafee688e95a5308403a3000671821b7b44a4368af02c06b3ba45bc7f6aac65c"
     },
     {
       "name": "platypus-agent_linux_loong64",
       "size": 26607776,
-      "sha256": "b8bffa7ed8c8ef91fb8af5f83491df63eb99d0126c5c676f784fe2017a9a276a"
+      "sha256": "9c671f64035befb919acd4a1623e53485a6ca343d3236dffb1c29afd2b3aee20"
     },
     {
       "name": "platypus-agent_linux_ppc64le",
-      "size": 26411168,
-      "sha256": "35b445f37c249be02b3b2c32628d5e1a610492ddc85fdfb14b221336a05727c9"
+      "size": 26476704,
+      "sha256": "2e84223892cfbfdacb07542386335baae84d49c340c0b445941cd08de20db4c5"
     },
     {
       "name": "platypus-agent_linux_riscv64",
       "size": 23789728,
-      "sha256": "cc7e66b5cbf61edb58d87726e7cab0fbec7dcbf15f61f33c5fb8caabc45164f2"
+      "sha256": "1738b93f1a61ad66d4653a148b84df34c57cd0572b5fd5be9c84c01943f73c4b"
     },
     {
       "name": "platypus-agent_linux_s390x",
       "size": 27590816,
-      "sha256": "4421941b2559649bf4150eed5b2e1d710be6430614c7cae0aa1c48570dd8b3e0"
+      "sha256": "45dc5ee85304b34cc23ad35129fd67a3ea567ddc92e75239649efad4ff92b15c"
     },
     {
       "name": "platypus-agent_netbsd_amd64",
-      "size": 27386035,
-      "sha256": "5209afa275be55a0c52e5029ba0e3d3d014ab4d35d65d954d2ca02f2b99bc992"
+      "size": 27410611,
+      "sha256": "0a024b208541cef8b219fd198fd93c5956b8931d2a730a24cf5e4f058c9d19cb"
     },
     {
       "name": "platypus-agent_netbsd_arm64",
       "size": 25428147,
-      "sha256": "74d726e849f579376fc78ad623ae8741c7390c4f7bf7fade7fc0cf0450779351"
+      "sha256": "90aaddea9146037160752294bd4b6dc2db4443d1a21ee1f6294f13f25f5c8b9d"
     },
     {
       "name": "platypus-agent_openbsd_amd64",
-      "size": 27476251,
-      "sha256": "640723fe3aea03a91523bfcc70b457e68ce629a6a28680658c55f2a18a4ab2ff"
+      "size": 27492635,
+      "sha256": "11a0853e31c064895b3e63506d029b7572cdb484927c587a053eb3100843ca16"
     },
     {
       "name": "platypus-agent_openbsd_arm64",
       "size": 25624859,
-      "sha256": "2dbd3efd63ab0d13ebbca122083ab090b74bc5f110026718dd820ea7f834e8cc"
+      "sha256": "6dbbd17e8599aa04ecf329ce0299100f7c25bcee2469ef7d20696266c0a2efa0"
     },
     {
       "name": "platypus-agent_windows_386.exe",
-      "size": 25843712,
-      "sha256": "6b2c689acf6f465b61c9399273b1c04a9346f7bfda0e9d0d52a21585ab7b88cf"
+      "size": 25862144,
+      "sha256": "c7f5114f2861812250b4f6b93556a755273ec39a2ae9b36ebb44dee9d44c8815"
     },
     {
       "name": "platypus-agent_windows_amd64.exe",
-      "size": 28545024,
-      "sha256": "46a51e748bd0a1b70a80687a13498e0a70ba220839966e12b483f6125a008efe"
+      "size": 28563968,
+      "sha256": "c5f47092a7c18c9c616cb58c65bd6ddcd675b02b32c1a3b95de3f0ecaadea018"
     },
     {
       "name": "platypus-agent_windows_arm64.exe",
-      "size": 26210816,
-      "sha256": "bac34b2b88635177433ef29d828b3a33a998df487b190b40d80db79c36dee3d9"
+      "size": 26228224,
+      "sha256": "67ca4660da3fd8239867b1d41f82036a48559266ef4497268ed85b6f224500cb"
     },
     {
       "name": "platypus-cli_darwin_amd64",
-      "size": 25404096,
-      "sha256": "532e457354e655475096c1860e2c694398b0d7f71a0bae3c45e8555571f87de4"
+      "size": 25533552,
+      "sha256": "2e1485150fe378c52c7e7f025d2f9efd0eef454ac4f546ece48c276d8fc2efa0"
     },
     {
       "name": "platypus-cli_darwin_arm64",
-      "size": 23885890,
-      "sha256": "60b6d388d2f288e81c5626ed7991062a0f1f40e01cfcd5334065cc0ee45b2a42"
+      "size": 24003954,
+      "sha256": "bef7c75e930850a18a1e03c70903e0c05904b24bad338c86fe49c05614b358c2"
     },
     {
       "name": "platypus-cli_linux_amd64",
-      "size": 25157792,
-      "sha256": "f444b19f963e3d5f16e51dfbeb461627e2a42f839f91017a7adecf342e2ea03e"
+      "size": 25288864,
+      "sha256": "f76d411b2d62599657c8fe02b2cea9c75dbabd81da5bfccc7f70132860fea8e3"
     },
     {
       "name": "platypus-cli_linux_arm64",
-      "size": 23527584,
-      "sha256": "0c97f2bf1a3edb9a498754cec029a0544a83a27e4db3f99078c6feea94126841"
+      "size": 23593120,
+      "sha256": "4c142576db58657f7f845158f4f54325768d278917165c1636448160531eca35"
     },
     {
       "name": "platypus-cli_windows_amd64.exe",
-      "size": 25267712,
-      "sha256": "0881cad6e86ddc33c07cf74174f105b586924e83a446d3d60cbba0bef9cb0faf"
+      "size": 25400832,
+      "sha256": "c47cc97c0eb78c1a51f3b5809446fd5f7235aa44a6aab7aeb9fd86da60a93d3b"
     },
     {
       "name": "platypus-cli_windows_arm64.exe",
-      "size": 23246848,
-      "sha256": "042d18962f5e3dd36efd7c6c4f9964aeafc7792de4d8383f46ed3250d34a3ebb"
+      "size": 23363584,
+      "sha256": "f0c14ccecbc87c7017eb62d694fd78d7844afe8049a250e7c877c48f944671ca"
     },
     {
       "name": "platypus-compose.tar.gz",
-      "size": 15399,
-      "sha256": "122719ecb5ae9400b45ea92818d99a63b909899a07aa762b8ce3267053d2395d"
+      "size": 15400,
+      "sha256": "30c8a53b58dc3f9d9134e8af9511348487fb0643735f8446d645225b6e8ea71c"
     },
     {
       "name": "platypus-server_darwin_amd64",
-      "size": 108664848,
-      "sha256": "3867c0473d340c35f53f5887b6f40fec47c12e58b7099fce839d55cffea6bb4d"
+      "size": 108830496,
+      "sha256": "d26526374348598fe0a9730b803c1c5b7633aa5ad0927b7124814e8f8ebbf043"
     },
     {
       "name": "platypus-server_darwin_arm64",
-      "size": 103931794,
-      "sha256": "0639ea94d64de7cb4421bce571e8711d7fb982e13574ee07768dd1e3c186c6b8"
+      "size": 104098754,
+      "sha256": "447d4fad58f65fe54869c2063c74c710b813fb31b06ff689ba422ac5e755e879"
     },
     {
       "name": "platypus-server_linux_amd64",
-      "size": 106942624,
-      "sha256": "9bd735f6b0f4866ebee116f84e56bc439d8ade8a6d73ea33490977f7f3f01277"
+      "size": 107106464,
+      "sha256": "ebb06153902102dd84c555c3cb1ee0b0144a1b0ad5d3d988b8c1b3b5c446e8fe"
     },
     {
       "name": "platypus-server_linux_arm64",
-      "size": 101515424,
-      "sha256": "ebbdf184676aa6819cbad28b2ed94dd4b4f72233e794014fbf9dc82c931f13a5"
+      "size": 101580960,
+      "sha256": "4422230662a9507a822cfa2bac58bd0337685f9c5adb1d03759e27bf0132e417"
     },
     {
       "name": "platypus-server_windows_amd64.exe",
-      "size": 107888640,
-      "sha256": "ff4454c908f5eaa0e2761b4729b82d667b554ad672e8906cae832190fd9fe0f9"
+      "size": 108052992,
+      "sha256": "b3204a89504ee4af061d10ad04cad43583e2ac265adc73e4c3f0f8d95f3382ed"
     },
     {
       "name": "platypus-server_windows_arm64.exe",
-      "size": 101607936,
-      "sha256": "a5bbdfb1eaee7ae577e177e59b2d8860813fdb39ce5b1dcd0cb3ac8275911fd3"
+      "size": 101757952,
+      "sha256": "b976e996df265a3ae0bb3c9494d27a64206607cc8174a6d8807ac920a2d11ccb"
     },
     {
       "name": "release-signing.pub",
@@ -225,13 +225,13 @@
     },
     {
       "name": "release.json",
-      "size": 290,
-      "sha256": "0f6c99d2f20e7c60f599be987b25cc31dbf351fee8a24af016552c4735816e99"
+      "size": 292,
+      "sha256": "a8fc48d3227993cd01fe7fdaea47d92933de339a67afcb02bd519fe3884b0c4d"
     },
     {
       "name": "release.json.sig",
       "size": 64,
-      "sha256": "672a140f964e0c288b43ce61654dd5c0501e881ca8181787e039ee93e84c3f51"
+      "sha256": "0b040356284d92b400e7d330c992592cdc90e698dd0271fd496cfb856b91873e"
     },
     {
       "name": "sbom.cdx.json",
