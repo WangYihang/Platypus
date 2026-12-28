@@ -6,7 +6,7 @@ import Command from "../components/Command.astro";
 import Mark from "../components/Mark.astro";
 import Risk from "../components/Risk.astro";
 import { short } from "../../scripts/plugins.ts";
-import { type DirectoryEntry, installCommand, textsIn } from "../lib/directory.ts";
+import { type DirectoryEntry, type Pack, installCommand, textsIn } from "../lib/directory.ts";
 import { guideLinks } from "../lib/related.ts";
 import { langOf } from "../lib/i18n.ts";
 import { cellOf, targets } from "../lib/matrix.ts";
@@ -22,6 +22,8 @@ const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
 const w = words("plugins", lang, { repository: REPOSITORY, title: p.title, author: first.author, version: first.version }), t = w.page;
 const on = (text: string, systems: string[]) => text.replace("{systems}", systems.join(w.and));
+// What a package reads; for some the text belongs to the function.
+const readsOf = (q: Pack) => q.reads ?? q.rows.map((r) => r.reads).filter(Boolean).join(" ");
 const { status } = textsIn(lang);
 const guides = await guideLinks(unique(p.rows.flatMap((r) => listOf(r.guide))), lang);
 const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filter((x) => p.rows.some((r) => r.part === x.id));
@@ -39,7 +41,7 @@ const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filte
         <section>
           <h2>{t.install}</h2>
           {p.kind === "builtin" ? (
-            <p class="note">{some.length < p.systems.length && <><strong>{some.length > 0 ? on(t.nothing_on, p.systems.filter((s) => !some.includes(s))) : t.nothing}</strong>{w.gap}{t.brings}{w.gap}</>}{some.length > 0 && on(t.optional, some)}</p>
+            <p class="note">{[some.length < p.systems.length && t.brings, some.length > 0 && on(t.optional, some)].filter(Boolean).join(w.gap)}</p>
           ) : p.kind === "registry" ? (
             <><p class="note"><strong>{t.others.who}</strong>{w.gap}{t.others.reviewed}</p><p>{t.others.how}</p><p set:html={t.others.command} /><Command text={installCommand(first.id)} /></>
           ) : <p class="note" set:html={t.example} />}
@@ -59,7 +61,7 @@ const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filte
         {p.packages.map((q) => (
           <section id={short(q.id)}>
             <h2>{p.bySystem ? q.systems.join(w.comma) : q.name}</h2>
-            {q.reads && <p>{q.reads}</p>}
+            {readsOf(q) && <p>{readsOf(q)}</p>}
             <h3>{t.may}</h3>
             {q.permissions.length === 0 ? (
               <p class="soft">{t.may_nothing}</p>
@@ -74,23 +76,27 @@ const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filte
                 ))}
               </ul>
             )}
-            <dl>
-              <dt>{t.package}</dt><dd class="mono">{q.id}</dd>
-              <dt>{t.version}</dt><dd>{q.version}{q.versions.length > 1 && `${w.comma}${t.older}${w.gap}${q.versions.slice(1).join(", ")}`}</dd>
-              <dt>{t.publisher}</dt><dd>{q.author} <span class="mono">{q.keyID}</span></dd>
-              <dt>{t.license}</dt><dd>{q.license}</dd>
-              <dt>{t.source}</dt><dd><a href={q.repository ?? `${REPOSITORY}/tree/main/${q.kind === "builtin" ? `plugins/system/${short(q.id)}` : `examples/plugins/${short(q.id).replace("example-", "")}`}`}>{q.repository?.replace("https://", "") ?? t.on_github}</a></dd>
-            </dl>
-            <details data-pagefind-ignore={q.written === lang ? undefined : ""}><summary>{q.written === lang ? t.author : t.author_english}</summary><p class="author soft" lang={q.written === lang ? undefined : q.written}>{q.description}</p></details>
+            <details>
+              <summary>{t.details}</summary>
+              <dl>
+                <dt>{t.package}</dt><dd class="mono">{q.id}</dd>
+                <dt>{t.version}</dt><dd>{q.version}</dd>
+                <dt>{t.publisher}</dt><dd>{q.author} <span class="mono">{q.keyID}</span></dd>
+                <dt>{t.license}</dt><dd>{q.license}</dd>
+                <dt>{t.source}</dt><dd><a href={q.repository ?? `${REPOSITORY}/tree/main/${q.kind === "builtin" ? `plugins/system/${short(q.id)}` : `examples/plugins/${short(q.id).replace("example-", "")}`}`}>{q.repository?.replace("https://", "") ?? t.on_github}</a></dd>
+                <dt>{q.written === lang ? t.author : t.author_english}</dt><dd class="author" data-pagefind-ignore={q.written === lang ? undefined : ""} lang={q.written === lang ? undefined : q.written}>{q.description}</dd>
+              </dl>
+            </details>
           </section>
         ))}
-        <p class="small soft">{t.from}{w.gap}{p.kind === "builtin" ? t.granted : t.asked}{w.gap}<Fragment set:html={t.scale} /></p>
+        <p class="small soft">{p.kind === "builtin" ? t.granted : t.asked}</p>
       </div>
 
       <aside>
         <section>
           <h2 class="side">{t.risk}</h2>
           <Risk risk={p.risk} words={w} />
+          <p class="small"><a href="/plugins/#risk">{t.scale}</a></p>
         </section>
         {p.rows.map((r) => (
           <section>
@@ -115,8 +121,9 @@ const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filte
   .where li span { margin-left: auto; }
   .body h3 { font-size: 16px; }
   details summary { cursor: pointer; font-weight: 500; font-size: 15px; }
-  details p { margin-top: 12px; }
-  dl { font-size: 15px; display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px 12px; }
+  details dl { margin-top: 12px; }
+  aside p { margin-top: 10px; }
+  dl { font-size: 15px; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 12px; }
   dt { color: var(--color-text-secondary); }
   .read { grid-template-columns: auto minmax(0, 1fr); gap: 10px 24px; }
   .read dd { display: grid; gap: 6px; justify-items: start; }
@@ -127,6 +134,6 @@ const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filte
   .scope { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .scope li { min-width: 0; }
   .scope code { background: var(--color-surface); border-radius: var(--radius-sm); padding: 2px 8px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .author { white-space: pre-line; font-size: 15px; max-width: 75ch; }
+  .author { white-space: pre-line; max-width: 75ch; }
   @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 56px; } }
 </style>

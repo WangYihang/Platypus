@@ -1,0 +1,72 @@
+{
+  "generated_at_unix": 1798497582,
+  "plugins": [
+    {
+      "plugin_id": "io.github.wangyihang.fail2ban",
+      "version": "1.0.0",
+      "name": "fail2ban",
+      "author": "WangYihang",
+      "license": "Apache-2.0",
+      "homepage": "https://github.com/WangYihang/platypus-plugins/tree/main/fail2ban",
+      "description": "The jails of fail2ban with their failed logins and bans, now and in total, and\nthe addresses that are banned now.\n\nIt only reads: it neither bans nor unbans. The agent has to run as root, as\nfail2ban answers only root.",
+      "latest_version": "1.0.0",
+      "publisher_key_id": "1de3e3bb79993ec1",
+      "publisher_pubkey_b64": "dW50cnVzdGVkIGNvbW1lbnQ6IHB1Ymxpc2hlciBvZiBpby5naXRodWIud2FuZ3lpaGFuZy5mYWlsMmJhbgpSV1FkNCtPN2Vaayt3UW5qdC9RZUcxQU5oQVdlRzFqVHAvTityRmdqaFFsQi9UWDMwMTkrVm9UNgo=",
+      "wasm_url": "io.github.wangyihang.fail2ban/1.0.0/fail2ban.wasm",
+      "signature_url": "io.github.wangyihang.fail2ban/1.0.0/fail2ban.wasm.minisig",
+      "manifest_url": "io.github.wangyihang.fail2ban/1.0.0/plugin.yaml",
+      "wasm_sha256_hex": "ad855002745d8c296f71809bcd9a369985d9c2d8505e51fe7717c62dc68d9360",
+      "manifest_sha256_hex": "99b806f9581da8dd7222df4062baeb68726b9ff67f1e7c6f05a05515ffab2571",
+      "signature_sha256_hex": "5b05a998a51be2ea372534c3417d19c44b175a235430c12d7542adf914d3ff33",
+      "capabilities": [
+        "commands"
+      ],
+      "tags": [
+        "look"
+      ],
+      "os_targets": [
+        "linux"
+      ],
+      "repository": "https://github.com/WangYihang/platypus-plugins",
+      "translations": {
+        "zh": {
+          "description": "fail2ban 的各个 jail 当前和累计的登录失败次数、封禁次数，以及当前被封禁的地址。\n\n只读取信息，不会封禁或解封任何地址。agent 需要以 root 身份运行，因为 fail2ban 只响应 root。\n"
+        }
+      }
+    },
+    {
+      "plugin_id": "io.github.wangyihang.nvidia-gpu",
+      "version": "1.0.0",
+      "name": "NVIDIA GPU",
+      "author": "WangYihang",
+      "license": "Apache-2.0",
+      "homepage": "https://github.com/WangYihang/platypus-plugins/tree/main/nvidia-gpu",
+      "description": "Use, memory, temperature and power of each NVIDIA card, and the processes on\nit with their memory. For cards divided with MIG also the memory of each part.\n\nIt asks nvidia-smi, which comes with the NVIDIA driver, and changes no setting.\n\nNot tried on a real card yet: it was made with recorded outputs of nvidia-smi.",
+      "latest_version": "1.0.0",
+      "publisher_key_id": "1de3e3bb79993ec1",
+      "publisher_pubkey_b64": "dW50cnVzdGVkIGNvbW1lbnQ6IHB1Ymxpc2hlciBvZiBpby5naXRodWIud2FuZ3lpaGFuZy5udmlkaWEtZ3B1ClJXUWQ0K083ZVprK3dRbmp0L1FlRzFBTmhBV2VHMWpUcC9OK3JGZ2poUWxCL1RYMzAxOStWb1Q2Cg==",
+      "wasm_url": "io.github.wangyihang.nvidia-gpu/1.0.0/nvidia_gpu.wasm",
+      "signature_url": "io.github.wangyihang.nvidia-gpu/1.0.0/nvidia_gpu.wasm.minisig",
+      "manifest_url": "io.github.wangyihang.nvidia-gpu/1.0.0/plugin.yaml",
+      "wasm_sha256_hex": "51b4e757ec0d64378e5d918b4e92a3c9c4642fc7f1272646ca71e25a964ffb8a",
+      "manifest_sha256_hex": "df26c9724708a2afde2e7f888b8b6a021ccf509f61315e6ec74b05d229b861a7",
+      "signature_sha256_hex": "d949c0c4235fbe367738059bfeabbfec4d432995dca21d40babe7dadaa18c8e9",
+      "capabilities": [
+        "commands"
+      ],
+      "tags": [
+        "look"
+      ],
+      "os_targets": [
+        "linux"
+      ],
+      "repository": "https://github.com/WangYihang/platypus-plugins",
+      "translations": {
+        "zh": {
+          "name": "NVIDIA 显卡",
+          "description": "每张 NVIDIA 显卡的使用率、显存、温度和功率，以及显卡上的进程及其占用的显存。用 MIG 划分的显卡还会显示每个部分的显存。\n\n信息来自 NVIDIA 驱动自带的 nvidia-smi，不会修改任何设置。\n\n尚未在实际的显卡上测试，目前根据 nvidia-smi 的输出记录开发和验证。\n"
+        }
+      }
+    }
+  ]
+}

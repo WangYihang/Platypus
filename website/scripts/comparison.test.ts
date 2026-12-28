@@ -33,7 +33,8 @@ test("the measured numbers are those of the guide", () => {
             assert.match(row(line), new RegExp(number.replace(".", "\\.")), `docs/${lang}performance.md: ${number}`);
     }
     for (const lang of ["en", "zh"]) for (const number of ["5,000", "2.3 GB", "3.3", "33 MB", "99 MB"]) {
-        assert.ok(read(`website/src/i18n/landing.${lang}.yaml`).split("\ncompare:")[1]?.replaceAll("\u00a0", " ").includes(number), `landing.${lang}.yaml: ${number}`);
+        // The highest memory of an agent is in the guide only.
+        assert.ok(number === "99 MB" || read(`website/src/i18n/landing.${lang}.yaml`).split("\ncompare:")[1]?.replaceAll("\u00a0", " ").includes(number), `landing.${lang}.yaml: ${number}`);
         assert.ok(read(lang === "en" ? "docs/comparison.md" : "docs/zh/comparison.md").includes(number), `comparison.md, ${lang}: ${number}`);
     }
 });

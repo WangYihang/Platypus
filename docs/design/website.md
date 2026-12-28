@@ -47,7 +47,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 
 The navigation is eight tabs, Overview, Features, Demo, Quick start, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. On a phone the tabs take up to two rows, and Overview is left out: the name above them leads there.
 
-The first page has, in this order: the first screen with the buttons and the figures, the common problems, the section on cloud agents, a film if there is one in the language, the comparison, the comments, the contributors and sponsors.
+The first page has, in this order: the first screen with the buttons and the figures, six functions, the section on cloud agents, a film if there is one in the language, the comparison, the comments, the contributors and sponsors.
 
 ## The first screen
 
@@ -57,7 +57,7 @@ It costs about 20 KB, compressed. The script is loaded when the picture is seen 
 
 ## Pictures
 
-Under the first screen, `Screens.astro` shows six problems of looking after hosts, each with what Platypus does about it, the condition for it, and a silent clip of 6 to 8 seconds of the web interface. On a wide window the clip stays in the middle while the texts go by; on a phone it is a plain sequence that shows a square part of each clip.
+Under the first screen, `Screens.astro` shows six functions, each with one sentence, a link to its guide, and a silent clip of 6 to 8 seconds of the web interface. On a wide window the clip stays in the middle while the texts go by; on a phone it is a plain sequence that shows a square part of each clip.
 
 The clips are at `MEDIA`, as `pain-<name>-<zh|en>-v1.mp4` (1824x1140, H.264, no sound), and their posters, the last frame, are in `website/public/pains` under the same name. One, `task-phone`, is square and only for a phone. A changed clip gets a new version in its name. `MEDIA_URL` sets another address for a preview, and its server must answer range requests. A poster is fetched when it comes near, and a clip when its turn comes: it plays once, ends on its poster, and stops when it is out of view. With reduced motion, with a data saver or when a clip does not come, the poster is all there is; the button beside the marks plays the clip anyway. They are recorded from a released server with made-up data, so a claim in the texts must be true for that release.
 
@@ -79,7 +79,7 @@ A mark opens a box with the version that first had the feature on that system, t
 
 ## Figures and comments
 
-The figures on the first page are in the first screen, below the buttons (`Figures.astro`); the line under them says how many downloads each version has. They come from the GitHub API during the build (`scripts/figures.ts`), or from `data/figures.json` when GitHub refuses; the page names the day. The comments, further down, are in `data/comments.yaml`, word for word, with a link to the original. All of them are about version 1, which the section says once. The pictures of who wrote them come with those of the contributors. To remove one, delete its entry. `pnpm figures:save` saves the present figures and compares the comments with the originals.
+The figures on the first page are in the first screen, below the buttons (`Figures.astro`). They come from the GitHub API during the build (`scripts/figures.ts`), or from `data/figures.json` when GitHub refuses. The comments, further down, are in `data/comments.yaml`, word for word, with a link to the original. All of them were written about version 1, which the page does not say; each has its day, and none that describes the old tool is shown. The pictures of who wrote them come with those of the contributors. To remove one, delete its entry. `pnpm figures:save` saves the present figures and compares the comments with the originals.
 
 ## Features that are not released
 
@@ -106,7 +106,7 @@ Names, links and pictures come from strangers. Pictures are taken from `avatars.
 
 ## Install
 
-The first page has no commands, only buttons to the quick start, the demo in the browser and the docs, a line that says what this demo is, with a link to the one in containers, and a line with the present version, which says when that is a test version.
+The first page has no commands, only buttons to the quick start, the demo in the browser and the docs. The demo says itself that its data is invented, and the quick start links to the one in containers. A section has a title that names what Platypus does, one sentence, the picture or film and at most one link: limits and conditions are in the guide behind it.
 
 `docs/install.md` is an ordinary page. Each section with commands is one way to run the server; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other.
 
@@ -129,7 +129,7 @@ The Compose way downloads `compose.yaml` of the newest release, which is `deploy
 
 ## The demo in containers
 
-`/try/` is for visitors who want to look, and who do not want to run an unknown program on their machine. It has a page of its own, because none of the three steps of the quick start applies to it, and because it says what the containers may do and what leaves the computer. The first page and the quick start link to it; the navigation does not. The pages call it the local demo. Its commands are the `sh` blocks of `docs/install.md`; the `bash` ones there are the ways to install.
+`/try/` is for visitors who want to look, and who do not want to run an unknown program on their machine. It has a page of its own, because none of the three steps of the quick start applies to it, and because it says what the containers may do and what leaves the computer. The quick start links to it; the first page and the navigation do not. The pages call it the local demo. Its commands are the `sh` blocks of `docs/install.md`; the `bash` ones there are the ways to install.
 
 `deploy/compose/demo/compose.yaml` should stay short enough to read before running it. Decisions in it:
 

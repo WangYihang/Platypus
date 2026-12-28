@@ -1,0 +1,55 @@
+---
+// The files of one program on the download page, by system.
+import { at, unique } from "../lib/util.ts";
+import type { Words } from "../lib/words.ts";
+
+interface File { name: string; size: number; sha256: string; os: string; cpu: string; cpuName: string }
+interface Props { label: string; rows: File[]; t: Pick<Words<"download">, "columns" | "copy">; urlOf: (name: string) => string; copy: { copy: string; copied: string } }
+const { label, rows, t, urlOf, copy } = Astro.props;
+const SYSTEMS = { linux: "Linux", darwin: "macOS", windows: "Windows", freebsd: "FreeBSD", openbsd: "OpenBSD", netbsd: "NetBSD", android: "Android" };
+const order = (os: string) => (Object.keys(SYSTEMS).indexOf(os) + 1 || 99);
+const systems = unique(rows.map((f) => f.os)).sort((a, b) => order(a) - order(b));
+const size = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
+---
+<table class="files" role="table" aria-label={label}>
+  <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">{t.columns.cpu}</th><th role="columnheader" scope="col">{t.columns.file}</th><th role="columnheader" scope="col">{t.columns.size}</th><th role="columnheader" scope="col">{t.columns.sha}</th></tr></thead>
+  {systems.map((os) => (
+    <tbody role="rowgroup">
+      <tr class="group" role="row"><th role="rowheader" scope="rowgroup" colspan="4">{at(SYSTEMS, os) ?? os}</th></tr>
+      {rows.filter((f) => f.os === os).map((f) => (
+        <tr class="file" role="row" data-os={os} data-cpu={f.cpu} data-program={label}>
+          <td role="cell" class="cpu">{f.cpuName}</td>
+          <td role="cell" class="mono"><a href={urlOf(f.name)}>{f.name}</a></td>
+          <td role="cell" class="size">{size(f.size)}</td>
+          <td role="cell"><span class="sha"><code>{f.sha256}</code><button class="btn" type="button" data-copy={f.sha256} data-copied={copy.copied} aria-label={t.copy.replace("{file}", f.name)}>{copy.copy}</button></span></td>
+        </tr>
+      ))}
+    </tbody>
+  ))}
+</table>
+<style>
+  .files { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .files th { text-align: left; font-weight: 500; }
+  .files thead th { padding: 8px 16px 8px 0; font-size: 13px; color: var(--color-text-secondary); }
+  .group th { padding: 24px 0 8px; font-size: 16px; font-weight: 600; }
+  tbody:first-of-type .group th { padding-top: 8px; }
+  .file td { padding: 6px 16px 6px 0; border-top: 1px solid var(--color-border); }
+  .file td:last-child { padding-right: 0; width: 1%; }
+  .file .cpu { width: 245px; }
+  .file .size { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
+  .sha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .sha code { font-size: 11.5px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+  .sha .btn { min-height: 30px; padding: 3px 10px; font-size: 13px; }
+  @media (min-width: 1200px) { .sha code { white-space: nowrap; } }
+  @media (max-width: 1199px) { .sha code { min-width: 34ch; } }
+  @media (max-width: 860px) {
+    .files, .files tbody, .files .group, .files .group th { display: block; }
+    .files thead { display: none; }
+    .file { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding-block: 12px; border-top: 1px solid var(--color-border); }
+    .file td { border: 0; padding: 0; }
+    .file .cpu { order: -2; }
+    .file .size { order: -1; }
+    .file .mono, .file td:last-child { grid-column: 1 / -1; width: auto; }
+    .sha code { min-width: 0; }
+  }
+</style>

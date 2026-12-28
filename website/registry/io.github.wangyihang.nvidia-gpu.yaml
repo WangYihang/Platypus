@@ -1,0 +1,15 @@
+id: io.github.wangyihang.nvidia-gpu
+category: look
+repository: https://github.com/WangYihang/platypus-plugins
+public_key: RWQd4+O7eZk+wQnjt/QeG1ANhAWeG1jTp/N+rFgjhQlB/TX3019+VoT6
+versions:
+  - version: 1.0.0
+    manifest:
+      url: https://github.com/WangYihang/platypus-plugins/releases/download/nvidia-gpu-v1.0.0/plugin.yaml
+      sha256: df26c9724708a2afde2e7f888b8b6a021ccf509f61315e6ec74b05d229b861a7
+    wasm:
+      url: https://github.com/WangYihang/platypus-plugins/releases/download/nvidia-gpu-v1.0.0/nvidia_gpu.wasm
+      sha256: 51b4e757ec0d64378e5d918b4e92a3c9c4642fc7f1272646ca71e25a964ffb8a
+    signature:
+      url: https://github.com/WangYihang/platypus-plugins/releases/download/nvidia-gpu-v1.0.0/nvidia_gpu.wasm.minisig
+      sha256: d949c0c4235fbe367738059bfeabbfec4d432995dca21d40babe7dadaa18c8e9

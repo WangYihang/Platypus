@@ -1,0 +1,15 @@
+id: io.github.wangyihang.fail2ban
+category: look
+repository: https://github.com/WangYihang/platypus-plugins
+public_key: RWQd4+O7eZk+wQnjt/QeG1ANhAWeG1jTp/N+rFgjhQlB/TX3019+VoT6
+versions:
+  - version: 1.0.0
+    manifest:
+      url: https://github.com/WangYihang/platypus-plugins/releases/download/fail2ban-v1.0.0/plugin.yaml
+      sha256: 99b806f9581da8dd7222df4062baeb68726b9ff67f1e7c6f05a05515ffab2571
+    wasm:
+      url: https://github.com/WangYihang/platypus-plugins/releases/download/fail2ban-v1.0.0/fail2ban.wasm
+      sha256: ad855002745d8c296f71809bcd9a369985d9c2d8505e51fe7717c62dc68d9360
+    signature:
+      url: https://github.com/WangYihang/platypus-plugins/releases/download/fail2ban-v1.0.0/fail2ban.wasm.minisig
+      sha256: 5b05a998a51be2ea372534c3417d19c44b175a235430c12d7542adf914d3ff33

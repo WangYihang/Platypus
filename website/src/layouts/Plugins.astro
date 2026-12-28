@@ -3,9 +3,7 @@
 // those about each plugin come from src/lib/directory.ts.
 import Base from "./Base.astro";
 import Risk from "../components/Risk.astro";
-import { short } from "../../scripts/plugins.ts";
 import { type DirectoryEntry, directory, directoryIn, levelsIn } from "../lib/directory.ts";
-import { directoryIsOpen } from "../lib/data.ts";
 import { langOf } from "../lib/i18n.ts";
 import { keys, must } from "../lib/util.ts";
 import { words } from "../lib/words.ts";
@@ -16,7 +14,7 @@ const en = lang === "en";
 const entries = directoryIn(lang);
 const of = (kind: DirectoryEntry["kind"]) => entries.filter((p) => p.kind === kind);
 const builtin = of("builtin"), others = of("registry"), examples = of("example");
-const w = words("plugins", lang, { repository: REPOSITORY, functions: builtin.length, packages: builtin.flatMap((p) => p.packages).length }), t = w.list;
+const w = words("plugins", lang, { repository: REPOSITORY, functions: builtin.length }), t = w.list;
 const n = (text: string, list: unknown[]) => text.replace("{n}", String(list.length));
 const categories = keys(w.categories).filter((c) => entries.some((p) => p.category === c));
 const systems = ["Linux", "macOS", "Windows"];
@@ -28,7 +26,7 @@ const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(mus
   <div class="wrap page">
     <div class="page-head">
       <h1>{t.h1}</h1>
-      <p class="lead">{[t.lead, examples.length > 0 && n(t.examples, examples), others.length > 0 ? n(t.others, others) : t.nobody].filter(Boolean).join(w.gap)}{w.gap}<a href="#publish">{t.how}</a></p>
+      <p class="lead">{[t.lead, examples.length > 0 && n(t.examples, examples), others.length > 0 ? n(t.others, others) : t.nobody].filter(Boolean).join(w.gap)}</p>
     </div>
 
     <form class="filters" role="search" hidden>
@@ -47,9 +45,9 @@ const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(mus
     <ul class="list">
       {entries.map((p) => (
         <li data-os={p.systems.join()} data-category={p.category} data-text={text(p)}>
-          <div class="what"><a href={`/plugins/${p.slug}/`}>{p.title}</a> {p.kind !== "builtin" && <span class="badge info">{w.kinds[p.kind]}</span>}<span class="mono soft">{p.packages.map((q) => <><span class="id">{short(q.id)}</span>{" "}</>)}</span></div>
-          <div class="soft">{p.sources.map((s) => <p lang={s.lang}>{s.systems.length > 0 && <span class="os">{s.systems.join(w.comma)}{w.colon}</span>}{s.text}</p>)}</div>
-          <div><Risk risk={p.risk} words={w} /></div>
+          <div class="what"><a href={`/plugins/${p.slug}/`}>{p.title}</a> {p.kind !== "builtin" && <span class="badge info">{w.kinds[p.kind]}</span>}{p.kind !== "builtin" && p.sources.map((s) => <p class="small soft" lang={s.lang}>{s.text}</p>)}</div>
+          <div class="soft">{p.systems.join(w.comma)}</div>
+          <div class="risk-of"><Risk risk={p.risk} words={w} /></div>
         </li>
       ))}
     </ul>
@@ -57,7 +55,7 @@ const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(mus
 
     <section id="publish">
       <h2>{t.publish.h}</h2>
-      {(directoryIsOpen() ? t.publish.open : t.publish.closed).map((p) => <p class="soft" set:html={p} />)}
+      <p class="soft" set:html={t.publish.p} />
     </section>
   </div>
   <script>
@@ -96,17 +94,16 @@ const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(mus
   .filters input { width: 300px; }
   .filters [role="status"] { margin-left: auto; }
   .list { list-style: none; padding: 0; border-bottom: 1px solid var(--color-border); }
-  .list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 190px; gap: 4px 24px; align-items: start; padding: 14px 8px; border-top: 1px solid var(--color-border); font-size: 15px; }
+  .list li { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 4px 24px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--color-border); font-size: 15px; }
   .list li:hover { background: var(--color-surface); }
   .what a { font-weight: 500; text-decoration: none; margin-right: 6px; }
   .what a:hover { text-decoration: underline; }
-  .what .mono { display: block; font-size: 13px; }
-  .os { color: var(--color-text-primary); }
+  .what p { margin-top: 4px; }
+  .risk-of :global(.why) { display: inline; margin: 0 0 0 10px; }
   .risk { margin-bottom: 24px; padding: 12px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); font-size: 15px; color: var(--color-text-secondary); }
   .risk summary { cursor: pointer; font-weight: 500; color: var(--color-text-primary); }
   .risk p { margin-block: 10px 14px; max-width: 80ch; }
   .risk dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 14px; }
-  .id { display: inline-block; margin-right: 8px; }
   .none { padding: 32px 0; }
   section { margin-top: 88px; display: grid; gap: 16px; }
   section p { max-width: 75ch; }
@@ -114,6 +111,6 @@ const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(mus
     .filters label { flex: 1 1 40%; }
     .filters label:first-child { flex-basis: 100%; }
     .filters input, .filters select { width: 100%; font-size: 16px; }
-    .list li { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-inline: 0; }
+    .list li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   }
 </style>

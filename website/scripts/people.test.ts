@@ -26,7 +26,7 @@ test("the first year is a fact or missing", () => {
 });
 
 test("what a contributor did, one commit or more, and nothing without a year", () => {
-    const words = { contributors: "", next: "", become: "", maintainer: "M", commits: "[n] commits, first in [year]", commit: "1 commit, in [year]" };
+    const words = { contributors: "", next: "", maintainer: "M", commits: "[n] commits, first in [year]", commit: "1 commit, in [year]" };
     const p = { id: "a", name: "a", link: null, picture: null };
     const shown = withCommits([{ ...p, commits: 3, first: "2020" }, { ...p, commits: 1, first: "2021", maintainer: true }, { ...p, commits: 3 }, p], words);
     assert.deepEqual(shown.map((x) => [x.did, x.note]), [["3 commits, first in 2020", undefined], ["1 commit, in 2021", "M"], [undefined, undefined], [undefined, undefined]]);

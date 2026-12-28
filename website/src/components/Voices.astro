@@ -1,5 +1,5 @@
 ---
-// What users wrote about version 1. The cards pass by in a row, which the
+// What users wrote on GitHub, each with its day. The cards pass by in a row, which the
 // pointer, the keyboard and a button stop; on a touch screen it is a row to
 // swipe, and for who wants less motion the cards stand still in a grid. The pictures come with the build
 // (scripts/people.ts); who is left out there is left out here.
@@ -19,10 +19,7 @@ const comments = readComments().flatMap((c) => {
 ---
 <section class="comments" aria-labelledby="comments">
   <div class="wrap top">
-    <div>
-      <h2 id="comments" tabindex="-1">{t.h}</h2>
-      <p class="soft">{t.p}</p>
-    </div>
+    <h2 id="comments" tabindex="-1">{t.h}</h2>
     <button class="btn" type="button" hidden data-pause={pause} data-play={play}>{pause}</button>
   </div>
   <div class="strip">
@@ -82,16 +79,11 @@ const comments = readComments().flatMap((c) => {
 </script>
 <style>
   .comments { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 112px; }
-  .top { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
-  .top > div { display: grid; gap: 14px; }
-  .top p { max-width: 75ch; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .strip { width: min(1200px, 100% - 48px); margin-inline: auto; }
   .copy { display: none; }
-  ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   li { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 20px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; }
-  /* Five cards fill the grid: the first one is two rows high. */
-  li:first-child:nth-last-child(5) { grid-row: span 2; }
-  li:first-child:nth-last-child(5) blockquote { font-size: 28px; line-height: 1.4; }
   .head { display: flex; align-items: center; gap: 12px; }
   .head > div { flex: 1; min-width: 0; }
   img, .letter { flex: none; width: 44px; height: 44px; border-radius: 50%; }
@@ -103,15 +95,12 @@ const comments = readComments().flatMap((c) => {
   .github:hover { color: var(--color-text-primary); background: var(--color-surface-hover); }
   blockquote { margin: 0; font-size: 18px; line-height: 1.5; }
   @media (max-width: 1000px) {
-    ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    li:first-child:nth-last-child(5) { grid-row: auto; grid-column: 1 / -1; }
-    li:first-child:nth-last-child(5) blockquote { font-size: 22px; }
     .comments { margin-top: 64px; }
   }
   @media (max-width: 640px) {
     ul { grid-template-columns: minmax(0, 1fr); }
     li { padding: 16px; }
-    li blockquote, li:first-child:nth-last-child(5) blockquote { font-size: 17px; }
+    li blockquote { font-size: 17px; }
   }
   @media (prefers-reduced-motion: no-preference) {
     .strip { --side: max(24px, (100% - 1200px) / 2); width: auto; margin-inline: 0; padding: 12px var(--side); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--side); scrollbar-width: none; }
@@ -119,7 +108,7 @@ const comments = readComments().flatMap((c) => {
     .track ul:not(.copy) { display: flex; gap: 0; }
     .track ul li:nth-child(n) { width: min(400px, 100vw - 72px); margin-right: 16px; scroll-snap-align: start; }
     .track ul li:nth-child(n) blockquote { font-size: 18px; line-height: 1.5; }
-    .strip[data-moves] { width: min(1680px, 100%); margin: -12px auto; padding: 24px 0; overflow: hidden; scroll-snap-type: none; mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+    .strip[data-moves] { width: min(1660px, 100%); margin: -12px auto; padding: 24px 0; overflow: hidden; scroll-snap-type: none; mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
     .strip[data-moves] .copy { display: flex; gap: 0; }
     .strip[data-moves] .track { animation: pass-by 60s linear infinite; }
     .strip[data-moves]:is(:hover, :focus-within, [data-still], [data-paused]) .track { animation-play-state: paused; }

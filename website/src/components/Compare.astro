@@ -14,10 +14,7 @@ const paths: Record<Status, string> = { yes: "m3 8.5 3.2 3.2L13 5", partly: "M8 
 ---
 <section class="wrap compare" aria-labelledby="compare">
   <svg class="signs" aria-hidden="true">{keys(paths).map((s) => <symbol id={`sign-${s}`} viewBox="0 0 16 16"><path d={paths[s]} fill={s === "partly" ? "currentColor" : undefined} />{s === "partly" && <circle cx="8" cy="8" r="5.5" />}</symbol>)}</svg>
-  <div class="head">
-    <h2 id="compare" tabindex="-1">{t.h}</h2>
-    <p>{t.p}</p>
-  </div>
+  <h2 id="compare" tabindex="-1">{t.h}</h2>
   {/* The roles stay when the table becomes a grid on a phone. */}
   <table role="table" aria-labelledby="compare">
     <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">{t.feature}</th>{products.map((p) => <th role="columnheader" scope="col">{p}</th>)}</tr></thead>
@@ -30,17 +27,17 @@ const paths: Record<Status, string> = { yes: "m3 8.5 3.2 3.2L13 5", partly: "M8 
       ))}
     </tbody>
   </table>
-  <ul class="legend small">{shown.map((s) => <li class={s}><svg aria-hidden="true"><use href={`#sign-${s}`} /></svg>{t.legend[s]}</li>)}</ul>
-  <p class="small">{t.source} <a href={inLang(lang, urlOf(main, "comparison.md"))}>{t.all}</a></p>
+  <div class="line small">
+    <ul class="legend">{shown.map((s) => <li class={s}><svg aria-hidden="true"><use href={`#sign-${s}`} /></svg>{t.legend[s]}</li>)}</ul>
+    <p>{t.source} <a href={inLang(lang, urlOf(main, "comparison.md"))}>{t.all}</a></p>
+  </div>
   <div class="measured">
-    <h3>{t.measured.h}</h3>
-    <dl>{t.measured.items.map((m) => <div><dt>{m.what}</dt><dd class="value">{m.value}</dd><dd class="small">{m.how}</dd></div>)}</dl>
-    <p class="small">{t.measured.p} <a href={inLang(lang, urlOf(main, "performance.md"))}>{t.measured.all}</a></p>
+    <div class="line"><h3>{t.measured.h}</h3><p class="small"><a href={inLang(lang, urlOf(main, "performance.md"))}>{t.measured.all}</a></p></div>
+    <dl>{t.measured.items.map((m) => <div><dt>{m.what}</dt><dd>{m.value}</dd></div>)}</dl>
   </div>
 </section>
 <style>
   .compare { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 112px; }
-  .head { display: grid; gap: 14px; margin-bottom: 8px; }
   p, li, dt { color: var(--color-text-secondary); }
   p a { color: var(--color-text-primary); }
   table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 15px; line-height: 1.45; }
@@ -55,17 +52,16 @@ const paths: Record<Status, string> = { yes: "m3 8.5 3.2 3.2L13 5", partly: "M8 
   .partly, .paid { color: var(--color-text-secondary); }
   .no { color: var(--color-text-muted); }
   .name { display: none; }
-  .small { text-wrap: pretty; }
+  .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 28px; }
+  .line p { text-wrap: pretty; }
   ul { display: flex; flex-wrap: wrap; gap: 6px 28px; padding: 0; list-style: none; }
   li { display: flex; align-items: center; gap: 8px; }
   .measured { display: grid; gap: 20px; margin-top: 36px; }
   h3 { font-size: 18px; }
   dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 32px; padding-block: 20px; border-block: 1px solid var(--color-border); }
-  dl div { display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: 4px; }
+  dl div { display: grid; grid-template-rows: subgrid; grid-row: span 2; gap: 4px; }
   dt { order: 1; font-size: 15px; line-height: 1.45; }
-  dd { margin: 0; line-height: 1.5; color: var(--color-text-muted); }
-  .value { font-size: 24px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
-  dd.small { order: 2; }
+  dd { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
   @media (max-width: 900px) {
     .compare { margin-top: 64px; }
     dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
