@@ -21,31 +21,16 @@ only when it is signed under a new version and in the server.
 
 ## A plugin in the directory
 
-The maintainer's own plugins for the directory go the same way as those of other
-people ([PUBLISHING.md](PUBLISHING.md)), with a **publisher key**: never the
-system key, which the check refuses there. Once:
+The maintainer's own plugins for the directory live in
+[platypus-plugins](https://github.com/WangYihang/platypus-plugins) and go the same way as those of other people
+([PUBLISHING.md](PUBLISHING.md)), with a **publisher key**: never the system key, which the check refuses there. The
+commands for the key and for each version are in [its README](https://github.com/WangYihang/platypus-plugins#release).
+`scripts/release.sh` there prints the entry. Here, with the entry in `website/registry/<id>.yaml`:
 
 ```sh
-mkdir -p ~/.platypus/keys
-platypus-cli plugin keygen --out-secret ~/.platypus/keys/publisher.secret \
-    --out-public ~/.platypus/keys/publisher.pub
-cp ~/.platypus/keys/publisher.pub platypus-plugin.pub   # at the top of the plugin's public repository
-git add platypus-plugin.pub && git commit -m "The key of the plugins" && git push
+scripts/task plugins:check
+git add website/registry && git commit -m "feat(plugins): fail2ban 1.0.0 in the directory"
 ```
-
-For each version, where `plugin.yaml` and the built wasm are:
-
-```sh
-platypus-cli plugin sign --key ~/.platypus/keys/publisher.secret --set-key-id \
-    --manifest plugin.yaml --wasm my_plugin.wasm
-gh release create my-plugin-v1.0.0 plugin.yaml my_plugin.wasm my_plugin.wasm.minisig
-sha256sum plugin.yaml my_plugin.wasm my_plugin.wasm.minisig
-sed -n 2p ~/.platypus/keys/publisher.pub                # public_key in the entry
-```
-
-Write the addresses and checksums into `website/registry/<id>.yaml`, run
-`scripts/task plugins:check`, and commit the entry. Do not change `plugin.yaml`
-after signing.
 
 ## The index of the plugin directory
 

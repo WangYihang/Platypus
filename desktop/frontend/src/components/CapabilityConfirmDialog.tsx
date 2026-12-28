@@ -95,7 +95,6 @@ export default function CapabilityConfirmDialog({
 }: CapabilityConfirmDialogProps) {
     const t = useT();
     const name = pluginName({ id: pluginID, name: ownName, translations });
-    const about = pluginAbout({ id: pluginID, description, translations });
     const declared = read ?? NOTHING;
     // Ticked families. A Set for O(1) toggle, reset whenever the
     // dialog's subject changes — re-using state across opens would
@@ -184,12 +183,7 @@ export default function CapabilityConfirmDialog({
                     </DialogDescription>
                 </DialogHeader>
 
-                {/* A translated name must not pass for another plugin. */}
-                <div className="px-1 text-xs wrap-anywhere text-muted-foreground">
-                    {name !== ownName && !ticked && <>{ownName} · </>}
-                    <span className="font-mono">{pluginID}</span>
-                </div>
-                {about && <p title={about} className="line-clamp-3 px-1 text-sm">{about}</p>}
+                <Subject id={pluginID} ownName={name === ownName ? "" : ownName} about={pluginAbout({ id: pluginID, description, translations })} />
 
                 {!read ? (
                     <StateView state="loading" what={t("plugins:grant.what")} error={error} onRetry={onRetry} />
@@ -255,6 +249,20 @@ export default function CapabilityConfirmDialog({
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+    );
+}
+
+// Subject says which plugin it is. A translated name must not pass for another plugin, so
+// its own stands beside the id. What it says of itself is never cut: the end may matter.
+function Subject({ id, ownName, about }: { id: string; ownName: string; about: string }) {
+    return (
+        <div className="grid gap-2 px-1">
+            <div className="text-xs wrap-anywhere text-muted-foreground">
+                {ownName && <>{ownName} · </>}
+                <span className="font-mono">{id}</span>
+            </div>
+            {about && <p className="max-h-48 overflow-y-auto text-sm wrap-anywhere whitespace-pre-line">{about.trim()}</p>}
+        </div>
     );
 }
 

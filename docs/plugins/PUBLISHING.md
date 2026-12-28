@@ -17,19 +17,26 @@ not at once.
 
 1. Write, build and sign the plugin: [AUTHORS.md](AUTHORS.md). The id is
    `io.github.<account>.<plugin>`, with your GitHub account in lower case, such
-   as `io.github.anna.disk`.
+   as `io.github.anna.disk`. Choose it before you install the plugin anywhere: with
+   another id it is another plugin.
 2. In `plugin.yaml`, fill in `name`, `author.name` and `license` (60 characters
    each at most) and `description`, say what it is for with
    `runtime.os_targets`, and ask only for what you need. A reviewer will ask
    about `"*"` and `/`.
 3. Write `plugin.yaml` as plain YAML, without anchors, aliases, tags and fields
    that Platypus does not know.
-4. Put `plugin.yaml`, the `.wasm` and its `.minisig` where they can be
+4. Say in the README how to build the wasm, with the version of the compiler, and commit `Cargo.lock`, so that others
+   [can repeat it](AUTHORS.md#a-build-that-others-can-repeat).
+5. Put `plugin.yaml`, the `.wasm` and its `.minisig` where they can be
    downloaded over https without a login, for example in a GitHub release.
    Limits: 1 MiB, 20 MiB and 8 KiB.
-5. Put your public key as `platypus-plugin.pub` at the top of the plugin's
-   repository, which belongs to the same GitHub account. This shows that the
+6. Put your public key, the whole `.pub` file, as `platypus-plugin.pub` at the top of the default branch of
+   the plugin's repository, which belongs to the same GitHub account. This shows that the
    key is yours.
+
+**Several plugins in one repository** are fine, each in a folder and with an entry of its own, all signed by the one
+key. Every package has a file `plugin.yaml`, and a GitHub release takes a name only once: make one release for each
+plugin and version, with a tag such as `disk-v1.0.0`.
 
 Write the name and the description in English. A Chinese translation is welcome and goes into the same file
 ([how](AUTHORS.md#a-page-for-what-your-plugin-finds)).
@@ -60,7 +67,7 @@ versions:
 Name, author, description, systems and permissions are not in it: they come
 from `plugin.yaml` in the package.
 
-To check it yourself, with Go, Node and pnpm installed:
+To check it yourself, once the release and the key are public, in a clone of this repository with Go, Node and pnpm installed:
 
 ```sh
 cd website
@@ -140,6 +147,7 @@ only, with a limit for size and time.
    does in its source?
 5. The check cannot tell whether the wasm was built from that source, and it
    does not look for harmful code. The review is of what a plugin may do.
+   If the README says how to repeat the build, compare the sha256.
 6. Does the Chinese text, if there is one, say the same as the English? The
    report has both, one below the other. People type the last part of an id to
    install a plugin, so do not take one that can be mistaken for another.

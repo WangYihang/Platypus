@@ -33,9 +33,8 @@ platypus-cli plugin keygen \
     --out-public  ~/.platypus/keys/me.pub
 ```
 
-Distribute the **public** key to every agent that should accept your
-plugins by dropping it under
-`~/.platypus/agent/plugins/publishers/<keyid>.pub` on each one.
+The **public** key goes with every install. An administrator of the server has to trust it first, under
+**Admin → Plugin publishers**.
 
 Ids under `com.platypus.` are reserved for the plugins that come with
 Platypus: to install the build with your own key, first give it an id of
@@ -53,27 +52,17 @@ next to the .wasm.
 
 ## Install on an agent
 
-Two paths:
-
-1. **Inline** (operator clicks Install in the desktop UI / curls the
-   REST endpoint with the manifest, wasm, and signature base64-encoded
-   in the JSON body). See `docs/plugins/USERS.md` (forthcoming).
-
-2. **System bundle** (you're a Platypus maintainer adding a plugin to
-   the agent build): copy `plugin.yaml`, `echo.wasm`, and
-   `echo.wasm.minisig` into
-   `internal/agent/plugin/system/embedded/com.platypus.example-echo/1.0.0/`,
-   make sure `internal/agent/plugin/system/embedded/publisher.pub`
-   matches the signing key, and rebuild the agent.
+**Install from files** on the host's **Plugins** page, or `platypus-cli plugin install`: see
+[the guide](../../../docs/plugins/AUTHORS.md#6-build--sign--ship).
 
 ## Verify
 
 After install, invoke from the server side:
 
 ```
-curl -X POST .../api/v1/projects/<pid>/agents/<agent-id>/rpc \
-    -H 'Authorization: Bearer <token>' \
-    -d '{"plugin_call":{"plugin_id":"com.platypus.example-echo","method":"echo","payload":"aGVsbG8="}}'
+curl -X POST .../api/v1/projects/<pid>/agents/bulk/plugin_call \
+    -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
+    -d '{"agent_ids":["<agent-id>"],"plugin_id":"<your id>","method":"echo","payload":"aGVsbG8="}'
 ```
 
-Should return the base64-encoded `"hello"` payload back.
+The `payload` in the answer is the same: `hello` in base64.
