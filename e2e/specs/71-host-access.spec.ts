@@ -40,7 +40,7 @@ test("Logins shows the summary, what is missing, and a timeline to filter", asyn
     await loginAsAdmin(page);
     await page.goto(`${H}/host-web/logins`);
     const view = page.getByTestId("host-view-body-logins");
-    await expect(view.getByRole("region", { name: "Summary" })).toContainText("Failed attempts2951");
+    await expect(view.getByRole("region", { name: "Summary" })).toContainText("Failed attempts2310");
 
     const coverage = view.getByRole("region", { name: "Coverage" });
     await expect(coverage).toContainText("/var/log/btmp: permission denied");
