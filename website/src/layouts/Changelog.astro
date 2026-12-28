@@ -6,22 +6,22 @@ import { langOf } from "../lib/i18n.ts";
 import { readLog } from "../lib/changelog.ts";
 import { PARTS } from "../lib/data.ts";
 import { must } from "../lib/util.ts";
-import { BASE, REPOSITORY } from "../../site.config.ts";
+import { BASE } from "../../site.config.ts";
 
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const en = lang === "en";
 const t = en ? {
   title: "Changelog", h1: "Changelog", description: "What changed in each version of Platypus, and what to do when you upgrade.",
-  lead: "What changed in each version, and what to do when you upgrade. The newest version is at the top.",
+  lead: "What changed in each version, and what to do when you upgrade.",
   next: "Next version, not released yet", versions: "Versions", feed: "Atom feed",
   new: "What is new", upgrade: "When you upgrade", breaking: "Breaking changes", full: "Full list",
-  guide: "The upgrade guide", one: "Version 1", oneText: "Versions 1.0.0 to 1.5.1 were a different program. They are not part of this list.", oneMore: "About version 1", releases: "All releases on GitHub",
+  guide: "The upgrade guide", one: "Version 1", oneText: "Versions 1.0.0 to 1.5.1 were a different program.", oneMore: "About version 1",
 } : {
   title: "Platypus 更新日志", h1: "更新日志", description: "Platypus 各版本的变更内容和升级须知。",
-  lead: "各版本的变更内容和升级须知，按发布时间由新到旧排列。",
+  lead: "各版本的变更内容和升级须知。",
   next: "下个版本，尚未发布", versions: "版本", feed: "Atom 订阅",
-  new: "新增内容", upgrade: "升级须知", breaking: "不兼容变更", full: "完整列表", fullNote: "完整列表仅有英文版。",
-  guide: "升级指南", one: "1.x 版本", oneText: "1.0.0 至 1.5.1 属于另一个程序，不收录在本日志中。", oneMore: "1.x 版本说明", releases: "GitHub 上的所有版本",
+  new: "新增内容", upgrade: "升级须知", breaking: "不兼容变更", full: "完整列表（英文）",
+  guide: "升级指南", one: "1.x 版本", oneText: "1.0.0 至 1.5.1 属于另一个程序。", oneMore: "1.x 版本说明",
 };
 const entries = new Map((await getCollection("changelog")).map((e) => [e.id, e.data]));
 // The next version is only in the preview (astro dev) until it is released.
@@ -49,17 +49,17 @@ const english = (html: string) => (en ? html : html.replaceAll('<a href="/', '<a
         <section aria-labelledby={v.slug}>
           <h2 id={v.slug}><a href={`#${v.slug}`}>{name(v)}</a>{v.date && <time datetime={v.date}>{v.date}</time>}</h2>
           {PARTS.filter((p) => s[p]).map((p) => <><h3>{t[p]}</h3><div class="text" set:html={s[p]} />{p === "upgrade" && !v.date && <p><a href="/docs/upgrading/">{t.guide}</a></p>}</>)}
-          <h3>{t.full}</h3>
-          {t.fullNote && <p class="soft">{t.fullNote}</p>}
-          <div class="full" data-pagefind-ignore lang={en ? undefined : "en"}>
-            {v.groups.map((g) => <details><summary>{g.title} <span class="soft">{g.count}</span></summary><div class="text" set:html={english(g.html)} /></details>)}
-          </div>
+          <details class="full" data-pagefind-ignore>
+            <summary>{t.full}</summary>
+            {/* "Added (v2.10.0)": the version is above. */}
+            <div lang={en ? undefined : "en"}>{v.groups.map((g) => <details><summary>{g.title.replace(/ \(v[^)]*\)$/, "")} <span class="soft">{g.count}</span></summary><div class="text" set:html={english(g.html)} /></details>)}</div>
+          </details>
         </section>
       );
     })}
     <section aria-labelledby="v1">
       <h2 id="v1"><a href="#v1">{t.one}</a></h2>
-      <p>{t.oneText} <a href="/v1/">{t.oneMore}</a>{en ? ". " : "　"}<a href={`${REPOSITORY}/releases`}>{t.releases}</a>{en && "."}</p>
+      <p>{t.oneText}{en && " "}<a href="/v1/">{t.oneMore}</a></p>
     </section>
   </div>
 </Base>
@@ -79,10 +79,11 @@ const english = (html: string) => (en ? html : html.replaceAll('<a href="/', '<a
   .text :global(li + li) { margin-top: 8px; }
   .text :global(:is(p, ul, pre) + :is(p, ul, pre)), .text :global(li > ul) { margin-top: 8px; }
   .text :global(code) { background: var(--color-surface); padding: 1px 5px; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
-  .full { margin-top: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
-  .full details + details { border-top: 1px solid var(--color-border); }
+  .full { margin-top: 32px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .full details { border-top: 1px solid var(--color-border); }
+  .full details summary { padding-left: 32px; }
   summary { padding: 11px 16px; cursor: pointer; }
   summary:hover { background: var(--color-surface); }
   summary span { margin-left: 6px; font-size: 14px; }
-  .full .text { padding: 4px 16px 20px; font-size: 15px; }
+  .full .text { padding: 4px 16px 20px 32px; font-size: 15px; }
 </style>
