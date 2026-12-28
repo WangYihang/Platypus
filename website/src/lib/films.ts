@@ -4,13 +4,15 @@ import type { Lang } from "./i18n.ts";
 
 const upTo = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true }) <= 0;
 
-/** The films in this language at `place`, the first page or a file of docs/. `tag` is the release that the page is about, if it is about one. */
-export function filmsOn(place: string, lang: Lang, tag?: string, films: Film[] = readFilms(), newest = readRelease().tag) {
+/** All films in this language, each with the guide it belongs to. `tag` is the release that the page is about, if it is about one. */
+export function allFilms(lang: Lang, tag?: string, films: Film[] = readFilms(), newest = readRelease().tag) {
     return films.flatMap(({ id, release, on, more, en, zh }) => {
         const words = lang === "en" ? en : zh, [page, heading] = on.split("#");
-        return words && page === place && upTo(release, newest) && upTo(release, tag ?? newest) ? [{ id, more, heading, ...words }] : [];
+        return words && upTo(release, newest) && upTo(release, tag ?? newest) ? [{ id, page, more, heading, guide: page === "/" ? more : on, ...words }] : [];
     });
 }
+/** Those of them at `place`, the first page or a file of docs/. */
+export const filmsOn = (place: string, ...which: Parameters<typeof allFilms>) => allFilms(...which).filter((film) => film.page === place);
 export type Shown = ReturnType<typeof filmsOn>[number];
 
 /** Where a film goes in the HTML of a guide: below its heading, or before the first section. -1 when the heading is not there. */

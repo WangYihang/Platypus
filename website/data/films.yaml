@@ -1,4 +1,4 @@
-# The films, in the order in which a page shows them. They lie at MEDIA
+# The films, in the order in which a page shows them. /zh/videos/ has them all. They lie at MEDIA
 # (site.config.ts), not in the repository. A changed film gets a new file name,
 # -v2, as browsers keep the old one. Its poster is public/films/<the same name>.webp,
 # 1280 px wide and below 60 kB:
@@ -10,8 +10,8 @@
 #           docs/: at the end of its introduction, or below the heading with the English
 #           id after the "#".
 # seconds   the length, rounded; the button says it.
-# note      a condition, on the first page only.
-# more      the page of docs/ that a film on the first page leads to.
+# note      a condition, on the first page and /zh/videos/ only.
+# more      the page of docs/, or its section, that a film on the first page belongs to.
 # en, zh    a page shows only a film in its own language.
 - id: wrong-rule
   release: v2.2.0
@@ -26,6 +26,7 @@
 - id: cloud-agent
   release: v2.2.0
   on: "/#cloud-agent"
+  more: mcp.md#cloud-agents
   zh:
     file: cloud-agent-zh-v2.mp4
     seconds: 60

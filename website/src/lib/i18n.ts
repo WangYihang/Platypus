@@ -31,7 +31,7 @@ const chinese = {
     search: "搜索", searchLabel: "搜索文档和插件", searchHint: "请输入关键词。中文页面优先显示，仅有英文版的页面标有“英文”。", found: "个页面", english: "英文", noIndex: "搜索需要完整构建：pnpm build。",
     copy: "复制", copyWhat: "命令", copied: "已复制", film: "播放视频：{title}，{seconds} 秒", filmFailed: "视频无法加载。", filmAgain: "重试", filmFile: "打开视频文件",
     foot: ["Platypus 是自由软件，采用 LGPL 许可证。本站没有跟踪代码。", "源代码", "更新日志", "赞助", "报告安全漏洞", "1.x 版本"], blog: "博客",
-    docs: "文档", docsTitle: "Platypus 文档", menu: "文档目录", toc: "本页内容", related: "相关", correction: "本页更正", turn: "上一页和下一页", previous: "上一页", next: "下一页", onGitHub: "在 GitHub 上查看本页", codeLanguage: "代码语言",
+    docs: "文档", docsTitle: "Platypus 文档", menu: "文档目录", toc: "本页内容", related: "相关", correction: "本页更正", turn: "上一页和下一页", previous: "上一页", next: "下一页", onGitHub: "在 GitHub 上查看本页", codeLanguage: "代码语言", videos: "视频", allVideos: "全部视频",
     note: "本页对应 main 分支，部分内容尚未包含在已发布的版本中。", outdated: { before: "英文版有更新。本页翻译自 {date} 的英文版，", link: "查看英文版", after: "。" }, others: "以下文档仅有英文版",
 };
 // What only a Chinese page says is optional; the rest has to be there in both.

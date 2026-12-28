@@ -1,0 +1,37 @@
+---
+// All films (data/films.yaml). They are only in Chinese, so there is no English page.
+import Base from "../../layouts/Base.astro";
+import Film from "../../components/Film.astro";
+import { allFilms } from "../../lib/films.ts";
+import { ZH } from "../../lib/i18n.ts";
+import { guideLinks } from "../../lib/related.ts";
+
+const films = await Promise.all(allFilms(ZH).map(async (film) => ({ film, guides: await guideLinks(film.guide ? [film.guide] : [], ZH) })));
+---
+<Base title="视频，Platypus" description="Platypus 部分功能的演示视频，附相关文档。" crumb="视频">
+  <div class="wrap page">
+    <div class="page-head">
+      <h1>视频</h1>
+      <p class="lead">Platypus 部分功能的演示，附相关文档。</p>
+    </div>
+    <ul>
+      {films.map(({ film, guides }) => (
+        <li>
+          <Film film={film} lang={ZH} caption={false} />
+          <h2 id={film.id}>{film.title}</h2>
+          <div class="small soft"><p>{film.text}</p>{film.note && <p>{film.note}</p>}</div>
+          {guides.map((x) => <p class="small"><a href={x.href}>文档：{x.text}</a></p>)}
+        </li>
+      ))}
+    </ul>
+  </div>
+</Base>
+<style>
+  ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 32px; margin-bottom: -46px; padding: 0; list-style: none; }
+  /* The titles, texts and links of a row begin at the same height. */
+  li { display: grid; grid-row: span 4; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); padding-bottom: 46px; }
+  h2 { margin-top: 8px; font-size: 18px; }
+  div p { text-wrap: pretty; }
+  div p + p { margin-top: 6px; }
+  @media (max-width: 800px) { ul { grid-template-columns: minmax(0, 1fr); } }
+</style>

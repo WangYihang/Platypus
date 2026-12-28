@@ -82,6 +82,7 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
         <p>{film.text}</p>
         {film.note && <p class="small soft">{film.note}</p>}
         {film.more && <p class="small"><a href={inLang(lang, urlOf(main, film.more))}>{ui(lang).docs}{lang === "en" ? ": " : "："}{titles[film.more]}</a></p>}
+        {ui(lang).allVideos && <p class="small soft"><a href="/zh/videos/">{ui(lang).allVideos}</a></p>}
       </div>
       <Film film={film} lang={lang} caption={false} />
     </section>
