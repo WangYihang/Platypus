@@ -46,6 +46,8 @@ message DiskSpaceFileSystem {
   // 0 for a file system that has no fixed number of them.
   uint64 inodes      = 6;
   uint64 inodes_used = 7;
+  // As in DiskPartition.
+  float  used_percent = 8;
 }
 
 // DiskSpaceResult is what a search found. Sizes are blocks on the disk, not

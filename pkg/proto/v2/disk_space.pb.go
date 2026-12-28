@@ -273,8 +273,10 @@ type DiskSpaceFileSystem struct {
 	// Everything that is not free, as in df.
 	UsedBytes uint64 `protobuf:"varint,5,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
 	// 0 for a file system that has no fixed number of them.
-	Inodes        uint64 `protobuf:"varint,6,opt,name=inodes,proto3" json:"inodes,omitempty"`
-	InodesUsed    uint64 `protobuf:"varint,7,opt,name=inodes_used,json=inodesUsed,proto3" json:"inodes_used,omitempty"`
+	Inodes     uint64 `protobuf:"varint,6,opt,name=inodes,proto3" json:"inodes,omitempty"`
+	InodesUsed uint64 `protobuf:"varint,7,opt,name=inodes_used,json=inodesUsed,proto3" json:"inodes_used,omitempty"`
+	// As in DiskPartition.
+	UsedPercent   float32 `protobuf:"fixed32,8,opt,name=used_percent,json=usedPercent,proto3" json:"used_percent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -354,6 +356,13 @@ func (x *DiskSpaceFileSystem) GetInodes() uint64 {
 func (x *DiskSpaceFileSystem) GetInodesUsed() uint64 {
 	if x != nil {
 		return x.InodesUsed
+	}
+	return 0
+}
+
+func (x *DiskSpaceFileSystem) GetUsedPercent() float32 {
+	if x != nil {
+		return x.UsedPercent
 	}
 	return 0
 }
@@ -895,7 +904,7 @@ const file_disk_space_proto_rawDesc = "" +
 	"\n" +
 	"elapsed_ms\x18\x04 \x01(\rR\telapsedMs\"[\n" +
 	"\x14DiskSpaceFileSystems\x12C\n" +
-	"\ffile_systems\x18\x01 \x03(\v2 .platypus.v2.DiskSpaceFileSystemR\vfileSystems\"\xda\x01\n" +
+	"\ffile_systems\x18\x01 \x03(\v2 .platypus.v2.DiskSpaceFileSystemR\vfileSystems\"\xfd\x01\n" +
 	"\x13DiskSpaceFileSystem\x12\x1e\n" +
 	"\n" +
 	"mountpoint\x18\x01 \x01(\tR\n" +
@@ -908,7 +917,8 @@ const file_disk_space_proto_rawDesc = "" +
 	"used_bytes\x18\x05 \x01(\x04R\tusedBytes\x12\x16\n" +
 	"\x06inodes\x18\x06 \x01(\x04R\x06inodes\x12\x1f\n" +
 	"\vinodes_used\x18\a \x01(\x04R\n" +
-	"inodesUsed\"\x89\x05\n" +
+	"inodesUsed\x12!\n" +
+	"\fused_percent\x18\b \x01(\x02R\vusedPercent\"\x89\x05\n" +
 	"\x0fDiskSpaceResult\x12A\n" +
 	"\vfile_system\x18\x01 \x01(\v2 .platypus.v2.DiskSpaceFileSystemR\n" +
 	"fileSystem\x12\x1f\n" +

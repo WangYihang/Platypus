@@ -64,6 +64,13 @@ describe("<CapabilityConfirmDialog>", () => {
         expect(screen.getByRole("button", { name: /full access/i })).toBeInTheDocument();
     });
 
+    it("explains the patterns in paths, where there are any", () => {
+        const { rerender } = render(<CapabilityConfirmDialog {...baseProps()} />);
+        expect(screen.queryByText(/^In a path/)).not.toBeInTheDocument();
+        rerender(<CapabilityConfirmDialog {...baseProps({ declared: [{ family: "fs.read", paths: ["/run/postgresq?"] }] })} />);
+        expect(screen.getByText(/^In a path/)).toHaveTextContent("/pro? fits the folder /proc, but not what is in it.");
+    });
+
     it("renders one row per declared capability", () => {
         render(<CapabilityConfirmDialog {...baseProps()} />);
         // Family labels come from capabilityMeta — match against the

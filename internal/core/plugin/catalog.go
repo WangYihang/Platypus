@@ -316,15 +316,12 @@ func (c *Catalog) insert(ctx context.Context, tx *sql.Tx, idx *Index) error {
 		if withdrawn[[2]string{e.PluginID, e.Version}] {
 			continue // an index of one's own may list it still
 		}
-		caps, _ := json.Marshal(e.Capabilities)
-		tags, _ := json.Marshal(e.Tags)
-		translations, _ := json.Marshal(e.Translations)
 		if _, err := stmt.ExecContext(ctx,
 			e.PluginID, e.Version, e.Name, e.Author, e.License, webURL(e.Homepage),
 			e.Description, e.LatestVersion, e.PublisherKeyID,
 			e.WasmURL, e.SignatureURL, e.ManifestURL, e.WasmSHA256Hex, e.ManifestSHA256Hex,
-			string(caps), string(tags), c.now().Unix(),
-			pubkeyOf(e), string(translations),
+			jsonOr(e.Capabilities, "[]"), jsonOr(e.Tags, "[]"), c.now().Unix(),
+			pubkeyOf(e), jsonOr(e.Translations, "{}"),
 		); err != nil {
 			return fmt.Errorf("insert %s/%s: %w", e.PluginID, e.Version, err)
 		}
@@ -337,6 +334,15 @@ func (c *Catalog) insert(ctx context.Context, tx *sql.Tx, idx *Index) error {
 		}
 	}
 	return nil
+}
+
+// jsonOr is v as JSON, or empty for a nil list or map, which would be null.
+func jsonOr(v any, empty string) string {
+	b, err := json.Marshal(v)
+	if err != nil || string(b) == "null" {
+		return empty
+	}
+	return string(b)
 }
 
 // pubkeyOf is the publisher's .pub file, which the index has as base64 for

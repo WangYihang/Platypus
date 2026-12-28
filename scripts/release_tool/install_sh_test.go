@@ -197,9 +197,10 @@ func TestInstallScriptCLI(t *testing.T) {
 	srv := httptest.NewServer(http.StripPrefix("/o/r/releases/download/v9.9.9", http.FileServer(http.Dir(dist))))
 	defer srv.Close()
 	bin := t.TempDir()
+	path := os.Getenv("PATH")
 	install := func(args ...string) (string, error) {
 		cmd := exec.Command("sh", append([]string{"../install.sh"}, args...)...)
-		cmd.Env = append(os.Environ(), "PLATYPUS_VERSION=v9.9.9", "PLATYPUS_REPO=o/r",
+		cmd.Env = append(os.Environ(), "PATH="+path, "PLATYPUS_VERSION=v9.9.9", "PLATYPUS_REPO=o/r",
 			"PLATYPUS_DOWNLOAD_BASE="+srv.URL, "PLATYPUS_INSTALL_DIR="+bin, "PLATYPUS_RELEASE_PUBKEY="+pub)
 		out, err := cmd.CombinedOutput()
 		return string(out), err
@@ -213,6 +214,24 @@ func TestInstallScriptCLI(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(bin); len(entries) != 1 || entries[0].Name() != "platypus-cli" {
 		t.Errorf("install dir holds %v, want only platypus-cli", entries)
+	}
+
+	// Without root, and with no sudo that works.
+	tools := t.TempDir()
+	for name, script := range map[string]string{"id": "#!/bin/sh\necho 1000\n", "sudo": "#!/bin/sh\nexit 1\n"} {
+		if err := os.WriteFile(filepath.Join(tools, name), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path = tools + ":" + path
+	const hint = `PLATYPUS_INSTALL_DIR="$HOME/.local/bin" sh -s -- --cli`
+	bin = "/dev/null/bin" // nobody can write there, root neither
+	if out, err := install("--cli"); err == nil || !strings.Contains(out, hint) {
+		t.Errorf("no word of ~/.local/bin: %v\n%s", err, out)
+	}
+	bin = filepath.Join(t.TempDir(), ".local", "bin")
+	if out, err := install("--cli"); err != nil || strings.Contains(out, hint) {
+		t.Errorf("a new folder of one's own: %v\n%s", err, out)
 	}
 }
 

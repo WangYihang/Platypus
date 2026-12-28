@@ -620,6 +620,27 @@ func TestNothingIsLeftWithoutTheAgent(t *testing.T) {
 	}
 }
 
+// Cron starts the agent with SHELL=/bin/sh, whatever the user of it logs in with.
+func TestTheLoginShellCounts(t *testing.T) {
+	need(t, "getent")
+	line, err := exec.CommandContext(t.Context(), "getent", "passwd", strconv.Itoa(os.Geteuid())).Output()
+	if err != nil {
+		t.Skip("the host does not know who runs this test")
+	}
+	want := strings.TrimSpace(string(line[bytes.LastIndexByte(line, ':')+1:]))
+	if base := filepath.Base(want); base == "nologin" || base == "false" || want == "" {
+		t.Skip("who runs this test has no shell")
+	}
+	cron := filepath.Join(t.TempDir(), "sh")
+	if err := os.Symlink("/bin/sh", cron); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SHELL", cron)
+	if out, errs, _ := newHost(t, nil).ssh("", "web-01", "echo $SHELL"); out != want+"\n" {
+		t.Errorf("the shell is %q, want %q; %s", out, want, errs)
+	}
+}
+
 // As a user of the host: its ids and groups for commands and files, and nothing
 // of the agent. The account needs no shell to log in with.
 func TestAsAUser(t *testing.T) {

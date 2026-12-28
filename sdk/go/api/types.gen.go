@@ -2591,6 +2591,9 @@ type DiskPartition struct {
 	Mountpoint string `json:"mountpoint,omitzero"`
 	TotalBytes int64  `json:"total_bytes,omitzero"`
 	UsedBytes  int64  `json:"used_bytes,omitzero"`
+	// Of what users can have, as in df: used / (used + available), so without
+	// the blocks kept for root. Agents before 2.11 leave it out.
+	UsedPercent float64 `json:"used_percent,omitzero"`
 }
 
 type DiskSpaceDeleted struct {
@@ -2628,6 +2631,8 @@ type DiskSpaceFileSystem struct {
 	TotalBytes int64  `json:"total_bytes"`
 	Type       string `json:"type"`
 	UsedBytes  int64  `json:"used_bytes"`
+	// UsedPercent is left out by agents before 2.11.
+	UsedPercent float64 `json:"used_percent,omitzero"`
 }
 
 type DiskSpaceKnown struct {
@@ -3131,6 +3136,8 @@ type FileSystemSpace struct {
 	TotalBytes int64              `json:"total_bytes"`
 	Type       string             `json:"type"`
 	UsedBytes  int64              `json:"used_bytes"`
+	// UsedPercent is left out by agents before 2.11.
+	UsedPercent float64 `json:"used_percent,omitzero"`
 }
 
 type FileVersionView struct {

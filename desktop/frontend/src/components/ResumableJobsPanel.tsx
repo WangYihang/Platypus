@@ -19,7 +19,7 @@ import {
     progressPercent,
 } from "../lib/api/resumable_jobs";
 import { qk } from "../lib/queryKeys";
-import { fromNow } from "../lib/time";
+import { fromNow, fromNowAhead } from "../lib/time";
 import { Badge } from "@/components/ui/badge";
 import { useResumableJobs } from "@/components/useResumableJobs";
 import OptionSelect from "@/components/OptionSelect";
@@ -147,7 +147,7 @@ export default function ResumableJobsPanel({
                         <span>
                             {t(s.agent_id === "" ? "plugins:jobs.runsEverywhere" : "plugins:jobs.runs", {
                                 every: word("plugins:jobs.every", s.every),
-                                time: fromNow(new Date(s.next_run_at_ms)),
+                                time: fromNowAhead(new Date(s.next_run_at_ms)),
                             })}
                         </span>
                     ) : (

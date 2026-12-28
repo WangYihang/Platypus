@@ -64,6 +64,13 @@ func TestCatalog_RefreshPopulatesAndSearchFinds(t *testing.T) {
 		t.Errorf("inserted = %d, want 3", n)
 	}
 
+	// What the index leaves out is stored as empty, not as null.
+	var tags, translations string
+	if err := db.QueryRowContext(t.Context(), `SELECT tags_json, translations_json FROM marketplace_plugin_versions WHERE plugin_id = ?`,
+		"com.example.alpha").Scan(&tags, &translations); err != nil || tags != "[]" || translations != "{}" {
+		t.Errorf("stored tags %q and translations %q, %v", tags, translations, err)
+	}
+
 	// Search returns 2 results (latest of each plugin id).
 	rows, err := cat.Search(context.Background(), "")
 	if err != nil {

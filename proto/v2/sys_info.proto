@@ -72,6 +72,9 @@ message DiskPartition {
   uint64 used_bytes  = 5;
   // The volume's name, which only Windows reports.
   string label       = 6;
+  // Of what users can have, as in df: used / (used + available), so without
+  // the blocks kept for root. Agents before 2.11 leave it out.
+  float  used_percent = 7;
 }
 
 // UserSession identifies a currently-logged-in user. Empty on

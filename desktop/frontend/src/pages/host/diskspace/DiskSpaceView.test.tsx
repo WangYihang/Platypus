@@ -60,7 +60,8 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("<DiskSpaceView>", () => {
     it("starts at the fullest file system, says what a search does, and searches nothing by itself", async () => {
-        server([data, root]);
+        // Most of / is kept for root. An older agent sent /data, without a percentage.
+        server([{ ...data, used_bytes: 90 * GB }, { ...root, used_bytes: 26 * GB, used_percent: 96 }]);
         show();
         expect(await screen.findByText(/Reads the names and sizes of all files on/)).toHaveTextContent("Not searched yet");
         expect(screen.getByRole("combobox", { name: "File system" })).toHaveTextContent("/ 96%");

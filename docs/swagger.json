@@ -39423,6 +39423,10 @@
                 },
                 "used_bytes": {
                     "type": "integer"
+                },
+                "used_percent": {
+                    "description": "UsedPercent is left out by agents before 2.11.",
+                    "type": "number"
                 }
             }
         },
@@ -40328,6 +40332,10 @@
                 },
                 "used_bytes": {
                     "type": "integer"
+                },
+                "used_percent": {
+                    "description": "UsedPercent is left out by agents before 2.11.",
+                    "type": "number"
                 }
             }
         },
@@ -57636,6 +57644,10 @@
                 },
                 "used_bytes": {
                     "type": "integer"
+                },
+                "used_percent": {
+                    "description": "Of what users can have, as in df: used / (used + available), so without\nthe blocks kept for root. Agents before 2.11 leave it out.",
+                    "type": "number"
                 }
             }
         },

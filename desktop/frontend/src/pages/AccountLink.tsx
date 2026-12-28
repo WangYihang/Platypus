@@ -74,7 +74,7 @@ interface Chosen {
     again: string;
 }
 
-const complete = ({ username, password, again }: Chosen) => username.trim() !== "" && password.length >= MIN && again === password;
+const complete = ({ username, password, again }: Chosen) => username.trim() !== "" && password.length >= MIN && again !== "";
 
 function Accept({ purpose, secret }: { purpose: LinkPurpose; secret: string }) {
     const t = useT();
@@ -83,6 +83,9 @@ function Accept({ purpose, secret }: { purpose: LinkPurpose; secret: string }) {
     const code = useSignInCode();
     const [chosen, setChosen] = useState<Chosen>({ username: purpose.username ?? "", password: "", again: "" });
     const [taken, setTaken] = useState(false);
+    // A password was left, or the form was sent: say if the two differ, which
+    // they do anyway while one is being typed.
+    const [compare, setCompare] = useState(false);
     // Whom to sign in, once the link was used.
     const [done, setDone] = useState<string>();
     const [busy, setBusy] = useState(false);
@@ -92,10 +95,15 @@ function Accept({ purpose, secret }: { purpose: LinkPurpose; secret: string }) {
     function change(next: Partial<Chosen>) {
         setChosen({ ...chosen, ...next });
         setTaken(false);
+        setCompare(false);
     }
 
     async function submit(e: FormEvent) {
         e.preventDefault();
+        if (chosen.again !== chosen.password) {
+            setCompare(true);
+            return;
+        }
         setBusy(true);
         setError(null);
         try {
@@ -124,7 +132,7 @@ function Accept({ purpose, secret }: { purpose: LinkPurpose; secret: string }) {
             {done ? (
                 <p role="status" className="text-sm text-text-secondary">{t(invited ? "login:link.joined" : "login:link.changed")}</p>
             ) : (
-                <Choose purpose={purpose} chosen={chosen} onChange={change} taken={taken} />
+                <Choose purpose={purpose} chosen={chosen} onChange={change} taken={taken} compare={compare} onLeave={() => setCompare(true)} />
             )}
             {code.needed && <SignInCodeField step={code} />}
             <InlineError error={error} />
@@ -141,12 +149,15 @@ interface ChooseProps {
     onChange: (next: Partial<Chosen>) => void;
     /** Somebody has the name already. */
     taken: boolean;
+    /** Say it if the two passwords differ. */
+    compare: boolean;
+    onLeave: () => void;
 }
 
-function Choose({ purpose, chosen, onChange, taken }: ChooseProps) {
+function Choose({ purpose, chosen, onChange, taken, compare, onLeave }: ChooseProps) {
     const t = useT();
     const invited = purpose.kind === "invitation";
-    const wrongAgain = chosen.again !== "" && chosen.again !== chosen.password;
+    const wrongAgain = compare && chosen.again !== "" && chosen.again !== chosen.password;
     return (
         <>
             <DataList items={facts(t, purpose)} />
@@ -163,10 +174,10 @@ function Choose({ purpose, chosen, onChange, taken }: ChooseProps) {
                 </Field>
             )}
             <Field label={t(invited ? "common:labels.password" : "login:link.password")} hint={t("common:password.hint")}>
-                <Input type="password" autoComplete="new-password" autoFocus={!invited} value={chosen.password} onChange={(e) => onChange({ password: e.target.value })} />
+                <Input type="password" autoComplete="new-password" autoFocus={!invited} value={chosen.password} onBlur={onLeave} onChange={(e) => onChange({ password: e.target.value })} />
             </Field>
             <Field label={t("login:link.again")} error={wrongAgain && t("login:link.notSame")}>
-                <Input type="password" autoComplete="new-password" value={chosen.again} aria-invalid={wrongAgain} onChange={(e) => onChange({ again: e.target.value })} />
+                <Input type="password" autoComplete="new-password" value={chosen.again} aria-invalid={wrongAgain} onBlur={onLeave} onChange={(e) => onChange({ again: e.target.value })} />
             </Field>
             {!invited && <p className="text-sm text-text-secondary">{t("login:link.ends")}</p>}
         </>
