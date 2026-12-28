@@ -65,7 +65,7 @@ func TestKnown_AsksAgainWhoFailed(t *testing.T) {
 }
 
 // When many gateways failed at once, each has its turn, and they take few
-// places of those that work. Who is gone for more than a day gets none.
+// places of those that work. Who is gone for more than an hour gets none.
 func TestKnown_ManyFailed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r, addr, answer := many(40)
@@ -75,7 +75,6 @@ func TestKnown_ManyFailed(t *testing.T) {
 			r.asking(addr(i))
 			r.heard(addr(i), nil, ErrNoWay)
 		}
-		time.Sleep(2 * time.Hour)
 		asked := map[string]bool{}
 		for range len(failed) / askAgain {
 			time.Sleep(lookTime)
@@ -101,13 +100,13 @@ func TestKnown_ManyFailed(t *testing.T) {
 		if len(asked) != len(failed) {
 			t.Errorf("asked %d of %d again", len(asked), len(failed))
 		}
-		time.Sleep(longAway)
+		time.Sleep(longHeld)
 		for a := range failed {
 			r.heard(a, nil, ErrNoWay)
 		}
 		for a := range failed {
 			if r.peers[a].hops != 0 {
-				t.Errorf("%s is still asked again after a day", a)
+				t.Errorf("%s is still asked again after an hour", a)
 			}
 		}
 	})

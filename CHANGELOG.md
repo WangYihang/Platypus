@@ -11,7 +11,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - Migration 000160 adds a column and takes no time. Migration 000161 adds a column and an index, about a second for a million login events. After it the server [sums old failed logins](docs/inventory/access.md#sums-of-old-failed-logins)
   in small steps, up to 20 million rows an hour. The rows of single failed logins older than a month are gone then: export them first if you need them.
 - **Numbers of failed logins may be lower than before.** sshd and PAM write several lines for one attempt, and the timeline and *Logins* counted them all. Now they count attempts, as the alerts do. Alerts
-  no longer count the line that sshd writes to `btmp` for a name without an account, before any password.
+  no longer count a name without an account twice when a password follows.
+- They may also be higher on hosts that take only keys: a name without an account counts as a failed login, also where the host has no `btmp`. An alert for many failed logins can rise there for the first time.
 
 ### Added (v2.10.0)
 
@@ -36,7 +37,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server) A security scan also reads the SSH settings, what starts by itself and the network settings again, if problems on the Security page come from them. It takes under a second longer.
 - (server, web) **Failed logins older than a month are kept as sums**: one row per hour, address, user and kind, with the number of attempts and the times of the first and the last (#684). Before, a public host added a row for each, for ever. Logins that worked stay one by one. The page, `sum_from_us` in the API and `sum_from` in
   exports say when a row is a sum.
-- (agent) A host that carried others and was away for up to a day is used again within minutes. After more than an hour it took up to 40 minutes in a project with many hosts.
 
 ### Fixed (v2.10.0)
 

@@ -58,7 +58,7 @@ project. Choose one that the new host reaches.
 - There can be **7 hosts at most** between a host and the server. Every 2 minutes or so each
   host looks for a shorter way. In a network with hundreds of hosts it can take about an
   hour until all have found a new shortest one. A host that carried others and was away for
-  less than a day is usually used again within minutes.
+  less than an hour is usually used again within minutes.
 - A change of the way ends open terminals and downloads. They can be opened again
   as soon as the host is back.
 - The host between passes on encrypted data. It cannot read or change it, but it sees
