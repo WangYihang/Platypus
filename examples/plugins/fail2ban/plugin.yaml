@@ -1,0 +1,60 @@
+api_version: 1
+id: io.github.wangyihang.fail2ban
+name: fail2ban
+version: 1.0.0
+author:
+  name: WangYihang
+license: Apache-2.0
+homepage: https://github.com/WangYihang/Platypus
+description: |
+  The jails of fail2ban with their failed logins and bans, now and in total, and
+  the addresses that are banned now.
+
+  It only reads: it neither bans nor unbans. The agent has to run as root, as
+  fail2ban answers only root.
+
+runtime:
+  type: wasm
+  entry: fail2ban.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: report
+
+capabilities:
+  # Not `exec`: with free arguments, fail2ban-client can also ban, unban, and
+  # run any command as root.
+  commands:
+    - name: status
+      user: root
+      program: [/usr/bin/fail2ban-client]
+      args: [status]
+      timeout_seconds: 5
+      max_output_kb: 256
+    # `status` of each jail, one after the other. `status --all` does the same,
+    # but only from version 1.1.0. `cut` keeps 200 addresses and more of each.
+    - name: jails
+      user: root
+      program: [/bin/sh]
+      args:
+        - -c
+        - >-
+          c=/usr/bin/fail2ban-client;
+          $c status | sed -n "s/.*Jail list://p" | tr , "\n" |
+          while read -r jail; do $c status "$jail" | cut -c 1-9000; done
+      timeout_seconds: 20
+      max_output_kb: 4096
+
+requires_features:
+  - fixed_commands
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 28000
+
+signature:
+  algo: minisign-ed25519
+  key_id: REPLACE_WITH_YOUR_KEY_ID
+  sig_file: fail2ban.wasm.minisig

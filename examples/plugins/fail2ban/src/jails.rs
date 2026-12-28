@@ -1,0 +1,319 @@
+//! From the output of `fail2ban-client status` to the report.
+
+use crate::agent::{clean, not_run, Output};
+use serde::Serialize;
+
+/// Addresses shown of one jail, and of all; the web UI shows 1000 rows.
+const MAX_OF_JAIL: usize = 200;
+const MAX_ADDRESSES: usize = 1000;
+/// Where the command in plugin.yaml cuts a line.
+const CUT: usize = 9000;
+
+const NEEDS_ROOT: &str = "The agent does not run as root, and fail2ban answers only root.";
+
+#[derive(Serialize, Default, Debug)]
+pub struct Report {
+    pub jails: Vec<Jail>,
+    /// Before the long list.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<Note>,
+    pub banned_now: Vec<Banned>,
+}
+
+#[derive(Serialize, Default, Debug, PartialEq)]
+pub struct Jail {
+    pub name: String,
+    pub failed_now: Option<u64>,
+    pub failed_total: Option<u64>,
+    pub banned_now: Option<u64>,
+    pub banned_total: Option<u64>,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Banned {
+    pub address: String,
+    pub jail: String,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Note {
+    pub about: String,
+    pub note: String,
+}
+
+/// command runs a command of plugin.yaml by its name.
+pub fn report(command: impl Fn(&str) -> Result<Output, String>) -> Report {
+    let mut out = Report::default();
+    let mut ask = |name| match command(name) {
+        Ok(run) => Some(run),
+        Err(e) => {
+            out.note("fail2ban", not_run("fail2ban", &e));
+            None
+        }
+    };
+    let Some(status) = ask("status") else {
+        return out;
+    };
+    let Some(names) = value(&status.stdout, "Jail list") else {
+        out.note("fail2ban", failure(&status));
+        return out;
+    };
+    let names: Vec<&str> = names
+        .split(',')
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .collect();
+    if names.is_empty() {
+        out.note("fail2ban", "It runs, but no jail is switched on.");
+        return out;
+    }
+    let Some(run) = ask("jails") else { return out };
+    // Each answer begins with this line, and the name.
+    for answer in run.stdout.split("Status for the jail: ").skip(1) {
+        out.add(answer);
+    }
+    out.note_missing(&names, run.timed_out());
+    out
+}
+
+impl Report {
+    fn note(&mut self, about: &str, note: impl Into<String>) {
+        self.notes.push(Note {
+            about: clean(about, 200),
+            note: note.into(),
+        });
+    }
+
+    fn add(&mut self, answer: &str) {
+        let name = clean(answer.lines().next().unwrap_or(""), 100);
+        let number = |key| value(answer, key)?.parse().ok();
+        let banned_now = number("Currently banned");
+        let list = value(answer, "Banned IP list").unwrap_or("");
+        let mut addresses: Vec<&str> = list.split_whitespace().collect();
+        if list.len() > CUT - 100 {
+            addresses.pop(); // may be half of one
+        }
+        let room = MAX_OF_JAIL.min(MAX_ADDRESSES - self.banned_now.len());
+        addresses.truncate(room);
+        let shown = addresses.len();
+        self.banned_now
+            .extend(addresses.into_iter().map(|a| Banned {
+                address: clean(a, 100),
+                jail: name.clone(),
+            }));
+        if let Some(all) = banned_now.filter(|n| *n > shown as u64) {
+            self.note(
+                &name,
+                format!("{shown} of {all} banned addresses are shown."),
+            );
+        }
+        self.jails.push(Jail {
+            name,
+            failed_now: number("Currently failed"),
+            failed_total: number("Total failed"),
+            banned_now,
+            banned_total: number("Total banned"),
+        });
+    }
+
+    /// A jail that was stopped meanwhile, or that there was no time for.
+    fn note_missing(&mut self, names: &[&str], timed_out: bool) {
+        let missing: Vec<&str> = names
+            .iter()
+            .copied()
+            .filter(|n| !self.jails.iter().any(|j| j.name == clean(n, 100)))
+            .collect();
+        if missing.is_empty() {
+            return;
+        }
+        let why = if timed_out { "in time" } else { "about it" };
+        self.note(
+            &missing.join(", "),
+            format!(
+                "fail2ban did not answer {why}. Missing jails: {}.",
+                missing.len()
+            ),
+        );
+    }
+}
+
+fn failure(run: &Output) -> String {
+    let has = |part| run.stderr.contains(part);
+    if run.timed_out() {
+        "It did not answer in time.".into()
+    } else if has("Permission denied to socket") {
+        NEEDS_ROOT.into()
+    } else if has("Is fail2ban running?") {
+        "It is installed, but its service is not running.".into()
+    } else {
+        format!(
+            "It failed with code {}: {}",
+            run.exit_code,
+            clean(run.stderr.lines().last().unwrap_or("no message"), 200)
+        )
+    }
+}
+
+/// The value of a line such as "|  |- Total failed:\t12".
+fn value<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+    text.lines().find_map(|l| {
+        let l = l.trim_start_matches(['|', '`', '-', ' ']);
+        l.strip_prefix(key)?.strip_prefix(':').map(str::trim)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STATUS: &str =
+        "Status\n|- Number of jail:\t3\n`- Jail list:\tnginx-http-auth, recidive, sshd\n";
+    /// A real output, see testdata/README.md.
+    const JAILS: &str = include_str!("../testdata/jails.txt");
+
+    fn output(stdout: &str) -> Output {
+        Output {
+            stdout: stdout.into(),
+            ..Default::default()
+        }
+    }
+
+    fn of(status: Output, jails: Output) -> Report {
+        report(|name| {
+            Ok(if name == "status" {
+                status.clone()
+            } else {
+                jails.clone()
+            })
+        })
+    }
+
+    fn notes(r: &Report) -> Vec<(&str, &str)> {
+        r.notes
+            .iter()
+            .map(|n| (n.about.as_str(), n.note.as_str()))
+            .collect()
+    }
+
+    #[test]
+    fn jails_and_who_is_banned() {
+        let r = of(output(STATUS), output(JAILS));
+        let jails: Vec<_> = r
+            .jails
+            .iter()
+            .map(|j| {
+                (
+                    &*j.name,
+                    [j.failed_now, j.failed_total, j.banned_now, j.banned_total]
+                        .map(Option::unwrap),
+                )
+            })
+            .collect();
+        assert_eq!(
+            jails,
+            [
+                ("nginx-http-auth", [0, 0, 0, 0]),
+                ("recidive", [3, 3, 5000, 5000]),
+                ("sshd", [2, 11, 3, 3])
+            ]
+        );
+        let sshd: Vec<_> = r
+            .banned_now
+            .iter()
+            .filter(|b| b.jail == "sshd")
+            .map(|b| &*b.address)
+            .collect();
+        assert_eq!(sshd, ["203.0.113.5", "198.51.100.77", "2001:db8:4::9"]);
+        assert_eq!(r.banned_now.len(), 200 + 3);
+        assert_eq!(
+            notes(&r),
+            [("recidive", "200 of 5000 banned addresses are shown.")]
+        );
+    }
+
+    /// The command cuts late enough for 200 of the longest addresses.
+    #[test]
+    fn a_line_that_is_cut() {
+        assert!(include_str!("../plugin.yaml").contains(&format!("cut -c 1-{CUT};")));
+        let line = format!(
+            "   `- Banned IP list:\t{}",
+            "2001:0db8:0000:0000:0000:0000:0000:0000/128 ".repeat(300)
+        );
+        let r = of(
+            output("`- Jail list:\ta"),
+            output(&format!("Status for the jail: a\n{}\n", &line[..CUT])),
+        );
+        assert_eq!(r.banned_now.len(), 200);
+        assert!(r.banned_now.iter().all(|b| b.address.ends_with("/128")));
+    }
+
+    #[test]
+    fn many_jails_stay_within_the_rows_of_the_page() {
+        let sshd = &JAILS[JAILS.find("Status for the jail: recidive").unwrap()
+            ..JAILS.find("Status for the jail: sshd").unwrap()];
+        let r = of(output("`- Jail list:\trecidive"), output(&sshd.repeat(6)));
+        assert_eq!(
+            (r.banned_now.len(), notes(&r)[5].1),
+            (1000, "0 of 5000 banned addresses are shown.")
+        );
+    }
+
+    #[test]
+    fn a_jail_that_did_not_answer() {
+        let end = JAILS.find("Status for the jail: sshd").unwrap();
+        let late = Output {
+            exit_code: -1,
+            stderr: "timed out after 20 s".into(),
+            ..output(&JAILS[..end])
+        };
+        let r = of(output(STATUS), late);
+        assert_eq!(r.jails.len(), 2);
+        assert_eq!(
+            notes(&r)[1],
+            ("sshd", "fail2ban did not answer in time. Missing jails: 1.")
+        );
+    }
+
+    #[test]
+    fn says_why_there_is_nothing() {
+        let failed = |stderr: &str| {
+            of(
+                Output {
+                    exit_code: 255,
+                    stderr: stderr.into(),
+                    ..Default::default()
+                },
+                output(""),
+            )
+            .notes
+            .remove(0)
+            .note
+        };
+        // Both from fail2ban 1.1.0.
+        assert_eq!(
+            failed("2026-12-28 05:02:29,960 fail2ban                [11]: ERROR   Failed to access socket path: /var/run/fail2ban/fail2ban.sock. Is fail2ban running?\n"),
+            "It is installed, but its service is not running."
+        );
+        assert_eq!(
+            failed("2026-12-28 05:02:33,597 fail2ban                [40]: ERROR   Permission denied to socket: /var/run/fail2ban/fail2ban.sock, (you must be root)\n"),
+            NEEDS_ROOT
+        );
+        let none = of(
+            output("Status\n|- Number of jail:\t0\n`- Jail list:\t\n"),
+            output(""),
+        );
+        assert_eq!(
+            notes(&none),
+            [("fail2ban", "It runs, but no jail is switched on.")]
+        );
+        let error = |e: &str| report(|_| Err(e.into())).notes.remove(0).note;
+        assert_eq!(
+            error("/usr/bin/fail2ban-client: no such file or directory"),
+            "fail2ban is not installed on this host."
+        );
+        assert_eq!(
+            error("cannot_switch_user: the agent does not run as root"),
+            NEEDS_ROOT
+        );
+    }
+}

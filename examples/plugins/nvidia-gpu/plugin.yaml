@@ -1,0 +1,49 @@
+api_version: 1
+id: io.github.wangyihang.nvidia-gpu
+name: NVIDIA GPU
+version: 1.0.0
+author:
+  name: WangYihang
+license: Apache-2.0
+homepage: https://github.com/WangYihang/Platypus
+description: |
+  Use, memory, temperature and power of each NVIDIA card, and the processes on
+  it with their memory. For cards divided with MIG also the memory of each part.
+
+  It asks nvidia-smi, which comes with the NVIDIA driver, and changes no setting.
+
+  Not tried on a real card yet: it was made with recorded outputs of nvidia-smi.
+
+runtime:
+  type: wasm
+  entry: nvidia_gpu.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: report
+
+capabilities:
+  commands:
+    # -q -x is all about all cards as XML. The CSV of --query-gpu has no
+    # processes, no parts of MIG, and fails as a whole on a field that an old
+    # driver does not know. Without persistence mode the driver starts first,
+    # which takes seconds for each card.
+    - name: nvidia-smi
+      program: [/usr/bin/nvidia-smi]
+      args: [-q, -x]
+      timeout_seconds: 20
+      max_output_kb: 4096
+
+requires_features:
+  - fixed_commands
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 25000
+
+signature:
+  algo: minisign-ed25519
+  key_id: REPLACE_WITH_YOUR_KEY_ID
+  sig_file: nvidia_gpu.wasm.minisig
