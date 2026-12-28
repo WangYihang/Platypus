@@ -49,6 +49,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server) Two servers can start at once on an empty PostgreSQL database.
 - (server) What a client no longer waits for is not logged as an error.
 - (web) Search boxes have room for their placeholder. The retry of a deletion says how many items are left. The topology no longer calls a slow connection a change.
+- (web) In Chinese, the plugins that come with the server have their name and a short description in Chinese also when a host is added.
 
 ## v2.9.0 (2026-12-28)
 
