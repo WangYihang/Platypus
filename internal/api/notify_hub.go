@@ -188,8 +188,9 @@ func NewNotifyHub(canRead ProjectReadCheck, refresh PrincipalRefresher) *NotifyH
 	return h
 }
 
-// Len is the number of open /notify connections.
-func (h *NotifyHub) Len() int { return h.ws.Len() }
+// Len is the number of open /notify connections that events reach: melody
+// counts one a moment before Publish knows of it.
+func (h *NotifyHub) Len() int { return len(h.openSessions()) }
 
 // handle upgrades an authenticated request (wsAuthMiddleware ran)
 // and remembers its principal.
