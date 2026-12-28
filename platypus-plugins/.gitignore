@@ -1,5 +1,0 @@
-target/
-dist/
-# never a key: only platypus-plugin.pub is public
-*.secret
-*.key
