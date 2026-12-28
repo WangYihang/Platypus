@@ -162,8 +162,8 @@
     "date": "2026-12-25"
   },
   "docs/zh/command-line.md": {
-    "hash": "d2d90590d351d04f",
-    "date": "2026-12-25"
+    "hash": "82428f8e308bfc3c",
+    "date": "2026-12-28"
   },
   "docs/zh/comparison.md": {
     "hash": "dfb9cfbd942a99f3",
@@ -270,20 +270,20 @@
     "date": "2026-12-27"
   },
   "docs/zh/plugins/DATABASES.md": {
-    "hash": "57380c100f1342ca",
-    "date": "2026-12-24"
+    "hash": "7d6d862b9c904879",
+    "date": "2026-12-28"
   },
   "docs/zh/plugins/SECURITY.md": {
     "hash": "447ccd258aaf2ca7",
     "date": "2026-12-27"
   },
   "docs/zh/plugins/USERS.md": {
-    "hash": "33f88e03f4837209",
-    "date": "2026-12-27"
+    "hash": "1f12ebeca415e53a",
+    "date": "2026-12-28"
   },
   "docs/zh/plugins/WEB_SERVERS.md": {
-    "hash": "673d331b3aff055b",
-    "date": "2026-12-26"
+    "hash": "a31e4cc4f22987a9",
+    "date": "2026-12-28"
   },
   "docs/zh/port-forwarding.md": {
     "hash": "f40a667c6b40a875",
