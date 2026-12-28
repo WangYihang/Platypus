@@ -5,7 +5,7 @@ version: 1.0.0
 author:
   name: WangYihang
 license: Apache-2.0
-homepage: https://github.com/WangYihang/Platypus
+homepage: https://github.com/WangYihang/platypus-plugins/tree/main/fail2ban
 description: |
   The jails of fail2ban with their failed logins and bans, now and in total, and
   the addresses that are banned now.
@@ -34,7 +34,8 @@ capabilities:
       timeout_seconds: 5
       max_output_kb: 256
     # `status` of each jail, one after the other. `status --all` does the same,
-    # but only from version 1.1.0. `cut` keeps 200 addresses and more of each.
+    # but only from version 1.1.0. `grep` lets only plain names through, `cut`
+    # keeps 200 addresses and more of each.
     - name: jails
       user: root
       program: [/bin/sh]
@@ -42,7 +43,8 @@ capabilities:
         - -c
         - >-
           c=/usr/bin/fail2ban-client;
-          $c status | sed -n "s/.*Jail list://p" | tr , "\n" |
+          $c status | sed -n "s/.*Jail list:\t//p" | tr , "\n" |
+          grep -x " *[A-Za-z0-9_][A-Za-z0-9_.-]*" |
           while read -r jail; do $c status "$jail" | cut -c 1-9000; done
       timeout_seconds: 20
       max_output_kb: 4096

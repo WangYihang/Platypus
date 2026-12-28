@@ -55,11 +55,11 @@ Easiest: `platypus-cli plugin new`, or copy an example:
 | Example | Shows |
 |---|---|
 | `examples/plugins/echo` | the smallest plugin there is |
-| `examples/plugins/nvidia-gpu` | a [report](#a-page-for-what-your-plugin-finds) from one [fixed command](#fixed-commands), tested with recorded outputs |
-| `examples/plugins/fail2ban` | the same with a command that has to ask several times, and long lists |
+| [nvidia-gpu](https://github.com/WangYihang/platypus-plugins/tree/main/nvidia-gpu) | a [report](#a-page-for-what-your-plugin-finds) from one [fixed command](#fixed-commands), tested with recorded outputs |
+| [fail2ban](https://github.com/WangYihang/platypus-plugins/tree/main/fail2ban) | the same with a command that has to ask several times, and long lists |
 | `examples/plugins/echo-stream` | a stream |
 
-They need nothing else from this repository. The plugins in `plugins/system` share crates that are not published, so
+They need nothing else from this repository; the middle two have one of their own, with scripts to build and release. The plugins in `plugins/system` share crates that are not published, so
 they cannot be built outside of it.
 
 The structure for a Rust plugin is:
@@ -158,7 +158,7 @@ let answer = unsafe { host_command("status".into())? };
 
 Every function but `host_log` and those for streams answers with JSON around what is described here:
 `{"ok": true, "data": {…}}`, or `{"ok": false, "error": "capability_denied: …"}`. `agent.rs` of the example
-`fail2ban` is a small reader for it.
+[fail2ban](https://github.com/WangYihang/platypus-plugins/tree/main/fail2ban) is a small reader for it.
 
 `host_log` takes a number and an offset, which the attribute cannot express: `platypus-cli plugin new` writes the
 import for it. If you make hundreds of calls in one invocation, import the others in that way too and free each

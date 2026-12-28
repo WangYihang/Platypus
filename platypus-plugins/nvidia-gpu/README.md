@@ -36,10 +36,4 @@ The file holds the serial numbers of the cards and the names of the processes: l
 
 ## Build
 
-```sh
-RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/src" \
-    cargo +nightly-2025-11-21 build --release --locked --target wasm32-unknown-unknown
-```
-
-That gives the same bytes in every directory ([why](../../../docs/plugins/AUTHORS.md#a-build-that-others-can-repeat)).
-Then sign and install it as [the guide](../../../docs/plugins/AUTHORS.md) says.
+`../scripts/build.sh nvidia-gpu`, see [the README of this repository](../README.md).

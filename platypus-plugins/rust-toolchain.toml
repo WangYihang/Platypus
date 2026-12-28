@@ -1,0 +1,6 @@
+# Another compiler makes other bytes. A new version of a plugin may take a new one.
+[toolchain]
+channel = "nightly-2025-11-21"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]

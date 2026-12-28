@@ -67,12 +67,19 @@ pub fn report(command: impl Fn(&str) -> Result<Output, String>) -> Report {
         out.note("fail2ban", "It runs, but no jail is switched on.");
         return out;
     }
+    let (names, odd): (Vec<&str>, Vec<&str>) = names.into_iter().partition(|n| plain(n));
     let Some(run) = ask("jails") else { return out };
     // Each answer begins with this line, and the name.
     for answer in run.stdout.split("Status for the jail: ").skip(1) {
         out.add(answer);
     }
     out.note_missing(&names, run.timed_out());
+    if !odd.is_empty() {
+        out.note(
+            &odd.join(", "),
+            "Not asked: only letters, digits, _, . and - are allowed in the name of a jail.",
+        );
+    }
     out
 }
 
@@ -135,6 +142,14 @@ impl Report {
             ),
         );
     }
+}
+
+/// The names that the command in plugin.yaml lets through.
+fn plain(name: &str) -> bool {
+    !name.starts_with(['.', '-'])
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))
 }
 
 fn failure(run: &Output) -> String {
@@ -272,6 +287,14 @@ mod tests {
             notes(&r)[1],
             ("sshd", "fail2ban did not answer in time. Missing jails: 1.")
         );
+    }
+
+    #[test]
+    fn a_jail_with_an_odd_name_is_not_asked() {
+        let list = "`- Jail list:\t$(touch /tmp/x), --help, it's, my jail, sshd";
+        let r = of(output(list), output("Status for the jail: sshd\n"));
+        assert_eq!((r.jails.len(), r.notes.len()), (1, 1));
+        assert_eq!(notes(&r)[0].0, "$(touch /tmp/x), --help, it's, my jail");
     }
 
     #[test]
