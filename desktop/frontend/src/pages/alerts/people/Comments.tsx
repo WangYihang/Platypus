@@ -9,6 +9,7 @@ import RelativeTime from "@/components/RelativeTime";
 import Section from "@/components/Section";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsaved } from "@/components/unsaved";
 import { useT } from "@/i18n";
 import { projectHref } from "@/layout/nav";
 import { type Alert, type AlertComment, commentAlert, deleteAlertComment, getAlert } from "@/lib/api";
@@ -127,6 +128,7 @@ function Write({ alert: a }: { alert: Alert }) {
         },
     });
     const length = Array.from(body.trim()).length;
+    useUnsaved(length > 0);
     return (
         <form
             className="grid gap-2"

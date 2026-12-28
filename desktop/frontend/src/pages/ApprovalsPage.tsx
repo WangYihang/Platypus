@@ -10,6 +10,7 @@ import RemoteAddr from "@/components/RemoteAddr";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { useUnsaved } from "@/components/unsaved";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import type { Host } from "@/lib/api";
 import { osName } from "@/lib/os";
@@ -112,6 +113,7 @@ function Decision({ host }: { host: Host }) {
     const t = useT();
     const [text, setText] = useState("");
     const reason = text.trim();
+    useUnsaved(reason !== "");
     const { approveMu, rejectMu } = useContext(Approvals)!;
     return (
         <div className="flex items-center justify-end gap-2 max-md:justify-start">

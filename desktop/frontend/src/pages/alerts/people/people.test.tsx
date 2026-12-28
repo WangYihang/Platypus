@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, RouterProvider, createMemoryRouter } from "react-router-dom";
 
 import type { Alert } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
@@ -21,6 +21,7 @@ vi.mock("@/lib/auth", async (orig) => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
 import { toast } from "sonner";
+import LeaveGuard from "@/layout/LeaveGuard";
 import AlertsPage from "../AlertsPage";
 
 const send = vi.mocked(authJSON);
@@ -84,6 +85,29 @@ describe("who works on an alert", () => {
 });
 
 describe("comments", () => {
+    it.each([["wide", false], ["a phone", true]])("are not lost without a question: %s", async (_, phone) => {
+        const media = vi.spyOn(window, "matchMedia").mockImplementation((query) => Object.assign(new EventTarget(), { matches: phone, media: query }) as MediaQueryList);
+        send.mockImplementation(async (path: string) => (path.endsWith("/alerts/a") ? alert("a") : { alerts: [alert("a")], mutes: [] }));
+        const router = createMemoryRouter([{ path: "/", element: <><AlertsPage /><LeaveGuard /></> }, { path: "/other", element: "other" }]);
+        renderWithQueryClient(<RouterProvider router={router} />);
+        await details();
+        const field = () => screen.getByRole("textbox", { name: "Comments" });
+        await userEvent.click(await screen.findByRole("textbox", { name: "Comments" }));
+        await userEvent.type(field(), "done");
+        for (const leave of [details, () => act(() => router.navigate("/other"))]) {
+            await leave();
+            expect(await screen.findByText("Discard unsaved text?")).toBeInTheDocument();
+            await userEvent.click(button("Keep editing")!);
+            expect(field()).toHaveValue("done");
+        }
+        await details();
+        await userEvent.click(await screen.findByRole("button", { name: "Discard" }));
+        await waitFor(() => expect(screen.queryByRole("textbox", { name: "Comments" })).toBeNull());
+        await act(() => router.navigate("/other"));
+        expect(await screen.findByText("other")).toBeInTheDocument();
+        media.mockRestore();
+    });
+
     const written = { comments_total: 2, comments: [comment("c1", "me", "log rotation was off"), comment("c2", "lina", "fixed")] };
 
     it("are written, and only the own one can be deleted", async () => {

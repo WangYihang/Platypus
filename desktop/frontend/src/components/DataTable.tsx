@@ -34,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import { useKeepRow } from "@/components/useKeepRow";
 import { KEY_ROW, rowKeyProps, searchToRows, useRowKeys } from "@/components/useRowKeys";
 import { useRowWindow } from "@/components/useRowWindow";
+import { InRow, discardFirst, unsavedNow } from "@/components/unsaved";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui/table";
@@ -662,7 +663,7 @@ function WideTable<T>(props: ListProps<T>) {
                             return (
                                 <TableRow key={key} {...place} className="hover:bg-transparent">
                                     <TableCell colSpan={width} className="p-4 whitespace-normal">
-                                        {detail?.(row)}
+                                        <InRow value={rowID(row)}>{detail?.(row)}</InRow>
                                     </TableCell>
                                 </TableRow>
                             );
@@ -868,7 +869,12 @@ function useOverflows() {
 function useOpenRow<T>({ rowID, rowHref, detail }: Pick<ListProps<T>, "rowID" | "rowHref" | "detail">) {
     const navigate = useNavigate();
     const [shown, setShown] = useState<readonly string[]>([]);
-    const toggle = (row: T) => setShown(toggled(shown, rowID(row)));
+    const toggle = (row: T) => {
+        const id = rowID(row);
+        // Its details close with what is typed in them.
+        const typed = shown.includes(id) ? unsavedNow().filter((u) => u.row === id) : [];
+        discardFirst(typed, () => setShown((now) => toggled(now, id)));
+    };
     const open = (row: T) => {
         if (rowHref) void navigate(rowHref(row));
         else toggle(row);
@@ -876,7 +882,7 @@ function useOpenRow<T>({ rowID, rowHref, detail }: Pick<ListProps<T>, "rowID" | 
     const click = (e: MouseEvent<HTMLElement>, row: T) => {
         const target = e.target as Element;
         if (!(rowHref || detail) || !e.currentTarget.contains(target)) return;
-        if (target.closest("a, button, input, label") || window.getSelection()?.toString()) return;
+        if (target.closest("a, button, input, textarea, label") || window.getSelection()?.toString()) return;
         open(row);
     };
     return { opened: (row: T) => shown.includes(rowID(row)), toggle, open, click };
@@ -1037,18 +1043,19 @@ const StackedRow = memo(function StackedRow<T>({ columns, detail, index, measure
                     <SelectRow label={of.label} selected={of.selected} onToggle={() => act.current.select(row)} />
                 </div>
             )}
-            <StackedCells row={row} columns={columns} href={of.href} detail={detail} />
+            <StackedCells id={of.id} row={row} columns={columns} href={of.href} detail={detail} />
             {of.hasDetail && <DetailButton open={of.opened} onClick={() => act.current.toggle(row)} />}
         </li>
     );
 }) as <T>(props: StackedRowProps<T>) => ReactNode;
 
 function StackedCells<T>({
+    id,
     row,
     columns,
     href,
     detail,
-}: Pick<StackedRowProps<T>, "row" | "href" | "detail"> & { columns: readonly Column<T>[] }) {
+}: Pick<StackedRowProps<T>, "id" | "row" | "href" | "detail"> & { columns: readonly Column<T>[] }) {
     const at = (place: BaseColumn<T>["phone"] | "primary") =>
         columns.filter((c) => (c.primary ? "primary" : c.phone) === place);
     const cell = (c: Column<T>) => <Cell column={c} row={row} href={href} />;
@@ -1072,7 +1079,7 @@ function StackedCells<T>({
                     {cell(c)}
                 </div>
             ))}
-            {detail && <div className="cursor-auto py-2">{detail}</div>}
+            {detail && <InRow value={id}><div className="cursor-auto py-2">{detail}</div></InRow>}
         </div>
     );
 }

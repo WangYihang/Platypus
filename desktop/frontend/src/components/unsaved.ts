@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { create } from "zustand";
 
 import { PageOfHost, useKeepWorking } from "@/hosttabs/useKeepWorking";
@@ -18,7 +18,12 @@ interface Options {
 export interface Unsaved extends Options {
     /** The host whose page it is on. */
     host?: string;
+    /** The row of a table beneath which it is typed. */
+    row?: string;
 }
+
+/** The row of a table whose details are around it. */
+export const InRow = createContext("");
 
 const all = new Set<Unsaved>();
 
@@ -41,6 +46,7 @@ export function discardFirst(about: readonly Unsaved[], then: () => void) {
  *  the page, such as closing a dialog. The page of a host stays, hidden, behind other tabs. */
 export function useUnsaved(on: boolean, { file, secret, close, still }: Options = {}) {
     const host = useContext(PageOfHost);
+    const row = useContext(InRow);
     const own = useRef<Unsaved>(undefined);
     const latest = useRef({ close, still });
     useLayoutEffect(() => {
@@ -52,7 +58,7 @@ export function useUnsaved(on: boolean, { file, secret, close, still }: Options 
     useLayoutEffect(() => {
         if (!on) return;
         const it: Unsaved = {
-            host, file, secret,
+            host, row, file, secret,
             close: dialog ? () => latest.current.close?.() : undefined,
             still: () => latest.current.still?.() ?? true,
         };
@@ -62,7 +68,7 @@ export function useUnsaved(on: boolean, { file, secret, close, still }: Options 
             own.current = undefined;
             all.delete(it);
         };
-    }, [on, host, file, secret, dialog]);
+    }, [on, host, row, file, secret, dialog]);
     useEffect(() => {
         if (!on) return;
         const ask = (e: BeforeUnloadEvent) => {
