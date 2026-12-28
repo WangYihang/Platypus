@@ -1,6 +1,6 @@
 //! From the output of `fail2ban-client status` to the report.
 
-use crate::agent::{clean, not_run, Output};
+use crate::agent::{clean, not_run, Labels, Lang, Output};
 use serde::Serialize;
 
 /// Addresses shown of one jail, and of all; the web UI shows 1000 rows.
@@ -9,10 +9,24 @@ const MAX_ADDRESSES: usize = 1000;
 /// Where the command in plugin.yaml cuts a line.
 const CUT: usize = 9000;
 
-const NEEDS_ROOT: &str = "The agent does not run as root, and fail2ban answers only root.";
+const LABELS: &[(&str, &str, &str)] = &[
+    ("jails", "Jails", "Jail 列表"),
+    ("failed_now", "Failures now", "当前失败次数"),
+    ("failed_total", "Failures in total", "累计失败次数"),
+    ("banned_now", "Banned now", "当前封禁"),
+    ("banned_total", "Banned in total", "累计封禁"),
+    ("jail", "Jail", "Jail"),
+    ("notes", "Notes", "说明"),
+    ("about", "About", "对象"),
+    ("note", "Note", "说明"),
+];
 
 #[derive(Serialize, Default, Debug)]
 pub struct Report {
+    #[serde(skip)]
+    lang: Lang,
+    #[serde(rename = "_labels", skip_serializing_if = "Option::is_none")]
+    labels: Option<Labels>,
     pub jails: Vec<Jail>,
     /// Before the long list.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -42,12 +56,16 @@ pub struct Note {
 }
 
 /// command runs a command of plugin.yaml by its name.
-pub fn report(command: impl Fn(&str) -> Result<Output, String>) -> Report {
-    let mut out = Report::default();
+pub fn report(lang: Lang, command: impl Fn(&str) -> Result<Output, String>) -> Report {
+    let mut out = Report {
+        lang,
+        labels: lang.labels(LABELS),
+        ..Default::default()
+    };
     let mut ask = |name| match command(name) {
         Ok(run) => Some(run),
         Err(e) => {
-            out.note("fail2ban", not_run("fail2ban", &e));
+            out.note("fail2ban", not_run(lang, "fail2ban", &e));
             None
         }
     };
@@ -55,7 +73,7 @@ pub fn report(command: impl Fn(&str) -> Result<Output, String>) -> Report {
         return out;
     };
     let Some(names) = value(&status.stdout, "Jail list") else {
-        out.note("fail2ban", failure(&status));
+        out.note("fail2ban", failure(lang, &status));
         return out;
     };
     let names: Vec<&str> = names
@@ -64,7 +82,13 @@ pub fn report(command: impl Fn(&str) -> Result<Output, String>) -> Report {
         .filter(|n| !n.is_empty())
         .collect();
     if names.is_empty() {
-        out.note("fail2ban", "It runs, but no jail is switched on.");
+        out.note(
+            "fail2ban",
+            lang.say(
+                "It runs, but no jail is switched on.",
+                "正在运行，但没有启用任何 jail。",
+            ),
+        );
         return out;
     }
     let (names, odd): (Vec<&str>, Vec<&str>) = names.into_iter().partition(|n| plain(n));
@@ -77,7 +101,10 @@ pub fn report(command: impl Fn(&str) -> Result<Output, String>) -> Report {
     if !odd.is_empty() {
         out.note(
             &odd.join(", "),
-            "Not asked: only letters, digits, _, . and - are allowed in the name of a jail.",
+            lang.say(
+                "Not asked: only letters, digits, _, . and - are allowed in the name of a jail.",
+                "没有查询：jail 的名称只能包含字母、数字、_、. 和 -。",
+            ),
         );
     }
     out
@@ -109,10 +136,11 @@ impl Report {
                 jail: name.clone(),
             }));
         if let Some(all) = banned_now.filter(|n| *n > shown as u64) {
-            self.note(
-                &name,
+            let note = self.lang.say(
                 format!("{shown} of {all} banned addresses are shown."),
+                format!("共封禁 {all} 个地址，只显示 {shown} 个。"),
             );
+            self.note(&name, note);
         }
         self.jails.push(Jail {
             name,
@@ -133,14 +161,19 @@ impl Report {
         if missing.is_empty() {
             return;
         }
-        let why = if timed_out { "in time" } else { "about it" };
-        self.note(
-            &missing.join(", "),
-            format!(
-                "fail2ban did not answer {why}. Missing jails: {}.",
-                missing.len()
-            ),
-        );
+        let n = missing.len();
+        let note = if timed_out {
+            self.lang.say(
+                format!("fail2ban did not answer in time. Missing jails: {n}."),
+                format!("fail2ban 没有及时响应，缺少 {n} 个 jail。"),
+            )
+        } else {
+            self.lang.say(
+                format!("fail2ban did not answer about it. Missing jails: {n}."),
+                format!("fail2ban 没有给出结果，缺少 {n} 个 jail。"),
+            )
+        };
+        self.note(&missing.join(", "), note);
     }
 }
 
@@ -152,19 +185,23 @@ fn plain(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c))
 }
 
-fn failure(run: &Output) -> String {
+fn failure(lang: Lang, run: &Output) -> String {
     let has = |part| run.stderr.contains(part);
     if run.timed_out() {
-        "It did not answer in time.".into()
+        lang.say("It did not answer in time.", "没有及时响应。")
     } else if has("Permission denied to socket") {
-        NEEDS_ROOT.into()
+        not_run(lang, "fail2ban", "cannot_switch_user")
     } else if has("Is fail2ban running?") {
-        "It is installed, but its service is not running.".into()
+        lang.say(
+            "It is installed, but its service is not running.",
+            "已安装，但服务没有运行。",
+        )
     } else {
-        format!(
-            "It failed with code {}: {}",
-            run.exit_code,
-            clean(run.stderr.lines().last().unwrap_or("no message"), 200)
+        let code = run.exit_code;
+        let line = clean(run.stderr.lines().last().unwrap_or("-"), 200);
+        lang.say(
+            format!("It failed with code {code}: {line}"),
+            format!("运行失败，退出码 {code}：{line}"),
         )
     }
 }
@@ -193,8 +230,14 @@ mod tests {
         }
     }
 
+    const NEEDS_ROOT: &str = "The agent does not run as root, and fail2ban answers only root.";
+
     fn of(status: Output, jails: Output) -> Report {
-        report(|name| {
+        ask(Lang::NotAsked, status, jails)
+    }
+
+    fn ask(lang: Lang, status: Output, jails: Output) -> Report {
+        report(lang, |name| {
             Ok(if name == "status" {
                 status.clone()
             } else {
@@ -298,6 +341,31 @@ mod tests {
     }
 
     #[test]
+    fn in_the_language_of_the_page() {
+        let r = ask(Lang::of(r#"{"lang":"zh"}"#), output(STATUS), output(JAILS));
+        assert_eq!(
+            notes(&r),
+            [("recidive", "共封禁 5000 个地址，只显示 200 个。")]
+        );
+        let labels = r.labels.as_ref().unwrap();
+        // The page has words for `name` and `address`; each other key needs a heading.
+        let json = serde_json::to_value(&r).unwrap();
+        let tables = json.as_object().unwrap();
+        let columns = tables.values().filter_map(|v| v.get(0)?.as_object());
+        let keys = columns.flat_map(|row| row.keys()).chain(tables.keys());
+        let bare: Vec<_> = keys
+            .filter(|k| {
+                !labels.contains_key(k.as_str())
+                    && !["_labels", "name", "address"].contains(&k.as_str())
+            })
+            .collect();
+        assert!(bare.is_empty(), "{bare:?}");
+        // An older page would show the labels as data.
+        assert_eq!(Lang::of("{}"), Lang::NotAsked);
+        assert!(of(output(STATUS), output(JAILS)).labels.is_none());
+    }
+
+    #[test]
     fn says_why_there_is_nothing() {
         let failed = |stderr: &str| {
             of(
@@ -329,7 +397,12 @@ mod tests {
             notes(&none),
             [("fail2ban", "It runs, but no jail is switched on.")]
         );
-        let error = |e: &str| report(|_| Err(e.into())).notes.remove(0).note;
+        let error = |e: &str| {
+            report(Lang::English, |_| Err(e.into()))
+                .notes
+                .remove(0)
+                .note
+        };
         assert_eq!(
             error("/usr/bin/fail2ban-client: no such file or directory"),
             "fail2ban is not installed on this host."

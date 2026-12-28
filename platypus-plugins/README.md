@@ -11,7 +11,7 @@ that need it. Each adds a report to the page of a host.
 | [fail2ban](fail2ban) | failed logins and bans of each jail, and the addresses banned now | Linux |
 
 Both only read. Each may run only the exact commands in its `plugin.yaml`; its README says why it needs them. They need
-Platypus 2.9.0 or later.
+Platypus 2.9.0 or later; their Chinese is shown from 2.10.0 on.
 
 They are also examples: copy a folder to start your own. A folder needs nothing from outside it, except the version of
 the compiler in `rust-toolchain.toml`. [How to write a plugin](https://github.com/WangYihang/Platypus/blob/main/docs/plugins/AUTHORS.md).
@@ -45,7 +45,7 @@ For the maintainer. `platypus-cli` is on the [release page of Platypus](https://
 ```sh
 mkdir -p ~/.platypus/keys
 platypus-cli plugin keygen --out-secret ~/.platypus/keys/plugins.secret --out-public platypus-plugin.pub
-git add platypus-plugin.pub && git commit -m "The public key"
+git add platypus-plugin.pub && git commit -m "The public key" && git push
 ```
 
 Keep a copy of `plugins.secret` in a safe place, never in this repository. Who has it can publish as you; without it you
@@ -74,7 +74,6 @@ The last step prints the command that publishes the release, and the entry for t
 [directory of Platypus](https://github.com/WangYihang/Platypus/blob/main/docs/plugins/PUBLISHING.md) with every sha256.
 Do not change a file after signing: the signature covers `plugin.yaml` too.
 
-## Texts of others
+## Licence
 
-The recorded outputs in `nvidia-gpu/testdata` come from [Telegraf](https://github.com/influxdata/telegraf), under
-[its MIT licence](nvidia-gpu/testdata/LICENSE).
+[Apache-2.0](LICENSE). The recorded outputs in `nvidia-gpu/testdata` come from [Telegraf](https://github.com/influxdata/telegraf), under [its MIT licence](nvidia-gpu/testdata/LICENSE).

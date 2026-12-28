@@ -8,6 +8,7 @@ mod jails;
 
 #[cfg(target_arch = "wasm32")]
 #[extism_pdk::plugin_fn]
-pub fn report(_: String) -> extism_pdk::FnResult<String> {
-    Ok(serde_json::to_string(&jails::report(agent::command))?)
+pub fn report(request: String) -> extism_pdk::FnResult<String> {
+    let report = jails::report(agent::Lang::of(&request), agent::command);
+    Ok(serde_json::to_string(&report)?)
 }

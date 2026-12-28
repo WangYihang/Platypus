@@ -9,7 +9,7 @@
 | [NVIDIA GPU](nvidia-gpu) | 每张显卡的使用率、显存、温度、功率，以及显卡上的进程。**还没有在真实显卡上试过** | Linux |
 | [fail2ban](fail2ban) | 每个 jail 的登录失败次数、封禁次数，以及当前被封禁的地址 | Linux |
 
-两个插件都只读取信息，只能运行 `plugin.yaml` 里写明的命令，各自的 README 说明了原因。需要 Platypus 2.9.0 或更高版本。插件自带的文字目前只有英文。
+两个插件都只读取信息，只能运行 `plugin.yaml` 中写明的命令，各自的 README 说明了原因。需要 Platypus 2.9.0 或更高版本。从 2.10.0 起显示插件自带的中文。
 
 它们也是示例：复制一个目录，就可以开始写自己的插件。除了 `rust-toolchain.toml` 指定的编译器版本，每个目录不依赖外部的任何文件。参见[如何编写插件](https://github.com/WangYihang/Platypus/blob/main/docs/plugins/AUTHORS.md)（英文）。
 
@@ -41,12 +41,12 @@ platypus-cli plugin verify --pub platypus-plugin.pub --manifest plugin.yaml --wa
 ```sh
 mkdir -p ~/.platypus/keys
 platypus-cli plugin keygen --out-secret ~/.platypus/keys/plugins.secret --out-public platypus-plugin.pub
-git add platypus-plugin.pub && git commit -m "The public key"
+git add platypus-plugin.pub && git commit -m "The public key" && git push
 ```
 
 请把 `plugins.secret` 另外备份在安全的地方，不要放进这个仓库。拿到它的人可以用你的名义发布插件；丢失后只能换新密钥，而且每台主机都要重新确认。
 
-**每个版本**，以 `fail2ban` 1.0.0 为例。版本号写在 `plugin.yaml` 和 `Cargo.toml` 里：
+**每个版本**，以 `fail2ban` 1.0.0 为例。版本号写在 `plugin.yaml` 和 `Cargo.toml` 中：
 
 ```sh
 # 1. 构建
@@ -67,6 +67,6 @@ scripts/release.sh fail2ban
 
 最后一步会输出发布命令，以及 [Platypus 插件目录](https://github.com/WangYihang/Platypus/blob/main/docs/plugins/PUBLISHING.md)所需的条目，其中包含每个文件的 sha256。签名后不要再改动文件，因为签名也覆盖 `plugin.yaml`。
 
-## 他人的内容
+## 许可证
 
-`nvidia-gpu/testdata` 中的输出记录来自 [Telegraf](https://github.com/influxdata/telegraf)，遵循[它的 MIT 许可证](nvidia-gpu/testdata/LICENSE)。
+[Apache-2.0](LICENSE)。`nvidia-gpu/testdata` 中的输出记录来自 [Telegraf](https://github.com/influxdata/telegraf)，遵循[它的 MIT 许可证](nvidia-gpu/testdata/LICENSE)。

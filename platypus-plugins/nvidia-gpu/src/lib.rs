@@ -8,8 +8,8 @@ mod smi;
 
 #[cfg(target_arch = "wasm32")]
 #[extism_pdk::plugin_fn]
-pub fn report(_: String) -> extism_pdk::FnResult<String> {
-    Ok(serde_json::to_string(&smi::report(agent::command(
-        "nvidia-smi",
-    )))?)
+pub fn report(request: String) -> extism_pdk::FnResult<String> {
+    let run = agent::command("nvidia-smi");
+    let report = smi::report(agent::Lang::of(&request), run);
+    Ok(serde_json::to_string(&report)?)
 }

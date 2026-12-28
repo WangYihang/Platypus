@@ -13,6 +13,14 @@ description: |
   It only reads: it neither bans nor unbans. The agent has to run as root, as
   fail2ban answers only root.
 
+# No name: it is fail2ban in every language.
+translations:
+  zh:
+    description: |
+      fail2ban 的各个 jail 当前和累计的登录失败次数、封禁次数，以及当前被封禁的地址。
+
+      只读取信息，不会封禁或解封任何地址。agent 需要以 root 身份运行，因为 fail2ban 只响应 root。
+
 runtime:
   type: wasm
   entry: fail2ban.wasm

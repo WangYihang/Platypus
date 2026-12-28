@@ -1,14 +1,41 @@
 //! From the XML of `nvidia-smi -q -x` to the report. Each number is optional: a
 //! card that does not have it says `N/A` or `[Not Supported]`, and that is not 0.
 
-use crate::agent::{clean, not_run, Output};
+use crate::agent::{clean, not_run, Labels, Lang, Output};
 use serde::Serialize;
 
 /// The web UI shows 1000 rows of a table.
 const MAX_PROCESSES: usize = 1000;
 
+/// The end of a key says what a number is, and the page knows `_bytes` and
+/// `_percent`. It has no word for °C and W, so they are in the heading.
+const LABELS: &[(&str, &str, &str)] = &[
+    ("driver", "Driver", "驱动版本"),
+    ("cards", "Cards", "显卡"),
+    ("mig_instances", "MIG instances", "MIG 实例"),
+    ("processes", "Processes", "进程"),
+    ("card", "Card", "显卡编号"),
+    ("use_percent", "Use", "使用率"),
+    ("memory_used_bytes", "Memory used", "已用显存"),
+    ("memory_total_bytes", "Memory in total", "总显存"),
+    ("temperature_celsius", "Temperature (°C)", "温度（°C）"),
+    ("power_watts", "Power (W)", "功率（W）"),
+    ("power_limit_watts", "Power limit (W)", "功率上限（W）"),
+    ("gpu_instance", "GPU instance", "GPU 实例"),
+    ("compute_instance", "Compute instance", "计算实例"),
+    ("pid", "PID", "PID"),
+    ("type", "Type", "类型"),
+    ("notes", "Notes", "说明"),
+    ("about", "About", "对象"),
+    ("note", "Note", "说明"),
+];
+
 #[derive(Serialize, Default, Debug)]
 pub struct Report {
+    #[serde(skip)]
+    lang: Lang,
+    #[serde(rename = "_labels", skip_serializing_if = "Option::is_none")]
+    labels: Option<Labels>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub driver: Option<String>,
     pub cards: Vec<Card>,
@@ -60,19 +87,26 @@ pub struct Note {
     pub note: String,
 }
 
-pub fn report(run: Result<Output, String>) -> Report {
-    let mut out = Report::default();
+pub fn report(lang: Lang, run: Result<Output, String>) -> Report {
+    let mut out = Report {
+        lang,
+        labels: lang.labels(LABELS),
+        ..Default::default()
+    };
     let run = match run {
         Ok(run) => run,
         Err(e) => {
-            out.note("nvidia-smi", not_run("nvidia-smi", &e));
+            out.note("nvidia-smi", not_run(lang, "nvidia-smi", &e));
             return out;
         }
     };
     if run.stdout_truncated {
         out.note(
             "nvidia-smi",
-            "Its answer was larger than 4 MiB, so it was not read.",
+            lang.say(
+                "Its answer was larger than 4 MiB, so it was not read.",
+                "输出超过 4 MiB，没有读取。",
+            ),
         );
         return out;
     }
@@ -82,18 +116,24 @@ pub fn report(run: Result<Output, String>) -> Report {
         out.add(i.to_string(), gpu);
     }
     if out.cards.is_empty() || run.exit_code != 0 {
-        out.note("nvidia-smi", failure(&run));
+        out.note("nvidia-smi", failure(lang, &run));
     }
     let more = out.processes.len().saturating_sub(MAX_PROCESSES);
     if more > 0 {
         out.processes.truncate(MAX_PROCESSES);
-        out.note("processes", format!("{more} more are not shown."));
+        out.note(
+            lang.say("processes", "进程"),
+            lang.say(
+                format!("{more} more are not shown."),
+                format!("还有 {more} 个没有显示。"),
+            ),
+        );
     }
     out
 }
 
 impl Report {
-    fn note(&mut self, about: &str, note: impl Into<String>) {
+    fn note(&mut self, about: impl Into<String>, note: impl Into<String>) {
         self.notes.push(Note {
             about: about.into(),
             note: note.into(),
@@ -135,6 +175,7 @@ impl Report {
                     memory_total_bytes: bytes(memory, "total"),
                 }
             }));
+        let lang = self.lang;
         let mut processes: Vec<Process> = all(gpu, "process_info")
             .map(|p| Process {
                 card: card.clone(),
@@ -142,9 +183,9 @@ impl Report {
                 pid: text(p, "pid").unwrap_or_default(),
                 name: text(p, "process_name").unwrap_or_default(),
                 kind: match text(p, "type").as_deref() {
-                    Some("C") => "compute".into(),
-                    Some("G") => "graphics".into(),
-                    Some("C+G") => "compute, graphics".into(),
+                    Some("C") => lang.say("compute", "计算"),
+                    Some("G") => lang.say("graphics", "图形"),
+                    Some("C+G") => lang.say("compute, graphics", "计算、图形"),
                     other => other.unwrap_or_default().into(),
                 },
                 memory_used_bytes: bytes(p, "used_memory"),
@@ -155,55 +196,65 @@ impl Report {
     }
 
     fn note_what_is_missing(&mut self, card: &Card, mig: bool) {
-        let missing: Vec<&str> = [
-            ("use", card.use_percent.is_none()),
-            ("memory", card.memory_used_bytes.is_none()),
-            ("temperature", card.temperature_celsius.is_none()),
-            ("power", card.power_watts.is_none()),
+        let lang = self.lang;
+        let missing: Vec<String> = [
+            ("use", "使用率", card.use_percent.is_none()),
+            ("memory", "显存", card.memory_used_bytes.is_none()),
+            ("temperature", "温度", card.temperature_celsius.is_none()),
+            ("power", "功率", card.power_watts.is_none()),
         ]
         .iter()
-        .filter_map(|(name, is)| is.then_some(*name))
+        .filter(|(_, _, is)| *is)
+        .map(|(en, zh, _)| lang.say(*en, *zh))
         .collect();
         if missing.is_empty() {
             return;
         }
-        let why = if mig {
-            "MIG is on, and"
+        let what = missing.join(&lang.say(", ", "、"));
+        let note = if mig {
+            lang.say(
+                format!("MIG is on, and nvidia-smi gives no value for: {what}."),
+                format!("已启用 MIG，nvidia-smi 不提供：{what}。"),
+            )
         } else {
-            "On this card"
+            lang.say(
+                format!("On this card nvidia-smi gives no value for: {what}."),
+                format!("对于这张显卡，nvidia-smi 不提供：{what}。"),
+            )
         };
-        self.note(
-            &format!("card {}", card.card),
-            format!(
-                "{why} nvidia-smi gives no value for: {}.",
-                missing.join(", ")
-            ),
-        );
+        let id = &card.card;
+        self.note(lang.say(format!("card {id}"), format!("显卡 {id}")), note);
     }
 }
 
 /// What nvidia-smi says in place of cards, or beside them. It writes most of it
 /// to the standard output.
-fn failure(run: &Output) -> String {
+fn failure(lang: Lang, run: &Output) -> String {
     let all = format!("{}\n{}", run.stdout, run.stderr);
     if run.timed_out() {
-        "It did not answer in time.".into()
+        lang.say("It did not answer in time.", "没有及时响应。")
     } else if all.contains("couldn't communicate with the NVIDIA driver") {
-        "The program is installed, but the NVIDIA driver is not running.".into()
+        lang.say(
+            "The program is installed, but the NVIDIA driver is not running.",
+            "程序已安装，但 NVIDIA 驱动没有运行。",
+        )
     } else if all.contains("version mismatch") {
-        "The driver that runs and the installed one have different versions, as after an upgrade. Restart the host.".into()
+        lang.say(
+            "The driver that runs and the installed one have different versions, as after an upgrade. Restart the host.",
+            "正在运行的驱动与已安装的驱动版本不同，通常是因为刚刚升级过。请重启主机。",
+        )
     } else if all.contains("No devices were found") || run.exit_code == 0 {
-        "The driver found no card.".into()
+        lang.say("The driver found no card.", "驱动没有找到显卡。")
     } else {
         // Not a line of the XML.
         let line = all
             .lines()
             .map(str::trim)
             .find(|l| !l.is_empty() && !l.starts_with('<'));
-        format!(
-            "It failed with code {}: {}",
-            run.exit_code,
-            clean(line.unwrap_or("no message"), 200)
+        let (code, line) = (run.exit_code, clean(line.unwrap_or("-"), 200));
+        lang.say(
+            format!("It failed with code {code}: {line}"),
+            format!("运行失败，退出码 {code}：{line}"),
         )
     }
 }
@@ -269,11 +320,16 @@ mod tests {
     const MIB: u64 = 1 << 20;
 
     fn run(exit_code: i32, stdout: &str) -> Report {
-        report(Ok(Output {
+        ask(Lang::NotAsked, exit_code, stdout)
+    }
+
+    fn ask(lang: Lang, exit_code: i32, stdout: &str) -> Report {
+        let run = Output {
             exit_code,
             stdout: stdout.into(),
             ..Default::default()
-        }))
+        };
+        report(lang, Ok(run))
     }
 
     fn notes(r: &Report) -> Vec<(&str, &str)> {
@@ -411,8 +467,11 @@ mod tests {
             stderr: "timed out after 20 s".into(),
             ..Default::default()
         };
-        assert_eq!(report(Ok(late)).notes[0].note, "It did not answer in time.");
-        let error = |e: &str| report(Err(e.into())).notes.remove(0).note;
+        assert_eq!(
+            report(Lang::English, Ok(late)).notes[0].note,
+            "It did not answer in time."
+        );
+        let error = |e: &str| report(Lang::English, Err(e.into())).notes.remove(0).note;
         assert_eq!(
             error("/usr/bin/nvidia-smi: no such file or directory"),
             "nvidia-smi is not installed on this host."
@@ -434,6 +493,31 @@ mod tests {
             (r.processes.len(), notes(&r)),
             (1000, vec![("processes", "2 more are not shown.")])
         );
+    }
+
+    #[test]
+    fn in_the_language_of_the_page() {
+        let r = ask(Lang::of(r#"{"lang":"zh"}"#), 0, A100);
+        assert_eq!(
+            notes(&r),
+            [("显卡 0", "已启用 MIG，nvidia-smi 不提供：使用率。")]
+        );
+        let labels = r.labels.as_ref().unwrap();
+        assert_eq!(labels["temperature_celsius"], "温度（°C）");
+        // The page has a word for `name`; each other key needs a heading.
+        let json = serde_json::to_value(&r).unwrap();
+        let tables = json.as_object().unwrap();
+        let columns = tables.values().filter_map(|v| v.get(0)?.as_object());
+        let keys = columns.flat_map(|row| row.keys()).chain(tables.keys());
+        let bare: Vec<_> = keys
+            .filter(|k| {
+                !labels.contains_key(k.as_str()) && !["_labels", "name"].contains(&k.as_str())
+            })
+            .collect();
+        assert!(bare.is_empty(), "{bare:?}");
+        // An older page would show the labels as data.
+        assert_eq!(Lang::of("{}"), Lang::NotAsked);
+        assert!(run(0, A100).labels.is_none());
     }
 
     /// For the output of a card at hand: README.md.
