@@ -83,7 +83,7 @@ The figures on the first page are in the first screen, below the buttons (`Figur
 
 ## Features that are not released
 
-On `/features/`, `new` in `src/i18n/features.*.yaml` is what the release in `missing_in` does not have. It is marked "next release", with a line at the top of the page, while that release is the newest one. The marks go away with the first build after the next release; nobody has to remove them. The first page has no such marks.
+`/features/` has one sentence for each function, and the first page fewer. What no release has yet is not on them: add it with the release.
 
 ## Contributors and sponsors
 
@@ -187,7 +187,7 @@ When the English changes later, `pnpm check` passes and lists the guide as older
 
 ## At a release
 
-The commands are in the [release checklist](../release-checklist.md). `RELEASE` in `site.config.ts` names the release. Set `missing_in` on the features page to it when main goes on with something new. After the release, run `pnpm since` with the new tag and `pnpm release:save`, which writes `data/release.json`; `pnpm check` fails when the places that name a release differ. The download page shows a new release with the next build. `scripts/set-release.sh` gives the summary of `Unreleased` in `data/changelog.yaml` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the commands: `warning` in both files `src/i18n/landing.*.yaml`, which the quick start and the download page show, the paragraph above the ways in `docs/install.md`, and the one after the command in `docs/quickstart.md`, each also in `docs/zh/`.
+The commands are in the [release checklist](../release-checklist.md). `RELEASE` in `site.config.ts` names the release. After the release, run `pnpm since` with the new tag and `pnpm release:save`, which writes `data/release.json`; `pnpm check` fails when the places that name a release differ. The download page shows a new release with the next build. `scripts/set-release.sh` gives the summary of `Unreleased` in `data/changelog.yaml` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the commands: `warning` in both files `src/i18n/landing.*.yaml`, which the quick start and the download page show, and the paragraph after the command in `docs/quickstart.md`, also in `docs/zh/`.
 
 ## Generator: Astro, not Docusaurus
 
