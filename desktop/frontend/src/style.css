@@ -197,6 +197,10 @@
     ::file-selector-button {
         border-color: var(--color-border);
     }
+    /* Pulling down does not load the page again where a terminal is. */
+    html:has(.xterm) {
+        overscroll-behavior-y: none;
+    }
     body {
         background-color: var(--color-main);
         color: var(--color-text-primary);
