@@ -1,3 +1,5 @@
+import { isBroken } from "@/lib/comeBack";
+
 import init, { Client, type Pointer } from "./rdp/client";
 import wasm from "./rdp/client_bg.wasm?url";
 import { Controls, rdpKeys } from "./rdpControls";
@@ -19,10 +21,10 @@ export async function openRDP(at: HTMLElement, desktop: Desktop, on: Events): Pr
 
     // Without a certificate that is known, the server ends before the sign-in.
     function connect(credentials: Credentials, certificate?: string) {
-        shown = new Shown(canvas, input, credentials, socketFor(desktop, on, certificate), on.onOpen, (reason) => {
+        shown = new Shown(canvas, input, credentials, socketFor(desktop, on, certificate), on.onOpen, (reason, lost) => {
             if (closed) return;
             const [what, sha256] = reason.startsWith(CERTIFICATE) ? reason.slice(CERTIFICATE.length).split(":") : [];
-            if (!sha256) return on.onEnd(reason);
+            if (!sha256) return on.onEnd(reason, lost);
             on.onCertificate({ changed: what === "changed", sha256 }, () => connect(credentials, sha256));
         });
     }
@@ -66,14 +68,14 @@ class Shown {
         { username, password }: Credentials,
         private readonly socket: WebSocket,
         private readonly onOpen: () => void,
-        private readonly onEnd: (reason: string) => void,
+        private readonly onEnd: (reason: string, lost: boolean) => void,
     ) {
         this.context = canvas.getContext("2d", { alpha: false })!;
         this.client = new Client(...userAndDomain(username), password, ...sizeFor(canvas));
         socket.binaryType = "arraybuffer";
         socket.addEventListener("open", () => this.answer());
         socket.addEventListener("message", (e: MessageEvent<ArrayBuffer>) => this.read(new Uint8Array(e.data)));
-        socket.addEventListener("close", (e) => this.end(e.reason));
+        socket.addEventListener("close", (e) => this.end(e.reason, isBroken(e.code)));
     }
 
     close() {
@@ -82,10 +84,10 @@ class Shown {
         this.socket.close();
     }
 
-    private end(reason: string) {
+    private end(reason: string, lost = false) {
         if (this.ended) return;
         this.close();
-        this.onEnd(reason);
+        this.onEnd(reason, lost);
     }
 
     private answer() {

@@ -129,7 +129,7 @@ type termResize struct {
 // @Param       agent_id path string true "Agent ID"
 // @Param       shell query string false "The shell, such as /bin/zsh; without it the usual one of the host"
 // @Param       container query string false "The full ID or the name of a Docker or Podman container of the host: the shell, bash or else sh, runs in it"
-// @Param       keep query bool false "The shell goes on without the connection: until it is ended, or nobody attached for 24 hours"
+// @Param       keep query bool false "The shell goes on without the connection: until it is ended, or nobody attached for 24 hours. Needs a sign-in, not an access token"
 // @Param       page query string false "With keep: a random name for this window. Another one has to take the terminal"
 // @Success     200 "never: it answers 101 and becomes the WebSocket"
 // @Failure     400 {object} errorJSON "not a WebSocket, or a name of a shell or container that cannot be one"

@@ -1,14 +1,13 @@
-import { Container, TerminalSquare, Upload, X } from "lucide-react";
+import { Upload } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Suspense, useEffect, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { pickFor } from "@/drop/pickers";
 import { listRecordings } from "@/lib/api";
 import { closeTerminal } from "@/lib/api/terminals";
@@ -16,14 +15,16 @@ import { cn } from "@/lib/cn";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
-import { shellName } from "@/lib/terminalShells";
+import { useIsPhone, useIsTouch } from "@/lib/useMediaQuery";
 import { t, useT, withTexts } from "@/i18n";
 
 import DockControls from "./DockControls";
+import KeyRow from "./KeyRow";
 import NewTerminalButton from "./NewTerminalButton";
 import PanelTabs, { PanelDivider } from "./PanelTabs";
 import ShellShare from "./ShellShare";
 import ShellStrips from "./ShellStrips";
+import ShellTabs from "./ShellTabs";
 import { type ShellEntry, useTerminals } from "./terminals";
 import { useHostActs } from "./useHostActs";
 
@@ -43,22 +44,10 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
     useEffect(() => {
         if (open && active?.asleep) wake(active.id);
     }, [open, active, wake]);
-    // A list of tabs may hold only tabs, so the buttons lie over their ends. In
-    // the document those before the open tab come first: Tab goes from a tab to its own.
-    const at = Math.max(0, shells.findIndex((s) => s.id === activeID));
-    const closeButton = (s: ShellEntry, i: number) => (
-        <Button
-            key={s.id}
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t("terminal:closeOne", { name: s.label })}
-            className="z-1 row-start-1 mr-1 self-center justify-self-end text-text-secondary"
-            style={{ gridColumn: i + 1 }}
-            onClick={() => (s.startedShell && !s.over ? setClosing(s) : end(s))}
-        >
-            <X className="size-3.5!" />
-        </Button>
-    );
+    const phone = useIsPhone();
+    // Two do not fit beside the rest there.
+    const ownRow = phone && open && shells.length > 1;
+    const tabs = <ShellTabs onClose={(s) => (s.startedShell && !s.over ? setClosing(s) : end(s))} />;
     return (
         <Tabs
             value={activeID ?? ""}
@@ -69,65 +58,10 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
             // Under the log they go on running.
             className={cn("min-h-0 flex-1 gap-0", log && "hidden")}
         >
-            <div className="flex h-9 shrink-0 items-center gap-1 px-2 md:px-6">
-                <PanelTabs />
-                <PanelDivider />
-                <div className="grid h-7 min-w-0 overflow-x-auto [scrollbar-width:none]" style={{ gridTemplateColumns: `repeat(${shells.length}, auto)` }}>
-                    {shells.slice(0, at).map(closeButton)}
-                    <TabsList
-                        aria-label={t("terminal:terminals")}
-                        className="col-span-full row-start-1 grid h-7 max-w-none grid-cols-subgrid gap-1 overflow-visible rounded-none border-0 p-0"
-                    >
-                        {shells.map((s) => (
-                            <TabsTrigger key={s.id} value={s.id} onClick={() => activate(s.id)} className="pr-7 pl-2">
-                                {s.container ? <Container /> : <TerminalSquare />}
-                                {s.label}
-                                {s.startedShell && (
-                                    <span
-                                        data-testid="terminal-started-shell"
-                                        title={t("terminal:startedShell", { shell: s.startedShell, asked: s.shell || t("terminal:hostDefault") })}
-                                        className="font-mono text-xs text-text-secondary max-md:hidden"
-                                    >
-                                        {shellName(s.startedShell)}
-                                    </span>
-                                )}
-                                {s.hostUser && (
-                                    <Badge tone="neutral" className="font-mono" title={t("terminal:hostUser", { user: s.hostUser })}>
-                                        {s.hostUser}
-                                    </Badge>
-                                )}
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                    {shells.slice(at).map((s, i) => closeButton(s, at + i))}
-                </div>
-                <NewTerminalButton active={active} />
-                <span className="ml-auto truncate pr-1 text-xs text-text-secondary max-md:hidden">
-                    {active && !active.over && <RecordingNote key={active.id} shell={active} />}
-                </span>
-                {active?.share && <ShellShare shell={active} share={active.share} />}
-                {active && !active.over && !active.link && <UploadButton id={active.id} />}
-                <DockControls toggle={toggle} />
-            </div>
+            <Bar active={active} toggle={toggle} spread={!phone || ownRow}>{!ownRow && tabs}</Bar>
+            {ownRow && <div className="flex h-9 shrink-0 items-center border-t border-border px-2">{tabs}</div>}
             <div className={cn("relative min-h-0 flex-1 border-t border-border bg-main", !open && "hidden")}>
-                {shells.map((s) => (
-                    <TabsContent
-                        key={s.id}
-                        value={s.id}
-                        // Every terminal stays mounted: unmounting closes its
-                        // connection.
-                        forceMount
-                        tabIndex={-1}
-                        className="absolute inset-0 flex flex-col data-[state=inactive]:hidden"
-                    >
-                        <ShellStrips shell={s} shown={open && s.id === activeID} />
-                        <div className="min-h-0 flex-1 px-4 py-3 md:px-8">
-                            <Suspense fallback={<StateView state="loading" what={t("terminal:theTerminal")} />}>
-                                {!s.asleep && <OpenTerminal shell={s} focus={open && s.id === activeID ? focus : 0} />}
-                            </Suspense>
-                        </div>
-                    </TabsContent>
-                ))}
+                {shells.map((s) => <Pane key={s.id} shell={s} focus={open && s.id === activeID ? focus : 0} shown={open && s.id === activeID} />)}
             </div>
             <ConfirmDialog
                 open={closing !== null}
@@ -139,6 +73,52 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                 onConfirm={() => closing && end(closing)}
             />
         </Tabs>
+    );
+}
+
+/** The names of the parts, then the tabs, then what one can do. spread: that is at the end of the row. */
+function Bar({ active, toggle, spread, children }: { active: ShellEntry | undefined; toggle: () => void; spread: boolean; children: ReactNode }) {
+    const phone = useIsPhone();
+    const runs = active && !active.over ? active : undefined;
+    return (
+        <div className="flex h-9 shrink-0 items-center gap-1 px-2 md:px-6">
+            <PanelTabs />
+            <PanelDivider />
+            {children}
+            <NewTerminalButton active={active} />
+            <span className={cn("truncate text-xs text-text-secondary md:pr-1", spread && "ml-auto")}>
+                {!phone && runs && <RecordingNote key={runs.id} shell={runs} />}
+            </span>
+            {active?.share && <ShellShare shell={active} share={active.share} />}
+            {runs && !runs.link && <UploadButton id={runs.id} />}
+            <DockControls toggle={toggle} />
+        </div>
+    );
+}
+
+/** A terminal, with what is above and below it. */
+function Pane({ shell, focus, shown }: { shell: ShellEntry; focus: number; shown: boolean }) {
+    const t = useT();
+    const phone = useIsPhone();
+    const touch = useIsTouch();
+    return (
+        <TabsContent
+            value={shell.id}
+            // Every terminal stays mounted: unmounting closes its connection.
+            forceMount
+            tabIndex={-1}
+            className="absolute inset-0 flex flex-col data-[state=inactive]:hidden"
+        >
+            <ShellStrips shell={shell} shown={shown} />
+            {/* Within the space above the terminal, so it takes no line of it. */}
+            {phone && <p className="h-5 shrink-0 truncate px-4 text-xs leading-5 text-text-secondary">{!shell.over && <RecordingNote shell={shell} />}</p>}
+            <div className="min-h-0 flex-1 px-4 pb-1 md:px-8 md:py-3">
+                <Suspense fallback={<StateView state="loading" what={t("terminal:theTerminal")} />}>
+                    {!shell.asleep && <OpenTerminal shell={shell} focus={focus} />}
+                </Suspense>
+            </div>
+            {touch && !shell.over && <KeyRow shellId={shell.id} />}
+        </TabsContent>
     );
 }
 

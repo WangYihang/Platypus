@@ -72,8 +72,9 @@ Platypus does not store it.
   can be cancelled. Until it is through, the desktop takes no other keys or clicks.
 - **Quality**: choose *For slow networks* if the picture lags. If your connection suddenly gets
   very slow, keys may wait up to a minute behind the pictures that are on their way.
-- **If the connection is lost**, for example as the computer slept for more than 5 minutes,
-  choose **Connect** and sign in again. What was open on the host is still there. If nothing arrives
+- **If the connection is lost**, for example as the computer slept or a phone changed its network, the page
+  connects again by itself. What was open on the host is still there. If the desktop wants a password, the page asks
+  for it again: Platypus does not keep it. If nothing arrives
   any more, the page says so over the picture within 15 seconds; this goes away when the line is back.
 - **The size** of the desktop follows the page if the VNC server can do that. Otherwise
   the picture is made smaller.

@@ -25811,7 +25811,7 @@ paths:
         name: container
         type: string
       - description: 'The shell goes on without the connection: until it is ended,
-          or nobody attached for 24 hours'
+          or nobody attached for 24 hours. Needs a sign-in, not an access token'
         in: query
         name: keep
         type: boolean

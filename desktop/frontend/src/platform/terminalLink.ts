@@ -1,8 +1,8 @@
 import { closeTerminal } from "@/lib/api/terminals";
 import { ApiError } from "@/lib/apiError";
 import { authFetch, getSession } from "@/lib/auth";
+import { dropDead, isBroken, onSeenAgain, waitToComeBack } from "@/lib/comeBack";
 import { foreignPage } from "@/lib/liveConnections";
-import { wait } from "@/lib/retryWait";
 import { ACCESS_ENDED, CONNECTION_LOST } from "@/lib/terminalClose";
 import type { SendTransfer } from "@/terminal/transfer";
 import { t } from "@/i18n";
@@ -45,12 +45,9 @@ const OP_ALIVE = 0x39; // '9'
 
 /** Another page has the terminal. */
 const TAKEN = 4005;
-/** The connection broke, or something between here and the server closed it. */
-const BROKEN = [1001, 1005, 1006];
 /** A connection that says nothing for so long after a question is dead. */
 const ANSWER_MS = 2_000;
 const CONNECT_MS = 10_000;
-const RETRY_MS = [1_000, 2_000, 5_000, 10_000];
 
 interface Link {
     termID: string;
@@ -158,7 +155,7 @@ async function ended(link: Link, connection?: Promise<End>): Promise<string> {
         const { code, reason, opened } = await (connection ?? connect(link, attachPath(link) + (link.take ? "&take=true" : "")));
         connection = undefined;
         stop.signal.throwIfAborted();
-        if (code !== TAKEN && !BROKEN.includes(code)) return reason;
+        if (code !== TAKEN && !isBroken(code)) return reason;
         if (!link.id) return CONNECTION_LOST;
         link.away = true;
         if (code === TAKEN) {
@@ -176,8 +173,7 @@ async function ended(link: Link, connection?: Promise<End>): Promise<string> {
             const over = await whyGone(link);
             if (over) return over;
         }
-        // Nobody looks at a page that is hidden: it waits until it is shown.
-        await wait(document.visibilityState === "hidden" ? 2 ** 31 - 1 : RETRY_MS[Math.min(failures++, RETRY_MS.length - 1)]!, stop.signal);
+        await waitToComeBack(failures++, stop.signal);
     }
 }
 
@@ -261,13 +257,12 @@ function send(link: Link, op: number, payload: string | ArrayLike<number>): void
     link.ws.send(frame);
 }
 
-/** A phone cuts the connections of a page in the background and does not tell it: when the
- *  page is there again, the server has to answer at once. */
+/** When the page is there again, the server has to answer at once. */
 function watch(link: Link): () => void {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = () => {
         const ws = link.ws;
-        if (document.visibilityState === "hidden" || ws?.readyState !== WebSocket.OPEN || !link.size || timer) return;
+        if (ws?.readyState !== WebSocket.OPEN || !link.size || timer) return;
         const settled = () => {
             clearTimeout(timer);
             timer = link.heard = undefined;
@@ -275,18 +270,14 @@ function watch(link: Link): () => void {
         link.heard = settled;
         timer = setTimeout(() => {
             settled();
-            if (link.ws !== ws) return;
-            // Its close would only be noticed after minutes.
-            ws.dispatchEvent(new CloseEvent("close", { code: 1006 }));
-            ws.close();
+            if (link.ws === ws) dropDead(ws);
         }, ANSWER_MS);
         send(link, OP_ALIVE, "");
     };
-    const events: [EventTarget, string][] = [[document, "visibilitychange"], [window, "online"], [window, "pageshow"]];
-    for (const [target, name] of events) target.addEventListener(name, ask);
+    const unwatch = onSeenAgain(ask);
     return () => {
         clearTimeout(timer);
-        for (const [target, name] of events) target.removeEventListener(name, ask);
+        unwatch();
     };
 }
 

@@ -51,7 +51,9 @@
         "password": "Password",
         "submit": "Sign in",
         "textRdp": "Sign in with an account of this host or of its domain, not with that of Platypus. The password is not stored. It goes to the host encrypted, so the server cannot read it.",
-        "domain": "With a domain: DOMAIN\\name"
+        "domain": "With a domain: DOMAIN\\name",
+        "again": "Sign in at the desktop again",
+        "textAgain": "The connection was lost; what was open on the host is still there. The password is not kept, so it has to be typed again."
     },
     "bar": {
         "disconnect": "Disconnect",
@@ -74,7 +76,8 @@
         "notRecorded": "Not recorded",
         "typing": "Typing…",
         "silentGuest": "Nothing arrives from the host any more, so the picture may be old. This goes away when the connection is back.",
-        "silent": "Nothing arrives from the host any more. What you type may not get there. This goes away when the connection is back; you can also disconnect and connect again."
+        "silent": "Nothing arrives from the host any more. What you type may not get there. This goes away when the connection is back; you can also disconnect and connect again.",
+        "away": "The connection to the server is lost, connecting again. What was open on the host is still there."
     },
     "end": {
         "access_ended": "The desktop ended: you signed out, or may no longer open it.",

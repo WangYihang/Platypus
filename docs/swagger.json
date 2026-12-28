@@ -9385,7 +9385,7 @@
                     },
                     {
                         "type": "boolean",
-                        "description": "The shell goes on without the connection: until it is ended, or nobody attached for 24 hours",
+                        "description": "The shell goes on without the connection: until it is ended, or nobody attached for 24 hours. Needs a sign-in, not an access token",
                         "name": "keep",
                         "in": "query"
                     },

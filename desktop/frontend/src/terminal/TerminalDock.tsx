@@ -14,6 +14,7 @@ import { useShell } from "@/layout/ProjectShell";
 import { useRouteHost } from "@/layout/useRouteHost";
 import type { Host } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { useKeyboardRoom } from "@/lib/keyboardRoom";
 import type { Access } from "@/lib/permissions";
 import { preferenceDefaults, usePreference } from "@/lib/preferences";
 import { focusOr, lastUsed } from "@/lib/returnFocus";
@@ -46,7 +47,9 @@ const clampHeight = (h: number) => Math.round(Math.max(MIN_HEIGHT, Math.min(wind
 // no shell. The log follows the page from host to host.
 export default function TerminalDock() {
     const t = useT();
-    const { shells, open, maximized, log, seeHost, closeAll } = useTerminals();
+    const { shells, open, maximized: large, log, seeHost, closeAll } = useTerminals();
+    const typing = useKeyboardRoom() !== undefined;
+    const maximized = large || typing;
     const { project } = useShell();
     const { host } = useRouteHost();
     const access = useAccess(project?.id);

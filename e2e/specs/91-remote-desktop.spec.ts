@@ -149,9 +149,10 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
     expect(await page.evaluate(() => (window as WithDesktop).desktop!.readyState)).toBe(1); // open
     await expect.poll(() => color(page)).toEqual([255, 0, 0]);
 
-    await page.evaluate(() => (window as WithDesktop).desktop!.close()); // as a lost connection, without a reason
-    await expect(page.getByText("The connection to the server was lost. What was open on the host is still there")).toBeVisible();
-    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    // As a lost connection, without a reason: it comes back by itself, but the password is not kept.
+    await page.evaluate(() => (window as WithDesktop).desktop!.close());
+    await expect(page.getByText("The connection was lost; what was open on the host is still there")).toBeVisible();
+    await expect(page.getByLabel("Password")).toHaveValue("");
     await page.getByLabel("Password").fill("anything");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(share).toBeVisible();

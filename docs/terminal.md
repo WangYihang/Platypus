@@ -50,11 +50,22 @@ page comes back to it by itself with the screen as it is then.
   after 24 hours in which none of your devices had it.
 - You can have 16 terminals open, in all projects together.
 - A program that prints without end is slowed down to 1 MB/s once it has printed 256 MB with nobody there, and to 64 KB/s after 4 GB, because all of it is recorded.
-- Terminals of the command line and the SDKs end with their connection.
+- Terminals of the command line and the SDKs end with their connection. An access token cannot open one that goes on (`keep=true`), nor see or end yours.
 
 Your sign-in ends 24 hours after you last used the web UI. A terminal that a browser shows or a
 [remote desktop](remote-desktop.md) counts as use. 30 days after you signed in it ends in
 any case, and what is open ends with it.
+
+## On a phone
+
+Under the terminal are the keys that the keyboard of a phone does not have: Esc, Tab, Ctrl, Shift, Alt, the arrows, and
+characters that are hard to reach.
+
+- **Ctrl, Shift and Alt** hold for the next key and are white meanwhile. Ctrl, then C on the keyboard, is Ctrl+C. Tap again to
+  let go. An arrow repeats while you hold it.
+- **Paste** needs a server with HTTPS. The browser may ask you first.
+- While the keyboard is open, the page shows only the terminal.
+- With two or more terminals, their tabs have a row of their own.
 
 ## Sharing a terminal
 
