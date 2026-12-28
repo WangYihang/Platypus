@@ -30,7 +30,6 @@ interface Props {
 
 export default function FileEditor({ projectID, sessionHash, path, onSaved }: Props) {
     const t = useT();
-    const [content, setContent] = useState("");
     const [dirty, setDirty] = useState(false);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<unknown>(null);
@@ -41,6 +40,8 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved }: Pr
     // the editor — cannot arise: a response only ever populates the
     // key it was requested for.
     const file = useRemoteFileText({ projectID, sessionHash, path });
+    // A file that was open before has its text at once, which is no change below.
+    const [content, setContent] = useState(file.text ?? "");
 
     // Seeded, not derived: this is the editor buffer, so once the
     // bytes land the operator owns it. Re-seeding on each arrival is
@@ -117,7 +118,7 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved }: Pr
         return exts;
     }, [langExt, keymapExt]);
 
-    if (!dirty && (file.isFetching || file.text === null)) {
+    if (!dirty && (file.isFetching || file.error || file.text === null)) {
         return <StateView state="loading" what={t("files:theFile")} error={file.error} onRetry={file.refetch} />;
     }
 
