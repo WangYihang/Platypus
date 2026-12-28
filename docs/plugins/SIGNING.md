@@ -36,7 +36,7 @@ git add website/registry && git commit -m "feat(plugins): fail2ban 1.0.0 in the 
 
 The website and the servers take the plugins of other people only from a signed
 list ([design](../design/plugin-directory.md)). Sign it when the registry has
-changed, with the same key:
+changed, with the **system key**, which every server has compiled in:
 
 ```sh
 git switch main && git pull                # nothing uncommitted
@@ -48,7 +48,10 @@ git commit -m "chore(plugins): sign the index" && git push
 
 `plugins:index` needs the system key at `scripts/.system-signing.secret`. It
 shows what is new since the last index: plugins, keys, permissions, withdrawals.
-Answer `y` only if you agree.
+Answer `y` only if you agree. The releases of the plugins have to be public by then, and their repository too.
+
+While a release is made, from step 6 to step 11 of [the checklist](../release-checklist.md), commit nothing here
+and push nothing to `main`. An index for the day of a release comes before step 3, without the `git push`: the release takes it along.
 
 The website publishes the index with its next build, but not before v2.10.0 is
 released; the build says `index: waits for its release` until then. Servers get
