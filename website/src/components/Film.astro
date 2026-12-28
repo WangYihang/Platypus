@@ -47,10 +47,9 @@ const label = words.film.replace("{title}", film.title).replace("{seconds}", Str
   .film > button { position: relative; overflow: hidden; padding: 0; color: inherit; cursor: pointer; }
   .film > button:hover { border-color: var(--color-border-strong); }
   .film img { width: 100%; height: 100%; object-fit: cover; border: 0; border-radius: 0; }
-  .play { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; font: 500 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--color-brand-fg); background: var(--color-brand); border-radius: var(--radius-md); }
-  /* Small, so that it hides nothing of the poster. */
+  .play { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; font: 500 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--color-text-primary); background: var(--color-rail); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); }
   @media (max-width: 540px) { .play { right: 4px; bottom: 4px; gap: 2px; padding: 0 5px 0 3px; font-size: 11px; line-height: 18px; } .play svg { width: 10px; } }
-  button:hover .play { background: var(--color-text-secondary); }
+  button:hover .play { color: var(--color-brand-fg); background: var(--color-brand); }
   svg { width: 14px; height: 14px; fill: currentColor; }
   figcaption, .failed { margin-top: 10px; }
   .failed button { padding: 0; font: inherit; color: var(--color-text-primary); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }

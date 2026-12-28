@@ -99,6 +99,6 @@ dialog.search p { padding: 16px; color: var(--color-text-secondary); font-size: 
 @media (max-width: 540px) {
   .tabs { flex-wrap: wrap; margin-inline: -6px; }
   .tabs a { padding: 5px 6px 6px; }
-  .tabs a:first-child { display: none; }
+  .tabs a:is(:first-child, .wide) { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }

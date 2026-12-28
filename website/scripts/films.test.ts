@@ -3,7 +3,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { type Film, WEB, read, readFilms } from "../src/lib/data.ts";
-import { clock, filmsOn, placeIn, posterOf } from "../src/lib/films.ts";
+import { allFilms, clock, filmsOn, placeIn, posterOf } from "../src/lib/films.ts";
 import { ZH } from "../src/lib/i18n.ts";
 import { idsOf, published, translated } from "../src/lib/guides.ts";
 
@@ -20,6 +20,13 @@ test("a film waits for its release and for its language", () => {
     assert.equal(shown("v2.2.0", undefined, "en"), 0);
 });
 
+test("the page of all films has each one once, with its guide", () => {
+    const films = [film({ id: "a", on: "/", more: "b.md#c" }), film({ id: "b", on: "a.md#d" }), film({ id: "c", release: "v2.3.0" })];
+    assert.deepEqual(allFilms(ZH, undefined, films, "v2.2.0").map((f) => [f.id, f.guide]), [["a", "b.md#c"], ["b", "a.md#d"]]);
+    assert.deepEqual(allFilms("en", undefined, films, "v2.3.0"), []);
+    for (const f of allFilms(ZH)) assert.ok(f.guide, `${f.id}: "more" is missing`);
+});
+
 test("a film goes before the first section or below its heading", () => {
     const html = '<h1 id="t">T</h1><p>x</p><h2 id="a">A</h2><p>y</p>';
     assert.equal(html.slice(placeIn(html)), '<h2 id="a">A</h2><p>y</p>');
@@ -32,7 +39,7 @@ test("every film has a page, a small poster, and every poster a film", () => {
     const posters = new Set<string>();
     for (const { id, on, more, en, zh } of readFilms()) {
         const [page = "", heading] = on.split("#");
-        for (const file of [page, more]) assert.ok(!file || file === "/" || (published.has(file) && translated.includes(file)), `${id}: no page ${file}`);
+        for (const file of [page, more?.split("#")[0]]) assert.ok(!file || file === "/" || (published.has(file) && translated.includes(file)), `${id}: no page ${file}`);
         if (page === "/") assert.ok(heading === undefined || heading === "cloud-agent", `${id}: the first page has no place ${on}`);
         else assert.ok(idsOf(read(`docs/${page}`)).includes(heading ?? idsOf(read(`docs/${page}`))[1] ?? ""), `${id}: ${on} has no such heading`);
         assert.ok(en ?? zh, `${id}: no language`);
