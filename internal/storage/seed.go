@@ -40,6 +40,10 @@ func EnsureSystemUser(ctx context.Context, db *DB) (string, error) {
 		CreatedAt:    time.Now().UTC(),
 	})
 	if err != nil {
+		// Another server on this database may have been faster.
+		if _, again := db.Users().GetByID(ctx, SystemUserID); again == nil {
+			return SystemUserID, nil
+		}
 		return "", fmt.Errorf("storage: create system user: %w", err)
 	}
 	return SystemUserID, nil

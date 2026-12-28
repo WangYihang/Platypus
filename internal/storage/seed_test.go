@@ -151,3 +151,25 @@ func TestGetByID_NotFoundSentinel(t *testing.T) {
 		t.Fatalf("err = %v; want ErrNotFound", err)
 	}
 }
+
+// Two servers start on the same empty database.
+func TestEnsureSystemUser_TwoAtOnce(t *testing.T) {
+	db := storage.OpenTestDB(t, ":memory:")
+	start, done := make(chan struct{}), make(chan error)
+	for range 4 {
+		go func() {
+			<-start
+			id, err := storage.EnsureSystemUser(context.Background(), db)
+			if err == nil {
+				_, err = storage.EnsureDefaultProject(context.Background(), db, id)
+			}
+			done <- err
+		}()
+	}
+	close(start)
+	for range 4 {
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}
+}
