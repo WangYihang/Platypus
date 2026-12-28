@@ -60,7 +60,7 @@ project. Choose one that the new host reaches.
   hour until all have found a new shortest one. A host that carried others and was away for
   less than an hour is usually used again within minutes.
 - A change of the way ends open terminals and downloads. They can be opened again
-  as soon as the host is back.
+  as soon as the host is back. Only for a better way, a host does not change while a terminal or a transfer is open.
 - The host between passes on encrypted data. It cannot read or change it, but it sees
   when and how much is sent, and it can cut the connection. The
   [security notes](design/mesh-security.md) say more.

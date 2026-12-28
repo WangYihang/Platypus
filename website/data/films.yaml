@@ -11,7 +11,6 @@
 #           docs/: at the end of its introduction, or below the heading with the English
 #           id after the "#".
 # seconds   the length, rounded; the button says it.
-# note      a condition, on /zh/videos/ only.
 # more      the page of docs/, or its section, that a film on the first page belongs to.
 # en, zh    a page shows only a film in its own language.
 - id: wrong-rule
@@ -23,7 +22,6 @@
     seconds: 39
     title: 经由其他主机连接
     text: 防火墙规则有误，SSH 中断后，主机改为经由另一台主机连接服务端。
-    note: 经由其他主机连接默认关闭，主机之间需放行 TCP 和 UDP 7420 端口。界面为实录，部分片段加速。
 - id: cloud-agent
   release: v2.2.0
   on: "/#cloud-agent"
@@ -32,29 +30,28 @@
     file: cloud-agent-zh-v2.mp4
     seconds: 60
     title: 让云端 agent 管理主机
-    text: 演示一次磁盘故障：选择权限、复制地址和令牌、查找原因、允许执行命令、清理日志、查看活动日志、吊销权限。
-    note: 影片中的对话为 Claude Code 在云端环境中运行的实录，连接的是同一台机器上的测试服务端；画面重新排版，等待时间已缩短。
+    text: 云端 agent 查找磁盘写满的原因，经授权后清理日志。
 - id: through-a-neighbour
   release: v2.2.0
   on: hosts-behind-hosts.md
   zh:
     file: through-a-neighbour-zh-v2.mp4
     seconds: 114
-    title: 主机无法连接服务端，仍可管理
-    text: 机房中 12 台主机中只有 2 台可以连接服务端，其余经由它们连接。影片演示开启、接入主机，以及断网和防火墙规则有误时自动切换路径。界面为实录，部分片段加速。
+    title: 接入无法连接服务端的主机
+    text: 12 台主机中只有 2 台可以连接服务端，其余经由它们连接。
 - id: better-ways
   release: v2.2.0
   on: hosts-behind-hosts.md#what-to-know-before
   zh:
     file: better-ways-zh-v2.mp4
     seconds: 40
-    title: 自动选用更优路径
-    text: 线路延迟升高后，主机改为经由另一台主机连接。终端或传输进行中不会为了更优路径而切换。延迟为人为设置，切换用时因环境而异。
+    title: 自动选择路径
+    text: 人为增加线路延迟后，主机改为经由另一台主机连接。
 - id: side-by-side
   release: v2.2.0
   on: hosts.md#search-logs
   zh:
     file: side-by-side-zh-v2.mp4
     seconds: 39
-    title: 15 台主机，三项任务
-    text: 查找错误日志、发送配置文件、查看登录记录：左侧用 SSH 逐台处理，右侧用 Platypus，两侧计时。左侧未使用 Ansible 等批量工具；如使用，用时可能明显缩短。
+    title: 在 15 台主机上执行三项任务
+    text: 左侧用 SSH 逐台处理，右侧用 Platypus；未与 Ansible 等批量工具比较。
