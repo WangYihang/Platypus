@@ -21,8 +21,8 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// Address is where the official index is served. Empty until the website
-// has a domain of its own: servers then do not offer the directory.
+// Address is where the official index is served. Empty in a build without a
+// website: such a server does not offer the directory.
 func Address() string {
 	if website.Address == "" {
 		return ""

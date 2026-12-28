@@ -22,11 +22,13 @@ vi.mock("../components/HostPicker", () => ({ default: (p: { onChange: (id: strin
 vi.mock("../lib/queries/hosts", () => ({ useHost: (_project: string, id: string) => ({ data: id ? { id, os: held.os } : undefined }) }));
 const held = vi.hoisted(() => ({ settings: true, install: true, os: "linux" }));
 
-import { type MarketplaceStatus, marketplaceStatus, refreshCatalog, turnOnOfficialDirectory } from "../lib/api/marketplace";
+import { type MarketplaceStatus, marketplaceStatus, refreshCatalog, searchPlugins, turnOnOfficialDirectory } from "../lib/api/marketplace";
 import { listSystemPlugins } from "../lib/api/system_plugins";
 import MarketplacePage from "./MarketplacePage";
 
 const synced = { index_url: "https://x", last_fetched_unix: 1, last_status: "ok", plugin_count: 0 } as const;
+
+const listed = { plugin_id: "io.github.anna.disk", version: "1.0.0", latest_version: "1.0.0", name: "Disk health", description: "", author: "Anna", license: "MIT", homepage: "", publisher_key_id: "ab", capabilities: [], wasm_url: "", signature_url: "", wasm_sha256_hex: "", fetched_at_unix: 1 };
 
 function Address() {
     const { pathname, search } = useLocation();
@@ -56,6 +58,8 @@ it.each<[string, MarketplaceStatus, string, boolean]>([
         "The plugin index is not signed by Platypus, or somebody changed it. The server keeps the list it had.",
         true,
     ],
+    ["no list yet", { configured: true, official: true, official_available: true, status: { ...synced, last_status: "not_published" } }, "The official directory lists no plugins yet", true],
+    ["no internet", { configured: true, official: true, official_available: true, status: { ...synced, last_status: "fetch_error", last_error: "dial tcp" } }, "The official directory cannot be reached", true],
     ["synced and empty", { configured: true, official: false, official_available: false, status: synced }, "No plugins yet", true],
 ])("says why it is empty: %s", async (_name, status, text, refresh) => {
     show(status);
@@ -73,6 +77,14 @@ it.each([true, false])("offers the official directory to those who may turn it o
     if (!button) return;
     fireEvent.click(button);
     await waitFor(() => expect(turnOnOfficialDirectory).toHaveBeenCalledOnce());
+});
+
+it("keeps the list, calmly, while the official directory cannot be reached", async () => {
+    vi.mocked(searchPlugins).mockResolvedValueOnce([listed]);
+    show({ configured: true, official: true, official_available: true, status: { ...synced, last_status: "fetch_error", last_error: "dial tcp" } });
+    expect(await screen.findByText("the official directory cannot be reached; the list from before stays")).toBeInTheDocument();
+    expect(screen.getByText("Disk health")).toBeInTheDocument();
+    expect(screen.queryByText(/dial tcp|0 plugin versions/)).toBeNull();
 });
 
 it("goes on syncing when the page is left, and does not start twice", async () => {

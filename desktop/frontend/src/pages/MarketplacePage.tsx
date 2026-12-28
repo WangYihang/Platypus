@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { CircleAlert, CloudDownload, Store } from "lucide-react";
+import { CircleAlert, CloudDownload, CloudOff, Store } from "lucide-react";
 import { toast } from "sonner";
 
 import GuideLink from "@/components/GuideLink";
@@ -54,8 +54,9 @@ export default function MarketplacePage() {
     // Fetches the index, after turning the official one on if asked to.
     const refresh = useMutation({
         mutationKey: REFRESH,
-        mutationFn: (turnOn: boolean) => (turnOn ? turnOnOfficialDirectory() : refreshCatalog()),
-        onSuccess: (count) => toast.success(t("plugins:market.synced", { count })),
+        mutationFn: (turnOn: boolean): Promise<number | null> => (turnOn ? turnOnOfficialDirectory() : refreshCatalog()),
+        // Nothing listed or no answer: the page says so.
+        onSuccess: (count) => count && toast.success(t("plugins:market.synced", { count })),
         onError: (err) => toast.error(humanizeError(err)),
         // A failed sync is recorded too.
         onSettled: () => queryClient.invalidateQueries({ queryKey: ["marketplace"] }),
@@ -78,7 +79,7 @@ export default function MarketplacePage() {
                 )
             }
         >
-            {listed && status.data && <RefreshStatusLine status={status.data.status} />}
+            {listed && status.data && <RefreshStatusLine {...status.data} />}
 
             {(listed || query) && (
                 <Input
@@ -113,7 +114,7 @@ function Subtitle({ official }: MarketplaceStatus) {
 }
 
 // NoPlugins says why the marketplace is empty.
-function NoPlugins({ configured, official_available, status, onTurnOn, turningOn }: MarketplaceStatus & { onTurnOn: () => void; turningOn: boolean }) {
+function NoPlugins({ configured, official, official_available, status, onTurnOn, turningOn }: MarketplaceStatus & { onTurnOn: () => void; turningOn: boolean }) {
     const t = useT();
     const { can } = useAccess();
     if (!configured && official_available) {
@@ -173,6 +174,36 @@ function NoPlugins({ configured, official_available, status, onTurnOn, turningOn
             />
         );
     }
+    if (status.last_status === "not_published") {
+        return (
+            <StateView
+                state="empty"
+                icon={<Store />}
+                title={t("plugins:market.official.nothing.title")}
+                description={t("plugins:market.official.nothing.hint")}
+            />
+        );
+    }
+    if (official && unreachable(status)) {
+        return (
+            <StateView
+                state="empty"
+                icon={<CloudOff />}
+                title={t("plugins:market.official.unreachable.title")}
+                description={
+                    <div className="grid gap-2">
+                        <p>{t("plugins:market.official.unreachable.hint")}</p>
+                        <p>{t("plugins:market.official.unreachable.offline")}</p>
+                    </div>
+                }
+                action={
+                    <Button asChild size="sm" variant="outline">
+                        <GuideLink guide="marketplaceCopy" className="no-underline">{t("plugins:market.official.unreachable.docs")}</GuideLink>
+                    </Button>
+                }
+            />
+        );
+    }
     if (status.last_status !== "ok") {
         return (
             // Mostly the server's words: which address it asked, and what was wrong.
@@ -193,26 +224,35 @@ function NoPlugins({ configured, official_available, status, onTurnOn, turningOn
     );
 }
 
+// No answer, or not from the website: that passes, and the list from before stays.
+const unreachable = ({ last_status }: MarketplaceRefreshStatus) => last_status === "fetch_error" || last_status === "http_error";
+
 const failure = (status: MarketplaceRefreshStatus) => word("plugins:market.failure", status.last_status, status.last_error || status.last_status);
 
 const syncedAt = (status: MarketplaceRefreshStatus) => new Date(status.last_fetched_unix * 1000).toLocaleString(locale());
 
-function RefreshStatusLine({ status }: Pick<MarketplaceStatus, "status">) {
+function RefreshStatusLine({ official, status }: MarketplaceStatus) {
     const t = useT();
     if (status === "never_synced") return null;
-    const ok = status.last_status === "ok";
+    const ok = status.last_status === "ok", later = official && unreachable(status);
     return (
         <div
             style={{
                 fontSize: font.size.xs,
-                color: ok ? palette.textMuted : palette.danger,
+                color: ok || later ? palette.textMuted : palette.danger,
                 display: "flex",
+                flexWrap: "wrap",
                 gap: space[1],
             }}
         >
-            <span>{t("plugins:market.lastSync", { time: syncedAt(status) })}</span>
-            <span>•</span>
-            <span>{t("plugins:market.versions", { count: status.plugin_count })}</span>
+            {/* After a failure, the time and the count are those of the failure. */}
+            <span>{t(ok ? "plugins:market.lastSync" : "plugins:market.lastTry", { time: syncedAt(status) })}</span>
+            {ok && (
+                <>
+                    <span>•</span>
+                    <span>{t("plugins:market.versions", { count: status.plugin_count })}</span>
+                </>
+            )}
             <span>•</span>
             <span>
                 {status.signed_at_unix
@@ -222,7 +262,7 @@ function RefreshStatusLine({ status }: Pick<MarketplaceStatus, "status">) {
             {!ok && (
                 <>
                     <span>•</span>
-                    <span>{t("plugins:market.error", { error: failure(status) })}</span>
+                    <span>{later ? t("plugins:market.official.unreachable.kept") : t("plugins:market.error", { error: failure(status) })}</span>
                 </>
             )}
         </div>

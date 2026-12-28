@@ -9,6 +9,7 @@ export const GUIDES = {
     diskFull: "database/#when-the-disk-of-the-server-is-full",
     joinKey: "join-key/#in-an-image",
     marketplace: "plugins/users/#setting-up-a-marketplace",
+    marketplaceCopy: "plugins/users/#a-copy-without-internet",
     mcp: "mcp/",
     objectStorage: "object-storage/#settings",
     replicas: "deploy-kubernetes/#several-replicas",

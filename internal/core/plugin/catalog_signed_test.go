@@ -171,21 +171,33 @@ func TestCatalog_OfficialIndexIsASwitch(t *testing.T) {
 	}
 }
 
-// The worker asks the website once a day, and again soon after a failure.
+// The worker asks the website once a day, and after a failure once an hour.
+// That there is no index yet is no error.
 func TestCatalog_OfficialIndexOnceADay(t *testing.T) {
 	s, on := newSite(t), true
 	c := s.official(t, &on)
 	now := time.Unix(1_700_000_000, 0)
 	c.now = func() time.Time { return now }
 	for _, step := range []struct {
-		after time.Duration
-		asked int
-	}{{0, 1}, {15 * time.Minute, 2}, {time.Hour, 2}, {23 * time.Hour, 3}} {
-		if step.asked == 2 && s.index == nil {
-			s.sign(t, 100) // the first time there was none
+		after  time.Duration
+		asked  int
+		status string
+	}{
+		{0, 1, "not_published"},
+		{15 * time.Minute, 1, "not_published"},
+		{45 * time.Minute, 2, "ok"},
+		{2 * time.Hour, 2, "ok"},
+		{22 * time.Hour, 3, "http_error"},
+		{15 * time.Minute, 3, "http_error"},
+	} {
+		if s.index = nil; step.status == "ok" {
+			s.sign(t, 100)
 		}
 		now = now.Add(step.after)
 		c.refreshAlone(t.Context())
+		if rs, _, err := c.LastRefresh(t.Context()); err != nil || rs.LastStatus != step.status {
+			t.Errorf("%s later: status %q, %v, want %s", step.after, rs.LastStatus, err, step.status)
+		}
 		if s.asked != step.asked {
 			t.Errorf("%s later: asked %d times, want %d", step.after, s.asked, step.asked)
 		}

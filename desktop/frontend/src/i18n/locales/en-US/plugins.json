@@ -151,6 +151,7 @@
             "hint": "The plugin index lists none. Last synced {{time}}."
         },
         "lastSync": "Last sync: {{time}}",
+        "lastTry": "Last attempt: {{time}}",
         "versions_one": "{{count}} plugin version",
         "versions_other": "{{count}} plugin versions",
         "error": "error: {{error}}",
@@ -160,7 +161,18 @@
             "what": "The official directory lists plugins by other people. Somebody has looked at what each of them may do, but nobody promises that they are harmless.",
             "asks": "If you turn it on, the server asks the Platypus website for the list once a day, and for each plugin you install. The website sees the server's address and which plugin it is. You can turn this off again in the server settings.",
             "who": "A server admin can turn it on here.",
-            "use": "Use the official directory"
+            "use": "Use the official directory",
+            "nothing": {
+                "title": "The official directory lists no plugins yet",
+                "hint": "This server uses the directory and looks for new plugins by itself."
+            },
+            "unreachable": {
+                "title": "The official directory cannot be reached",
+                "hint": "The server tries again once an hour. Built-in plugins, and those you install from files, do not need the directory.",
+                "offline": "A server without internet access can use a copy. The directory is turned off in the server settings.",
+                "docs": "How to use a copy",
+                "kept": "the official directory cannot be reached; the list from before stays"
+            }
         },
         "failure": {
             "signature_error": "The plugin index is not signed by Platypus, or somebody changed it. The server keeps the list it had.",
