@@ -82,7 +82,7 @@ A program that asks its terminal something (where is the cursor?) gets the answe
 | Nobody attached for 24 hours | then. An unattended shell does not count as use of the sign-in, which itself ends after 24 hours |
 | The agent, its link or the server ends | as today |
 
-Attaching asks for `hosts:exec` again, and only the user who opened the shell can attach, list or end it: signed in, not with an access token. The activity log gets `shell.attach` when the sign-in or the address is another one than before, and `shell.close` says why it ended.
+Attaching asks for `hosts:exec` again, and only the user who opened the shell can attach, list or end it: signed in, not with an access token. A token cannot open one with `keep=true` either. The activity log gets `shell.attach` when the sign-in or the address is another one than before, and `shell.close` says why it ended.
 Who comes back after the end reads why, if the page is still open; else the tab is gone and the recording has the rest. The replica that had the shell remembers the reason for an hour, and loses it when it restarts.
 
 ## What is around it

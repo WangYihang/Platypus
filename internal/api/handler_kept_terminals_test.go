@@ -112,7 +112,7 @@ func TestKeptTerminal_Closed(t *testing.T) {
 }
 
 // An access token of the same user neither sees the terminal nor gets at it,
-// open or ended.
+// open or ended, and opens none that goes on.
 func TestKeptTerminal_NotForTokens(t *testing.T) {
 	s := openShared(t)
 	u, err := s.DB.Users().GetByID(t.Context(), "u-agent-route-admin")
@@ -130,6 +130,9 @@ func TestKeptTerminal_NotForTokens(t *testing.T) {
 		}
 	}
 	refused()
+	if code, body := s.do(t, http.MethodGet, token, s.URL("/terminal/ws?keep=true")); code != http.StatusForbidden || !strings.Contains(body, "leave keep out") {
+		t.Errorf("open one: %d %s", code, body)
+	}
 	if code, body := s.do(t, http.MethodGet, token, "/api/v1/terminals"); code != http.StatusOK || !strings.Contains(body, `{"terminals":[]}`) {
 		t.Errorf("the list: %d %s", code, body)
 	}

@@ -78,6 +78,9 @@ func (s *Service) keep(t *Terminal) {
 }
 
 func (s *Service) mayKeepOneMore(ctx context.Context, c *Call) error {
+	if !c.Caller.KeepsTerminals() {
+		return Errorf(apierror.CodeForbidden, "an access token cannot come back to a terminal, so it opens none with keep: leave keep out")
+	}
 	open, err := s.db.HostWork().Kept(ctx, storage.AllHosts(), c.Caller.UserID)
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "count open terminals", Err: err}
