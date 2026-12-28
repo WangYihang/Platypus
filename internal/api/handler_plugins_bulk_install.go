@@ -13,14 +13,16 @@ import (
 
 // bulkInstallRequest is the POST body of a bulk plugin install:
 // the agents, and one build, either inline (the fields of
-// installRequest) or from the marketplace (plugin_id and version).
+// installRequest), or from the marketplace or the server's own plugins
+// (plugin_id and version).
 type bulkInstallRequest struct {
 	AgentIDs []string `json:"agent_ids" binding:"required"`
 	// Selector is how the caller chose agent_ids, e.g. "tag:env=prod".
 	// Recorded in the activity log only: the install goes to agent_ids.
 	Selector string `json:"selector,omitempty"`
-	// Source is inline or marketplace.
-	Source              string                      `json:"source" binding:"required,oneof=inline marketplace" example:"marketplace"`
+	// Source is inline, marketplace, or system for a plugin that comes with the
+	// server.
+	Source              string                      `json:"source" binding:"required,oneof=inline marketplace system" example:"marketplace"`
 	PluginID            string                      `json:"plugin_id" binding:"required" example:"com.example.disk-monitor"`
 	Version             string                      `json:"version" binding:"required" example:"1.2.0"`
 	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
@@ -32,8 +34,11 @@ type bulkInstallRequest struct {
 	// Approves the scope change on agents that already have the
 	// plugin: confirm_scope_change needs scope_digest here.
 	scopeApprovalJSON
-	// Marketplace source only.
+	// Not for an inline source.
 	reviewedBuildJSON
+	// DryRun answers 200 with what would become of each agent and sends
+	// nothing. An agent that would get the build is ready.
+	DryRun bool `json:"dry_run,omitempty"`
 	// Async answers 202 with the stored bulk task at once instead of
 	// waiting for the agents.
 	Async bool `json:"async,omitempty"`
@@ -51,7 +56,8 @@ type bulkInstallResponse struct {
 // @Description Installs one build on every agent_id, four at a time, and returns each
 // @Description agent's outcome. The build is uploaded once (source inline: the fields
 // @Description of the single-agent install) or fetched once from the marketplace
-// @Description (source marketplace: plugin_id and version). Per-agent outcomes never
+// @Description (source marketplace: plugin_id and version), or read from the server (source
+// @Description system: a plugin that comes with it). Per-agent outcomes never
 // @Description fail the call: an agent that cannot run the build is "incompatible"
 // @Description (code needs_agent_upgrade or unsupported_plugin), one not connected is
 // @Description "offline". At most 500 agent_ids; every one must be in the project and
@@ -63,6 +69,8 @@ type bulkInstallResponse struct {
 // @Description The install is stored as a bulk task (kind plugin_install), see
 // @Description /projects/{pid}/bulk_tasks, and goes on when the caller disconnects or
 // @Description the server stops. With "async": true the call answers 202 with it at once.
+// @Description With "dry_run": true nothing is sent or stored: an agent that would get the
+// @Description build is "ready", with the scope_change if it has the plugin.
 // @ID          bulk_install_plugin
 // @Tags        plugins
 // @Accept      json
@@ -91,6 +99,7 @@ func (h *AgentPluginsHandler) BulkInstall(c *gin.Context) {
 		Resolve:       h.bulkBuild(&body),
 		ScopeApproval: body.approval(),
 		Async:         body.Async,
+		DryRun:        body.DryRun,
 	})
 	writeBulkPluginResult(c, res, err)
 }
@@ -112,7 +121,14 @@ func writeBulkPluginResult(c *gin.Context, res *operations.BulkInstallResult, er
 // of its source do.
 func (h *AgentPluginsHandler) bulkBuild(body *bulkInstallRequest) func(context.Context) (*operations.PluginBuild, error) {
 	return func(ctx context.Context) (*operations.PluginBuild, error) {
-		if body.Source == "marketplace" {
+		switch body.Source {
+		case "system":
+			b, err := h.systemBuild(&installSystemRequest{PluginID: body.PluginID, Version: body.Version, GrantedCapabilities: body.GrantedCapabilities})
+			if err != nil {
+				return nil, err
+			}
+			return b, body.check(b)
+		case "marketplace":
 			return h.marketplaceBuildFrom(ctx, &installMarketplaceRequest{
 				PluginID: body.PluginID, Version: body.Version, GrantedCapabilities: body.GrantedCapabilities,
 				reviewedBuildJSON: body.reviewedBuildJSON,

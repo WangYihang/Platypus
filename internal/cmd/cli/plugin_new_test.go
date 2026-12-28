@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	agentplugin "github.com/WangYihang/Platypus/internal/agent/plugin"
 	coreplugin "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
@@ -59,8 +62,12 @@ func TestPluginNew_GeneratesValidProject(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read manifest: %v", err)
 	}
-	if _, err := pluginbundle.ParseManifest(manifestBytes); err != nil {
+	m, err := pluginbundle.ParseManifest(manifestBytes)
+	if err != nil {
 		t.Fatalf("scaffolded manifest fails validator: %v", err)
+	}
+	if len(m.RPC) != 1 || m.RPC[0].Name != "report" { // what the web UI shows as a page
+		t.Errorf("methods: %+v", m.RPC)
 	}
 }
 
@@ -222,6 +229,18 @@ func TestPluginNew_CapabilityRegistries_CoverAllFamilies(t *testing.T) {
 			if _, ok := m[c]; !ok {
 				t.Errorf("registry %s missing capability %q",
 					name, c)
+			}
+		}
+	}
+}
+
+// The hints call host functions that the agent has.
+func TestPluginNew_HintsNameHostFunctions(t *testing.T) {
+	known := agentplugin.HostFunctionNames()
+	for c, text := range capHints {
+		for _, name := range regexp.MustCompile(`host_[a-z_]+|host::\w+`).FindAllString(text, -1) {
+			if name != "host_fn" && !slices.Contains(known, name) {
+				t.Errorf("%s: the agent has no %s", c, name)
 			}
 		}
 	}

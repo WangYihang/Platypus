@@ -3,14 +3,14 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
-## Unreleased
+## v2.10.0 (Unreleased)
 
-### Upgrading
+### Upgrading (v2.10.0)
 
 - Migration 000160 adds a column. It takes no time.
 - Nothing to do for the plugin directory: it is off, and a server that leaves it off sends the website no request. An index set with `PLATYPUS_PLUGIN_INDEX` stays in use.
 
-### Added
+### Added (v2.10.0)
 
 - (plugins, ui) **The official plugin directory is open** (#552): plugins by other people, each version looked at by a person and the list signed by Platypus. A server admin
   turns it on with **Use the official directory** on the *Marketplace* page (`plugins.official_index`). The server then asks platypus.overflow.host for the list once a day and downloads the
@@ -18,11 +18,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (plugins, ui) A plugin by other people can bring its name and description in Chinese: the *Marketplace* page and the website show them. New field `translations` of the
   plugins in `GET /api/v1/marketplace/plugins` and in the plugin index.
 - (plugins) Anyone can submit a plugin, by pull request: [how](docs/plugins/PUBLISHING.md). `scripts/task plugins:check -- <number>` checks one on the maintainer's computer.
+- (cli) **[Install a plugin by its name](docs/command-line.md#install-a-plugin)** on one host or many: `platypus-cli plugin install NAME --host HOST` or `--tag KEY=VALUE`. It lists every command, path and
+  address that the plugin asks for, and installs it only after `y`; `--yes` is for scripts. It takes the plugins of the marketplace, and those that come with the server but are not on every host.
+  `platypus-cli plugin search [WORD]` lists them. A plugin that you built is installed from its files as before, now also with `--host NAME` instead of `--agent ID`.
+- (api) `POST …/agents/bulk/install_plugin` takes the source `system` for a plugin that comes with the server, and `dry_run`, which says what would become of each host and sends nothing.
+  `GET /marketplace/plugins/{id}/versions/{version}` also reads a plugin that comes with the server, and has `os_targets` and `arch_targets`. `GET /marketplace/status` is in the SDKs.
 
-### Changed
+### Changed (v2.10.0)
 
 - (plugins, ui) When the official directory cannot be reached or has no list yet, the *Marketplace* page says so without an error, and the server tries again every hour. New value `not_published`
   of `status.last_status` in `GET /api/v1/marketplace/status`.
+- (cli) `--version` is only for `platypus-cli` itself. After a command it is an error, except after `plugin install`, where it chooses the version of the plugin.
+
+### Fixed (v2.10.0)
+
+- (cli) `platypus-cli plugin new` makes a plugin with a method `report`, which has a page in the web UI, and its hints show how to call each host function. They named functions that do not exist.
 
 ## v2.9.0 (2026-12-28)
 

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -237,5 +238,43 @@ func TestInstallFromSystem_NoPublisherKeyReturns503(t *testing.T) {
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		b, _ := io.ReadAll(resp.Body)
 		t.Errorf("status = %d, want 503; body = %s", resp.StatusCode, b)
+	}
+}
+
+// A plugin of the server is read like one of the marketplace, and a bulk
+// install of it takes the files that were read, and no others.
+func TestSystemPluginInspectAndBulkInstall(t *testing.T) {
+	dataDir := t.TempDir()
+	stageSystemBundle(t, dataDir, "com.platypus.sys-test", "1.0.0")
+	a := setupPluginsAgent(t, "agent-sys-bulk", func(_ *v2pb.PluginMgmtRequest, stream io.ReadWriteCloser) {
+		for range 3 {
+			var c v2pb.PluginInstallChunk
+			_ = link.ReadFrame(stream, &c)
+		}
+		_ = link.WriteFrame(stream, &v2pb.PluginInstallProgress{Phase: v2pb.PluginInstallProgress_PHASE_INSTALLED})
+	})
+	bundlePublisher(t).trust(t, a.fixture.DB)
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	RegisterV1AgentPluginRoutes(r, NewAgentPluginsHandler(a.svc).WithSystemBundle(os.DirFS(filepath.Join(dataDir, "system-plugins"))), a.fixture.RBAC)
+	srv := httptest.NewServer(r)
+	defer srv.Close()
+
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/marketplace/plugins/com.platypus.sys-test/versions/1.0.0", nil)
+	req.Header.Set("Authorization", "Bearer "+a.fixture.Token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var info marketplaceBuildInfo
+	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil || info.BuildSHA256 == "" || info.ID != "com.platypus.sys-test" {
+		t.Fatalf("inspect %d: %+v, %v", resp.StatusCode, info, err)
+	}
+	for sha, want := range map[string]string{info.BuildSHA256: `"status":"installed"`, strings.Repeat("0", 64): `"code":"build_changed"`} {
+		_, raw := postBulkInstall(t, a, srv, `{"agent_ids":["agent-sys-bulk"],"source":"system","plugin_id":"com.platypus.sys-test","version":"1.0.0","build_sha256":"`+sha+`"}`)
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("%s: %s, want %s", sha, raw, want)
+		}
 	}
 }

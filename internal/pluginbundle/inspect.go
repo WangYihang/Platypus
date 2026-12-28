@@ -22,6 +22,10 @@ type BundleInfo struct {
 	PublisherKeyID   string            `json:"publisher_key_id,omitempty"`
 	Capabilities     []CapabilityScope `json:"capabilities"`
 	RequiresFeatures []string          `json:"requires_features,omitempty"`
+	// OSTargets and ArchTargets are the systems it is for, as Go names them
+	// (linux, amd64). Absent: it does not say.
+	OSTargets   []string `json:"os_targets,omitempty"`
+	ArchTargets []string `json:"arch_targets,omitempty"`
 	// SecretFields are JSON pointers of the settings that take a secret of the
 	// project: the plugin can read the value of each that it is given.
 	SecretFields []string `json:"secret_fields,omitempty"`
@@ -58,6 +62,7 @@ func InspectBundle(manifest, pubkey []byte) (*BundleInfo, error) {
 		ManifestKeyID: m.Signature.KeyID, Capabilities: m.CapabilityScopes(),
 		RequiresFeatures: m.RequiresFeatures, SecretFields: m.Config.SecretFields,
 		Translations: m.Translations,
+		OSTargets: m.Runtime.OSTargets, ArchTargets: m.Runtime.ArchTargets,
 	}
 	if len(pubkey) == 0 {
 		return info, nil

@@ -257,7 +257,7 @@ func TestServerExec(t *testing.T) {
 		"raw of many":       {[]string{"--all", "--raw", "--", "true"}, exitUsage, "", "--raw is for"},
 		"raw as JSON":       {[]string{name, "--json", "--raw", "--", "true"}, exitUsage, "", "--raw is for"},
 		"no hosts":          {[]string{"--", "true"}, exitUsage, "", "no hosts"},
-		"hosts and a tag":   {[]string{name, "--all", "--", "true"}, exitUsage, "", "either"},
+		"hosts and a tag":   {[]string{name, "--all", "--", "true"}, exitUsage, "", "in one way"},
 		"the same host two": {[]string{name, s.host.ID, "--", "echo", "\x1b[31mred"}, 0, name + " | [31mred\n", "1 succeeded."},
 	} {
 		r := cli(t, "", append([]string{"exec"}, c.args...)...)

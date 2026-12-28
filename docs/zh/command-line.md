@@ -67,7 +67,8 @@ Secret Service（GNOME Keyring、KWallet）。如果没有密钥库，例如没�
 | `alert list`、`show`、`ack`、`take` | [告警](alerts.md) |
 | `problem list` | 主机上当前的故障 |
 | `forward` | [端口转发](port-forwarding.md) |
-| `plugin` | [开发自己的插件](../plugins/AUTHORS.md)（英文） |
+| `plugin install`、`plugin search` | 按名称[安装插件](#安装插件) |
+| `plugin new`、`keygen`、`sign` 等 | [开发自己的插件](../plugins/AUTHORS.md)（英文） |
 
 `HOST` 是主机的名称或 ID。如果两台主机同名，命令会报错并列出两个 ID。
 `platypus-cli COMMAND --help` 说明每个选项。
@@ -116,6 +117,41 @@ cmd /c 'platypus-cli exec --raw web-1 -- tar -cz /etc/nginx > nginx.tar.gz'
 
 它还按控制台的代码页读取文本，所以中文等文字存入变量或经过 `|` 后会变成乱码。请先运行以下命令：
 `[Console]::OutputEncoding = [Text.UTF8Encoding]::new()`。此外，参数中的 `"` 必须写成 `\"` 才能正确传递。
+
+## 安装插件
+
+```console
+$ platypus-cli plugin install fail2ban --tag role=web
+io.github.wangyihang.fail2ban 1.1.0: Fail2ban
+  Shows the jails of fail2ban and who is banned.
+  By WangYihang, signed with key 7d0c25864907930f
+
+It asks to:
+  Write to its log
+  Run exactly these commands:
+    status, as user root, up to 5 s: /usr/bin/fail2ban-client status
+
+Hosts of shop (platypus.example.com):
+  2 new: web-1, web-2
+Install io.github.wangyihang.fail2ban 1.1.0 on 2 hosts of shop (platypus.example.com)? [y/N] y
+web-1 | installed
+web-2 | installed
+2 succeeded.
+```
+
+- **名称**是插件的 ID 或 ID 的最后一段。如果两个插件的最后一段相同，命令不会安装其中任何一个，而是列出两个 ID。
+  `platypus-cli plugin search [WORD]` 列出可安装的插件：服务端的[插件市场](plugins/USERS.md#官方目录)中的插件，
+  以及[随服务端提供](plugins/USERS.md#服务端自带的插件)但并非每台主机都有的插件。
+- **主机**用 `--host` 指定，可以重复；也可以用 `--tag KEY=VALUE` 或 `--all` 选择。
+- **安装前总会询问**，并列出插件要求的每一条命令、每一个路径和地址。同意后会授予全部权限；如果只想授予一部分，
+  请在网页界面中安装。服务端只安装当时显示的文件。如果主机上已有该插件，而新版本要求更多权限，新增的部分列在 *New against* 下。
+- **在脚本中**，`--yes` 表示不经询问即批准以上全部内容，包括更新时新增的权限。为了明确批准的是什么，请同时指定版本。
+  没有终端且没有 `--yes` 时，不会安装任何内容。
+- **版本**是所选主机都能运行的最新版本，或 `--version` 指定的版本。主机上的版本更新时会保留，除非你指定了旧版本。
+  已有该版本的主机不受影响，因此命令可以重复运行。
+- 离线的主机和 agent 版本过低的主机不会安装，其他主机照常安装，退出码为 5。
+
+需要 `plugins:manage` 权限。如果当前目录中有同名的文件或目录，则优先使用它，并视为[自行构建的插件](plugins/USERS.md#命令行)。
 
 ## 复制文件
 

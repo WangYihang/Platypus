@@ -23,30 +23,44 @@ var capYAMLEntries = map[pluginbundle.CapabilityID]string{
 	pluginbundle.CapExec:      "  exec:\n    commands:\n      - /usr/bin/echo",
 	pluginbundle.CapCommands:  "  commands:\n    - name: hello\n      program: [/usr/bin/echo]\n      args: [hello]\n      timeout_seconds: 5\n      max_output_kb: 64",
 	pluginbundle.CapFSRead:    "  fs.read:\n    paths:\n      - /etc",
-	pluginbundle.CapFSWrite:   "  fs.write:\n    paths:\n      - /tmp/{{.ID}}-scratch",
+	pluginbundle.CapFSWrite:   "  fs.write:\n    paths:\n      - /tmp/scratch",
 	pluginbundle.CapNetHTTP:   "  net.http:\n    hosts:\n      - example.com",
 	pluginbundle.CapProcess:   "  process:\n    commands:\n      - /bin/sh",
 	pluginbundle.CapNetDial:   "  net.dial:\n    targets:\n      - 127.0.0.1:8080",
 	pluginbundle.CapNetListen: "  net.listen:\n    binds:\n      - 127.0.0.1:1080",
 }
 
-// capHints is the per-family commented-out example snippet the
-// Rust scaffold drops into lib.rs so authors have a one-line lift
-// from "I picked fs.read" to "here's how to call it". CapLog has
-// no hint — the scaffold's main RPC already calls info!() so log
-// is exercised by default.
+// capHints shows for each family how a host function is declared and called.
+// CapLog has none, as the scaffold logs already.
 var capHints = map[pluginbundle.CapabilityID]string{
 	pluginbundle.CapLog:       "",
-	pluginbundle.CapKV:        "// kv: var::set(\"counter\", 1)?;  let v: Option<i64> = var::get(\"counter\")?;",
-	pluginbundle.CapSysInfo:   "// sysinfo: let info = host::get_sys_info()?;  // os, arch fields",
-	pluginbundle.CapExec:      "// exec: let out = host::exec(\"/usr/bin/echo\", &[\"hello\"])?;",
-	pluginbundle.CapCommands:  "// commands: let out = host::command(\"hello\")?;  // the whole command line is in plugin.yaml",
-	pluginbundle.CapFSRead:    "// fs.read: let bytes = host::fs_read(\"/etc/hostname\")?;",
-	pluginbundle.CapFSWrite:   "// fs.write: host::fs_write(\"/tmp/scratch/x\", b\"hi\")?;",
-	pluginbundle.CapNetHTTP:   "// net.http: let req = HttpRequest::new(\"https://example.com/\");\n// let resp = http::request::<()>(&req, None)?;",
-	pluginbundle.CapProcess:   "// process: let pid = host::process_spawn(\"/bin/sh\", &[\"-c\", \"echo hi\"])?;",
-	pluginbundle.CapNetDial:   "// net.dial: let conn = host::net_dial(\"127.0.0.1:8080\")?;",
-	pluginbundle.CapNetListen: "// net.listen: let lst = host::net_listen(\"127.0.0.1:1080\")?;",
+	pluginbundle.CapKV:        hint("host_kv_put", `"counter".into(), "1".into()`, "host_kv_get(key) reads it"),
+	pluginbundle.CapSysInfo:   hint("host_uname", "", "os, arch"),
+	pluginbundle.CapExec:      hint("host_exec", `r#"{"command": "/usr/bin/echo", "args": ["hello"], "timeout_ms": 5000}"#.into()`, "exit_code, stdout, stderr"),
+	pluginbundle.CapCommands:  hint("host_command", `"hello".into()`, "the name of a command in plugin.yaml; answers like host_exec"),
+	pluginbundle.CapFSRead:    hint("host_fs_read", `"/etc/hostname".into()`, "the text of the file"),
+	pluginbundle.CapFSWrite:   hint("host_fs_write", `r#"{"path": "/tmp/scratch/x", "data": "hi"}"#.into()`, "text only; host_fs_write_range takes any bytes"),
+	pluginbundle.CapNetHTTP:   "// host_http does not work yet: it always answers capability_denied.",
+	pluginbundle.CapProcess:   hint("host_process_spawn", `r#"{"command": "/bin/sh", "args": ["-c", "echo hi"]}"#.into()`, "handle, for host_process_relay and host_process_kill"),
+	pluginbundle.CapNetDial:   hint("host_net_dial", `r#"{"target": "127.0.0.1:8080"}"#.into()`, "handle, for host_net_relay and host_net_close"),
+	pluginbundle.CapNetListen: hint("host_net_listen", `r#"{"bind": "127.0.0.1:1080"}"#.into()`, "handle, for host_net_accept and host_net_close"),
+}
+
+// hint is a commented-out declaration and call of a host function. Those with
+// arguments take texts, and all of them answer with one.
+func hint(name, args, about string) string {
+	var params []string
+	if args != "" {
+		params = []string{"input: String"}
+	}
+	if name == "host_kv_put" {
+		params = []string{"key: String", "value: String"}
+	}
+	return fmt.Sprintf(`// #[host_fn("platypus")]
+// extern "ExtismHost" {
+//     fn %s(%s) -> String;
+// }
+// let answer = unsafe { %[1]s(%[3]s)? }; // %[4]s`, name, strings.Join(params, ", "), args, about)
 }
 
 // capDescriptions has the same texts as

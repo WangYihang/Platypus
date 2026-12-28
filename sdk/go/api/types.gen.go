@@ -1512,8 +1512,9 @@ type BulkInstallReply struct {
 	// Status is installed, failed, in_progress (the progress stream
 	// ended early: outcome unknown), incompatible, offline,
 	// needs_approval (the agent has the plugin and the build widens
-	// its scope; nothing was sent) or, for an upgrade, up_to_date.
-	// One of: installed, failed, in_progress, incompatible, offline, needs_approval, up_to_date
+	// its scope; nothing was sent), for an upgrade up_to_date, or in a
+	// dry run ready.
+	// One of: installed, failed, in_progress, incompatible, offline, needs_approval, up_to_date, ready
 	Status string `json:"status"`
 }
 
@@ -1526,7 +1527,10 @@ type BulkInstallRequest struct {
 	// marketplace now gives other files, the answer is 409 build_changed.
 	BuildSHA256 *string `json:"build_sha256,omitzero"`
 	// ConfirmScopeChange approves the change.
-	ConfirmScopeChange  *bool          `json:"confirm_scope_change,omitzero"`
+	ConfirmScopeChange *bool `json:"confirm_scope_change,omitzero"`
+	// DryRun answers 200 with what would become of each agent and sends
+	// nothing. An agent that would get the build is ready.
+	DryRun              *bool          `json:"dry_run,omitzero"`
 	GrantedCapabilities []CapabilityID `json:"granted_capabilities,omitzero"`
 	ManifestB64         *string        `json:"manifest_b64,omitzero"`
 	PluginID            string         `json:"plugin_id"`
@@ -1540,8 +1544,9 @@ type BulkInstallRequest struct {
 	// Recorded in the activity log only: the install goes to agent_ids.
 	Selector     *string `json:"selector,omitzero"`
 	SignatureB64 *string `json:"signature_b64,omitzero"`
-	// Source is inline or marketplace.
-	// One of: inline, marketplace
+	// Source is inline, marketplace, or system for a plugin that comes with the
+	// server.
+	// One of: inline, marketplace, system
 	Source  string  `json:"source"`
 	Version string  `json:"version"`
 	WasmB64 *string `json:"wasm_b64,omitzero"`
@@ -4335,16 +4340,20 @@ type InspectRequest struct {
 }
 
 type InspectResponse struct {
+	ArchTargets  []string          `json:"arch_targets,omitzero"`
 	Author       string            `json:"author"`
 	Capabilities []CapabilityScope `json:"capabilities"`
 	Description  string            `json:"description"`
 	Entry        string            `json:"entry"`
 	// Set when the manifest's key id does not name the public key.
-	KeyIDError     string `json:"key_id_error,omitzero"`
-	ManifestKeyID  string `json:"manifest_key_id"`
-	Name           string `json:"name"`
-	PluginID       string `json:"plugin_id"`
-	PublisherKeyID string `json:"publisher_key_id,omitzero"`
+	KeyIDError    string `json:"key_id_error,omitzero"`
+	ManifestKeyID string `json:"manifest_key_id"`
+	Name          string `json:"name"`
+	// OSTargets and ArchTargets are the systems it is for, as Go names them
+	// (linux, amd64). Absent: it does not say.
+	OSTargets      []string `json:"os_targets,omitzero"`
+	PluginID       string   `json:"plugin_id"`
+	PublisherKeyID string   `json:"publisher_key_id,omitzero"`
 	// PublisherStatus is how the server would classify the public key
 	// in an install of this plugin (#475): system, trusted,
 	// marketplace or unknown. Absent without a usable key.
@@ -5344,18 +5353,22 @@ type MarkNetworkMachineRequest struct {
 }
 
 type MarketplaceBuildInfo struct {
-	Author string `json:"author"`
+	ArchTargets []string `json:"arch_targets,omitzero"`
+	Author      string   `json:"author"`
 	// BuildSHA256 names the files read; an install that sends it back
 	// installs no others.
-	BuildSHA256      string            `json:"build_sha256"`
-	Capabilities     []CapabilityScope `json:"capabilities"`
-	Description      string            `json:"description"`
-	Entry            string            `json:"entry"`
-	ManifestKeyID    string            `json:"manifest_key_id"`
-	Name             string            `json:"name"`
-	PluginID         string            `json:"plugin_id"`
-	PublisherKeyID   string            `json:"publisher_key_id,omitzero"`
-	RequiresFeatures []string          `json:"requires_features,omitzero"`
+	BuildSHA256   string            `json:"build_sha256"`
+	Capabilities  []CapabilityScope `json:"capabilities"`
+	Description   string            `json:"description"`
+	Entry         string            `json:"entry"`
+	ManifestKeyID string            `json:"manifest_key_id"`
+	Name          string            `json:"name"`
+	// OSTargets and ArchTargets are the systems it is for, as Go names them
+	// (linux, amd64). Absent: it does not say.
+	OSTargets        []string `json:"os_targets,omitzero"`
+	PluginID         string   `json:"plugin_id"`
+	PublisherKeyID   string   `json:"publisher_key_id,omitzero"`
+	RequiresFeatures []string `json:"requires_features,omitzero"`
 	// SecretFields are JSON pointers of the settings that take a secret of the
 	// project: the plugin can read the value of each that it is given.
 	SecretFields []string `json:"secret_fields,omitzero"`

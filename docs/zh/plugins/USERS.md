@@ -51,10 +51,18 @@
 即已签名的清单中的每一条命令、每一个路径和地址。服务端只安装当时显示的文件；如果插件市场给出的文件已经不同，
 服务端会拒绝（`build_changed`），请重新检查。
 
+在终端中，一条命令就可以安装到一台或多台主机（[详情](../command-line.md#安装插件)）：
+
+```bash
+platypus-cli plugin install fail2ban --host web-1
+platypus-cli plugin install fail2ban --tag role=web
+```
+
 ### 服务端自带的插件
 
 Platypus 的大多数插件在每台主机上都有。[Web 服务器](WEB_SERVERS.md)和[数据库](DATABASES.md)也随服务端提供，但由你选择主机：
-在主机**插件**标签页的“可安装”列表中点击**安装**，或者从**插件市场**页面的“服务端自带的插件”开始，没有设置插件市场时也可以。
+在主机**插件**标签页的“可安装”列表中点击**安装**，或者从**插件市场**页面的“服务端自带的插件”开始，没有设置插件市场时也可以；
+也可以运行 `platypus-cli plugin install sys-databases-linux --host HOST`。
 安装之前，对话框会显示每一条命令和每一个路径，并且全部勾选：不希望授予的项可以取消勾选。以后可从插件菜单中的**权限…** 再次打开该对话框；
 已安装的插件如果缺少某项权限，列表中也会注明。
 
@@ -95,7 +103,7 @@ platypus-cli plugin install \
     ./disk-monitor
 ```
 
-令牌在网页界面的 *账号 → 令牌*中创建。最后的参数是插件目录：命令读取其中的 `plugin.yaml`，再读取它写明的
+令牌在网页界面的 *账号 → 令牌*中创建。可以用 `--host web-1`（主机名称）代替 `--agent`。最后的参数是插件目录：命令读取其中的 `plugin.yaml`，再读取它写明的
 `runtime.entry`（wasm）和 `signature.sig_file`；没有给出 `--pubkey` 时，还会使用目录中唯一的 `*.pub`。也可以直接列出这几个文件。
 只有写了 `--grant` 才会授予权限：`all` 表示清单请求的全部，也可以用逗号列出几项；不写时，插件安装后没有任何权限，命令会说明这一点。
 上传之前，命令先在本地检查签名和清单中的 key id；安装时显示 agent 的各个阶段，任何失败都以非 0 退出。
@@ -255,7 +263,8 @@ Platypus 自带的插件不能这样撤回。
 **批量操作 → 安装插件…**。选择插件市场中的一个版本，或与**从文件安装**相同的四个文件，为所有主机授予一次权限，
 取消勾选不想安装的主机，然后确认。服务端每次发给四个 agent（每次调用最多 500 个）。这次安装是一个[任务](../hosts.md#任务)：
 它在 *活动 → 任务*中的页面显示每台主机的结果；关闭标签页或重启服务端后任务仍会继续，未安装成功的主机可稍后重试。
-REST 接口是 `POST /api/v1/projects/:pid/agents/bulk/install_plugin`，文件字段与上面的单台安装相同，另外还有 `agent_ids` 和 `source`；
+REST 接口是 `POST /api/v1/projects/:pid/agents/bulk/install_plugin`，文件字段与上面的单台安装相同，另外还有 `agent_ids` 和 `source`
+（`inline`、`marketplace`，或表示服务端自带插件的 `system`）；带有 `"dry_run": true` 时，只返回每台主机会有的结果，不会安装。
 它需要 `plugins:manage`，并且所有 agent 都要在这个项目中。详细说明、各种状态和例子见[主机：安装插件](../hosts.md#安装插件)。
 
 ## 升级和回滚

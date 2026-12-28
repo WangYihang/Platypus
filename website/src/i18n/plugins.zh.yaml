@@ -49,7 +49,7 @@ page:
     who: 此插件由 {author} 编写，不属于 Platypus 项目。
     reviewed: 收录前已人工查看 {version} 版所需的权限，但这不代表代码没有问题。安装前请查看下面的权限。
     how: 服务端需为 v2.10.0 或更高版本。由管理员在“插件市场”页面开启官方目录后，在主机的“插件”页面点击“从插件市场安装”。
-    command: 也可以使用命令行安装，并将 web-01 替换为主机名称：
+    command: '也可以<a href="/docs/command-line/#install-a-plugin">使用命令行安装</a>，并将 web-01 替换为主机名称：'
   example: '<strong>此插件为示例。</strong><a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）介绍构建、用自有密钥签名和通过文件安装的方法。'
   may: 权限
   may_nothing: 无法对主机执行任何操作：不能读写文件、执行命令或访问网络，只能响应调用。

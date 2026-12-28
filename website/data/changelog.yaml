@@ -6,18 +6,20 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
-  - heading: Unreleased
-    slug: next
+  - heading: v2.10.0
+    slug: v2.10.0
     en:
       new:
         - "[The official plugin directory](docs/plugins/USERS.md#the-official-directory) lists plugins by other people. A person has looked at what each version may do, and the list is signed. An administrator turns it on under *Marketplace*."
         - "[Publish a plugin](docs/plugins/PUBLISHING.md) of your own in the directory, by pull request."
+        - "[Install a plugin with one command](docs/command-line.md#install-a-plugin) on one host or many: `platypus-cli plugin install fail2ban --host web-1`. It lists every command, path and address that the plugin asks for, and asks first."
       upgrade:
         - "Nothing to do. The directory is off, and until an administrator turns it on the server sends the website no request."
     zh:
       new:
         - "[官方插件目录](docs/plugins/USERS.md#the-official-directory)列出其他人开发的插件。每个版本的权限均经过人工查看，列表带有签名。由管理员在“插件市场”页面开启。"
         - "可以通过 pull request 将自己的插件[发布](docs/plugins/PUBLISHING.md)到该目录。"
+        - "[一条命令安装插件](docs/command-line.md#install-a-plugin)，可用于一台或多台主机：`platypus-cli plugin install fail2ban --host web-1`。命令会先列出插件要求的每一条命令、每一个路径和地址，并在安装前询问。"
       upgrade:
         - "无需操作。目录默认关闭，管理员开启之前，服务端不会向网站发送任何请求。"
   - heading: v2.9.0

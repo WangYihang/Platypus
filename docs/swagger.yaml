@@ -4552,7 +4552,8 @@ definitions:
           Status is installed, failed, in_progress (the progress stream
           ended early: outcome unknown), incompatible, offline,
           needs_approval (the agent has the plugin and the build widens
-          its scope; nothing was sent) or, for an upgrade, up_to_date.
+          its scope; nothing was sent), for an upgrade up_to_date, or in a
+          dry run ready.
         enum:
         - installed
         - failed
@@ -4561,6 +4562,7 @@ definitions:
         - offline
         - needs_approval
         - up_to_date
+        - ready
         type: string
     required:
     - agent_id
@@ -14767,6 +14769,11 @@ definitions:
       confirm_scope_change:
         description: ConfirmScopeChange approves the change.
         type: boolean
+      dry_run:
+        description: |-
+          DryRun answers 200 with what would become of each agent and sends
+          nothing. An agent that would get the build is ready.
+        type: boolean
       granted_capabilities:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID'
@@ -14793,10 +14800,13 @@ definitions:
       signature_b64:
         type: string
       source:
-        description: Source is inline or marketplace.
+        description: |-
+          Source is inline, marketplace, or system for a plugin that comes with the
+          server.
         enum:
         - inline
         - marketplace
+        - system
         example: marketplace
         type: string
       version:
@@ -15970,6 +15980,10 @@ definitions:
     type: object
   internal_api.inspectResponse:
     properties:
+      arch_targets:
+        items:
+          type: string
+        type: array
       author:
         type: string
       capabilities:
@@ -15987,6 +16001,13 @@ definitions:
         type: string
       name:
         type: string
+      os_targets:
+        description: |-
+          OSTargets and ArchTargets are the systems it is for, as Go names them
+          (linux, amd64). Absent: it does not say.
+        items:
+          type: string
+        type: array
       plugin_id:
         type: string
       publisher_key_id:
@@ -17001,6 +17022,10 @@ definitions:
     type: object
   internal_api.marketplaceBuildInfo:
     properties:
+      arch_targets:
+        items:
+          type: string
+        type: array
       author:
         type: string
       build_sha256:
@@ -17020,6 +17045,13 @@ definitions:
         type: string
       name:
         type: string
+      os_targets:
+        description: |-
+          OSTargets and ArchTargets are the systems it is for, as Go names them
+          (linux, amd64). Absent: it does not say.
+        items:
+          type: string
+        type: array
       plugin_id:
         type: string
       publisher_key_id:
@@ -22195,7 +22227,8 @@ paths:
   /api/v1/marketplace/plugins/{id}/versions/{version}:
     get:
       description: |-
-        Fetches the version, checks its signature and returns its manifest: the
+        Fetches the version from the marketplace, or from the server for a plugin that
+        comes with it, checks its signature and returns its manifest: the
         capabilities with every command, path and host. Send build_sha256 back with
         the install, so that only the files read here are installed.
       operationId: inspect_marketplace_plugin
@@ -22237,7 +22270,7 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
-      summary: Read what a marketplace version asks for
+      summary: Read what a version of a plugin asks for
       tags:
       - plugins
   /api/v1/marketplace/refresh:
@@ -22305,7 +22338,6 @@ paths:
       summary: Say when the marketplace was last refreshed
       tags:
       - plugins
-      x-web-ui: true
   /api/v1/plugins/inspect:
     post:
       consumes:
@@ -25979,7 +26011,8 @@ paths:
         Installs one build on every agent_id, four at a time, and returns each
         agent's outcome. The build is uploaded once (source inline: the fields
         of the single-agent install) or fetched once from the marketplace
-        (source marketplace: plugin_id and version). Per-agent outcomes never
+        (source marketplace: plugin_id and version), or read from the server (source
+        system: a plugin that comes with it). Per-agent outcomes never
         fail the call: an agent that cannot run the build is "incompatible"
         (code needs_agent_upgrade or unsupported_plugin), one not connected is
         "offline". At most 500 agent_ids; every one must be in the project and
@@ -25991,6 +26024,8 @@ paths:
         The install is stored as a bulk task (kind plugin_install), see
         /projects/{pid}/bulk_tasks, and goes on when the caller disconnects or
         the server stops. With "async": true the call answers 202 with it at once.
+        With "dry_run": true nothing is sent or stored: an agent that would get the
+        build is "ready", with the scope_change if it has the plugin.
       operationId: bulk_install_plugin
       parameters:
       - description: Project ID

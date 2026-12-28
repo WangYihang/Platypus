@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"slices"
 	"strconv"
@@ -139,6 +140,24 @@ func TestBulkInstallPluginOutcomesAndAudit(t *testing.T) {
 	var resolved, verified atomic.Int32
 	countVerified(t, &verified)
 	agents := []string{f.hostA.AgentID, conflict.AgentID, offline.AgentID, f.dbA.AgentID, f.hostA.AgentID}
+	// A dry run finds the same up to the push. That it sends and records
+	// nothing shows in the checks of sent and of the one activity row.
+	dry, err := f.svc.BulkInstallPlugin.Do(ctx, f.callers["admin"], &BulkInstallPluginRequest{
+		Project: "A", Agents: agents, Source: "inline", Resolve: testBuild(new(atomic.Int32)), DryRun: true,
+	})
+	if err != nil || dry.Task != nil {
+		t.Fatalf("dry run: %+v, %v", dry, err)
+	}
+	var found []string
+	for _, r := range dry.Replies {
+		found = append(found, r.AgentID+" "+r.Status)
+	}
+	if want := []string{
+		f.hostA.AgentID + " ready", conflict.AgentID + " ready", offline.AgentID + " offline", f.dbA.AgentID + " incompatible",
+	}; !slices.Equal(found, want) {
+		t.Errorf("dry run found %v, want %v", found, want)
+	}
+	verified.Store(0)
 	res, err := f.svc.BulkInstallPlugin.Do(ctx, f.callers["admin"], &BulkInstallPluginRequest{
 		Project: "A", Agents: agents, Selector: "tag:env=prod",
 		Source:  "inline",
@@ -204,9 +223,12 @@ func TestBulkInstallPluginRefusals(t *testing.T) {
 	ctx := context.Background()
 	var resolved atomic.Int32
 	do := func(c *Caller, agents []string) error {
-		_, err := f.svc.BulkInstallPlugin.Do(ctx, c, &BulkInstallPluginRequest{
-			Project: "A", Agents: agents, Source: "inline", Resolve: testBuild(&resolved),
-		})
+		req := &BulkInstallPluginRequest{Project: "A", Agents: agents, Source: "inline", Resolve: testBuild(&resolved)}
+		_, err := f.svc.BulkInstallPlugin.Do(ctx, c, req)
+		req.DryRun = true
+		if _, dry := f.svc.BulkInstallPlugin.Do(ctx, c, req); fmt.Sprint(dry) != fmt.Sprint(err) {
+			t.Errorf("dry run: %v, want the refusal of the install: %v", dry, err)
+		}
 		return err
 	}
 	for _, role := range []string{"viewer", "operator", "non-member"} {
