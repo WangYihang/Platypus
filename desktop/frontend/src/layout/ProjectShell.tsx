@@ -14,6 +14,7 @@ import { Outlet, useLocation, useMatch, useNavigate } from "react-router-dom";
 
 import { qk } from "../lib/queryKeys";
 import { cn } from "../lib/cn";
+import { useKeyboardRoom } from "../lib/keyboardRoom";
 import { useTerminals } from "../terminal/terminals";
 
 import ServerAddressNotice from "../components/ServerAddressNotice";
@@ -216,8 +217,10 @@ function ShellChrome({
     // The page of all servers is not in one: no server and no tabs of it.
     const inServer = !useMatch(SERVERS_HREF);
     useShellShortcuts(setPaletteOpen, setShortcutsOpen);
+    // Then there is only the terminal.
+    const room = useKeyboardRoom();
     return (
-        <div className="flex h-dvh flex-col overflow-hidden bg-main text-text-primary">
+        <div className={cn("flex h-dvh flex-col overflow-hidden bg-main text-text-primary", room && "fixed inset-x-0")} style={room && { top: room.top, maxHeight: room.height }}>
             <a
                 href="#main"
                 onClick={(e) => {
@@ -229,7 +232,7 @@ function ShellChrome({
             >
                 {t("layout:skip")}
             </a>
-            <header className="shrink-0 border-b border-border bg-rail">
+            <header className={cn("shrink-0 border-b border-border bg-rail", room && "hidden")}>
                 <TopBar
                     user={user}
                     serverURL={serverURL}
@@ -250,7 +253,7 @@ function ShellChrome({
                 <Dock />
                 <TransfersDrawer />
             </div>
-            <StatusBar />
+            {!room && <StatusBar />}
             <OnceOpened open={paletteOpen}>
                 <CommandPalette
                     open={paletteOpen}
@@ -291,6 +294,7 @@ function OnceOpened({ open, children }: { open: boolean; children: ReactNode }) 
 function MainColumn({ children }: { children: ReactNode }) {
     const { hostID } = useRouteHost();
     const maximized = useTerminals((s) => s.maximized);
+    const typing = useKeyboardRoom() !== undefined;
     const { pathname } = useLocation();
     // The link that led here may be gone. After a dialog has closed.
     const shown = useRef(pathname);
@@ -301,7 +305,7 @@ function MainColumn({ children }: { children: ReactNode }) {
         return () => clearTimeout(timer);
     }, [pathname]);
     return (
-        <main id="main" tabIndex={-1} className={cn("min-h-0 flex-1 overflow-auto outline-none", maximized && "hidden")}>
+        <main id="main" tabIndex={-1} className={cn("min-h-0 flex-1 overflow-auto outline-none", maximized && "hidden", typing && "invisible h-0 flex-none")}>
             <div
                 data-testid="shell-content-frame"
                 className={cn("mx-auto flex h-full flex-col", !hostID && "max-w-360")}

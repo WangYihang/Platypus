@@ -12,6 +12,9 @@ export function useMediaQuery(query: string): boolean {
     return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches);
 }
 
+/** Used with a finger, so there may be no other keyboard than that on the screen. */
+export const useIsTouch = () => useMediaQuery("(hover: none) and (pointer: coarse)");
+
 const PHONE = "(max-width: 767px)";
 
 /** Narrower than the md: breakpoint. */

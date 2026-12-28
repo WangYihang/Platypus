@@ -23,6 +23,7 @@ import { cdCommand, shellName } from "../lib/terminalShells";
 import { touchScroll } from "@/lib/touchScroll";
 import { keepEarlyInput } from "@/terminal/earlyInput";
 import { tellPaneSize } from "@/terminal/paneSize";
+import { connectKeys } from "@/terminal/touchKeys";
 import { type Attach, type LinkState, useTerminals } from "../terminal/terminals";
 import { xtermTheme } from "../terminal/theme";
 import { useTransfers } from "../terminal/useTransfers";
@@ -123,7 +124,6 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, host,
         xterm.open(containerRef.current);
         // It has the keyboard before there is a connection.
         const typed = keepEarlyInput();
-        xterm.onData(typed.input);
         // A hidden terminal (another tab active, the dock collapsed) has no
         // layout, but FitAddon still reads a width from the computed style
         // ("100%" → 100px) and shrinks xterm to ~10 columns, which reflows
@@ -143,7 +143,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, host,
         fitRef.current = fit;
 
         let cancelled = false;
-        let cleanupFns: Array<() => void> = [touchScroll(xterm, containerRef.current)];
+        let cleanupFns: Array<() => void> = [touchScroll(xterm, containerRef.current), connectKeys(shellId, xterm, typed.input)];
 
         // xterm keeps the size of a cell until its font is set to another.
         void loadFont("Geist Mono").then((loaded) => {

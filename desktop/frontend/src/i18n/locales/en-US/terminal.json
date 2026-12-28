@@ -94,5 +94,14 @@
         "again": "Open a new terminal"
     },
     "notTyped": "The terminal opened in its usual folder: the name of this folder has characters that cannot be typed into {{shell}}.",
-    "hostUser": "Runs as the user {{user}} of the host, as your role says"
+    "hostUser": "Runs as the user {{user}} of the host, as your role says",
+    "keys": {
+        "label": "Terminal keys",
+        "up": "Up",
+        "down": "Down",
+        "left": "Left",
+        "right": "Right",
+        "paste": "Paste",
+        "pasteFailed": "The clipboard cannot be read. Allow this page to read it; browsers offer that only over HTTPS."
+    }
 }

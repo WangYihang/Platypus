@@ -56,6 +56,17 @@ Your sign-in ends 24 hours after you last used the web UI. A terminal that a bro
 [remote desktop](remote-desktop.md) counts as use. 30 days after you signed in it ends in
 any case, and what is open ends with it.
 
+## On a phone
+
+Under the terminal are the keys that the keyboard of a phone does not have: Esc, Tab, Ctrl, Shift, Alt, the arrows, and
+characters that are hard to reach.
+
+- **Ctrl, Shift and Alt** hold for the next key and are white meanwhile. Ctrl, then C on the keyboard, is Ctrl+C. Tap again to
+  let go. An arrow repeats while you hold it.
+- **Paste** needs a server with HTTPS. The browser may ask you first.
+- While the keyboard is open, the page shows only the terminal.
+- With two or more terminals, their tabs have a row of their own.
+
 ## Sharing a terminal
 
 A colleague can look on at your running terminal, and type in it if you allow it.

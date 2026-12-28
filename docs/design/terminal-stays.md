@@ -1,13 +1,13 @@
 # The shell goes on when the browser goes away (#695), and keys for phones (#696)
 
-**Status: the shell and coming back to it are built (#695). [The keys](#the-keys) (#696) are proposed.** An operator follows a log on the phone, answers a call and comes back after 12 minutes. The shell
+**Status: built, with [the keys](#the-keys) (#696) and [the rest for phones](#on-a-phone) (#698). [Copying by touch](#copying-by-touch) is proposed.** An operator follows a log on the phone, answers a call and comes back after 12 minutes. The shell
 has gone on, and the screen is as it is now. At the desk they open the same shell on the laptop.
 
 | The keys, with Ctrl held for the next key | Back after 12 minutes |
 |---|---|
 | ![](terminal-stays/1-keys-390.png) | ![](terminal-stays/2-back-390.png) |
 
-The pictures are the real web UI on the demo's data; the bar of the browser and the phone's keyboard are drawn. `terminal-stays/ui-prototype.patch` is the code behind them. The folder can be deleted.
+The pictures are the real web UI on the demo's data; the bar of the browser and the phone's keyboard are drawn. The folder can be deleted.
 
 ## Who owns the shell
 
@@ -108,13 +108,26 @@ Two rows of seven keys, 40 px high, under every terminal on a touch screen (`hov
 
 - Ctrl, Shift and Alt hold for the next key, from either keyboard, and are white meanwhile; a second tap lets go. They add up: Ctrl, then ←, is Ctrl+←. Shift, then Tab, is Shift+Tab. An arrow that is held repeats after 0.4 seconds.
 - The keys take no focus, so the phone's keyboard stays. While it is open, the header and the status bar are hidden: 15 lines are left on this phone.
-- iOS lays its keyboard over the page. The page follows `visualViewport`, so that the rows stay above it.
+- iOS and Android lay the keyboard over the page. The page follows `visualViewport`, so that the rows stay above it. That lasts until the keyboard is gone, not until the terminal loses the focus: otherwise a button moves away between the press and its click.
+- A keyboard that predicts words, or writes Chinese, gives a letter only with its word. After Ctrl or Alt the letter is sent at once, and the word is dropped by taking the focus away for a moment.
 - *粘贴* reads the clipboard, which browsers allow only over HTTPS.
-- Tried in Chromium as a phone, not on a real one yet: Chinese keyboards that compose, iOS and its question before pasting, and keyboards with prediction. That comes before the merge.
+- Tried in Chromium as a phone, with composed letters sent through its debugging protocol. Not tried on a real phone: its keyboards, and the question of iOS before pasting.
+
+## On a phone
+
+![](terminal-stays/3-tabs-390.png)
+
+- Two terminals or more have a row of their own for their tabs, which scrolls to the open one. Beside the names of the panel's parts and the buttons only 55 px were left.
+- The note about recording stands in the space above the terminal.
+- A remote desktop comes back as a terminal does: after 1, 2, 5, then every 10 seconds, at once when the network is back or the page is seen again, and not while the page is hidden. Each time is a new connection with its own recording. The password is not kept, so a desktop that wants one asks again.
+- Pulling down does not load a page with a terminal again.
+- Fields of one line do not capitalise or correct what is typed: nearly all are names, commands and paths. Larger fields do so only for prose.
+
+## Copying by touch
 
 ## Room in the first load
 
-It was 278.2 of 280 kB. The panel is now a part that loads right after the page, and with attaching built the first load is 276.8 kB. The keys will load with the terminal.
+It was 278.2 of 280 kB. The panel is now a part that loads right after the page, and with attaching built the first load is 276.8 kB. With the keys it is 277.4 kB.
 If that is not enough: `sonner`, the short messages, is 9.2 kB (269.0 without it), but 126 files import it.
 
 ## Not in this
