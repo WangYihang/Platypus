@@ -89,6 +89,7 @@ func (r *AuthEventRepo) sumPart(ctx context.Context, hostID string, now time.Tim
 	}
 	// Other logs have the same attempts, which must not be counted again.
 	in, args := inList(s.ids)
+	//nolint:gosec // G202: placeholders only, values bound
 	if _, err := tx.ExecContext(ctx, `DELETE FROM host_auth_events WHERE dup_of IN (`+in+`) AND dup_of <> ''`, args...); err != nil {
 		return 0, err
 	}
