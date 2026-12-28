@@ -63,6 +63,20 @@ test("a phone has the missing keys, and shows which terminal is open", async ({ 
     await page.keyboard.press("Enter");
     await expect(rows(page)).toContainText("wo1rd");
 
+    // Its text can be selected and copied; what was typed meanwhile, and not ended, is not lost.
+    await compose("echo ke$((1))pt");
+    await dock(page).getByRole("button", { name: "Select text" }).tap();
+    const text = dock(page).getByTestId("terminal-text");
+    await expect(text).toContainText("wo1rd");
+    expect(await text.evaluate((el) => getComputedStyle(el).userSelect)).toBe("text");
+    await page.goBack();
+    await expect(text).toBeHidden();
+    await dock(page).getByRole("button", { name: "Select text" }).tap();
+    await dock(page).getByRole("button", { name: "Done", exact: true }).tap();
+    await expect(text).toBeHidden();
+    await page.keyboard.press("Enter");
+    await expect(rows(page)).toContainText("ke1pt");
+
     await dock(page).getByRole("button", { name: "New terminal", exact: true }).tap();
     await expect(tabs(page)).toHaveCount(2);
     for (const at of [1, 0]) {

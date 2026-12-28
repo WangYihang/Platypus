@@ -53,17 +53,35 @@ export function connectKeys(id: string, xterm: Terminal, send: (data: string) =>
     // After Ctrl it is wanted at once, and begins no word: without the focus the word ends,
     // and xterm drops it.
     const area = xterm.textarea;
+    let word = "";
+    let dropping = false;
     const composing = ({ data }: CompositionEvent) => {
         const { ctrl, alt } = useTouchKeys.getState().held;
+        word = data;
         if (!(ctrl || alt) || !/^[ -~]$/.test(data)) return;
         send(withHeld(data));
+        dropping = true;
         area?.blur();
         area?.focus();
+        dropping = false;
+    };
+    // xterm drops a word also when a button takes the focus, and then it was wanted.
+    const composed = ({ data }: CompositionEvent) => {
+        word = data;
+        setTimeout(() => (word = "")); // without a blur xterm sends it by then
+    };
+    const left = () => {
+        if (word && !dropping) send(word);
+        word = "";
     };
     area?.addEventListener("compositionupdate", composing);
+    area?.addEventListener("compositionend", composed);
+    area?.addEventListener("blur", left);
     return () => {
         terminals.delete(id);
         typed.dispose();
         area?.removeEventListener("compositionupdate", composing);
+        area?.removeEventListener("compositionend", composed);
+        area?.removeEventListener("blur", left);
     };
 }

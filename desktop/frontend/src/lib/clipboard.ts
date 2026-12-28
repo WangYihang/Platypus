@@ -3,6 +3,9 @@ import { toast } from "sonner";
 import { humanizeError } from "./humanizeError";
 import { t } from "@/i18n";
 
+/** Whether the browser lets the page write to the clipboard at all: only over HTTPS. */
+export const canCopy = () => window.isSecureContext;
+
 // copyText copies to the clipboard and says so. It fails without a secure
 // context, and then the user needs to know.
 export async function copyText(text: string, successMessage = t("common:copy.done")): Promise<void> {

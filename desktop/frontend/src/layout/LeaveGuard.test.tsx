@@ -105,6 +105,15 @@ describe("a dialog", () => {
 });
 
 describe("a page", () => {
+    it("does not ask for a step on the same address, where the page stays", async () => {
+        open(<Page />);
+        await act(() => router.navigate("/page", { state: { over: true } }));
+        await back();
+        expect(asks()).toBe(0);
+        await back();
+        expect(asks()).toBe(1);
+    });
+
     it("asks once for Back twice, a link and a dialog over it", async () => {
         open(<><Page file="nginx.conf" /><Command /></>);
         await user.type(screen.getByLabelText("Command"), "uptime");

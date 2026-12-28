@@ -64,6 +64,8 @@ characters that are hard to reach.
 - **Ctrl, Shift and Alt** hold for the next key and are white meanwhile. Ctrl, then C on the keyboard, is Ctrl+C. Tap again to
   let go. An arrow repeats while you hold it.
 - **Paste** needs a server with HTTPS. The browser may ask you first.
+- **Select text**, above the terminal, shows what it has printed as plain text. Hold a word to select and copy as anywhere on the
+  phone, or choose **Copy all**, which needs HTTPS. **Done** or Back returns to the terminal, which has gone on meanwhile.
 - While the keyboard is open, the page shows only the terminal.
 - With two or more terminals, their tabs have a row of their own.
 

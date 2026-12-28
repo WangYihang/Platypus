@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { type Location, matchPath, useBlocker } from "react-router-dom";
+import { createPath, type Location, matchPath, useBlocker } from "react-router-dom";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { type Unsaved, unsavedNow, useQuestion } from "@/components/unsaved";
@@ -24,6 +24,8 @@ function stays(host: string, from: Location, to: Location) {
 
 /** What is lost on the way. */
 function lost(from: Location, to: Location, back: boolean): Unsaved[] {
+    // As when something opens over the page: it stays.
+    if (createPath(from) === createPath(to)) return [];
     // Back goes to an old entry, whose state says nothing about now.
     const saved = !back && !!(to.state as { saved?: boolean } | null)?.saved;
     return unsavedNow().filter((u) => {
