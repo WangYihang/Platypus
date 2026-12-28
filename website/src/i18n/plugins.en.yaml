@@ -7,7 +7,7 @@ gap: " " # between two sentences
 colon: ": "
 comma: ", "
 categories: { Core: Core, Look: Look, Manage: Manage, Audit: Audit, Other: Other, Examples: Examples }
-kinds: { builtin: Built in, registry: By others, example: Example }
+kinds: { builtin: Built in, registry: Marketplace, example: Example }
 none: No permissions
 list:
   title: Plugins, Platypus
@@ -15,8 +15,8 @@ list:
   h1: Plugins
   lead: "Most of what an agent reads or does on a host is a plugin. The server brings the plugins for {functions} functions, often one per operating system: {packages} packages."
   examples: "{n} examples show what a package looks like."
-  others: "{n} by other people, reviewed."
-  nobody: Nobody else has published one yet.
+  others: "{n} more can be installed where you need them; a person has reviewed each."
+  nobody: The marketplace has no plugins yet.
   how: How to publish one
   search: Search plugins
   placeholder: Search by name or purpose
@@ -48,7 +48,7 @@ page:
   brings: The server brings the plugin and puts it on every host it is meant for.
   optional: On {systems} the server has it, but does not install it by itself. Add it in the host’s Plugins view.
   others:
-    who: "{author} wrote this plugin, not the Platypus project."
+    who: "{author} wrote this plugin. It is not installed with Platypus."
     reviewed: "A person read what version {version} asks for before it was listed here; that is no promise about its code. Read its permissions below before you install it."
     how: "On a server from v2.10.0 on, an administrator turns on the official directory on the Marketplace page. Then choose Install from Marketplace in the Plugins view of a host."
     command: 'Or <a href="/docs/command-line/#install-a-plugin">on the command line</a>, with the name of your host in place of web-01:'

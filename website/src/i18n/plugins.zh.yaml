@@ -6,7 +6,7 @@ gap: "" # 两句话之间不加空格
 colon: ：
 comma: 、
 categories: { Core: 基本功能, Look: 查看, Manage: 管理, Audit: 检查, Other: 其他, Examples: 示例 }
-kinds: { builtin: 内置, registry: 第三方, example: 示例 }
+kinds: { builtin: 内置, registry: 插件市场, example: 示例 }
 none: 不需要权限
 list:
   title: 插件，Platypus
@@ -14,8 +14,8 @@ list:
   h1: 插件
   lead: agent 在主机上读取信息和执行操作，主要由插件完成。服务端内置 {functions} 项功能的插件，同一功能在不同系统上通常使用不同的插件，共 {packages} 个。
   examples: 另有 {n} 个示例，用于展示插件包的结构。
-  others: 另有 {n} 个第三方插件，均经过人工审核。
-  nobody: 目前尚无第三方发布的插件。
+  others: 另有 {n} 个插件，可按需安装，均经过人工审核。
+  nobody: 插件市场中目前尚无插件。
   how: 插件发布流程
   search: 搜索插件
   placeholder: 按名称或用途搜索
@@ -46,7 +46,7 @@ page:
   brings: 服务端内置此插件，并自动安装到所有适用的主机。
   optional: 在 {systems} 上，服务端内置此插件，但不自动安装，可在主机的“插件”页面中添加。
   others:
-    who: 此插件由 {author} 编写，不属于 Platypus 项目。
+    who: 此插件由 {author} 编写，不随 Platypus 一起安装。
     reviewed: 收录前已人工查看 {version} 版所需的权限，但这不代表代码没有问题。安装前请查看下面的权限。
     how: 服务端需为 v2.10.0 或更高版本。由管理员在“插件市场”页面开启官方目录后，在主机的“插件”页面点击“从插件市场安装”。
     command: '也可以<a href="/docs/command-line/#install-a-plugin">使用命令行安装</a>，并将 web-01 替换为主机名称：'
