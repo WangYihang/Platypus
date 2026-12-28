@@ -49,10 +49,12 @@ link for each agent and ends the old one.
 they last answered, and 8 in turn, so that all are asked within 32 looks whatever some
 claim. An answer names the hosts on its way. Those are nearer to the server and are
 asked early too, so a gateway that one host has found is soon known to its neighbours.
-Up to 2 of the first 8 places are for hosts that had a way within the hour and then none,
+Up to 2 of the first 8 places are for hosts that had a way within a day and then none,
 in turn, if it was no longer than the present one. In a simulation with 232 addresses a
 gateway that was off for 10 minutes has a host again within a minute, and 10 of 30 within
-3 minutes; before, that took 35 to 41 and 41 to 45. Who was away for longer waits its turn.
+3 minutes; before, that took 35 to 41 and 41 to 45. After 3 hours it is as quick; when that way was
+forgotten after an hour it took 15 to 25. With 12 gateways that never come back, ten hosts are
+through it within 3 minutes, or 7 after 3 hours. Who was away for longer waits its turn.
 A host whose way is too long for one that waits looks again after 15 s.
 
 **Spreading.** An answer also has the number of connections on the busiest host of the
