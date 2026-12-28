@@ -91,6 +91,7 @@ func listMissing(status json.RawMessage) error {
 
 // findOffer is the plugin with this ID, or the only one with this last part of
 // the ID. Anybody can choose a last part that is taken, so of two it takes none.
+// The same goes for an ID that is only that part: the index does not refuse it.
 func findOffer(ctx context.Context, client *platypus.Client, name string) (*offer, error) {
 	all, off, err := offers(ctx, client, name)
 	if err != nil {
@@ -99,11 +100,11 @@ func findOffer(ctx context.Context, client *platypus.Client, name string) (*offe
 	var ids []string
 	var found *offer
 	for i, o := range all {
-		if o.ID == name {
+		if o.ID == name && strings.Contains(name, ".") {
 			found, ids = &all[i], nil
 			break
 		}
-		if strings.HasSuffix(o.ID, "."+name) {
+		if strings.HasSuffix("."+o.ID, "."+name) {
 			found, ids = &all[i], append(ids, o.ID)
 		}
 	}

@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"slices"
 	"strconv"
@@ -222,9 +223,12 @@ func TestBulkInstallPluginRefusals(t *testing.T) {
 	ctx := context.Background()
 	var resolved atomic.Int32
 	do := func(c *Caller, agents []string) error {
-		_, err := f.svc.BulkInstallPlugin.Do(ctx, c, &BulkInstallPluginRequest{
-			Project: "A", Agents: agents, Source: "inline", Resolve: testBuild(&resolved),
-		})
+		req := &BulkInstallPluginRequest{Project: "A", Agents: agents, Source: "inline", Resolve: testBuild(&resolved)}
+		_, err := f.svc.BulkInstallPlugin.Do(ctx, c, req)
+		req.DryRun = true
+		if _, dry := f.svc.BulkInstallPlugin.Do(ctx, c, req); fmt.Sprint(dry) != fmt.Sprint(err) {
+			t.Errorf("dry run: %v, want the refusal of the install: %v", dry, err)
+		}
 		return err
 	}
 	for _, role := range []string{"viewer", "operator", "non-member"} {
