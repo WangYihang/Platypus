@@ -135,6 +135,16 @@ type Manifest struct {
 	// against it yet: the plugin reads what the server sent as
 	// platypus_config (docs/plugins/CONFIG_AUTHORING.md).
 	Config ManifestConfig `yaml:"config,omitempty"`
+	// Translations has the name and description in other languages, by
+	// language code such as "zh". What is missing is shown in English. Agents
+	// before 2.10.0 ignore it.
+	Translations map[string]ManifestText `yaml:"translations,omitempty"`
+}
+
+// ManifestText is what people read of a plugin in one language.
+type ManifestText struct {
+	Name        string `yaml:"name,omitempty" json:"name,omitempty"`
+	Description string `yaml:"description,omitempty" json:"description,omitempty"`
 }
 
 // ManifestConfig declares the configuration a plugin takes.
