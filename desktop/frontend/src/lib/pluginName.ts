@@ -10,6 +10,6 @@ export function pluginName({ id, name }: { id: string; name: string }): string {
     return word("plugins:name", family(id), name);
 }
 
-/** What a plugin does. One that comes with the server is described in each language. */
+/** What a plugin does. Those that one chooses to install are described in each language. */
 export const pluginAbout = ({ id, description = "" }: { id: string; description?: string }): string =>
     id.startsWith(OURS) ? translated("plugins:about", family(id), description) : description;
