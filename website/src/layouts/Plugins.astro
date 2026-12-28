@@ -5,6 +5,7 @@ import Base from "./Base.astro";
 import Risk from "../components/Risk.astro";
 import { short } from "../../scripts/plugins.ts";
 import { type DirectoryEntry, directory, directoryIn, levelsIn } from "../lib/directory.ts";
+import { directoryIsOpen } from "../lib/data.ts";
 import { langOf } from "../lib/i18n.ts";
 import { keys, must } from "../lib/util.ts";
 import { words } from "../lib/words.ts";
@@ -56,7 +57,7 @@ const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(mus
 
     <section id="publish">
       <h2>{t.publish.h}</h2>
-      {t.publish.p.map((p) => <p class="soft" set:html={p} />)}
+      {(directoryIsOpen() ? t.publish.open : t.publish.closed).map((p) => <p class="soft" set:html={p} />)}
     </section>
   </div>
   <script>

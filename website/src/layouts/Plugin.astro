@@ -39,7 +39,9 @@ const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filte
           <h2>{t.install}</h2>
           {p.kind === "builtin" ? (
             <p class="note">{some.length < p.systems.length && <><strong>{some.length > 0 ? on(t.nothing_on, p.systems.filter((s) => !some.includes(s))) : t.nothing}</strong>{w.gap}{t.brings}{w.gap}</>}{some.length > 0 && on(t.optional, some)}</p>
-          ) : <p class="note" set:html={p.kind === "registry" ? t.others : t.example} />}
+          ) : p.kind === "registry" ? (
+            <><p class="note"><strong>{t.others.who}</strong>{w.gap}{t.others.reviewed}</p><p>{t.others.how}</p></>
+          ) : <p class="note" set:html={t.example} />}
         </section>
 
         {p.rows.length > 0 && (

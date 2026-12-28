@@ -7,12 +7,12 @@
 //   .release.json, .figures.json                        (from GitHub, or the copies in data/)
 //   .people.json, public/people/                         (from GitHub and Open Collective, or the copies in data/)
 //
-// A package that fails a check stops the build.
+// A package that fails a check stops the build, and so does an index that is not signed.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
-import { PLUGIN_INDEX, RECORD, REPO, WEB, readDocs, readPluginIndex } from "../src/lib/data.ts";
-import { EMBEDDED, systemPlugins, verify } from "./plugins.ts";
+import { PLUGIN_INDEX, RECORD, REPO, WEB, directoryIsOpen, readDocs, readPluginIndex } from "../src/lib/data.ts";
+import { EMBEDDED, systemPlugins, verify, verifyIndex } from "./plugins.ts";
 import { fetchAll, indexed, readEntries, safe } from "./registry.ts";
 import { prepareFigures } from "./figures.ts";
 import { preparePeople } from "./people.ts";
@@ -27,13 +27,17 @@ for (const p of systemPlugins()) verify(p, path.join(EMBEDDED, "publisher.pub"))
 rmSync(OUT, { recursive: true, force: true });
 // The site passes the signed index on as it is, with its own copy of each
 // package, so that its author cannot change what was reviewed.
-const index = readPluginIndex();
+await prepareRelease();
+const file = path.join(REPO, PLUGIN_INDEX), signed = existsSync(file), open = directoryIsOpen();
+if (signed) verifyIndex(readFileSync(file), readFileSync(`${file}.minisig`, "utf8"));
+const index = open ? readPluginIndex() : { plugins: [] };
 const { packages, wrong } = await fetchAll(indexed(index, readEntries().entries));
 if (wrong.length) { console.error(wrong.map((w) => `plugin index: ${safe(w)}`).join("\n")); process.exit(1); }
 for (const p of [...packages.values()].flat()) cpSync(p.dir, path.join(OUT, p.id, p.version), { recursive: true });
-if (index.plugins.length) for (const end of ["", ".minisig"]) cpSync(path.join(REPO, PLUGIN_INDEX + end), path.join(OUT, `index.json${end}`));
+// Also one that lists nothing: it can withdraw what servers have.
+if (open && signed) for (const end of ["", ".minisig"]) cpSync(file + end, path.join(OUT, `index.json${end}`), { recursive: true });
 
-await Promise.all([prepareRelease(), prepareFigures(), preparePeople()]);
+await Promise.all([prepareFigures(), preparePeople()]);
 
 // ---- the docs of each version ----
 
@@ -58,6 +62,6 @@ for (const v of versions) {
     rmSync(images, { recursive: true, force: true });
     for (const dir of ["screenshots", "zh/screenshots"]) if (existsSync(path.join(docs, dir))) cpSync(path.join(docs, dir), path.join(images, dir), { recursive: true });
 }
-console.log(`index: ${index.plugins.length} packages; docs: ${versions.map((v) => v.id).join(", ")}`);
+console.log(`index: ${open ? `${index.plugins.length} packages` : "waits for its release"}; docs: ${versions.map((v) => v.id).join(", ")}`);
 // A request to GitHub that was given up can keep its connection, and with it this script, open.
 process.exit(0);

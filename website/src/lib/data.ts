@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
 import { z } from "astro/zod";
-import { must } from "./util.ts";
+import { must, upTo } from "./util.ts";
 
 // From the working directory (pnpm sets it): Astro moves this file when it bundles.
 export const WEB = process.cwd();
@@ -148,6 +148,8 @@ export const readSummaries = () => readYaml(z.object({ versions: z.array(z.objec
 export const Release = z.object({ tag: z.string(), prerelease: z.boolean(), date: z.string(), files: z.array(z.object({ name: z.string(), size: z.number(), sha256: z.string() })) });
 export type Release = z.infer<typeof Release>;
 export const readRelease = () => readJson(Release, "website/.release.json");
+/** The plugins of other people are on the site once there is a release whose servers can take them. */
+export const directoryIsOpen = (newest = readRelease().tag) => upTo("v2.10.0", newest);
 
 const some = z.number().positive();
 export const Figures = z.object({ day: z.string(), stars: some, forks: some, downloads: some, downloads2: some, since: z.string().min(1) });
