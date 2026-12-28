@@ -567,6 +567,9 @@ translations:
 Leave out what is the same in both; the English one is shown then. The install dialog always shows the English name and the id too.
 Agents and servers before 2.10.0 ignore the block.
 
+The name has at most 60 characters, the author 100 and the description 8,000. Invisible characters, such as those that turn the
+direction of writing, are refused there and in paths, hosts and commands: when you sign, in the directory, and at an install.
+
 The call may take 30 seconds. More is in [the design](../design/optional-plugin-pages.md).
 
 ## 4. Test it

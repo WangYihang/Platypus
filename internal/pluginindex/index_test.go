@@ -116,7 +116,11 @@ func TestCheck(t *testing.T) {
 		"two publisher keys":      func(i *Index) { i.Plugins[1] = sample(newKey(t)).Plugins[1] },
 		"the latest version is":   func(i *Index) { i.Plugins[1].LatestVersion = "1.9.0" },
 		"listed and withdrawn":    func(i *Index) { i.Withdrawn[0].Version = "1.9.0" },
-		"a reason":                func(i *Index) { i.Withdrawn[0].Reason = " " },
+		"name has invisible":      func(i *Index) { i.Plugins[0].Name = "a\u202eb" },
+		"zh.name has invisible": func(i *Index) {
+			i.Plugins[0].Translations = map[string]pluginbundle.ManifestText{"zh": {Name: "a\u200bb"}}
+		},
+		"a reason": func(i *Index) { i.Withdrawn[0].Reason = " " },
 	} {
 		idx := sample(sk)
 		change(idx)

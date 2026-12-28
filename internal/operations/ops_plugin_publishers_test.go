@@ -638,3 +638,21 @@ func TestInstallVerifiesPackage(t *testing.T) {
 		})
 	}
 }
+
+// The server refuses a name that shows as something else before any host gets
+// the plugin.
+func TestBulkInstallPluginMisleadingName(t *testing.T) {
+	f, rec, pushed := publisherFixture(t)
+	defer rec.Close()
+	p := newTestPublisher()
+	p.trust(t, f.db)
+	b := p.build()
+	b.Manifest = append(b.Manifest, "\ndescription: \"a\\u202Eb\"\n"...)
+	_, err := f.svc.BulkInstallPlugin.Do(context.Background(), f.callers["admin"], &BulkInstallPluginRequest{
+		Project: "A", Agents: []string{f.hostA.AgentID}, Source: "inline",
+		Resolve: func(context.Context) (*PluginBuild, error) { return b, nil },
+	})
+	if KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), "description has invisible") || pushed.Load() != 0 {
+		t.Fatalf("err = %v, %d installs pushed", err, pushed.Load())
+	}
+}

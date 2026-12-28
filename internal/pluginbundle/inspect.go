@@ -56,6 +56,9 @@ func InspectBundle(manifest, pubkey []byte) (*BundleInfo, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := m.CheckTexts(); err != nil {
+		return nil, fmt.Errorf("plugin: %w", err)
+	}
 	info := &BundleInfo{
 		ID: m.ID, Name: m.Name, Version: m.Version, Author: m.Author.Name,
 		Description: m.Description, Entry: m.Runtime.Entry, SigFile: m.Signature.SigFile,

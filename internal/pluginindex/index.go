@@ -207,6 +207,9 @@ func (e *Entry) check() error {
 	if !versionFormat.MatchString(e.Version) {
 		return errors.New("the version has to be three numbers")
 	}
+	if err := pluginbundle.CheckTexts(e.Name, e.Author, e.Description, e.Translations); err != nil {
+		return err
+	}
 	for what, sum := range map[string]string{"wasm": e.WasmSHA256Hex, "manifest": e.ManifestSHA256Hex, "signature": e.SignatureSHA256Hex} {
 		if b, err := hex.DecodeString(sum); err != nil || len(b) != 32 {
 			return fmt.Errorf("no sha256 of the %s", what)

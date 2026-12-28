@@ -25,6 +25,9 @@ func (c *pluginValidateManifestCmd) Run(_ *runContext) error {
 	if err != nil {
 		return err
 	}
+	if err := m.CheckTexts(); err != nil {
+		return err
+	}
 	fmt.Fprintf(os.Stdout, "OK: %s (%s v%s)\n", c.File, m.ID, m.Version)
 	caps := m.DeclaredCapabilities()
 	if len(caps) > 0 {

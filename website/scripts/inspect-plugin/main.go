@@ -60,6 +60,9 @@ func inspect(pubFile, dir string) (answer, error) {
 	if _, err := pluginbundle.VerifyPackage(pk, raw, wasm, sig); err != nil {
 		return a, err
 	}
+	if err := m.CheckTexts(); err != nil {
+		return a, err
+	}
 	imports, err := plugincompat.ParseImports(wasm)
 	if err != nil {
 		return a, err

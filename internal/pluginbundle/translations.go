@@ -1,8 +1,10 @@
 package pluginbundle
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -14,6 +16,9 @@ const (
 	maxTranslations          = 20
 	maxTranslatedName        = 60
 	maxTranslatedDescription = 4000
+	maxName                  = 60
+	maxAuthor                = 100
+	maxDescription           = 8000
 )
 
 // languageRegexp matches a language code such as zh or pt-BR. Which languages
@@ -21,12 +26,36 @@ const (
 // know a language to accept a plugin.
 var languageRegexp = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$`)
 
-func (m *Manifest) validateTranslations() []error {
-	var errs []error
-	if len(m.Translations) > maxTranslations {
-		errs = append(errs, fmt.Errorf("translations: %d languages, at most %d are allowed", len(m.Translations), maxTranslations))
+// CheckTexts refuses what an administrator reads before an install, if it shows
+// as something else than it is, or is too long. It is for signing and
+// installing; Validate leaves it out: a plugin that is installed has to go on.
+func (m *Manifest) CheckTexts() error {
+	errs := []error{CheckTexts(m.Name, m.Author.Name, m.Description, nil)}
+	for _, s := range m.CapabilityScopes() {
+		for _, text := range slices.Concat(s.Paths, s.Commands, s.Hosts) {
+			errs = append(errs, checkText(s.Family, text, MaxManifestBytes, "")...)
+		}
 	}
-	for lang, text := range m.Translations {
+	return errors.Join(errs...)
+}
+
+// CheckTexts is for an entry of the index, whose translations no Validate has
+// seen.
+func CheckTexts(name, author, description string, translations map[string]ManifestText) error {
+	return errors.Join(slices.Concat(
+		checkText("name", name, maxName, ""),
+		checkText("author", author, maxAuthor, ""),
+		checkText("description", description, maxDescription, "\n\r\t"),
+		checkTranslations(translations),
+	)...)
+}
+
+func checkTranslations(all map[string]ManifestText) []error {
+	var errs []error
+	if len(all) > maxTranslations {
+		errs = append(errs, fmt.Errorf("translations: %d languages, at most %d are allowed", len(all), maxTranslations))
+	}
+	for lang, text := range all {
 		if !languageRegexp.MatchString(lang) {
 			errs = append(errs, fmt.Errorf("translations: %q is not a language code such as zh", lang))
 			continue
@@ -35,16 +64,16 @@ func (m *Manifest) validateTranslations() []error {
 		if text == (ManifestText{}) {
 			errs = append(errs, fmt.Errorf("%s has neither name nor description", where))
 		}
-		errs = append(errs, checkTranslated(where+".name", text.Name, maxTranslatedName, "")...)
-		errs = append(errs, checkTranslated(where+".description", text.Description, maxTranslatedDescription, "\n\t")...)
+		errs = append(errs, checkText(where+".name", text.Name, maxTranslatedName, "")...)
+		errs = append(errs, checkText(where+".description", text.Description, maxTranslatedDescription, "\n\t")...)
 	}
 	return errs
 }
 
-// checkTranslated refuses what shows as something else than it is: text of
+// checkText refuses what shows as something else than it is: text of
 // blanks, control characters but those in allowed, and the invisible ones that
 // turn the direction of writing. "" is a text that is not there.
-func checkTranslated(where, text string, limit int, allowed string) []error {
+func checkText(where, text string, limit int, allowed string) []error {
 	var errs []error
 	if text != "" && strings.TrimSpace(text) == "" {
 		errs = append(errs, fmt.Errorf("%s is blank", where))

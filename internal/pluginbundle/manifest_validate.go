@@ -125,7 +125,7 @@ func (m *Manifest) Validate() error {
 		errs = append(errs, err)
 	}
 	errs = append(errs, m.Resources.validate()...)
-	errs = append(errs, m.validateTranslations()...)
+	errs = append(errs, checkTranslations(m.Translations)...)
 	if m.Signature.Algo != "minisign-ed25519" {
 		errs = append(errs, fmt.Errorf("signature.algo=%q, only \"minisign-ed25519\" is supported",
 			m.Signature.Algo))

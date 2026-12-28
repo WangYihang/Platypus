@@ -100,6 +100,9 @@ func SignPackage(sk SecretKey, manifest, wasm []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := m.CheckTexts(); err != nil {
+		return nil, fmt.Errorf("plugin: %w", err)
+	}
 	sig, err := Sign(sk, wasm, packageComment(m, manifest))
 	if err != nil {
 		return nil, err

@@ -132,7 +132,7 @@ func readPackage(dir string, pk minisign.PublicKey, v listed) (*pluginbundle.Man
 	if _, err := pluginbundle.VerifyPackage(pk, manifest, wasm, sig); err != nil {
 		return nil, err
 	}
-	return m, nil
+	return m, m.CheckTexts()
 }
 
 // families are the permissions of m by name, without the log every plugin

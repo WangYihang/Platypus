@@ -351,13 +351,13 @@ func pubkeyOf(e IndexEntry) []byte {
 	return key
 }
 
-// badID reports, and logs, that e has an id no plugin can have.
-func badID(e IndexEntry) bool {
-	if pluginbundle.ValidatePluginID(e.PluginID) == nil {
-		return false
+// badEntry reports, and logs, that no plugin can have the id or the texts of e.
+func badEntry(e IndexEntry) bool {
+	err := cmp.Or(pluginbundle.ValidatePluginID(e.PluginID), pluginbundle.CheckTexts(e.Name, e.Author, e.Description, e.Translations))
+	if err != nil {
+		log.L.Warn("plugin catalog: entry ignored", "plugin", e.PluginID, "version", e.Version, "error", err)
 	}
-	log.L.Warn("plugin catalog: entry ignored: that is not a plugin id", "plugin", e.PluginID, "version", e.Version)
-	return true
+	return err != nil
 }
 
 // reservedID reports, and logs, that e has an id its key may not sign
@@ -405,7 +405,7 @@ func (c *Catalog) fetchIndex(ctx context.Context, url string) (*Index, bool, err
 		}
 	}
 	idx.Resolve(url)
-	idx.Plugins = slices.DeleteFunc(idx.Plugins, func(e IndexEntry) bool { return badID(e) || c.reservedID(e) })
+	idx.Plugins = slices.DeleteFunc(idx.Plugins, func(e IndexEntry) bool { return badEntry(e) || c.reservedID(e) })
 	idx.Withdrawn = slices.DeleteFunc(idx.Withdrawn, func(w pluginindex.Withdrawn) bool {
 		return strings.HasPrefix(w.PluginID, pluginbundle.ReservedIDPrefix)
 	})
