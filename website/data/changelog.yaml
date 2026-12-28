@@ -6,6 +6,20 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
+  - heading: v2.10.0
+    slug: v2.10.0
+    en:
+      new:
+        - "[Failed logins older than a month](docs/inventory/access.md#sums-of-old-failed-logins) are kept as one row per hour, address and user, so the database of a public host grows less."
+      upgrade:
+        - "Numbers of failed logins may be lower than before: the timeline and *Logins* now count attempts, not every line of a log."
+        - "The server sums old failed logins after the upgrade. If you need them one by one, export them first."
+    zh:
+      new:
+        - "[超过一个月的失败登录](docs/inventory/access.md#sums-of-old-failed-logins)按每小时、每个地址、每个用户合并为一条，对互联网开放的主机占用的数据库空间因此增长得更慢。"
+      upgrade:
+        - "登录失败的次数可能比以前少：时间线和*登录记录*现在统计尝试次数，不再统计日志的每一行。"
+        - "升级后，服务端会合并旧的失败登录。如果需要保留单条记录，请先导出。"
   - heading: v2.9.0
     slug: v2.9.0
     en:
