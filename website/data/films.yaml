@@ -1,8 +1,8 @@
 # The films, in the order in which a page shows them. /zh/videos/ has them all. They lie at MEDIA
 # (site.config.ts), not in the repository. A changed film gets a new file name,
-# -v2, as browsers keep the old one. Its poster is public/films/<the same name>.webp,
-# 1280 px wide and below 60 kB:
-#   ffmpeg -ss 13.8 -i FILM.mp4 -frames:v 1 -vf scale=1280:-2 -quality 70 FILM.webp
+# -v2, as browsers keep the old one. Its cover is public/films/<the same name>.webp,
+# 1280 px wide and below 60 kB: a short title with the logo, the same for all films.
+# The button lies on it at the bottom right.
 #
 # release   the version that a film shows. Before it is released, and in the docs of
 #           older ones, the film is not there.
