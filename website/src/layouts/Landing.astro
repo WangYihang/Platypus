@@ -2,7 +2,7 @@
 // The first page in both languages; its words are in src/i18n/.
 import Base from "./Base.astro";
 import Stage from "../components/Stage.astro";
-import { readPeople, readRelease } from "../lib/data.ts";
+import { readPeople } from "../lib/data.ts";
 import { demoIn, inLang, langOf, ui } from "../lib/i18n.ts";
 import { picture } from "../lib/pictures.ts";
 import { withCommits } from "../lib/contributors.ts";
@@ -23,39 +23,34 @@ import { titlesOf } from "../lib/paths.ts";
 import { main, urlOf } from "../lib/docs.ts";
 
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
-// Each with what a phone shows of it (Screens.astro).
+// Each with its guide and what a phone shows of it (Screens.astro).
 const clips = [
-  { name: "reach", narrow: 0 },
-  { name: "task", narrow: "own" as const },
-  { name: "audit", narrow: 25 },
-  { name: "disk", narrow: lang === "en" ? 30 : 0 }, // The English sentence below the graph is longer.
-  { name: "logs", narrow: 0 },
-  { name: "cve", narrow: 0 },
+  { name: "reach", guide: "agent-link.md", narrow: 0 },
+  { name: "task", guide: "hosts.md#bulk-actions", narrow: "own" as const },
+  { name: "audit", guide: "terminal.md#recordings", narrow: 25 },
+  { name: "disk", guide: "hosts.md#when-a-disk-will-be-full", narrow: lang === "en" ? 30 : 0 }, // The English sentence below the graph is longer.
+  { name: "logs", guide: "hosts.md#search-logs", narrow: 0 },
+  { name: "cve", guide: "inventory/software.md#known-vulnerabilities", narrow: 0 },
 ];
-const newest = readRelease();
 const films = filmsOn("/", lang);
 const film = films.find((f) => !f.heading), agentFilm = films.find((f) => f.heading === "cloud-agent");
 const titles = await titlesOf(main.id, lang);
 const { contributors, sponsors } = readPeople();
 const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s) => s.level === null);
 const sponsor = words("sponsor", lang, { repository: REPOSITORY });
-const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1) });
+const t = landing(lang, { release: RELEASE.slice(1) });
 ---
 <Base title={t.title} description={t.description}>
   <div class="wrap hero">
     <div class="pitch">
       <div><div class="name"><Figure /><h1>{t.h1}</h1></div><p class="slogan">{t.slogan}</p><p class="sub">{t.sub}</p></div>
       <p class="lead">{t.lead}</p>
-      <div class="go">
-        <div class="ways">
-          <a class="btn primary" href={inLang(lang, "/quickstart/")}>{t.start}</a>
-          <a class="btn" href={demoIn(lang)} hreflang={lang}>{t.demo}</a>
-          <a class="btn" href={inLang(lang, "/docs/install/")}>{ui(lang).docs}</a>
-        </div>
-        <p class="small soft">{t.demoIs} <a href={inLang(lang, "/try/")}>{t.local}</a></p>
-        <p class="small soft">{newest.prerelease ? t.test : t.version}</p>
+      <div class="ways">
+        <a class="btn primary" href={inLang(lang, "/quickstart/")}>{t.start}</a>
+        <a class="btn" href={demoIn(lang)} hreflang={lang}>{t.demo}</a>
+        <a class="btn" href={inLang(lang, "/docs/install/")}>{ui(lang).docs}</a>
       </div>
-      <Figures t={t.figures} lang={lang} />
+      <Figures t={t.figures} />
     </div>
     <Stage t={t.stage} />
   </div>
@@ -66,9 +61,6 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
     <div>
       <h2 id="cloud-agent" tabindex="-1">{t.agent.h}</h2>
       <p>{t.agent.p}</p>
-      <ul>{t.agent.points.map((x) => <li>{x}</li>)}</ul>
-      <p class="small soft" set:html={t.agent.note} />
-      {agentFilm?.note && <p class="small soft">{agentFilm.note}</p>}
       <p class="small"><a href={`${inLang(lang, urlOf(main, "mcp.md"))}#cloud-agents`}>{t.agent.guide}</a></p>
     </div>
     {agentFilm ? <Film film={agentFilm} lang={lang} caption={false} diagram /> : <div class="shot"><Image src={picture("ai-agents", lang)} alt={t.agent.alt} widths={[700, 1200, 1600, 2240]} sizes="(max-width: 900px) 100vw, 770px" /></div>}
@@ -79,9 +71,7 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
       <div>
         <h2 id="film" tabindex="-1">{film.title}</h2>
         <p>{film.text}</p>
-        {film.note && <p class="small soft">{film.note}</p>}
-        {film.more && <p class="small"><a href={inLang(lang, urlOf(main, film.more))}>{ui(lang).docs}{lang === "en" ? ": " : "："}{titles[film.more]}</a></p>}
-        {ui(lang).allVideos && <p class="small soft"><a href="/zh/videos/">{ui(lang).allVideos}</a></p>}
+        {film.more && <p class="small"><a href={inLang(lang, urlOf(main, film.more))}>{t.screens.more}<span class="vh">{lang === "en" ? ": " : "："}{titles[film.more]}</span></a></p>}
       </div>
       <Film film={film} lang={lang} caption={false} diagram />
     </section>
@@ -97,17 +87,14 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
   </section>
   <section class="wrap people sponsors">
     <h2>{sponsor.sponsors.h}</h2>
-    <p class="small soft"><a href={inLang(lang, "/sponsor/")}>{t.people.become}</a></p>
     <Sponsors sponsors={now} t={sponsor} to={inLang(lang, "/sponsor/")} />
     {past.length > 0 && <h3>{sponsor.sponsors.past}</h3>}
-    {past.length > 0 && <People people={shownAs(past, sponsor.sponsors)} />}
+    {past.length > 0 && <People people={shownAs(past, sponsor.sponsors).map(({ note, ...p }) => ({ ...p, did: note }))} />}
   </section>
 </Base>
 <style>
   .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px 64px; align-items: start; padding-block: 48px 72px; }
-  .pitch, .go { display: grid; gap: 24px; min-width: 0; }
-  .pitch { gap: 32px; align-self: center; }
-  .go { gap: 12px; }
+  .pitch { display: grid; gap: 32px; min-width: 0; align-self: center; }
   .ways { display: flex; flex-wrap: wrap; gap: 12px; }
   .ways .btn { min-height: 46px; padding: 10px 22px; font-size: 16px; }
   .name { display: flex; align-items: center; gap: 0.318em; font-size: clamp(52px, 6.6vw, 88px); }
@@ -117,16 +104,13 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
   .film { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px 56px; align-items: center; margin-top: 112px; }
   .film > div { display: grid; gap: 14px; }
   .film p { margin-top: 0; text-wrap: pretty; }
-  .film ul { display: grid; gap: 6px; padding-left: 20px; color: var(--color-text-secondary); }
   .shot { overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   .shot img { display: block; width: 100%; height: auto; }
   .film p:not(.small) { color: var(--color-text-secondary); }
   .people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 112px; }
-  h2 + p { margin-top: -16px; }
   .sponsors { margin-top: 72px; }
   h3 { margin: 8px 0 -8px; font-size: 16px; font-weight: 500; }
   .people:last-child { margin-bottom: 112px; }
-  .people :global(p a) { color: var(--color-text-primary); }
   /* On a phone its left part, where the names and the access are. */
   @media (max-width: 540px) { .shot img { aspect-ratio: 4 / 3; object-fit: cover; object-position: 0 0; transform: scale(1.35); transform-origin: 0 90%; } }
   @media (max-width: 900px) {

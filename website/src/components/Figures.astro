@@ -3,27 +3,23 @@
 // during the build; the visitor's browser asks nobody.
 import { REPOSITORY } from "../../site.config.ts";
 import { readFigures, readPeople } from "../lib/data.ts";
-import { type Lang, dayIn } from "../lib/i18n.ts";
 import { keys } from "../lib/util.ts";
 import type { Words } from "../lib/words.ts";
 
-interface Props { t: Words<"landing">["figures"]; lang: Lang }
-const { t, lang } = Astro.props;
+interface Props { t: Words<"landing">["figures"] }
+const { t } = Astro.props;
 const f = { ...readFigures(), contributors: readPeople().contributors.length };
 const n = (x: number) => x.toLocaleString("en-US");
-const values: Record<string, string> = { day: dayIn(lang, f.day), since: f.since, downloads1: n(f.downloads - f.downloads2), downloads2: n(f.downloads2) };
-const fill = (s: string) => s.replace(/\[(\w+)\]/g, (all, k: string) => values[k] ?? all);
+const fill = (s: string) => s.replace("[since]", f.since);
 const pages = { stars: "", downloads: "/releases", contributors: "/graphs/contributors", forks: "/forks" };
 ---
 <section aria-label={t.h}>
   <dl>{keys(pages).map((k) => <div><dt>{fill(t[k])}</dt><dd><a href={REPOSITORY + pages[k]}>{n(f[k])}<span class="vh"> {fill(t[k])}</span></a></dd></div>)}</dl>
-  <p class="soft">{fill(t.note)}</p>
 </section>
 <style>
-  section { display: grid; gap: 8px; }
   dl { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 12px 20px; }
   dl div { position: relative; display: flex; flex-direction: column-reverse; justify-content: flex-end; }
-  dt, p { font-size: 13px; line-height: 1.45; color: var(--color-text-secondary); }
+  dt { font-size: 13px; line-height: 1.45; color: var(--color-text-secondary); }
   dd { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
   a { text-decoration: none; }
   a::after { content: ""; position: absolute; inset: 0; }

@@ -11,7 +11,7 @@
 #           docs/: at the end of its introduction, or below the heading with the English
 #           id after the "#".
 # seconds   the length, rounded; the button says it.
-# note      a condition, on the first page and /zh/videos/ only.
+# note      a condition, on /zh/videos/ only.
 # more      the page of docs/, or its section, that a film on the first page belongs to.
 # en, zh    a page shows only a film in its own language.
 - id: wrong-rule
@@ -21,8 +21,8 @@
   zh:
     file: wrong-rule-zh-v2.mp4
     seconds: 39
-    title: 防火墙规则有误，SSH 无法连接，仍可管理
-    text: 添加防火墙规则时，/24 写成了 /16，SSH 随即中断。几秒后，主机改为经由其他主机连接服务端，可以在浏览器中删除这条规则。
+    title: 经由其他主机连接
+    text: 防火墙规则有误，SSH 中断后，主机改为经由另一台主机连接服务端。
     note: 经由其他主机连接默认关闭，主机之间需放行 TCP 和 UDP 7420 端口。界面为实录，部分片段加速。
 - id: cloud-agent
   release: v2.2.0

@@ -1,21 +1,23 @@
 ---
-// What goes wrong when one looks after hosts, each with a clip of the web
-// interface that shows what Platypus does about it. On a wide window the clip
+// What Platypus does, each with a clip of the web interface that shows it. On a wide window the clip
 // stays in the middle while the texts beside it go by, and it changes with
 // them; scrolling itself is left alone. On a phone, and without the script, it
 // is a plain sequence. The posters are in public/pains, the clips at MEDIA:
 // each is fetched when its turn comes and ends on its poster, which is all
 // there is with reduced motion, with a data saver and when the clip does not come.
 import { MEDIA } from "../../site.config.ts";
-import { type Lang, ZH } from "../lib/i18n.ts";
+import { main, urlOf } from "../lib/docs.ts";
+import { type Lang, ZH, inLang } from "../lib/i18n.ts";
 import { must } from "../lib/util.ts";
 import type { Words } from "../lib/words.ts";
 
 /** `narrow` is what a phone shows of it, where only a square part fits: from there on, in % of the way to the right. "own" is a square clip of its own. */
-interface Clip { name: string; narrow: number | "own" }
+interface Clip { name: string; /** The page of docs/ with the details. */ guide: string; narrow: number | "own" }
 interface Props { t: Words<"landing">["screens"]; clips: Clip[]; lang: Lang; pause: string; play: string; all: string; /** The heading after this section. */ next: string }
 const { t, clips, lang, pause, play, all, next } = Astro.props;
 const items = t.items.map((x, i) => ({ ...x, ...must(clips[i], `the clip "${x.h}"`) }));
+/** The address of "hosts.md#search-logs". */
+const guide = (at: string) => { const [page = "", heading] = at.split("#"); return `${inLang(lang, urlOf(main, page))}${heading ? `#${heading}` : ""}`; };
 const file = (name: string) => `pain-${name}-${lang === ZH ? "zh" : "en"}-v1`;
 const phone = "(max-width: 700px), (max-width: 900px) and (orientation: portrait)";
 ---
@@ -29,7 +31,7 @@ const phone = "(max-width: 700px), (max-width: 900px) and (orientation: portrait
     </nav>
     {items.map((x, i) => (
       <div class="part" data-on={i === 0 ? "" : undefined}>
-        <div class="text" id={`screen-${i + 1}`} style={`--row: ${i + 1}`}><strong>{x.h}</strong><p>{x.p}</p><p class="only">{x.only}</p></div>
+        <div class="text" id={`screen-${i + 1}`} style={`--row: ${i + 1}`}><strong>{x.h}</strong><p>{x.p}</p><a class="small" href={guide(x.guide)}>{t.more}<span class="vh">{lang === ZH ? "：" : ": "}{x.h}</span></a></div>
         <div class="pin"><div class="frame" style={x.narrow === "own" ? undefined : `--narrow: ${x.narrow}%`} data-clip={`${MEDIA}/${file(x.name)}.mp4`} data-own={x.narrow === "own" ? `${MEDIA}/${file(`${x.name}-phone`)}.mp4` : undefined}>
           <picture>
             {x.narrow === "own" && <source media={phone} srcset={`/pains/${file(`${x.name}-phone`)}.webp`} />}
@@ -40,7 +42,7 @@ const phone = "(max-width: 700px), (max-width: 900px) and (orientation: portrait
       </div>
     ))}
   </div>
-  <div class="below"><a class="btn" href={all}>{t.all}</a><p class="soft">{t.note}</p></div>
+  <div class="below"><a class="btn" href={all}>{t.all}</a></div>
 </section>
 <script>
   const root = document.querySelector<HTMLElement>(".screens")!;
@@ -120,9 +122,12 @@ const phone = "(max-width: 700px), (max-width: 900px) and (orientation: portrait
       for (const k of [i + 1, i - 1]) void fetchPicture(k);
     });
   };
-  // The text at the middle of what the header leaves of the window.
-  const middle = new IntersectionObserver((all) => { for (const x of all) if (x.isIntersecting) show(texts.findIndex((y) => y === x.target)); }, { rootMargin: "-55% 0px -45%" });
+  // The text at the middle of what the header leaves of the window, or the one
+  // next to it: a jump past all of them must not leave the picture of another.
+  const pick = () => show(Math.max(0, texts.findLastIndex((x) => x.getBoundingClientRect().top <= innerHeight * 0.55)));
+  const middle = new IntersectionObserver(pick, { rootMargin: "-55% 0px -45%" });
   for (const x of texts) middle.observe(x);
+  new IntersectionObserver(pick).observe(root);
 
   // Nothing is fetched with the page: a picture when it is seen, and from the first scrolling on a window earlier.
   const near = (rootMargin: string) => { const o = new IntersectionObserver((all) => { for (const x of all) if (x.isIntersecting) void fetchPicture(frames.indexOf(x.target as HTMLElement)); }, { rootMargin }); for (const f of pinned.matches ? frames.slice(0, 1) : frames) o.observe(f); };
@@ -148,7 +153,7 @@ const phone = "(max-width: 700px), (max-width: 900px) and (orientation: portrait
   .text { display: grid; gap: 14px; scroll-margin-top: calc(min(100vh - 150px, 570px) / 2 - 65px); }
   strong { font-size: 30px; line-height: 1.3; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; font-weight: 600; letter-spacing: -0.02em; }
   .text p { font-size: 17px; line-height: 1.65; color: var(--color-text-secondary); text-wrap: pretty; }
-  .text .only { font-size: 14px; color: var(--color-text-muted); }
+  .text a { justify-self: start; }
   .frame { position: relative; isolation: isolate; max-width: max(320px, (100vh - 150px) * 1.6); aspect-ratio: 16 / 10; background: var(--color-surface); border-radius: var(--radius-lg); }
   .frame::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--color-border); border-radius: inherit; }
   .frame img, .frame > :global(video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--narrow) 0; border-radius: inherit; }
@@ -159,8 +164,7 @@ const phone = "(max-width: 700px), (max-width: 900px) and (orientation: portrait
   .frame button:hover { border-color: var(--color-text-secondary); }
   .frame button svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
   .frame:not([data-plays]) .stop, .frame[data-plays] .go { display: none; }
-  .below { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 32px; }
-  .below p { font-size: 13px; }
+  .below { margin-top: 32px; }
   /* A lazy picture is fetched long before it is seen, with the page itself. */
   @media (scripting: enabled) { .part:not([data-near]) img { display: none; } }
   @media (max-width: 1240px) { .screens { padding-right: 24px; } .part { grid-template-columns: 272px minmax(0, 1fr); column-gap: 32px; } }
@@ -199,9 +203,8 @@ const phone = "(max-width: 700px), (max-width: 900px) and (orientation: portrait
   @media (max-width: 700px), (max-width: 900px) and (orientation: portrait) {
     .part { grid-template-columns: minmax(0, 1fr); }
     .part + .part { margin-top: 56px; }
-    .pin { order: -1; }
     .frame { max-width: max(280px, 100vh - 150px); aspect-ratio: 1; }
-    .text { gap: 6px; scroll-margin-top: calc(min(100vw - 32px, 100vh - 150px) + 32px); }
+    .text { gap: 6px; scroll-margin-top: 24px; }
     strong { font-size: 24px; }
     .text p { font-size: 16px; }
   }
