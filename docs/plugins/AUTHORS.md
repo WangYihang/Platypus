@@ -509,8 +509,6 @@ the side list of the host. The method changes nothing and answers with a JSON ob
 - A list of objects is a table, everything else a line. Values are shown as text.
 - The end of a name says what a number is: `_unix`, `_bytes`, `_seconds`, `_percent`.
 - `level` is `ok`, `warning` or `critical`.
-<<<<<<< HEAD
-=======
 - Everything is shown in your order. Put `notes` before a list that may be long.
 
 - A number without such an end gets separators, as in 12,345. Send a pid, a port or an id as text.
@@ -542,7 +540,6 @@ translations:
 
 Leave out what is the same in both; the English one is shown then. The install dialog always shows the English name and the id too.
 Agents and servers before 2.10.0 ignore the block.
->>>>>>> 46d459c1a (feat(plugins): plugins by others are shown in the language of the page (#690))
 
 The call may take 30 seconds. More is in [the design](../design/optional-plugin-pages.md).
 
