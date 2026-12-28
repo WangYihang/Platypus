@@ -261,7 +261,7 @@ function Subject({ id, ownName, about }: { id: string; ownName: string; about: s
                 {ownName && <>{ownName} · </>}
                 <span className="font-mono">{id}</span>
             </div>
-            {about && <p className="max-h-32 overflow-y-auto text-sm wrap-anywhere whitespace-pre-line">{about.trim()}</p>}
+            {about && <p className="max-h-48 overflow-y-auto text-sm wrap-anywhere whitespace-pre-line">{about.trim()}</p>}
         </div>
     );
 }
