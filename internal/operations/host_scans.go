@@ -11,6 +11,9 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -46,10 +49,10 @@ func finishedScan(job *storage.ResumableJob, result, request proto.Message) erro
 }
 
 // StoreFinishedScans has the runner store each scan and audit that is done.
-func StoreFinishedScans(runner *resumable.Runner, db *storage.DB) {
+func StoreFinishedScans(runner *resumable.Runner, db *storage.DB, links *core.AgentLinkService) {
 	runner.RegisterCompletionHook(resumable.ConfigAuditPluginID, resumable.ConfigAuditMethod, ConfigAuditCompletionHook(db))
 	for _, goos := range []string{"linux", "windows"} {
-		runner.RegisterCompletionHook(resumable.SecurityPluginID(goos), resumable.SecurityScanMethod, SecurityScanCompletionHook(db))
+		runner.RegisterCompletionHook(resumable.SecurityPluginID(goos), resumable.SecurityScanMethod, SecurityScanCompletionHook(db, links))
 	}
 }
 
@@ -84,7 +87,8 @@ func ConfigAuditCompletionHook(db *storage.DB) resumable.CompletionHook {
 }
 
 // SecurityScanCompletionHook is ConfigAuditCompletionHook for security_scan jobs.
-func SecurityScanCompletionHook(db *storage.DB) resumable.CompletionHook {
+// The checks that come from the inventory run again with it.
+func SecurityScanCompletionHook(db *storage.DB, links *core.AgentLinkService) resumable.CompletionHook {
 	return func(ctx context.Context, job *storage.ResumableJob) error {
 		var resp v2pb.SecurityScanResponse
 		var req v2pb.SecurityScanRequest
@@ -92,18 +96,57 @@ func SecurityScanCompletionHook(db *storage.DB) resumable.CompletionHook {
 			return err
 		}
 		resp.StartedAtUnix, resp.ElapsedMs = jobTook(job)
-		scan, findings := buildStorageRows(job.ProjectID, job.HostID, &resp)
-		if len(req.GetCheckIds()) > 0 || len(req.GetCategories()) > 0 {
-			prev, prevFindings, err := db.SecurityScans().LatestForHost(ctx, job.HostID)
-			switch {
-			case err == nil:
-				scan, findings = mergePartialScan(scan, findings, prev, prevFindings, &resp)
-			case !errors.Is(err, storage.ErrNotFound):
-				return err
-			}
+		partial := len(req.GetCheckIds()) > 0 || len(req.GetCategories()) > 0
+		if err := storeSecurityScan(ctx, db, job, &resp, partial); err != nil {
+			return err
 		}
-		return db.SecurityScans().Save(ctx, scan, findings)
+		if !partial || len(req.GetCheckIds()) > 0 {
+			return collectSecurity(ctx, db, links, job, req.GetCheckIds())
+		}
+		return nil
 	}
+}
+
+func storeSecurityScan(ctx context.Context, db *storage.DB, job *storage.ResumableJob, resp *v2pb.SecurityScanResponse, partial bool) error {
+	if partial && len(resp.GetChecks()) == 0 {
+		return nil // all that was asked for comes from the inventory
+	}
+	scan, findings := buildStorageRows(job.ProjectID, job.HostID, resp)
+	if partial {
+		prev, prevFindings, err := db.SecurityScans().LatestForHost(ctx, job.HostID)
+		switch {
+		case err == nil:
+			scan, findings = mergePartialScan(scan, findings, prev, prevFindings, resp)
+		case !errors.Is(err, storage.ErrNotFound):
+			return err
+		}
+	}
+	return db.SecurityScans().Save(ctx, scan, findings)
+}
+
+// collectSecurity collects again the inventory that checks come from, that of all
+// the host has without checks. A failure is in the status of the kind.
+func collectSecurity(ctx context.Context, db *storage.DB, links *core.AgentLinkService, job *storage.ResumableJob, checks []string) error {
+	inv, err := db.SecurityScans().InventoryForHost(ctx, storage.AllHosts(), job.HostID)
+	if err != nil {
+		return err
+	}
+	kinds := inv.Kinds(checks)
+	if len(kinds) == 0 {
+		return nil
+	}
+	host, err := db.Hosts().GetByID(ctx, job.HostID)
+	if err != nil {
+		return err
+	}
+	for _, kind := range kinds {
+		one, cancel := context.WithTimeout(ctx, inventory.Timeout)
+		if err := inventory.Refresh(one, links, db, host, kind, storage.InventoryTriggerManual); err != nil {
+			log.L.Warn("security scan: collect inventory", "host_id", host.ID, "kind", kind, "error", err.Error())
+		}
+		cancel()
+	}
+	return nil
 }
 
 // JobMayRun asks before each segment of a job whether who started it may still

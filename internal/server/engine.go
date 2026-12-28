@@ -284,7 +284,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		resumable.WithLogger(log.L),
 		api.ResumableRelay(cl.bus),
 		resumable.WithConfig(resumable.Config{DefaultPause: cfg.ResumablePause}))
-	operations.StoreFinishedScans(resumableRunner, db)
+	operations.StoreFinishedScans(resumableRunner, db, agentLinkSvc)
 	hostsH.WithHostJobs(resumableRunner)
 	// Wake an agent's waiting jobs the moment its link reconnects.
 	agentLinkH.WithAgentConnectHook(resumableRunner.WakeAgent)

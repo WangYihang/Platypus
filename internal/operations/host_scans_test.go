@@ -44,7 +44,7 @@ func newScanFixture(t *testing.T, answer func(string, *v2pb.RpcRequest) *v2pb.Rp
 func (f *scanFixture) restart() {
 	inv := resumable.NewRPCInvoker(f.links)
 	f.runner = resumable.New(f.db, inv, inv, resumable.WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))))
-	StoreFinishedScans(f.runner, f.db)
+	StoreFinishedScans(f.runner, f.db, f.links)
 	f.svc = New(Deps{DB: f.db, Links: f.links, Resumable: f.runner, BulkTasks: NewBulkTasks(f.db, f.links, nil)})
 	f.runner.SetMayRun(f.svc.JobMayRun)
 }
@@ -75,6 +75,9 @@ func scanAnswer(_ string, req *v2pb.RpcRequest) *v2pb.RpcResponse {
 	}
 	resp := &v2pb.SecurityScanResponse{}
 	for _, id := range checks {
+		if strings.HasPrefix(id, "ssh_audit.") {
+			continue // no check of the plugin
+		}
 		resp.Checks = append(resp.Checks, &v2pb.CheckResult{Id: id, Category: "x", Status: "ok", FindingCount: 1})
 		resp.Findings = append(resp.Findings, &v2pb.SecurityFinding{Id: id + ".bad", CheckId: id, Category: "x", Severity: "high", Title: id})
 	}
@@ -234,4 +237,55 @@ func TestConfigAuditMasksWhatItSaves(t *testing.T) {
 	if at := time.Unix(saved.Audit.StartedAtUnix, 0); time.Since(at) > time.Minute {
 		t.Errorf("audited at %v", at)
 	}
+}
+
+// The checks that come from the SSH audit run again too.
+func TestScanReadsTheInventoryAgain(t *testing.T) {
+	reads, broken := 0, ""
+	f := newScanFixture(t, func(agent string, req *v2pb.RpcRequest) *v2pb.RpcResponse {
+		call := req.GetPluginCall()
+		if call == nil {
+			return scanAnswer(agent, req)
+		}
+		body := `{"done":true}`
+		if call.GetMethod() == "collect_ssh_config" {
+			reads++
+			body = `{"effective":{"source":"none"}}`
+		}
+		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_PluginCall{PluginCall: &v2pb.PluginCallResponse{Payload: []byte(body), Error: broken}}}
+	})
+	ctx := context.Background()
+	page := func() *SecurityScanResult {
+		t.Helper()
+		got, err := f.svc.GetSecurityScan.Do(ctx, f.callers["viewer"], &GetSecurityScanRequest{HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	run := func(wantReads int, checks ...string) {
+		t.Helper()
+		started, err := f.scan(ctx, "operator", checks...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if job := f.run(t, started.Job.ID); job.State != storage.ResumableStateDone || job.Error != "" || reads != wantReads {
+			t.Fatalf("job: %s, %q, %d reads", job.State, job.Error, reads)
+		}
+	}
+
+	seedSSHAuditAt(t, f.fixture, f.dbA, 0, time.Now().Unix())
+	broken = "plugin timed out"
+	run(1) // the audit stands for ssh.config
+	got := page()
+	if len(got.Findings) != 2 || !strings.Contains(got.Scan.ChecksJSON, `"status":"error","error":"`) {
+		t.Errorf("it could not be read again: %+v, %s", got.Findings, got.Scan.ChecksJSON)
+	}
+	broken = ""
+	run(1, "suid")
+	run(2, "ssh_audit.permit_tunnel")
+	if got = page(); len(got.Findings) != 1 || got.Findings[0].CheckID != "suid" {
+		t.Errorf("after the repair: %+v", got.Findings)
+	}
+	run(3)
 }
