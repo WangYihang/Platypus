@@ -234,6 +234,7 @@ func (r *AuthEventRepo) insertOnce(
 	if err != nil {
 		return 0, false, err
 	}
+	near.countNames(events)
 	rows := make([][]any, 0, len(events))
 	for _, e := range events {
 		if near.known[e.EventKey] {
@@ -267,7 +268,8 @@ const authDupWindow = 5 * int64(time.Second/time.Microsecond)
 
 // nearEvents are the events around those being inserted.
 type nearEvents struct {
-	known map[string]bool
+	stored []*AuthEvent
+	known  map[string]bool
 	// primaries by pairKey, and who already is a duplicate of them.
 	primaries map[string][]*AuthEvent
 	claimed   map[[2]string]int64
@@ -317,7 +319,8 @@ func (n *nearEvents) nearest(e *AuthEvent, key string) string {
 }
 
 // loadNearEvents reads what is stored within twice the window of events:
-// a possible primary, and its other duplicates.
+// a possible primary, and its other duplicates; and the rest of the connection of
+// a name without an account.
 func loadNearEvents(ctx context.Context, tx *sql.Tx, hostID string, events []*AuthEvent) (*nearEvents, error) {
 	n := &nearEvents{known: map[string]bool{}, primaries: map[string][]*AuthEvent{}, claimed: map[[2]string]int64{}}
 	spans := timeSpans(events, 2*authDupWindow)
@@ -340,7 +343,7 @@ func loadNearEvents(ctx context.Context, tx *sql.Tx, hostID string, events []*Au
 func nearEventsQuery(spans int) string {
 	return `
 		WITH span(lo, hi) AS (VALUES ` + valuesList(spans, "(CAST(? AS BIGINT), CAST(? AS BIGINT))") + `)
-		SELECT e.id, e.event_key, e.source, e.kind, e.ts_us, e.username, e.remote_ip, e.times, e.dup_of,
+		SELECT e.id, e.event_key, e.source, e.kind, e.ts_us, e.username, e.remote_ip, e.pid, e.times, e.dup_of,
 		       CASE WHEN e.kind IN ('sudo', 'su') THEN e.details ELSE '' END
 		  FROM span CROSS JOIN host_auth_events e
 		 WHERE e.host_id = ? AND e.ts_us BETWEEN ? AND ? AND e.ts_us BETWEEN span.lo AND span.hi`
@@ -360,12 +363,13 @@ func (n *nearEvents) load(ctx context.Context, tx *sql.Tx, hostID string, spans 
 	for rows.Next() {
 		e := &AuthEvent{}
 		var details, dupOf string
-		if err := rows.Scan(&e.ID, &e.EventKey, &e.Source, &e.Kind, &e.TsUs, &e.User, &e.RemoteIP, &e.Count, &dupOf, &details); err != nil {
+		if err := rows.Scan(&e.ID, &e.EventKey, &e.Source, &e.Kind, &e.TsUs, &e.User, &e.RemoteIP, &e.PID, &e.Count, &dupOf, &details); err != nil {
 			return err
 		}
 		if details != "" {
 			_ = json.Unmarshal([]byte(details), &e.AuthEventDetails)
 		}
+		n.stored = append(n.stored, e)
 		n.add(e, dupOf)
 	}
 	return rows.Err()
@@ -373,17 +377,20 @@ func (n *nearEvents) load(ctx context.Context, tx *sql.Tx, hostID string, spans 
 
 // timeSpans are the times within margin of events, without overlaps.
 func timeSpans(events []*AuthEvent, margin int64) [][2]int64 {
-	times := make([]int64, len(events))
+	spans := make([][2]int64, len(events))
 	for i, e := range events {
-		times[i] = e.TsUs
+		spans[i] = [2]int64{e.TsUs - margin, e.TsUs + margin}
+		if e.Kind == AuthKindInvalidUser {
+			spans[i][1] = e.TsUs + authConnection
+		}
 	}
-	slices.Sort(times)
+	slices.SortFunc(spans, func(a, b [2]int64) int { return cmp.Compare(a[0], b[0]) })
 	var out [][2]int64
-	for _, t := range times {
-		if n := len(out); n > 0 && t-margin <= out[n-1][1] {
-			out[n-1][1] = t + margin
+	for _, s := range spans {
+		if n := len(out); n > 0 && s[0] <= out[n-1][1] {
+			out[n-1][1] = max(out[n-1][1], s[1])
 		} else {
-			out = append(out, [2]int64{t - margin, t + margin})
+			out = append(out, s)
 		}
 	}
 	return out
