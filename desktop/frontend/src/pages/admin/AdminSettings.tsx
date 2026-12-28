@@ -16,6 +16,7 @@ import {
     updateSetting,
 } from "../../lib/api";
 
+import { useUnsaved } from "@/components/unsaved";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -141,6 +142,8 @@ export default function AdminSettings() {
             ),
         );
     });
+
+    useUnsaved(!!descs?.some((d) => (draft[d.key] ?? formValueFor(d)) !== formValueFor(d)));
 
     const refresh = useCallback(async () => {
         await settingsQuery.refetch();

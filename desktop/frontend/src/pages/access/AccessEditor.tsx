@@ -1,6 +1,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 
 import Card from "@/components/Card";
+import { useUnsaved } from "@/components/unsaved";
 import PageShell from "@/components/PageShell";
 import ViewTabs from "@/components/ViewTabs";
 import { useT } from "@/i18n";
@@ -8,7 +9,6 @@ import type { AccessProblem, AccessSeen, AccessTargetQuery } from "@/lib/api";
 import type { Guide } from "@/lib/docsLinks";
 
 import { type AccessDocument, readDocument, writeDocument } from "./document";
-import LeaveGuard from "./LeaveGuard";
 import PermissionsForm from "./PermissionsForm";
 import { fitsForm, problemText, projectAt } from "./problems";
 import type { SaveProps } from "./SaveButtons";
@@ -45,9 +45,10 @@ interface Props extends SaveProps {
 // AccessEditor edits a role or a token, as a form or as JSON. There is one
 // state, the text; the form reads it and writes it anew.
 export default function AccessEditor(props: Props) {
-    const { kind, target, start, data, title, subtitle, notice, back, fields, before, secret } = props;
+    const { kind, target, start, data, title, subtitle, notice, back, fields, before, secret = false } = props;
     const t = useT();
     const [text, setText] = useState(start);
+    useUnsaved(secret || text !== start, { secret });
     const check = useAccessCheck(text, target ?? { kind });
     const doc = useMemo(() => readDocument(text, kind, data.all), [text, kind, data.all]);
     const problems = check.current ? check.answer?.problems : undefined;
@@ -105,7 +106,6 @@ export default function AccessEditor(props: Props) {
                     explain={explain}
                 />
             </div>
-            <LeaveGuard secret={secret} changed={text !== start} />
         </PageShell>
     );
 }

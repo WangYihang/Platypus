@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import CodeMirror from "@uiw/react-codemirror";
 import { EditorView } from "@codemirror/view";
 import { EditorState, Extension } from "@codemirror/state";
@@ -8,7 +9,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { WriteFile } from "@/platform/App.web";
-import { useKeepWorking } from "@/hosttabs/useKeepWorking";
+import { useIsPhone } from "@/lib/useMediaQuery";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 import { useRemoteFileText } from "./remoteFile";
 import { useLanguageExtension } from "./languageExtension";
@@ -26,9 +27,12 @@ interface Props {
     sessionHash: string;
     path: string;
     onSaved?: () => void;
+    onDirty?: (dirty: boolean) => void;
+    /** Where Save goes: the bar above the file. */
+    bar: HTMLElement | null;
 }
 
-export default function FileEditor({ projectID, sessionHash, path, onSaved }: Props) {
+export default function FileEditor({ projectID, sessionHash, path, onSaved, onDirty, bar }: Props) {
     const t = useT();
     const [dirty, setDirty] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -54,24 +58,16 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved }: Pr
         setDirty(false);
     });
 
-    useKeepWorking(dirty);
+    const phone = useIsPhone();
+    useEffect(() => {
+        if (!dirty) return;
+        onDirty?.(true);
+        return () => onDirty?.(false);
+    }, [dirty, onDirty]);
 
     // Lazy-load the language extension per file type. Keeps the initial
     // editor bundle minimal.
     const langExt = useLanguageExtension(path);
-
-    // Browser-native guard — warns if the tab/window is closed with
-    // unsaved edits. Does not fire for intra-app router navigation; the
-    // parent can layer its own guard on top if needed.
-    useEffect(() => {
-        if (!dirty) return;
-        const handler = (ev: BeforeUnloadEvent) => {
-            ev.preventDefault();
-            ev.returnValue = "";
-        };
-        window.addEventListener("beforeunload", handler);
-        return () => window.removeEventListener("beforeunload", handler);
-    }, [dirty]);
 
     const handleChange = useCallback((next: string) => {
         setContent(next);
@@ -115,8 +111,10 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved }: Pr
     const extensions = useMemo<Extension[]>(() => {
         const exts: Extension[] = [EditorState.allowMultipleSelections.of(true), keymapExt];
         if (langExt) exts.push(langExt);
+        // An iPhone zooms in on a field with smaller text.
+        if (phone) exts.push(EditorView.lineWrapping, EditorView.theme({ "&": { fontSize: "16px" } }));
         return exts;
-    }, [langExt, keymapExt]);
+    }, [langExt, keymapExt, phone]);
 
     if (!dirty && (file.isFetching || file.error || file.text === null)) {
         return <StateView state="loading" what={t("files:theFile")} error={file.error} onRetry={file.refetch} />;
@@ -124,25 +122,28 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved }: Pr
 
     return (
         <div className="flex h-full flex-col">
-            <div className="flex items-center justify-between border-b px-3 py-2 text-sm">
-                <div className="truncate font-mono">{path}</div>
-                <div className="flex items-center gap-2">
-                    {dirty && <span className="text-xs text-warning">{t("files:editor.unsaved")}</span>}
-                    <Button type="button" size="sm" disabled={!dirty} loading={saving} onClick={save}>
-                        <Save className="size-3.5" />
-                        {t("common:actions.save")}
-                    </Button>
-                </div>
-            </div>
+            {bar &&
+                createPortal(
+                    <>
+                        {dirty && <span className="text-xs text-warning">{t("files:editor.unsaved")}</span>}
+                        <Button type="button" size="sm" disabled={!dirty} loading={saving} onClick={save}>
+                            <Save className="size-3.5" />
+                            {t("common:actions.save")}
+                        </Button>
+                    </>,
+                    bar,
+                )}
             <InlineError
                 error={saveError}
                 what={t("files:editor.failed")}
-                className="m-3"
+                onRetry={save}
+                className="shrink-0 rounded-none border-x-0 border-t-0 px-3"
             />
-            <div className="flex-1 overflow-hidden">
+            <div className="min-h-0 flex-1 overflow-hidden">
                 <CodeMirror
                     value={content}
                     height="100%"
+                    className="h-full"
                     theme={oneDark}
                     extensions={extensions}
                     onChange={handleChange}

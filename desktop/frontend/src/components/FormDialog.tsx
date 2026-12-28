@@ -79,7 +79,7 @@ export default function FormDialog({
     }
 
     return (
-        <Dialog open={open} onOpenChange={(next) => !next && leave()}>
+        <Dialog open={open} onOpenChange={(next) => !next && leave()} saved={!onSubmit}>
             <DialogContent
                 className={cn("max-h-[calc(100vh-2rem)] overflow-y-auto", wide && "sm:max-w-3xl")}
                 data-testid={testID}

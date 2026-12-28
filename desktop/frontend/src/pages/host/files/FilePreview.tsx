@@ -1,5 +1,5 @@
-import { Suspense } from "react";
-import { Eye, Pencil, X } from "lucide-react";
+import { Suspense, useState } from "react";
+import { ArrowLeft, Eye, Pencil, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { FileEntryDTO } from "@/platform/App.web";
@@ -34,6 +34,7 @@ interface Props {
     dirPath: string;
     onDownload: () => void;
     onReload: () => void;
+    onDirty: (dirty: boolean) => void;
 }
 
 export default function FilePreview({
@@ -48,16 +49,32 @@ export default function FilePreview({
     dirPath,
     onDownload,
     onReload,
+    onDirty,
 }: Props) {
     const t = useT();
+    const [bar, setBar] = useState<HTMLElement | null>(null);
     return (
         <div
-            className="flex h-full w-full flex-col overflow-hidden rounded-md border"
+            // On a phone it covers the screen.
+            className="flex h-full w-full flex-col overflow-hidden rounded-md border max-md:fixed max-md:inset-0 max-md:z-40 max-md:rounded-none max-md:border-0 max-md:bg-background"
             data-testid="preview-pane"
         >
             <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5 text-sm">
-                <span className="truncate font-mono">{entry?.name ?? t("files:preview.title")}</span>
-                <div className="flex items-center gap-1">
+                <div className="flex min-w-0 items-center gap-1">
+                    <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="-ml-2 shrink-0 md:hidden"
+                        aria-label={t("files:preview.back")}
+                        onClick={onClose}
+                    >
+                        <ArrowLeft />
+                    </Button>
+                    <FileName name={entry?.name ?? t("files:preview.title")} title={entry && joinPath(dirPath, entry.name)} />
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                    <div ref={setBar} className="flex items-center gap-2" />
                     {/* Edit/View toggle is only shown for markdown — text has no rendered view. */}
                     {canToggleEdit && previewKind === "markdown" && (
                         <Button
@@ -80,6 +97,7 @@ export default function FilePreview({
                         type="button"
                         size="icon-sm"
                         variant="ghost"
+                        className="max-md:hidden"
                         aria-label={t("files:preview.close")}
                         onClick={onClose}
                     >
@@ -102,6 +120,8 @@ export default function FilePreview({
                             editMode={editMode}
                             onDownload={onDownload}
                             onReload={onReload}
+                            onDirty={onDirty}
+                            bar={bar}
                         />
                     </Suspense>
                 ) : (
@@ -114,6 +134,20 @@ export default function FilePreview({
     );
 }
 
+/** So many letters at the end of a name stay. */
+const ENDING = 10;
+
+// FileName cuts a long name before its ending, which says what kind of file it is.
+function FileName({ name, title }: { name: string; title?: string | null }) {
+    const letters = Array.from(name);
+    return (
+        <span className="flex min-w-0 font-mono whitespace-pre" title={title ?? undefined}>
+            <span className="truncate">{letters.slice(0, -ENDING).join("")}</span>
+            <span className={letters.length > ENDING ? "shrink-0" : "truncate"}>{letters.slice(-ENDING).join("")}</span>
+        </span>
+    );
+}
+
 function Viewer({
     entry,
     projectID,
@@ -122,6 +156,8 @@ function Viewer({
     editMode,
     onDownload,
     onReload,
+    onDirty,
+    bar,
 }: {
     entry: FileEntryDTO;
     projectID: string;
@@ -130,6 +166,8 @@ function Viewer({
     editMode: boolean;
     onDownload: () => void;
     onReload: () => void;
+    onDirty: (dirty: boolean) => void;
+    bar: HTMLElement | null;
 }) {
     const fullPath = joinPath(dirPath, entry.name);
     const kind = pickViewerKind(entry.mime, entry.name);
@@ -193,6 +231,8 @@ function Viewer({
             sessionHash={sessionHash}
             path={fullPath}
             onSaved={onReload}
+            onDirty={onDirty}
+            bar={bar}
         />
     );
 }

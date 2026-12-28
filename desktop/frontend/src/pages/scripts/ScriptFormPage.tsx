@@ -13,10 +13,12 @@ import OptionSelect from "@/components/OptionSelect";
 import PageShell from "@/components/PageShell";
 import ScheduleFields from "@/components/ScheduleFields";
 import StateView from "@/components/StateView";
+import { useUnsaved } from "@/components/unsaved";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { SAVED } from "@/layout/LeaveGuard";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { scriptHref } from "@/layout/nav";
 import { type Interpreter, type Schedule, type Script, type ScriptFields, createScript, updateScript } from "@/lib/api";
@@ -69,6 +71,7 @@ function Form({ script, start }: { script?: Script; start: Draft }) {
     // The script may be read again below; the draft was made on this one.
     const [revision] = useState(script?.revision ?? 0);
     const [draft, setDraft] = useState(start);
+    useUnsaved(JSON.stringify(draft) !== JSON.stringify(start));
     const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
     const { name, text, interpreter, timeout_sec, scope, schedule, new_hosts } = draft;
     const back = scriptHref(project.slug, script?.id);
@@ -81,7 +84,7 @@ function Form({ script, start }: { script?: Script; start: Draft }) {
             client.setQueryData(qk.script(project.id, saved.id), saved);
             void client.invalidateQueries({ queryKey: qk.scriptList(project.id) });
             toast.success(t("scripts:form.saved"));
-            void navigate(scriptHref(project.slug, saved.id), { replace: true });
+            void navigate(scriptHref(project.slug, saved.id), { replace: true, ...SAVED });
         },
     });
     const complete = isComplete(draft);
@@ -158,7 +161,7 @@ function Form({ script, start }: { script?: Script; start: Draft }) {
                         <Button type="submit" loading={save.isPending} disabled={!complete}>
                             {t("common:actions.save")}
                         </Button>
-                        <Button type="button" variant="outline" onClick={() => void navigate(back)}>
+                        <Button type="button" variant="outline" onClick={() => void navigate(back, SAVED)}>
                             {t("common:actions.cancel")}
                         </Button>
                     </div>

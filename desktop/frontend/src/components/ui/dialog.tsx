@@ -5,12 +5,46 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 import { cn } from "@/lib/cn"
 import { onCloseAutoFocus } from "@/lib/returnFocus"
 import { Button } from "@/components/ui/button"
+import { useTyped, useUnsaved } from "@/components/unsaved"
+import { actionRuns } from "@/components/useAction"
+import { useOnValueChange } from "@/lib/useOnValueChange"
 import { useT } from "@/i18n";
 
+const Typed = React.createContext<ReturnType<typeof useTyped> | null>(null)
+
+// With typed text in it, a tap outside does nothing, as it mostly puts the keyboard of a
+// phone away, and Escape and the x ask first. A button such as Cancel, which says what it
+// does, closes at once: it calls onOpenChange of its dialog itself.
 function Dialog({
+  open,
+  onOpenChange,
+  saved = false,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+}: React.ComponentProps<typeof DialogPrimitive.Root> & {
+  /** What was typed has been sent: the dialog shows what came of it. */
+  saved?: boolean
+}) {
+  const over = open === false || saved
+  const [isTyped, setIsTyped] = React.useState(false)
+  const typed = useTyped(setIsTyped)
+  const close = () => onOpenChange?.(false)
+  const discardFirst = useUnsaved(isTyped && !over, { close, still: typed.still })
+  // Each opening starts anew.
+  useOnValueChange(over, () => setIsTyped(false))
+  React.useEffect(() => {
+    if (over) typed.clear()
+  }, [over, typed])
+  return (
+    <Typed value={typed}>
+      <DialogPrimitive.Root
+        data-slot="dialog"
+        open={open}
+        // While its action runs, the dialog itself says whether it can be left.
+        onOpenChange={(next) => (next ? onOpenChange?.(next) : actionRuns() ? close() : discardFirst(close))}
+        {...props}
+      />
+    </Typed>
+  )
 }
 
 function DialogTrigger({
@@ -56,11 +90,15 @@ function DialogContent({
   showCloseButton?: boolean
 }) {
   const t = useT()
+  const typed = React.use(Typed)
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
       <DialogPrimitive.Content
         onCloseAutoFocus={onCloseAutoFocus}
+        onFocus={typed?.onFocus}
+        onInput={typed?.onInput}
+        onInteractOutside={(e) => typed?.still() && e.preventDefault()}
         data-slot="dialog-content"
         className={cn(
           "fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100%-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",

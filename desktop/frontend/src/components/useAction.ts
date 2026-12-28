@@ -14,6 +14,10 @@ export type StillHere = () => boolean;
 /** What an action returns that has told the end itself, after it was left. */
 export const TOLD = Symbol("told");
 
+const running = new Set<object>();
+/** Whether a dialog waits for its action. */
+export const actionRuns = () => running.size > 0;
+
 interface Leaving {
     /** What the messages call the action. */
     what: string;
@@ -41,12 +45,14 @@ export function useAction({ what: title, about, close, onLeave, stays = false }:
         mounted.current = true;
         return () => {
             mounted.current = false;
+            if (current.current) running.delete(current.current);
         };
     }, []);
 
     async function run(action: (here: StillHere) => unknown, then?: () => void) {
         const own: { message?: string | number } = {};
         current.current = own;
+        running.add(own);
         const here = () => current.current === own;
         setBusy(true);
         setError(null);
@@ -69,6 +75,7 @@ export function useAction({ what: title, about, close, onLeave, stays = false }:
     }
 
     function reset() {
+        if (current.current) running.delete(current.current);
         current.current = undefined;
         setBusy(false);
         setSlow(false);

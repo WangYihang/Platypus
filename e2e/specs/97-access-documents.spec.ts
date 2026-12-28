@@ -131,13 +131,13 @@ test("a form with changes asks before it is left, also with Back", async ({ page
     await page.goto("/account/tokens");
     await page.getByRole("link", { name: "Issue token" }).click();
     await page.getByLabel("Name", { exact: true }).fill("half done");
-    const question = page.getByRole("alertdialog", { name: "Leave this page?" });
+    const question = page.getByRole("alertdialog", { name: "Discard unsaved text?" });
     await page.goBack();
     await expect(question).toBeVisible();
-    await question.getByRole("button", { name: "Cancel" }).click();
+    await question.getByRole("button", { name: "Keep editing" }).click();
     await expect(page.getByLabel("Name", { exact: true })).toHaveValue("half done");
     await page.goBack();
-    await question.getByRole("button", { name: "Leave" }).click();
+    await question.getByRole("button", { name: "Discard" }).click();
     await expect(page).toHaveURL(/\/account\/tokens$/);
 });
 

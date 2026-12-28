@@ -106,6 +106,7 @@
     "thisDirectory": "this directory",
     "goToRoot": "Go to {{root}}",
     "preview": {
+        "back": "Files",
         "open": "Open preview",
         "title": "Preview",
         "close": "Close preview",

@@ -8,6 +8,7 @@ import CheckboxLabel from "@/components/CheckboxLabel";
 import IconButton from "@/components/IconButton";
 import InlineError from "@/components/InlineError";
 import OptionSelect from "@/components/OptionSelect";
+import { useUnsaved } from "@/components/unsaved";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type FileWatch, type FileWatchEntry, type Severity, getFileWatch, setFileWatch } from "@/lib/api";
@@ -34,6 +35,7 @@ function WatchForm({ projectID, watch }: { projectID: string; watch: FileWatch }
     const [entries, setEntries] = useState<readonly FileWatchEntry[]>(watch.entries);
     const [disabled, setDisabled] = useState<readonly string[]>(watch.disabled);
     const [saving, setSaving] = useState(false);
+    useUnsaved(entries !== watch.entries || disabled !== watch.disabled);
     const change = (i: number, to: Partial<FileWatchEntry>) => setEntries(entries.map((e, j) => (i === j ? { ...e, ...to } : e)));
 
     const save = async () => {

@@ -57,7 +57,7 @@ interface Props {
     entries: FileEntryDTO[];
     currentPath: string;
     selectedNames: Set<string>;
-    setSelectedNames: (names: Set<string>) => void;
+    setSelectedNames: (names: Set<string>, clicked?: FileEntryDTO) => void;
     onOpen: (entry: FileEntryDTO) => void;
     sorting: SortingState;
     setSorting: (s: SortingState) => void;
@@ -276,6 +276,7 @@ export default function FileTable({
             containerClassName="overflow-visible"
             data-density={density}
             className={cn(
+                "pointer-coarse:[&_td]:h-10!",
                 density === "compact" &&
                     // Rows of 24 px, the least for a finger: the defaults of the table are
                     // for a few rows, and folders have hundreds.

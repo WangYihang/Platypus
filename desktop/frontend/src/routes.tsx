@@ -1,5 +1,6 @@
 import { edition } from "@edition/index";
 import {
+    Outlet,
     RouteObject,
     matchRoutes,
     useRouteError,
@@ -7,6 +8,7 @@ import {
 
 import { font, palette } from "./layout/theme";
 import RequireAuth from "./layout/RequireAuth";
+import LeaveGuard from "./layout/LeaveGuard";
 import ProjectShell from "./layout/ProjectShell";
 import Redirect, { Goto } from "./layout/Redirect";
 import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
@@ -310,7 +312,9 @@ export const routeTree: RouteObject[] = [
     },
 ];
 
-export const router = createRouter(routeTree);
+const guarded: RouteObject[] = [{ element: <><Outlet /><LeaveGuard /></>, children: routeTree }];
+
+export const router = createRouter(guarded);
 
 // fetchPages asks for the chunks of every route at an address together.
 // Left to rendering they come one after the other: a page's only once its

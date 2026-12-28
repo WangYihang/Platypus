@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { useUnsaved } from "@/components/unsaved";
 import { Button } from "@/components/ui/button";
 
 import Card from "../../components/Card";
@@ -87,6 +88,8 @@ function PolicyForm({ projectID, policy }: { projectID: string; policy?: Invento
     const [patterns, setPatterns] = useState(initial.patterns);
     const [collect, setCollect] = useState(initial.collect);
     const [saving, setSaving] = useState(false);
+
+    useUnsaved(JSON.stringify({ mode, patterns, collect }) !== JSON.stringify(initial));
 
     const save = async () => {
         setSaving(true);

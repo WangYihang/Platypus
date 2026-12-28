@@ -68,6 +68,8 @@ import { pickViewerKind } from "./viewerKind";
 import { copyText } from "@/lib/clipboard";
 import { hasControlChar } from "@/lib/shellWord";
 import StateView from "@/components/StateView";
+import { useUnsaved } from "@/components/unsaved";
+import { useIsPhone } from "@/lib/useMediaQuery";
 import { lazyDialog } from "@/components/lazyPart";
 import { useT, withTexts } from "@/i18n";
 import { focusOr } from "@/lib/returnFocus";
@@ -164,7 +166,37 @@ export default function FileBrowser({
     const showHidden = asked.showHidden(hiddenPref, filter);
     const view = useListingView(sorting, foldersFirst, showHidden, filter);
     const root = rootOf(host);
-    const dir = useDirectory(projectID, sessionHash, view, asked.dir, active, root.path);
+    const listed = useDirectory(projectID, sessionHash, view, asked.dir, active, root.path);
+
+    // While a file has changes, the editor stays on it, whatever is selected.
+    const [dirty, setDirty] = useState(false);
+    const phone = useIsPhone();
+    // On a phone a file covers the list, so only opening one shows it.
+    const [opened, setOpened] = useState("");
+    const [shown, setShown] = useState<FileEntryDTO | null>(null);
+    const [edition, setEdition] = useState(0);
+    const askFirst = useUnsaved(dirty, { file: shown?.name });
+    /** Goes on once the changes are saved or given up. */
+    const leaveFile = useCallback(
+        (then: () => void) => {
+            if (!dirty) return then();
+            askFirst(() => {
+                setDirty(false);
+                setEdition((n) => n + 1); // a new editor, without the changes
+                then();
+            });
+        },
+        [dirty, setDirty, askFirst],
+    );
+    const dir = useMemo(
+        () => ({
+            ...listed,
+            cd: (path: string) => leaveFile(() => listed.cd(path)),
+            back: () => leaveFile(listed.back),
+            forward: () => leaveFile(listed.forward),
+        }),
+        [listed, leaveFile],
+    );
     const { canWrite, canDelete } = rightsAt(dir.path, rights);
     // What the shortcuts below ask of the chrome, see FilesChromeHandle.
     const chromeRef = useRef<FilesChromeHandle>(null);
@@ -187,6 +219,7 @@ export default function FileBrowser({
         const found = asked.take(live);
         if (found) {
             setSelected(new Set([found]));
+            setOpened(found);
             return;
         }
         setSelected((prev) => {
@@ -202,7 +235,10 @@ export default function FileBrowser({
     const sensors = useDragSensors(5);
 
     // Reset selection on cd; preview-open / width state intentionally persists.
-    useOnValueChange(dir.path, () => setSelected(new Set()));
+    useOnValueChange(dir.path, () => {
+        setSelected(new Set());
+        setOpened("");
+    });
 
     const selectedEntries = useMemo(
         () => visibleEntries.filter((e) => selected.has(e.name)),
@@ -211,7 +247,11 @@ export default function FileBrowser({
 
     const onlySelected = only(selectedEntries);
     // Reading a link reads the file it points to.
-    const previewEntry = previewed(preview.open, onlySelected);
+    const wanted = phone
+        ? previewed(true, visibleEntries.find((e) => e.name === opened))
+        : previewed(preview.open, onlySelected);
+    const previewEntry = dirty ? shown : wanted;
+    if (previewEntry !== shown) setShown(previewEntry);
 
     // Reset editMode whenever the previewed entry changes.
     useOnValueChange(previewEntry?.name, () => setEditMode(false));
@@ -228,6 +268,29 @@ export default function FileBrowser({
         return pickViewerKind(previewEntry.mime, previewEntry.name);
     }, [previewEntry]);
     const canToggleEdit = !!previewEntry && isEditableEntry(previewEntry);
+
+    const setPreviewOpen = preview.setOpen;
+    const shownName = shown?.name;
+    const show = useCallback(
+        (entry: FileEntryDTO) => {
+            const open = () => {
+                setSelected(new Set([entry.name]));
+                setOpened(entry.name);
+                setPreviewOpen(true);
+            };
+            if (entry.name === shownName) open();
+            else leaveFile(open);
+        },
+        [leaveFile, setPreviewOpen, shownName],
+    );
+    // A click alone shows the file. A tick or a menu leaves the one with changes open.
+    const select = useCallback(
+        (names: Set<string>, clicked?: FileEntryDTO) => {
+            if (clicked && !clicked.isDir && clicked.name !== shownName) leaveFile(() => setSelected(names));
+            else setSelected(names);
+        },
+        [leaveFile, shownName],
+    );
 
     // Right-click on a row reconciles selection (right-click on an unselected row
     // first selects it; right-click within an existing multi-selection keeps the set).
@@ -248,10 +311,9 @@ export default function FileBrowser({
                 dir.cd(path);
                 return;
             }
-            setSelected(new Set([entry.name]));
-            preview.setOpen(true);
+            show(entry);
         },
-        [dir, preview, projectID, sessionHash, setSelected],
+        [dir, show, projectID, sessionHash],
     );
 
     // One context menu for the whole listing (#414). A right-click is
@@ -279,9 +341,11 @@ export default function FileBrowser({
 
 
     function editEntry(entry: FileEntryDTO) {
-        setSelected(new Set([entry.name]));
-        preview.setOpen(true);
-        setEditMode(true);
+        if (entry.name === shown?.name) return setEditMode(true);
+        leaveFile(() => {
+            show(entry);
+            setEditMode(true);
+        });
     }
 
     const goUp = useCallback(() => {
@@ -466,30 +530,35 @@ export default function FileBrowser({
         })();
     }
 
-    const previewExpanded = preview.open && !!previewEntry;
+    const previewExpanded = !!previewEntry;
+
+    /** The file with changes may be one that is moved or deleted. */
+    const leaving = (entries: readonly FileEntryDTO[], then: () => void) =>
+        entries.some((e) => e.name === shown?.name) ? leaveFile(then) : then();
 
     const change = allowedChanges(
         dir.path,
         { canWrite, canDelete },
         {
-            rename: () => setShowRename(true),
+            rename: () => leaving(selectedEntries, () => setShowRename(true)),
             chmod: () => setShowChmod(true),
-            move: handleInternalMove,
+            move: (from, to) => leaving([from], () => handleInternalMove(from, to)),
             create: {
                 onNewFile: () => setShowNewFile(true),
                 onNewFolder: () => setShowNewFolder(true),
                 onUploadHere: () => void handleUploadClick(),
             },
-            remove: () => setShowDelete(true),
+            remove: () => leaving(selectedEntries, () => setShowDelete(true)),
         },
     );
 
-    function closePreview() {
+    const closePreview = () => leaveFile(() => {
         // What has the keyboard may go with the preview.
         const name = CSS.escape(previewEntry?.name ?? "");
         focusOr(listingRef.current?.querySelector<HTMLElement>(`[${ENTRY_NAME_ATTR}="${name}"]`));
-        preview.close();
-    }
+        setOpened("");
+        if (!phone) preview.close();
+    });
     useFileShortcuts({
         active,
         editing: editMode,
@@ -503,8 +572,8 @@ export default function FileBrowser({
         openPathInput: () => chromeRef.current?.openPathInput(),
         openEntry: (entry) => void openEntry(entry),
         togglePreview: (entry) => {
-            setSelected(new Set([entry.name]));
-            preview.setOpen(!preview.open || entry.name !== onlySelected?.name);
+            if (preview.open && entry.name === shown?.name) closePreview();
+            else show(entry);
         },
         create: change.create,
         rename: change.rename,
@@ -557,7 +626,7 @@ export default function FileBrowser({
                         entries={visibleEntries}
                         currentPath={dir.path}
                         selectedNames={selected}
-                        setSelectedNames={setSelected}
+                        setSelectedNames={select}
                         onOpen={openEntry}
                         onInternalMove={change.move}
                         projectID={projectID}
@@ -568,7 +637,7 @@ export default function FileBrowser({
                         entries={visibleEntries}
                         currentPath={dir.path}
                         selectedNames={selected}
-                        setSelectedNames={setSelected}
+                        setSelectedNames={select}
                         onOpen={openEntry}
                         sorting={sorting}
                         setSorting={setSorting}
@@ -641,21 +710,23 @@ export default function FileBrowser({
                                 </DirectoryDrop>
                                 {previewExpanded && (
                                     <FilePreview
+                                        key={edition}
                                         entry={previewEntry}
                                         canToggleEdit={canToggleEdit}
                                         previewKind={previewKind}
                                         editMode={editMode}
-                                        setEditMode={setEditMode}
+                                        setEditMode={(next) => leaveFile(() => setEditMode(next))}
                                         onClose={closePreview}
                                         projectID={projectID}
                                         sessionHash={sessionHash}
                                         dirPath={dir.path}
                                         onDownload={handleDownloadClick}
                                         onReload={dir.reload}
+                                        onDirty={setDirty}
                                     />
                                 )}
                             </Split>
-                            {!previewExpanded && (
+                            {!previewExpanded && !phone && (
                                 <Tooltip>
                                     <TooltipTrigger asChild>
                                         <Button

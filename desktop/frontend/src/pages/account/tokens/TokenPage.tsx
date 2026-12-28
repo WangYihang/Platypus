@@ -14,7 +14,7 @@ import { qk } from "@/lib/queryKeys";
 import AccessEditor, { type Change } from "@/pages/access/AccessEditor";
 import { type AccessDocument, NEW_TOKEN, writeDocument } from "@/pages/access/document";
 import { asDay } from "@/pages/access/Summary";
-import { SAVED } from "@/pages/access/LeaveGuard";
+import { SAVED } from "@/layout/LeaveGuard";
 import { type AccessData, useAccessData } from "@/pages/access/useAccessData";
 
 import IssuedAccountPATDialog from "../IssuedAccountPATDialog";

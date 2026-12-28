@@ -4,6 +4,7 @@ import { UNSAFE_DataRouterContext as DataRouterContext, matchPath, useLocation, 
 import { useShell } from "@/layout/ProjectShell";
 import { useRouteHost } from "@/layout/useRouteHost";
 import type { Host } from "@/lib/api";
+import { discardFirst, unsavedNow } from "@/components/unsaved";
 import { hostName } from "@/lib/hostName";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
@@ -48,7 +49,7 @@ export function useTabActions() {
         const href = tab && hrefOf(tab);
         if (href) void navigate(href);
     };
-    const close = (ids: readonly string[]) => {
+    const close = (ids: readonly string[]) => discardFirst(unsavedNow().filter((u) => u.host && ids.includes(u.host)), () => {
         const { tabs, pair, close } = useHostTabs.getState();
         const front = inAddress();
         if (front && ids.includes(front)) {
@@ -57,7 +58,7 @@ export function useTabActions() {
             go(other ?? neighbour(left, front));
         }
         close(ids);
-    };
+    });
     return {
         open,
         hrefOf,

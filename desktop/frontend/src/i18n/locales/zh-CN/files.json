@@ -102,6 +102,7 @@
     "thisDirectory": "此目录",
     "goToRoot": "转到 {{root}}",
     "preview": {
+        "back": "文件列表",
         "open": "打开预览",
         "title": "预览",
         "close": "关闭预览",

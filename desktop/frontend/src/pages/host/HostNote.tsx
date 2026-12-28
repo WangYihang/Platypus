@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import Card from "@/components/Card";
 import InlineError from "@/components/InlineError";
+import { useUnsaved } from "@/components/unsaved";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { HOST_NOTE_MAX_BYTES, setHostNote } from "@/lib/api";
@@ -27,6 +28,7 @@ export default function HostNote({ projectID, hostID }: { projectID: string; hos
         (note: string) => setHostNote(projectID, hostID, note),
         () => setDraft(null),
     );
+    useUnsaved(draft !== null && draft !== (query.data?.note.note ?? ""));
     const data = query.data;
     if (!data) return <InlineError error={query.error} what={t("host:note.failed")} onRetry={query.refetch} />;
     const { note, can_edit: canEdit } = data;

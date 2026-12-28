@@ -20,7 +20,8 @@
     },
     "fontSize": {
         "components/ui/input.tsx": 1,
-        "components/ui/textarea.tsx": 1
+        "components/ui/textarea.tsx": 1,
+        "pages/host/files/FileEditor.tsx": 1
     },
     "paletteClass": {},
     "rawButton": {

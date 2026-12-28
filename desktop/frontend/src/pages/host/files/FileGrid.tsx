@@ -16,7 +16,7 @@ interface Props {
     entries: FileEntryDTO[];
     currentPath: string;
     selectedNames: Set<string>;
-    setSelectedNames: (names: Set<string>) => void;
+    setSelectedNames: (names: Set<string>, clicked?: FileEntryDTO) => void;
     onOpen: (entry: FileEntryDTO) => void;
     // Same internal-move surface as FileTable so the toggle is a pure
     // presentation switch — selection / drag semantics match.

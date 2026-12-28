@@ -12,7 +12,7 @@ import { NAME_MAX } from "@/lib/names";
 import { qk } from "@/lib/queryKeys";
 import AccessEditor from "@/pages/access/AccessEditor";
 import { type AccessDocument, NEW_ROLE, writeDocument } from "@/pages/access/document";
-import { SAVED } from "@/pages/access/LeaveGuard";
+import { SAVED } from "@/layout/LeaveGuard";
 import { type AccessData, useAccessData } from "@/pages/access/useAccessData";
 
 import { ROLES_PATH } from "./paths";

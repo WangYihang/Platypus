@@ -11,7 +11,8 @@ import type { FileEntryDTO } from "../../../platform/App.web";
 export function useSelectionCallbacks(
     entries: readonly FileEntryDTO[],
     selectedNames: Set<string>,
-    setSelectedNames: (names: Set<string>) => void,
+    // clicked: the entry that was clicked alone, which shows it.
+    setSelectedNames: (names: Set<string>, clicked?: FileEntryDTO) => void,
     onOpen: (entry: FileEntryDTO) => void,
 ) {
     const selectedRef = useRef(selectedNames);
@@ -45,7 +46,7 @@ export function useSelectionCallbacks(
             anchorRef.current = entry.name;
             if (next.has(entry.name)) next.delete(entry.name);
             else next.add(entry.name);
-            setSelectedNames(next);
+            setSelectedNames(next, !additive && next.size > 0 ? entry : undefined);
         },
         [setSelectedNames],
     );

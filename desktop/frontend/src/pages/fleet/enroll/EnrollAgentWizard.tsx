@@ -694,7 +694,7 @@ export default function EnrollAgentWizard() {
     });
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={setOpen} saved={!!issued}>
             <DialogContent
                 className="sm:max-w-[640px]"
                 data-testid="enroll-wizard"

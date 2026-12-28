@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 async function save(content: string) {
-    render(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" />);
+    render(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" bar={document.body} />);
     fireEvent.change(screen.getByLabelText("text"), { target: { value: content } });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: /save/i })));
 }
@@ -46,25 +46,25 @@ it("says that the host's file may be cut when a save fails, and keeps the text",
 });
 
 it("keeps what was edited when the file is read again (#681)", async () => {
-    const { rerender } = render(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" />);
+    const { rerender } = render(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" bar={document.body} />);
     fireEvent.change(screen.getByLabelText("text"), { target: { value: "new text" } });
     for (const now of [{ isFetching: true }, { text: null }, { text: "changed on the host" }]) {
         Object.assign(file, now);
-        rerender(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" />);
+        rerender(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" bar={document.body} />);
         expect(screen.getByLabelText("text")).toHaveValue("new text");
     }
 });
 
 it("shows a file that was read before, and what the host has now", () => {
-    const { rerender } = render(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" />);
+    const { rerender } = render(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" bar={document.body} />);
     expect(screen.getByLabelText("text")).toHaveValue("old");
     Object.assign(file, { text: "changed on the host" });
-    rerender(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" />);
+    rerender(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" bar={document.body} />);
     expect(screen.getByLabelText("text")).toHaveValue("changed on the host");
 });
 
 it("does not offer an old text for editing when the file cannot be read again", () => {
     Object.assign(file, { error: new Error("boom") });
-    render(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" />);
+    render(<FileEditor projectID="p" sessionHash="a" path="/tmp/f" bar={document.body} />);
     expect(screen.queryByLabelText("text")).toBeNull();
 });

@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 
 import { ApiError } from "@/lib/apiError";
 import { LEVELS } from "@/pages/access/testLevels";
+import LeaveGuard from "@/layout/LeaveGuard";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 const api = vi.hoisted(() => ({
@@ -52,8 +53,8 @@ function open(path: string) {
     router = createMemoryRouter(
         [
             { path: "/account/tokens", element: <div>the list</div> },
-            { path: "/account/tokens/new", element: <TokenPage /> },
-            { path: "/account/tokens/:tokenID", element: <TokenPage /> },
+            { path: "/account/tokens/new", element: <><TokenPage /><LeaveGuard /></> },
+            { path: "/account/tokens/:tokenID", element: <><TokenPage /><LeaveGuard /></> },
         ],
         { initialEntries: ["/account/tokens", path] },
     );
@@ -277,12 +278,12 @@ describe("leaving", () => {
         await user.type(await screen.findByLabelText("Name"), "ci");
         for (const leave of [() => goTo("/account/tokens"), () => act(() => router.navigate(-1))]) {
             await leave();
-            expect(await screen.findByText("Leave this page?")).toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Cancel" }));
+            expect(await screen.findByText("Discard unsaved text?")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Keep editing" }));
             expect(screen.getByLabelText("Name")).toHaveValue("ci");
         }
         await goTo("/account/tokens");
-        await user.click(await screen.findByRole("button", { name: "Leave" }));
+        await user.click(await screen.findByRole("button", { name: "Discard" }));
         expect(await screen.findByText("the list")).toBeInTheDocument();
     });
 
