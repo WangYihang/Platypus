@@ -2,7 +2,8 @@
 # (site.config.ts), not in the repository. A changed film gets a new file name,
 # -v2, as browsers keep the old one. Its cover is public/films/<the same name>.webp,
 # 1280 px wide and below 60 kB: a short title with the logo, the same for all films.
-# The button lies on it at the bottom right.
+# The button lies on it at the bottom right. A film with "on: /" also needs
+# <the same name>-diagram.webp, a diagram from the film, which the first page shows instead.
 #
 # release   the version that a film shows. Before it is released, and in the docs of
 #           older ones, the film is not there.

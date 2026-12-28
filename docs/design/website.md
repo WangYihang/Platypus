@@ -65,7 +65,7 @@ The pictures on the other pages are from `docs/screenshots`, taken with `task e2
 
 ## Films
 
-`data/films.yaml` lists the films, with the page of each; its head explains the fields. The files are in a public bucket behind `MEDIA` (`site.config.ts`), not in the repository, and their posters are in `public/films`. `Film.astro` shows the poster, and fetches the video from there only after a click. If that fails, the poster comes back with a line to try again or to open the file.
+`data/films.yaml` lists the films, with the page of each; its head explains the fields. The files are in a public bucket behind `MEDIA` (`site.config.ts`), not in the repository, and their posters are in `public/films`. The first page shows a diagram from the film instead of its cover, `<name>-diagram.webp`: the covers are made for a list of films and are too loud between the other sections. `Film.astro` shows the poster, and fetches the video from there only after a click. If that fails, the poster comes back with a line to try again or to open the file.
 
 - A film is shown from the release on that it names, by the newest release that the build knows, and not in the docs of older ones. A page shows films in its own language only.
 - A film with `on: /#cloud-agent` takes the place of the picture in the section on cloud agents (`docs/screenshots/ai-agents.webp`).

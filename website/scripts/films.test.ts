@@ -43,8 +43,8 @@ test("every film has a page, a small poster, and every poster a film", () => {
         if (page === "/") assert.ok(heading === undefined || heading === "cloud-agent", `${id}: the first page has no place ${on}`);
         else assert.ok(idsOf(read(`docs/${page}`)).includes(heading ?? idsOf(read(`docs/${page}`))[1] ?? ""), `${id}: ${on} has no such heading`);
         assert.ok(en ?? zh, `${id}: no language`);
-        for (const { file } of [en, zh].flatMap((x) => x ?? [])) {
-            const poster = path.join(WEB, "public", posterOf(file));
+        for (const { file } of [en, zh].flatMap((x) => x ?? [])) for (const diagram of page === "/" ? [false, true] : [false]) {
+            const poster = path.join(WEB, "public", posterOf(file, diagram));
             assert.ok(existsSync(poster) && statSync(poster).size < 60_000, `${poster} is missing, or 60 kB or more`);
             posters.add(path.basename(poster));
         }

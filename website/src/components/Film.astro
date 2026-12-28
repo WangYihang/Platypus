@@ -5,15 +5,15 @@ import { clock, posterOf, type Shown } from "../lib/films.ts";
 import { type Lang, ui } from "../lib/i18n.ts";
 import { MEDIA } from "../../site.config.ts";
 
-interface Props { film: Shown; lang: Lang; caption?: boolean }
-const { film, lang, caption = true } = Astro.props;
+interface Props { film: Shown; lang: Lang; caption?: boolean; diagram?: boolean }
+const { film, lang, caption = true, diagram } = Astro.props;
 const url = `${MEDIA}/${film.file}`;
 const words = ui(lang);
 const label = words.film.replace("{title}", film.title).replace("{seconds}", String(film.seconds));
 ---
 <figure class="film" data-pagefind-ignore>
   <button type="button" aria-label={label} data-film={url} data-title={film.title}>
-    <img src={posterOf(film.file)} alt="" width="1280" height="720" loading="lazy" decoding="async" />
+    <img src={posterOf(film.file, diagram)} alt="" width="1280" height="720" loading="lazy" decoding="async" />
     <span class="play" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4.5 2.6v10.8L13 8z" /></svg>{clock(film.seconds)}</span>
   </button>
   <p class="failed small" role="alert" hidden>{words.filmFailed} <button type="button">{words.filmAgain}</button> <a href={url}>{words.filmFile}</a></p>
