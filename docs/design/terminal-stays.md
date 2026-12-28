@@ -1,6 +1,6 @@
 # The shell goes on when the browser goes away (#695), and keys for phones (#696)
 
-**Status: built, with [the keys](#the-keys) (#696) and [the rest for phones](#on-a-phone) (#698). [Copying by touch](#copying-by-touch) is proposed.** An operator follows a log on the phone, answers a call and comes back after 12 minutes. The shell
+**Status: built, with [the keys](#the-keys) (#696) and [the rest for phones](#on-a-phone) (#698).** An operator follows a log on the phone, answers a call and comes back after 12 minutes. The shell
 has gone on, and the screen is as it is now. At the desk they open the same shell on the laptop.
 
 | The keys, with Ctrl held for the next key | Back after 12 minutes |
@@ -125,18 +125,19 @@ Two rows of seven keys, 40 px high, under every terminal on a touch screen (`hov
 
 ## Copying by touch
 
-Proposed, not built. xterm draws its own selection and knows no touch.
+xterm draws its own selection and knows no touch.
 
 ![](terminal-stays/4-copy-390.png)
 
-- *选择文本*, at the end of the line with the note about recording, puts the text of the terminal over it: the screen and up to all the lines above that the page has, as plain text, at its end. It is as it was at that moment; the terminal goes on below.
-- Selecting and copying is that of the phone, so it works the same on Android and iOS, and without HTTPS. *全部复制* takes all of it and needs HTTPS. *完成* goes back.
-- A line that the terminal broke is one line again when it is copied.
-- The keyboard closes, which leaves more lines to select from.
+- *选择文本*, at the end of the line with the note about recording, puts the text of the terminal over it, scrolled to its end: the screen with the lines above, or only the screen of a full-screen program. It stays as it was at that moment; the terminal goes on below.
+- Selecting and copying is that of the phone, so it needs no HTTPS. *全部复制* does, and is shown only then.
+- A line that the terminal wrapped is one line again. A program that breaks its lines itself, as vim does, keeps them broken.
+- *完成* and the Back of the browser close it.
+- The keyboard closes with it. A word that a predicting keyboard has not ended yet is sent before, as xterm would drop it.
 
 ## Room in the first load
 
-It was 278.2 of 280 kB. The panel is now a part that loads right after the page, and with attaching built the first load is 276.8 kB. With the keys it is 277.4 kB.
+It was 278.2 of 280 kB. The panel is now a part that loads right after the page, and with attaching built the first load is 276.8 kB. With the keys and the copying it is 277.5 kB.
 If that is not enough: `sonner`, the short messages, is 9.2 kB (269.0 without it), but 126 files import it.
 
 ## Not in this

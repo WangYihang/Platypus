@@ -19,6 +19,7 @@ import { useIsPhone, useIsTouch } from "@/lib/useMediaQuery";
 import { t, useT, withTexts } from "@/i18n";
 
 import DockControls from "./DockControls";
+import { useCopyText } from "./CopyText";
 import KeyRow from "./KeyRow";
 import NewTerminalButton from "./NewTerminalButton";
 import PanelTabs, { PanelDivider } from "./PanelTabs";
@@ -78,7 +79,7 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
 
 /** The names of the parts, then the tabs, then what one can do. spread: that is at the end of the row. */
 function Bar({ active, toggle, spread, children }: { active: ShellEntry | undefined; toggle: () => void; spread: boolean; children: ReactNode }) {
-    const phone = useIsPhone();
+    const above = useNoteAbove();
     const runs = active && !active.over ? active : undefined;
     return (
         <div className="flex h-9 shrink-0 items-center gap-1 px-2 md:px-6">
@@ -87,7 +88,7 @@ function Bar({ active, toggle, spread, children }: { active: ShellEntry | undefi
             {children}
             <NewTerminalButton active={active} />
             <span className={cn("truncate text-xs text-text-secondary md:pr-1", spread && "ml-auto")}>
-                {!phone && runs && <RecordingNote key={runs.id} shell={runs} />}
+                {!above && runs && <RecordingNote key={runs.id} shell={runs} />}
             </span>
             {active?.share && <ShellShare shell={active} share={active.share} />}
             {runs && !runs.link && <UploadButton id={runs.id} />}
@@ -96,11 +97,18 @@ function Bar({ active, toggle, spread, children }: { active: ShellEntry | undefi
     );
 }
 
+/** Whether the note about recording has a line above the terminal, and no room in the bar. */
+function useNoteAbove() {
+    const phone = useIsPhone();
+    return useIsTouch() || phone;
+}
+
 /** A terminal, with what is above and below it. */
 function Pane({ shell, focus, shown }: { shell: ShellEntry; focus: number; shown: boolean }) {
     const t = useT();
-    const phone = useIsPhone();
+    const above = useNoteAbove();
     const touch = useIsTouch();
+    const text = useCopyText(shell.id);
     return (
         <TabsContent
             value={shell.id}
@@ -111,13 +119,23 @@ function Pane({ shell, focus, shown }: { shell: ShellEntry; focus: number; shown
         >
             <ShellStrips shell={shell} shown={shown} />
             {/* Within the space above the terminal, so it takes no line of it. */}
-            {phone && <p className="h-5 shrink-0 truncate px-4 text-xs leading-5 text-text-secondary">{!shell.over && <RecordingNote shell={shell} />}</p>}
-            <div className="min-h-0 flex-1 px-4 pb-1 md:px-8 md:py-3">
+            {above && (
+                <div className="flex h-5 shrink-0 items-center gap-3 px-4 text-xs text-text-secondary md:px-8">
+                    <span className="truncate">{!shell.over && <RecordingNote shell={shell} />}</span>
+                    {touch && !shell.asleep && (
+                        <Button variant="link" className="relative ml-auto h-5 p-0 text-xs font-normal text-text-primary after:absolute after:-inset-2" onClick={text.open}>
+                            {t("terminal:text.select")}
+                        </Button>
+                    )}
+                </div>
+            )}
+            <div className={cn("min-h-0 flex-1 px-4 pb-1 md:px-8", !above && "md:py-3")}>
                 <Suspense fallback={<StateView state="loading" what={t("terminal:theTerminal")} />}>
                     {!shell.asleep && <OpenTerminal shell={shell} focus={focus} />}
                 </Suspense>
             </div>
             {touch && !shell.over && <KeyRow shellId={shell.id} />}
+            {text.view}
         </TabsContent>
     );
 }

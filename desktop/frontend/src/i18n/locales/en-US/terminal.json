@@ -103,5 +103,11 @@
         "right": "Right",
         "paste": "Paste",
         "pasteFailed": "The clipboard cannot be read. Allow this page to read it; browsers offer that only over HTTPS."
+    },
+    "text": {
+        "select": "Select text",
+        "how": "Hold a word to select",
+        "copyAll": "Copy all",
+        "done": "Done"
     }
 }

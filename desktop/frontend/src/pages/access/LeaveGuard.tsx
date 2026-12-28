@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useBlocker } from "react-router-dom";
+import { createPath, useBlocker } from "react-router-dom";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useT } from "@/i18n";
@@ -16,8 +16,11 @@ export default function LeaveGuard({ changed, secret = false }: { changed: boole
     const leaving = useRef(false);
     // Back goes to an old entry, whose state says nothing about now.
     const blocker = useBlocker(
-        ({ nextLocation, historyAction }) =>
-            losing && (historyAction === "POP" || !(nextLocation.state as { saved?: boolean } | null)?.saved),
+        ({ currentLocation, nextLocation, historyAction }) =>
+            losing &&
+            // As when something opens over the page: it stays.
+            createPath(currentLocation) !== createPath(nextLocation) &&
+            (historyAction === "POP" || !(nextLocation.state as { saved?: boolean } | null)?.saved),
     );
     useEffect(() => {
         if (blocker.state === "blocked") leaving.current = false;
