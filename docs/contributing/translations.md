@@ -111,7 +111,9 @@ problems, which `internal/hostfacts` writes and the database keeps in English, h
 their forms in `details.json` beside `findings.json`, for the web UI (`lib/detailText`)
 and, copied by `go test ./scripts/finding_texts -update`, for the server. The tests of the
 collectors name those that are missing. `%_` in a form stands for technical text that the Chinese leaves out. A form needs an example in
-`internal/translate/testdata/details.json`, with which both are tested. After adding a kind of alert or an event:
+`internal/translate/testdata/details.json`, with which both are tested. The group
+`changes` has the titles of changes on a host, which `internal/changes` writes; their
+examples are in `changes.json` there. After adding a kind of alert or an event:
 
 1. Give it an example in `internal/alerts/words_test.go`; the test names the kinds
    and events that have none, and the lines without Chinese.

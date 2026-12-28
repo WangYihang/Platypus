@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { ServerColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { AUTH_EVENT_KINDS, AUTH_EVENT_SOURCES, type AuthEvent } from "@/lib/api";
+import { reasonText } from "@/lib/detailText";
 import { formatSeconds } from "@/lib/time";
 
 import HiddenValue from "../shared/HiddenValue";
@@ -108,7 +109,7 @@ function Details({ event: e }: { event: AuthEvent }) {
     if (e.method) parts.push(e.method);
     if (e.key_fingerprint) parts.push(<span className="font-mono wrap-anywhere">{e.key_fingerprint}</span>);
     if (e.session) parts.push(ended(e.session, t));
-    if (e.reason) parts.push(e.reason);
+    if (e.reason) parts.push(reasonText(e.reason));
     if (parts.length === 0) return e.service ?? <None />;
     return (
         <span className="flex flex-wrap gap-x-3">

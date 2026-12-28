@@ -1,7 +1,7 @@
 import { findingTexts, translated, word } from "@/i18n";
 
 import type { Sentence } from "./api/schema.gen";
-import { detailText, reasonText } from "./detailText";
+import { changeTitle, detailText, reasonText } from "./detailText";
 import { findingText } from "./findingText";
 import { severityLabel } from "./severity";
 
@@ -35,6 +35,7 @@ export function sentences(sent: string, text: readonly Sentence[] = []): string 
             known.replace(/\{\{(\w+)\}\}/g, (_: string, name: string) => {
                 const value = values[name];
                 if (value === undefined) whole = false;
+                if (value !== undefined && code === "item_new") return changeTitle(value);
                 return value === undefined ? "" : (WORDS[name]?.(value) ?? value);
             }),
         );

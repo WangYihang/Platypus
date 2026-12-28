@@ -22,6 +22,7 @@ import {
     refreshHostAuthEvents,
 } from "@/lib/api";
 import { useCurrentProject } from "@/layout/ProjectShell";
+import { detailText } from "@/lib/detailText";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { dayToUnix, fromNow } from "@/lib/time";
@@ -226,7 +227,7 @@ function Coverage({ coverage }: { coverage: AuthCoverage }) {
                             {missing.map((s) => (
                                 <li key={`${s.source}-${s.path}`}>
                                     <span className="font-mono">{s.path || s.source}</span>
-                                    {s.reason && t("collected:logins.why", { reason: s.reason.replaceAll("_", " ") })}
+                                    {s.reason && t("collected:logins.why", { reason: detailText(s.reason.replaceAll("_", " ")) })}
                                 </li>
                             ))}
                         </ul>
@@ -241,7 +242,7 @@ function Coverage({ coverage }: { coverage: AuthCoverage }) {
                                         log: g.log,
                                         from: local(g.from_unix),
                                         to: local(g.to_unix),
-                                        reason: g.reason,
+                                        reason: detailText(g.reason),
                                     })}
                                 </li>
                             ))}

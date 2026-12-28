@@ -1,6 +1,7 @@
 import dayjs from "dayjs";
 
 import type { ActivityItem, TimelineEvent, TimelineSource, TimelineSourceName } from "@/lib/api";
+import { changeTitle } from "@/lib/detailText";
 import { listWords } from "@/lib/listWords";
 import { spaced, written } from "@/lib/nouns";
 import type { Permission } from "@/lib/permissions";
@@ -11,7 +12,7 @@ import { preparationTitle } from "@/preparation/event";
 
 import { changeLabel, kindLabel } from "../changes/changes";
 import { loginFrom } from "../plugins/sys-logins/authEventColumns";
-import { locale, t, translated, word } from "@/i18n";
+import { locale, t, word } from "@/i18n";
 import { personName } from "@/lib/personName";
 
 /** The sources, and what each needs. */
@@ -52,7 +53,7 @@ const actorOf = (a: ActivityItem) => (a.actor_type === "system" ? t("activities:
 /** What happened, in words. A command is itself. */
 export function titleOf(e: TimelineEvent): string {
     if (e.change?.item === "machine") return t("host:changes.otherMachine");
-    if (e.change) return t("host:timeline.what.change", { change: changeLabel(e.change.change), title: translated("host:changes.title", e.change.title, e.change.title) });
+    if (e.change) return t("host:timeline.what.change", { change: changeLabel(e.change.change), title: changeTitle(e.change.title) });
     if (e.command) return e.command.command;
     if (e.connection) {
         const { online, session } = e.connection;

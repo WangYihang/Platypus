@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { type RoleChoice, createUser, inviteUser, listProjects } from "@/lib/api";
 import { NAME_MAX } from "@/lib/names";
 import { qk } from "@/lib/queryKeys";
+import { roleDescription } from "@/lib/roleDescription";
 
 import type { MadeLink } from "./LinkDialog";
 import ProjectRow, { NEW_ROW, type ProjectRole } from "./ProjectRow";
@@ -46,7 +47,7 @@ function globalRoleNote(role: string, roles: readonly RoleChoice[] | undefined):
     if (role === "admin") return t("admin:users.new.adminNote");
     const only = t("admin:users.new.onlyNote");
     if (role === "operator" || role === "viewer") return only;
-    const description = roles?.find((r) => r.slug === role)?.description;
+    const description = roleDescription(roles?.find((r) => r.slug === role));
     return description ? `${description} ${only}` : only;
 }
 
