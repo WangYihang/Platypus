@@ -135,7 +135,14 @@ main() {
   got="$(sha256_of "$TMP/$ASSET")"
   [ "$want" = "$got" ] || die "sha256 mismatch for $ASSET: got $got, want $want"
   SUDO=""
-  if [ ! -w "$INSTALL_DIR" ] && [ "$(id -u)" != 0 ]; then SUDO="sudo"; fi
+  mkdir -p "$INSTALL_DIR" 2>/dev/null || true
+  if [ ! -w "$INSTALL_DIR" ] && [ "$(id -u)" != 0 ]; then
+    SUDO="sudo"
+    if [ "$PROGRAM" = platypus-cli ] && ! sudo -n true 2>/dev/null; then
+      say "$INSTALL_DIR needs root. To install without it, into a folder of your own (it has to be in your PATH):"
+      say "  curl -fsSL …/install.sh | PLATYPUS_INSTALL_DIR=\"\$HOME/.local/bin\" sh -s -- --cli"
+    fi
+  fi
   $SUDO mkdir -p "$INSTALL_DIR"
   # install, not mv: the file must belong to whoever owns the install
   # (root under sudo), not to the user who downloaded it. The rename
