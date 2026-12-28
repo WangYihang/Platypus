@@ -19,6 +19,7 @@ import {
     turnOnOfficialDirectory,
 } from "../lib/api/marketplace";
 import { humanizeError } from "../lib/humanizeError";
+import { pluginAbout, pluginName } from "../lib/pluginName";
 import { useAccess } from "../lib/useAccess";
 import { TagChips, useTagFilter } from "./host/plugins/MarketplacePicker";
 import IncludedPlugins from "./marketplace/IncludedPlugins";
@@ -327,7 +328,7 @@ function PluginCard({ plugin }: { plugin: MarketplacePlugin }) {
                             color: palette.textPrimary,
                         }}
                     >
-                        {plugin.name}
+                        {pluginName({ ...plugin, id: plugin.plugin_id })}
                     </h3>
                     <Mono color={palette.textMuted}>v{plugin.version}</Mono>
                 </div>
@@ -342,7 +343,7 @@ function PluginCard({ plugin }: { plugin: MarketplacePlugin }) {
                 </div>
                 {plugin.description && (
                     <p style={{ margin: 0, fontSize: font.size.xs, color: palette.textSecondary }}>
-                        {plugin.description}
+                        {pluginAbout({ ...plugin, id: plugin.plugin_id })}
                     </p>
                 )}
                 <div

@@ -2,10 +2,11 @@
 // The page of one function in the plugin directory, in both languages; the
 // words are in src/i18n/plugins.*.yaml.
 import Base from "./Base.astro";
+import Command from "../components/Command.astro";
 import Mark from "../components/Mark.astro";
 import Risk from "../components/Risk.astro";
 import { short } from "../../scripts/plugins.ts";
-import { type DirectoryEntry, textsIn } from "../lib/directory.ts";
+import { type DirectoryEntry, installCommand, textsIn } from "../lib/directory.ts";
 import { guideLinks } from "../lib/related.ts";
 import { langOf } from "../lib/i18n.ts";
 import { cellOf, targets } from "../lib/matrix.ts";
@@ -40,7 +41,7 @@ const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filte
           {p.kind === "builtin" ? (
             <p class="note">{some.length < p.systems.length && <><strong>{some.length > 0 ? on(t.nothing_on, p.systems.filter((s) => !some.includes(s))) : t.nothing}</strong>{w.gap}{t.brings}{w.gap}</>}{some.length > 0 && on(t.optional, some)}</p>
           ) : p.kind === "registry" ? (
-            <><p class="note"><strong>{t.others.who}</strong>{w.gap}{t.others.reviewed}</p><p>{t.others.how}</p></>
+            <><p class="note"><strong>{t.others.who}</strong>{w.gap}{t.others.reviewed}</p><p>{t.others.how}</p><p>{t.others.command}</p><Command text={installCommand(first.id)} /></>
           ) : <p class="note" set:html={t.example} />}
         </section>
 
@@ -80,7 +81,7 @@ const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filte
               <dt>{t.license}</dt><dd>{q.license}</dd>
               <dt>{t.source}</dt><dd><a href={q.repository ?? `${REPOSITORY}/tree/main/${q.kind === "builtin" ? `plugins/system/${short(q.id)}` : `examples/plugins/${short(q.id).replace("example-", "")}`}`}>{q.repository?.replace("https://", "") ?? t.on_github}</a></dd>
             </dl>
-            <details data-pagefind-ignore={lang === "en" ? undefined : ""}><summary>{t.author}</summary><p class="author soft" lang={lang === "en" ? undefined : "en"}>{q.description}</p></details>
+            <details data-pagefind-ignore={q.written === lang ? undefined : ""}><summary>{q.written === lang ? t.author : t.author_english}</summary><p class="author soft" lang={q.written === lang ? undefined : q.written}>{q.description}</p></details>
           </section>
         ))}
         <p class="small soft">{t.from}{w.gap}{p.kind === "builtin" ? t.granted : t.asked}{w.gap}<Fragment set:html={t.scale} /></p>

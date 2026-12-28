@@ -110,6 +110,17 @@ function checkText(value: unknown, where: string, seen = new Set<unknown>()) {
     for (const [k, v] of Object.entries(value)) { checkText(k, `a name in ${where}`, seen); checkText(v, `${where}.${k}`, seen); }
 }
 
+// The site and the web UI have two languages. The English texts stay the ones
+// that always exist, so a translation may have one of the two.
+function checkTranslations(all: unknown, text: (what: string, value: unknown, max: number) => string) {
+    if (all === undefined) return;
+    if (typeof all !== "object" || all === null || Object.keys(all).join() !== "zh") throw new Error("translations can only have zh");
+    const zh = inside(all, "zh"), name = inside(zh, "name"), description = inside(zh, "description");
+    if (name === undefined && description === undefined) throw new Error("translations.zh needs a name or a description");
+    if (name !== undefined) text("translations.zh.name", name, 60);
+    if (description !== undefined) text("translations.zh.description", description, 4000);
+}
+
 // checkManifest looks at what the pages and the paths are made from. The rules
 // of the format are the agent's, see inspect-plugin.
 // It returns the names of the other two files.
@@ -125,6 +136,7 @@ function checkManifest(m: unknown, id: string, version: string) {
     const author = text("author.name", inside(inside(m, "author"), "name"), 60);
     text("license", inside(m, "license"), 60);
     text("description", inside(m, "description"), 4000);
+    checkTranslations(inside(m, "translations"), text);
     if (/^\W*platypus\W*$/i.test(author)) throw new Error("author.name must be yours, not Platypus");
     const file = (what: string, name: unknown, end: string) => {
         if (typeof name !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(name) || !name.endsWith(end)) throw new Error(`${what} must be a plain file name that ends with ${end}`);

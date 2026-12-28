@@ -64,6 +64,8 @@ type Entry struct {
 	Tags               []string `json:"tags,omitempty"`
 	OSTargets          []string `json:"os_targets,omitempty"`
 	Repository         string   `json:"repository,omitempty"`
+	// Translations of the name and the description, by language code.
+	Translations map[string]pluginbundle.ManifestText `json:"translations,omitempty"`
 }
 
 // Withdrawn is a version that must not be used any more.

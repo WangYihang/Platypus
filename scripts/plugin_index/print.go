@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -83,6 +84,9 @@ func printNew(w io.Writer, e, signed, older *pluginindex.Entry, manifests map[st
 	}
 	fmt.Fprintf(w, "\n%s  %s %s\n", what, e.PluginID, e.Version)
 	fmt.Fprintf(w, "  name        %s by %s\n  repository  %s\n  key         %s\n", quoted(e.Name), quoted(e.Author), e.Repository, e.PublisherKeyID)
+	for _, lang := range slices.Sorted(maps.Keys(e.Translations)) {
+		fmt.Fprintf(w, "  name (%s)   %s\n", lang, quoted(e.Translations[lang].Name))
+	}
 	if signed != nil && signed.PublisherPubkeyB64 != e.PublisherPubkeyB64 {
 		fmt.Fprintf(w, "  ANOTHER KEY THAN %s, which has %s\n", signed.Version, signed.PublisherKeyID)
 	}

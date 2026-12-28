@@ -51,6 +51,7 @@ page:
     who: "{author} wrote this plugin, not the Platypus project."
     reviewed: "A person read what version {version} asks for before it was listed here; that is no promise about its code. Read its permissions below before you install it."
     how: "On a server from v2.10.0 on, an administrator turns on the official directory on the Marketplace page. Then choose Install from Marketplace in the Plugins view of a host."
+    command: "Or on the command line, with the name of your host in place of web-01:"
   example: '<strong>This is an example.</strong> The <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for authors</a> says how to build it, sign it with a key of your own and install it from its files.'
   may: What it may do
   may_nothing: "Nothing on the host: no files, no commands, no network. It can only answer calls."
@@ -63,6 +64,7 @@ page:
   source: Source
   on_github: On GitHub
   author: What the author says
+  author_english: What the author says
   from: The permissions are taken from the manifest in the package.
   granted: The server grants a built-in plugin all of them.
   asked: The server shows you this list again when you install, and the agent enforces what you grant.

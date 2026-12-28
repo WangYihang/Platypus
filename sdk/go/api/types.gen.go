@@ -6086,9 +6086,12 @@ type PluginRow struct {
 	PublisherKeyID    string   `json:"publisher_key_id"`
 	SignatureURL      string   `json:"signature_url"`
 	Tags              []string `json:"tags,omitzero"`
-	Version           string   `json:"version"`
-	WasmSHA256Hex     string   `json:"wasm_sha256_hex"`
-	WasmURL           string   `json:"wasm_url"`
+	// Translations of the name and the description are by language code, such
+	// as zh.
+	Translations  map[string]ManifestText `json:"translations,omitzero"`
+	Version       string                  `json:"version"`
+	WasmSHA256Hex string                  `json:"wasm_sha256_hex"`
+	WasmURL       string                  `json:"wasm_url"`
 }
 
 type PluginSettings struct {

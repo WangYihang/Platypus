@@ -7,6 +7,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Upgrading
 
+- Migration 000160 adds a column. It takes no time.
 - Nothing to do for the plugin directory: it is off, and a server that leaves it off sends the website no request. An index set with `PLATYPUS_PLUGIN_INDEX` stays in use.
 
 ### Added
@@ -14,6 +15,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (plugins, ui) **The official plugin directory is open** (#552): plugins by other people, each version looked at by a person and the list signed by Platypus. A server admin
   turns it on with **Use the official directory** on the *Marketplace* page (`plugins.official_index`). The server then asks platypus.overflow.host for the list once a day and downloads the
   plugins that are installed; the website sees the server's address, the time and the plugin. See [the guide](docs/plugins/USERS.md#the-official-directory).
+- (plugins, ui) A plugin by other people can bring its name and description in Chinese: the *Marketplace* page and the website show them. New field `translations` of the
+  plugins in `GET /api/v1/marketplace/plugins` and in the plugin index.
 - (plugins) Anyone can submit a plugin, by pull request: [how](docs/plugins/PUBLISHING.md). `scripts/task plugins:check -- <number>` checks one on the maintainer's computer.
 
 ### Changed

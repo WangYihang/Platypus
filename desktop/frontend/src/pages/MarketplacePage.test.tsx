@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { setLanguage } from "@/i18n";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
 vi.mock("../lib/api/marketplace", async (orig) => ({
@@ -86,6 +87,15 @@ it("keeps the list, calmly, while the official directory cannot be reached", asy
     expect(screen.getByText("Disk health")).toBeInTheDocument();
     for (const name of ["Look", "smart"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
     expect(screen.queryByText(/dial tcp|0 plugin versions/)).toBeNull();
+});
+
+it("shows a plugin in Chinese when it brings the texts", async () => {
+    await setLanguage("zh-CN");
+    vi.mocked(searchPlugins).mockResolvedValueOnce([{ ...listed, description: "Looks at disks", translations: { zh: { name: "磁盘检查" } } }]);
+    show({ configured: true, official: true, official_available: true, status: synced });
+    expect(await screen.findByRole("heading", { name: "磁盘检查" })).toBeInTheDocument();
+    expect(screen.getByText("Looks at disks")).toBeInTheDocument();
+    await setLanguage("en-US");
 });
 
 it("goes on syncing when the page is left, and does not start twice", async () => {

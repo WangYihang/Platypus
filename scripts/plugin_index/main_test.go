@@ -64,6 +64,7 @@ id: %s
 name: "Disk\u001b[2J"
 version: %s
 author: { name: Anna }
+translations: { zh: { name: 磁盘 } }
 license: MIT
 runtime: { type: wasm, entry: disk.wasm, abi: extism/1, os_targets: [linux] }
 rpc: [{ name: look }]
@@ -142,7 +143,7 @@ func TestTheWholeWay(t *testing.T) {
 	if idx, err := f.present(); idx != nil || err != nil {
 		t.Fatal("signed without a yes", err)
 	}
-	f.signs("first index", `name        "Disk\x1b[2J" by "Anna"`, `+ fs.read "/proc/mounts"`)
+	f.signs("first index", `name        "Disk\x1b[2J" by "Anna"`, `name (zh)   "磁盘"`, `+ fs.read "/proc/mounts"`)
 
 	idx, err := f.present()
 	if err != nil {

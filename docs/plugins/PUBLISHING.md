@@ -140,7 +140,10 @@ only, with a limit for size and time.
    does in its source?
 5. The check cannot tell whether the wasm was built from that source, and it
    does not look for harmful code. The review is of what a plugin may do.
-6. Merge the commit that the report names, not a later one:
+6. Does the Chinese text, if there is one, say the same as the English? The
+   report has both, one below the other. People type the last part of an id to
+   install a plugin, so do not take one that can be mistaken for another.
+7. Merge the commit that the report names, not a later one:
 
    ```sh
    gh pr merge 123 --squash --match-head-commit <commit>

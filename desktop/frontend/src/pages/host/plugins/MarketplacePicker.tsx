@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { space } from "@/layout/theme";
 import { MarketplacePlugin, searchPlugins } from "@/lib/api/marketplace";
-import { pluginAbout } from "@/lib/pluginName";
+import { pluginAbout, pluginName } from "@/lib/pluginName";
 
 import PublisherBadge from "./PublisherBadge";
 import StateView from "@/components/StateView";
@@ -142,7 +142,7 @@ function PickerBody({
                         {tags.filtered.map((p) => (
                             <li key={`${p.plugin_id}@${p.version}`}>
                                 <ChoiceCard
-                                    title={p.name}
+                                    title={pluginName({ ...p, id: p.plugin_id })}
                                     badge={
                                         <>
                                             <PublisherBadge status="marketplace" keyID={p.publisher_key_id} />
@@ -152,7 +152,7 @@ function PickerBody({
                                     onClick={() => onPick(p)}
                                 >
                                     <span className="font-mono text-text-muted">{p.plugin_id}</span>
-                                    {p.description && <span>{pluginAbout({ id: p.plugin_id, description: p.description })}</span>}
+                                    {p.description && <span>{pluginAbout({ ...p, id: p.plugin_id })}</span>}
                                 </ChoiceCard>
                             </li>
                         ))}

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
@@ -32,6 +33,9 @@ type PluginRow struct {
 	Capabilities      []string `json:"capabilities" extensions:"x-nullable"`
 	Tags              []string `json:"tags,omitempty"`
 	FetchedAtUnix     int64    `json:"fetched_at_unix"`
+	// Translations of the name and the description are by language code, such
+	// as zh.
+	Translations map[string]pluginbundle.ManifestText `json:"translations,omitempty"`
 
 	// ConfigSchema, ConfigDefaults, ConfigSecretFields, and
 	// ConfigSchemaVersion surface the manifest's config block so the
@@ -50,38 +54,34 @@ type PluginRow struct {
 }
 
 // Search returns the latest version of every plugin whose name, id or
-// description contains q (case-insensitive). q="" returns everything. Result is
+// description contains q (case-insensitive), in any language. q="" returns everything. Result is
 // sorted by name for deterministic UI rendering.
 func (c *Catalog) Search(ctx context.Context, q string) ([]PluginRow, error) {
-	const baseQuery = `
+	rows, err := c.db.QueryContext(ctx, `
 		SELECT plugin_id, version, name, author, license, homepage,
 		       description, latest_version, publisher_key_id,
 		       wasm_url, signature_url, manifest_url, wasm_sha256_hex, manifest_sha256_hex,
 		       capabilities_json, tags_json, fetched_at_unix,
-		       publisher_pubkey
+		       publisher_pubkey, translations_json
 		  FROM marketplace_plugin_versions
-		 WHERE version = latest_version`
-
-	var (
-		rows *sql.Rows
-		err  error
-	)
-	if q == "" {
-		rows, err = c.db.QueryContext(ctx, baseQuery+` ORDER BY name`)
-	} else {
-		// Case-insensitive substring match. LOWER on both sides
-		// because SQLite's LIKE ignores ASCII case and PostgreSQL's
-		// does not.
-		like := "%" + q + "%"
-		rows, err = c.db.QueryContext(ctx, baseQuery+`
-			AND (LOWER(name) LIKE LOWER(?) OR LOWER(plugin_id) LIKE LOWER(?) OR LOWER(description) LIKE LOWER(?))
-			ORDER BY name`, like, like, like)
-	}
+		 WHERE version = latest_version
+		 ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	return collectRows(rows)
+	out, err := collectRows(rows)
+	q = strings.ToLower(q)
+	return slices.DeleteFunc(out, func(r PluginRow) bool { return !r.contains(q) }), err
+}
+
+// contains reports whether the lower-case q is in a text of r.
+func (r *PluginRow) contains(q string) bool {
+	texts := []string{r.Name, r.PluginID, r.Description}
+	for _, t := range r.Translations {
+		texts = append(texts, t.Name, t.Description)
+	}
+	return slices.ContainsFunc(texts, func(s string) bool { return strings.Contains(strings.ToLower(s), q) })
 }
 
 // Versions returns every cached version of one plugin id, sorted
@@ -92,7 +92,7 @@ func (c *Catalog) Versions(ctx context.Context, pluginID string) ([]PluginRow, e
 		       description, latest_version, publisher_key_id,
 		       wasm_url, signature_url, manifest_url, wasm_sha256_hex, manifest_sha256_hex,
 		       capabilities_json, tags_json, fetched_at_unix,
-		       publisher_pubkey
+		       publisher_pubkey, translations_json
 		  FROM marketplace_plugin_versions
 		 WHERE plugin_id = ?`, pluginID)
 	if err != nil {
@@ -113,7 +113,7 @@ func (c *Catalog) Get(ctx context.Context, pluginID, version string) (PluginRow,
 		       description, latest_version, publisher_key_id,
 		       wasm_url, signature_url, manifest_url, wasm_sha256_hex, manifest_sha256_hex,
 		       capabilities_json, tags_json, fetched_at_unix,
-		       publisher_pubkey
+		       publisher_pubkey, translations_json
 		  FROM marketplace_plugin_versions
 		 WHERE plugin_id = ? AND version = ?`, pluginID, version)
 	r, err := scanRow(row.Scan)
@@ -183,13 +183,15 @@ func scanRow(scan func(...any) error) (PluginRow, error) {
 		r        PluginRow
 		capsJSON string
 		tagsJSON string
+
+		translationsJSON string
 	)
 	if err := scan(
 		&r.PluginID, &r.Version, &r.Name, &r.Author, &r.License, &r.Homepage,
 		&r.Description, &r.LatestVersion, &r.PublisherKeyID,
 		&r.WasmURL, &r.SignatureURL, &r.ManifestURL, &r.WasmSHA256Hex, &r.ManifestSHA256Hex,
 		&capsJSON, &tagsJSON, &r.FetchedAtUnix,
-		&r.PublisherPubkey,
+		&r.PublisherPubkey, &translationsJSON,
 	); err != nil {
 		return PluginRow{}, err
 	}
@@ -199,6 +201,7 @@ func scanRow(scan func(...any) error) (PluginRow, error) {
 	if strings.TrimSpace(tagsJSON) != "" {
 		_ = json.Unmarshal([]byte(tagsJSON), &r.Tags)
 	}
+	_ = json.Unmarshal([]byte(translationsJSON), &r.Translations)
 	return r, nil
 }
 

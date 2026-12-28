@@ -32799,6 +32799,13 @@
                         "type": "string"
                     }
                 },
+                "translations": {
+                    "description": "Translations of the name and the description are by language code, such\nas zh.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText"
+                    }
+                },
                 "version": {
                     "type": "string"
                 },

@@ -581,6 +581,13 @@ definitions:
         items:
           type: string
         type: array
+      translations:
+        additionalProperties:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText'
+        description: |-
+          Translations of the name and the description are by language code, such
+          as zh.
+        type: object
       version:
         type: string
       wasm_sha256_hex:

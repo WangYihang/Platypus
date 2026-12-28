@@ -82,6 +82,7 @@ export const Manifest = z.object({
     rpc: z.array(Method).nullish(), streams: z.array(Method).nullish(),
     capabilities: z.record(z.string(), z.union([z.boolean(), z.null(), z.record(z.string(), z.array(z.string())), z.array(FixedCommand)])).nullish(),
     signature: z.object({ key_id: z.union([z.string(), z.number()]), sig_file: z.string().optional() }),
+    translations: z.record(z.string(), z.object({ name: z.string().optional(), description: z.string().optional() })).optional(),
 });
 export type Manifest = z.infer<typeof Manifest>;
 

@@ -13,7 +13,7 @@ import { appendFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "astro/zod";
-import { REPO, parseJson } from "../src/lib/data.ts";
+import { type Manifest as ManifestType, Manifest, REPO, parseJson } from "../src/lib/data.ts";
 import { type Permission, builtinNames, capabilityMeta, everything, permissions } from "../src/lib/permissions.ts";
 import { must, reason, unique } from "../src/lib/util.ts";
 import { download } from "./download.ts";
@@ -26,6 +26,7 @@ const list = z.array(z.string()).optional();
 const Answer = z.union([z.object({ error: z.string() }), z.object({
     error: z.undefined().optional(), id: z.string(), version: z.string(), name: z.string(), author: z.string(), os: z.array(z.string()).nullable(),
     capabilities: z.array(z.object({ family: z.string(), paths: list, commands: list, hosts: list })).nullable(), secrets: z.array(z.string()).nullable(),
+    translations: Manifest.shape.translations.nullable(),
 })]);
 type Answer = z.infer<typeof Answer>;
 
@@ -42,8 +43,8 @@ const scopes = (caps: Pick<Permission, "family" | "scope">[]): Record<string, st
 // to read the manifest have to give the same.
 export function disagreement(p: CheckedBundle, agent: Answer) {
     if (agent.error !== undefined) return `an agent refuses it: ${agent.error}`;
-    const ours = { id: p.id, version: p.version, name: p.manifest.name, author: p.manifest.author.name, os: p.os, may: scopes(permissions(p.manifest)) };
-    const its = { id: agent.id, version: agent.version, name: agent.name, author: agent.author, os: agent.os, may: scopes((agent.capabilities ?? []).map(({ family, paths, commands, hosts }) => ({ family, scope: paths ?? commands ?? hosts ?? [] }))) };
+    const ours = { id: p.id, version: p.version, name: p.manifest.name, author: p.manifest.author.name, os: p.os, translations: p.manifest.translations ?? {}, may: scopes(permissions(p.manifest)) };
+    const its = { id: agent.id, version: agent.version, name: agent.name, author: agent.author, os: agent.os, translations: agent.translations ?? {}, may: scopes((agent.capabilities ?? []).map(({ family, paths, commands, hosts }) => ({ family, scope: paths ?? commands ?? hosts ?? [] }))) };
     return isDeepStrictEqual(ours, its) ? undefined : "an agent reads plugin.yaml differently than the website: write it without YAML anchors, tags and unknown fields";
 }
 
@@ -51,10 +52,17 @@ export function disagreement(p: CheckedBundle, agent: Answer) {
 export function report(p: CheckedBundle, before?: CheckedBundle, notes: string[] = [], secrets: string[] = []) {
     const may = permissions(p.manifest);
     notes.push(...disguises(p));
+    const { name, description, translations: { zh } = {} } = p.manifest;
+    const about = (text: string) => text.trim().split("\n").map((l) => `    | ${safe(l)}`);
     const lines = [
-        `name       ${safe(p.manifest.name)}`,
+        `name       ${safe(name)}`,
+        ...(zh ? [`in Chinese ${safe(zh.name ?? "(the same)")}`] : []),
         `publisher  ${safe(p.manifest.author.name)}, key ${p.checked.keyID}`,
         `systems    ${p.os.join(", ")}`,
+        "",
+        "It says:",
+        ...about(description),
+        ...(zh?.description ? ["In Chinese, which has to say the same:", ...about(zh.description)] : []),
         "",
         may.length ? "It may:" : "It asks for nothing: no files, no commands, no network.",
         ...may.flatMap((c) => [`  ${c.riskLabel.toUpperCase()}: ${c.label}. ${c.summary}`, ...c.scope.map((s) => `      - ${safe(s, true)}`)]),
@@ -108,17 +116,38 @@ export async function keyInRepository(entry: Entry, get: Get = download): Promis
 }
 
 /** What alike compares. */
-export interface Named { id: string; manifest: { name: string } }
+export interface Named { id: string; manifest: Pick<ManifestType, "name" | "translations"> }
+// All names of a plugin, in every language.
+const names = ({ manifest: { name, translations = {} } }: Named) => [name, ...Object.values(translations).flatMap((t) => t.name ?? [])];
 // alike returns the plugins whose name a reader may take for that of p.
 export function alike(p: Named, all: Named[]): string[] {
     const plain = (name: string) => name.normalize("NFKD").toLowerCase().replace(/\((system|linux|darwin|windows)\)$/, "").replace(/[^\p{L}\p{N}]/gu, "");
-    return unique(all.filter((q) => q.id !== p.id && plain(q.manifest.name) === plain(p.manifest.name)).map((q) => q.id));
+    const mine = names(p).map(plain);
+    return unique(all.filter((q) => q.id !== p.id && names(q).some((n) => mine.includes(plain(n)))).map((q) => q.id));
+}
+
+// One letter more, less or different.
+function oneApart(a: string, b: string): boolean {
+    if (a.length > b.length) return oneApart(b, a);
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    return b.length - a.length <= 1 && a.slice(a.length === b.length ? i + 1 : i) === b.slice(i + 1);
+}
+// sameEnd returns notes about plugins whose id ends like that of p: people type
+// only the last part, `platypus-cli plugin install <last part>`.
+export function sameEnd(p: { id: string }, all: { id: string }[]): string[] {
+    const end = (id: string) => id.split(".").at(-1)?.replace(/^sys-|-(linux|darwin|windows)$/g, "") ?? "", mine = end(p.id);
+    // Ours come once for all systems.
+    return unique(all.map((q) => (q.id.startsWith("com.platypus.") ? q.id.replace(/-(linux|darwin|windows)$/, "") : q.id))).filter((id) => id !== p.id).flatMap((id) => {
+        if (end(id) === mine) return [`${id} ends with the same name, "${mine}", which people type to install it.`];
+        return mine.length > 4 && oneApart(end(id), mine) ? [`${id} ends almost the same, and people type that part to install it.`] : [];
+    });
 }
 
 // disguises returns what makes a name look like something it is not. Letters of
 // other alphabets may be honest, so a person decides.
-export function disguises({ manifest: { name, author } }: { manifest: { name: string; author: { name: string } } }): string[] {
-    return [["name", name], ["publisher", author.name]].flatMap(([what, text = ""]) => [
+export function disguises({ manifest: { name, author, translations } }: { manifest: Pick<ManifestType, "name" | "author" | "translations"> }): string[] {
+    return [["name", name], ["Chinese name", translations?.zh?.name], ["publisher", author.name]].flatMap(([what, text = ""]) => [
         ...(/[^\p{ASCII}\p{Script=Han}]/u.test(text.normalize("NFKC")) ? [`The ${what} has letters that can look like others: ${safe(text, true)}`] : []),
         ...(/platypus/i.test(text.normalize("NFKC")) ? [`The ${what} has "Platypus" in it.`] : []),
     ]);
@@ -154,7 +183,7 @@ async function check(how?: string, which?: string, pull?: Pull) {
         packages.forEach((p, i) => {
             const why = disagreement(p, must(agent[i], `the agent's answer about ${p.id}`));
             if (why) wrong.push(`${p.id} ${p.version}: ${why}`);
-            else if (fresh.includes(p.version)) said.push(report(p, packages[i + 1], [...notes, ...alike(p, all).map((id) => `${id} has the same name.`), `Repository: ${safe(entry.repository, true)}`], agent[i]?.error === undefined ? agent[i]?.secrets ?? [] : []));
+            else if (fresh.includes(p.version)) said.push(report(p, packages[i + 1], [...notes, ...alike(p, all).map((id) => `${id} has the same name.`), ...sameEnd(p, all), `Repository: ${safe(entry.repository, true)}`], agent[i]?.error === undefined ? agent[i]?.secrets ?? [] : []));
         });
         if (!fresh.length && notes.length) said.push([`${entry.id}, no new version`, ...notes.map((n) => `  ! ${n}`)].join("\n"));
     }

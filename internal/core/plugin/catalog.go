@@ -318,12 +318,13 @@ func (c *Catalog) insert(ctx context.Context, tx *sql.Tx, idx *Index) error {
 		}
 		caps, _ := json.Marshal(e.Capabilities)
 		tags, _ := json.Marshal(e.Tags)
+		translations, _ := json.Marshal(e.Translations)
 		if _, err := stmt.ExecContext(ctx,
 			e.PluginID, e.Version, e.Name, e.Author, e.License, webURL(e.Homepage),
 			e.Description, e.LatestVersion, e.PublisherKeyID,
 			e.WasmURL, e.SignatureURL, e.ManifestURL, e.WasmSHA256Hex, e.ManifestSHA256Hex,
 			string(caps), string(tags), c.now().Unix(),
-			pubkeyOf(e),
+			pubkeyOf(e), string(translations),
 		); err != nil {
 			return fmt.Errorf("insert %s/%s: %w", e.PluginID, e.Version, err)
 		}
@@ -369,8 +370,8 @@ const insertSQL = `INSERT INTO marketplace_plugin_versions
     (plugin_id, version, name, author, license, homepage, description,
      latest_version, publisher_key_id, wasm_url, signature_url,
      manifest_url, wasm_sha256_hex, manifest_sha256_hex, capabilities_json, tags_json,
-     fetched_at_unix, publisher_pubkey)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+     fetched_at_unix, publisher_pubkey, translations_json)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 
 // fetchIndex says also whether the index is signed. For one of the operator's
 // own a signature that is missing, or by a key of their own, is no error,

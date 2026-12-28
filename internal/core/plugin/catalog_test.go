@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
@@ -36,7 +37,8 @@ func TestCatalog_RefreshPopulatesAndSearchFinds(t *testing.T) {
 				LatestVersion: "2.0.0", PublisherKeyID: "BBB",
 				WasmURL: "https://example/b.wasm", SignatureURL: "https://example/b.sig",
 				WasmSHA256Hex: "cafebabe", Capabilities: []string{"exec"},
-				Tags: []string{"network", "diagnostics"},
+				Tags:         []string{"network", "diagnostics"},
+				Translations: map[string]pluginbundle.ManifestText{"zh": {Name: "网络诊断"}},
 			},
 			// Older version of beta — should not appear in default Search.
 			{PluginID: "com.example.beta", Version: "1.5.0", Name: "Beta Tool",
@@ -69,6 +71,13 @@ func TestCatalog_RefreshPopulatesAndSearchFinds(t *testing.T) {
 	}
 	if len(rows) != 2 {
 		t.Errorf("search empty = %d rows, want 2", len(rows))
+	}
+	// A translation is stored and found; its keys are no text of the plugin.
+	if found, err := cat.Search(t.Context(), "诊断"); err != nil || len(found) != 1 || found[0].Translations["zh"].Name != "网络诊断" {
+		t.Errorf("search in Chinese = %+v, %v", found, err)
+	}
+	if found, err := cat.Search(t.Context(), "zh"); err != nil || len(found) != 0 {
+		t.Errorf("search for a key = %+v, %v", found, err)
 	}
 	// Sorted by name: "Alpha" before "Beta Tool".
 	if rows[0].PluginID != "com.example.alpha" {

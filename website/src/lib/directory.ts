@@ -18,11 +18,13 @@ import { COLLECTIONS, sortCapabilities } from "../../../desktop/frontend/src/lib
 
 const CATEGORY: Record<string, string> = { Core: "Core", "Look at a host": "Look", "Manage a host": "Manage", "Audit a host": "Audit" };
 
+// Chinese has no space where an author wrapped a line.
+const together = (text: string) => text.replace(/(?<=[\p{Script=Han}，。；：、！？）”])\n[ \t]*(?=[\p{Script=Han}（“])/gu, "");
 // The first sentence of a description, for a list.
-const first = (text: string) => text.replace(/\s+/g, " ").trim().match(/^.*?\.(?=\s|$)/)?.[0] ?? text;
+const first = (text: string) => together(text).replace(/\s+/g, " ").trim().match(/^.*?(。|\.(?=\s|$))/)?.[0] ?? text;
 
 // Joins the lines an author wrapped; lists and blank lines stay.
-const unwrap = (text: string) => text.trim().replace(/([^\n])\n(?!\s*(\n|[-*] |\d+\. ))\s*/g, "$1 ");
+const unwrap = (text: string) => together(text.trim()).replace(/([^\n])\n(?!\s*(\n|[-*] |\d+\. ))\s*/g, "$1 ");
 
 // The risk of a list of permissions is its highest one; the reasons are the
 // permissions that have it.
@@ -56,16 +58,16 @@ const SYSTEM_KEY = must(readFileSync(path.join(EMBEDDED, "publisher.pub"), "utf8
 const keyOf = (s: Source) => (s.kind === "example" ? s.pkg.manifest.signature.key_id : keyIDs(s.kind === "registry" ? s.entry.public_key : SYSTEM_KEY)[1].toLowerCase());
 
 // A package of a function, for one or more operating systems.
-// What has no Chinese yet, such as a plugin by somebody else, stays English.
+// A plugin by somebody else can bring its Chinese; what has none stays English.
 function pack(source: Source, lang: Lang) {
     const texts = textsIn(lang), { kind, pkg: p } = source;
     const platforms = source.kind === "builtin" ? source.pkg.platforms : undefined, entry = source.kind === "registry" ? source.entry : undefined;
-    const m = p.manifest, own = at(texts.plugins, short(p.id));
+    const m = p.manifest, own = at(texts.plugins, short(p.id)), theirs = lang === ZH ? m.translations?.zh : undefined, description = theirs?.description ?? m.description;
     const mine = rows.filter((r) => r.plugins.some((q) => q.id === p.id)).map((r) => ({ ...r, ...at(texts.features, r.id) }));
     return {
-        id: p.id, name: own?.name ?? m.name.replace(/ \((system|linux|darwin|windows)\)$/, ""), version: p.version, versions: p.versions,
+        id: p.id, name: own?.name ?? theirs?.name ?? m.name.replace(/ \((system|linux|darwin|windows)\)$/, ""), version: p.version, versions: p.versions,
         kind, category: entry?.category, repository: entry?.repository, optional: Boolean(platforms?.optional), license: m.license, author: m.author.name, keyID: keyOf(source),
-        description: unwrap(m.description), first: first(m.description), reads: own?.reads ?? platforms?.reads,
+        description: unwrap(description), first: first(description), written: theirs?.description ? lang : "en" as Lang, reads: own?.reads ?? platforms?.reads,
         rows: mine, permissions: permissions(m, lang), systems: p.os.length ? p.os.map((o) => OS[o]) : kind === "builtin" ? systemsOf(mine) : [],
     };
 }
@@ -75,10 +77,10 @@ export type Pack = ReturnType<typeof pack>;
 const systemsOf = (mine: typeof rows) => unique(targets.map((t) => t.os)).filter((os) => mine.some((r) => targets.some((t) => t.os === os && cellOf(r, t).status !== "none"))).map((o) => OS[o]);
 
 // The packages of an entry by what they read, each with its systems.
-function sources(packages: Pack[]) {
+function sources(packages: Pack[], lang: Lang) {
     const by = Map.groupBy(packages, (p) => p.rows.map((r) => r.reads).filter(Boolean).join(" ") || p.reads || p.first);
     // The language of a text from a manifest, on a page in another one.
-    return [...by].map(([text, ps]) => ({ systems: unique(ps.flatMap((p) => p.systems)), text, lang: text === ps[0]?.first ? "en" : undefined }));
+    return [...by].map(([text, ps]) => ({ systems: unique(ps.flatMap((p) => p.systems)), text, lang: text === ps[0]?.first && ps[0].written !== lang ? ps[0].written : undefined }));
 }
 
 function entry(packages: Pack[], lang: Lang) {
@@ -89,7 +91,7 @@ function entry(packages: Pack[], lang: Lang) {
         slug: p.rows[0]?.id ?? short(p.id), title: p.rows.map((r) => r.title).join(lang === ZH ? "、" : ", ") || p.name,
         // Two packages for the same systems are told apart by their names.
         bySystem: new Set(packages.map((q) => q.systems.join())).size === packages.length && packages.some((q) => q.systems.length),
-        packages, kind: p.kind, rows: p.rows, sources: sources(packages),
+        packages, kind: p.kind, rows: p.rows, sources: sources(packages, lang),
         category: { builtin: CATEGORY[p.rows[0]?.group ?? ""] ?? "Other", registry: p.category?.replace(/^./, (c) => c.toUpperCase()), example: "Examples" }[p.kind],
         systems: ORDER.filter((o) => packages.some((q) => q.systems.includes(o))),
         risk: risk(packages.flatMap((q) => q.permissions)),
@@ -116,3 +118,8 @@ for (const { name, platforms: { reads } } of unsigned) if (reads) english.plugin
 const inChinese = build(ZH);
 export const directoryIn = (lang: Lang) => (lang === ZH ? inChinese : directory);
 export const pageOf = (id: string) => `/plugins/${must(directory.find((e) => e.packages.some((p) => p.id === id)), `the page of ${id}`).slug}/`;
+/** The command that installs a plugin: the last part of the id is enough while no other plugin has it. */
+export function installCommand(id: string) {
+    const last = (x: string) => x.split(".").at(-1), alone = all.filter(({ pkg }) => last(pkg.id) === last(id)).length === 1;
+    return `platypus-cli plugin install ${alone ? last(id) : id} --host web-01`;
+}

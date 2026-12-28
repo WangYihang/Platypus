@@ -6466,6 +6466,11 @@ export interface PluginRow {
     publisher_key_id: string;
     signature_url: string;
     tags?: string[];
+    /**
+     * Translations of the name and the description are by language code, such
+     * as zh.
+     */
+    translations?: Record<string, ManifestText>;
     version: string;
     wasm_sha256_hex: string;
     wasm_url: string;

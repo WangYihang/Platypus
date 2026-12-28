@@ -13,7 +13,7 @@ import { SITE } from "../site.config.ts";
 import { directoryIsOpen } from "../src/lib/data.ts";
 import { builtinNames } from "../src/lib/permissions.ts";
 import { must } from "../src/lib/util.ts";
-import { alike, askAgent, compare, disagreement, disguises, keyInRepository, report } from "./check-registry.ts";
+import { alike, askAgent, compare, disagreement, disguises, keyInRepository, report, sameEnd } from "./check-registry.ts";
 import { type Options, download, isPublic } from "./download.ts";
 import { EMBEDDED, verify, verifyIndex } from "./plugins.ts";
 import { takePull } from "./pull.ts";
@@ -215,6 +215,29 @@ test("a name that looks like another plugin's is reported", () => {
     assert.deepEqual(alike(mine, all), ["com.platypus.sys-disk-linux", "io.github.bob.disk"]);
 });
 
+test("a last part of an id that people can mistake is reported", () => {
+    const to = (...ids: string[]) => sameEnd({ id: ID }, [ID, ...ids].map((id) => ({ id })));
+    assert.deepEqual(to("io.github.bob.net", "io.github.bob.disks"), []); // too short to compare by a letter
+    assert.match(to("io.github.bob.disk").join(), /^io\.github\.bob\.disk ends with the same name, "disk"/);
+    assert.equal(to("com.platypus.sys-disk-linux", "com.platypus.sys-disk-darwin").length, 1);
+    const near = (id: string) => sameEnd({ id: "io.github.anna.fail2ban" }, [{ id }]).length;
+    assert.deepEqual(["fail2bann", "fail2bam", "fai2ban", "failban2", "docker"].map((x) => near(`io.github.bob.${x}`)), [1, 1, 1, 0, 0]);
+});
+
+test("a plugin can bring its Chinese", async () => {
+    const change = { translations: { zh: { name: "磁盘用量", description: "查看磁盘。\n每行一条。\n" } } };
+    const { packages: [p], wrong } = await fetched(submission({ change }));
+    assert.deepEqual(wrong, []);
+    const said = report(must(p, "the package"));
+    assert.match(said, /name +Disk\n +in Chinese 磁盘用量\n/);
+    assert.match(said, /\| Looks at disks\.\n[^|]*\| 查看磁盘。\n +\| 每行一条。\n/);
+    assert.deepEqual(alike(must(p, "the package"), builtinNames), ["com.platypus.sys-disk"]);
+    for (const [zh, why] of [[{}, /needs a name or/], [{ name: " " }, /1 to 60/], [{ name: "a".repeat(61) }, /1 to 60/], [{ description: 3 }, /1 to 4000/], [{ name: "a\u202eb" }, /invisible/], [{ name: "a\nb" }, /invisible/]] as const) {
+        await refuses({ change: { translations: { zh } } }, why);
+    }
+    await refuses({ change: { translations: { zh: { name: "a" }, de: { name: "b" } } } }, /can only have zh/);
+});
+
 test("names that imitate are reported", () => {
     assert.deepEqual(alike({ id: ID, manifest: { name: "\u78c1\u76d8\u7528\u91cf" } }, builtinNames), ["com.platypus.sys-disk"]);
     const says = (name: string, by = "Anna") => disguises({ manifest: { name, author: { name: by } } }).join();
@@ -329,6 +352,7 @@ test("the agent's own code agrees", { timeout: 300_000 }, async () => {
     assert.throws(() => verify(p, pubFile(root, ID)), /for another plugin.yaml/);
     assert.match(disagreement(p, answerOf(pubFile(root, ID), p.dir)) ?? "", /for another plugin.yaml/);
     assert.equal(await ask({}), undefined);
+    assert.equal(await ask({ translations: { zh: { name: "磁盘" } } }), undefined);
     assert.match((await ask({ capabilities: { "fs.read": { paths: ["relative"] } } })) ?? "", /an agent refuses it: .*absolute path/);
     assert.match((await ask({ capabilities: { fs_read: { paths: ["/etc"] } } })) ?? "", /reads plugin.yaml differently/);
     // The line of a fixed command is written twice, here and in Go.
