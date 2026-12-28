@@ -123,15 +123,22 @@ export function fold(events: readonly TimelineEvent[], onlyConnections = false):
 
 const times = (n: number) => t("host:timeline.times", { count: n, n: written(n) });
 
+// For one failed login sshd and PAM write several lines. As the alerts, a row counts
+// those of kind login_failed, and the others only if there are none.
+function counted({ events }: Entry): Entry["events"] {
+    const [first, ...rest] = events.filter((e) => e.login?.kind === "login_failed");
+    return first ? [first, ...rest] : events;
+}
+
 /** How often it happened: a log can say so in one event. */
-export const countOf = (entry: Entry) => entry.events.reduce((n, e) => n + (e.login?.count ?? e.activity?.count ?? 1), 0);
+export const countOf = (entry: Entry) => counted(entry).reduce((n, e) => n + (e.login?.count ?? e.activity?.count ?? 1), 0);
 
 /** The title of a row. */
 export function entryTitle(entry: Entry): string {
-    const [e] = entry.events;
+    const [e] = counted(entry);
     const n = countOf(entry);
     if (n === 1) return titleOf(e);
-    if (e.source === "failed_logins") {
+    if (e.login?.kind === "login_failed") {
         const from = e.login && loginFrom(e.login);
         return from ? t("host:timeline.what.failedFrom", { count: n, n: written(n), from }) : t("host:timeline.what.failed", { count: n, n: written(n) });
     }

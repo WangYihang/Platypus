@@ -108,7 +108,6 @@ export default function LoginsView({ projectID, hostID, active }: PluginUIProps)
 function Summary({ summary }: { summary: AuthEventsSummary }) {
     const t = useT();
     const c = summary.counts;
-    const failed = (["login_failed", "invalid_user", "login_denied"] as const).reduce((n, k) => n + (c[k] ?? 0), 0);
     return (
         <Section title={t("collected:logins.summary")} aside={t("collected:logins.sinceDay", { day: new Date(summary.since_unix * 1000).toLocaleDateString(locale()) })}>
             <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
@@ -116,7 +115,7 @@ function Summary({ summary }: { summary: AuthEventsSummary }) {
                     className="border-t border-border"
                     items={[
                         { label: t("collected:logins.logins"), value: c.login ?? 0 },
-                        { label: t("collected:logins.failed"), value: failed },
+                        { label: t("collected:logins.failed"), value: c.login_failed ?? 0 },
                         { label: t("collected:logins.kinds.sudo"), value: c.sudo ?? 0 },
                         { label: t("collected:logins.kinds.su"), value: c.su ?? 0 },
                         { label: t("collected:logins.boots"), value: c.boot ?? 0 },

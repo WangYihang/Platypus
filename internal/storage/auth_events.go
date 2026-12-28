@@ -33,6 +33,7 @@ const (
 const (
 	AuthKindLogin         = "login"
 	AuthKindLoginFailed   = "login_failed"
+	AuthKindInvalidUser   = "invalid_user"
 	AuthKindSessionActive = "session_active"
 	AuthKindSudo          = "sudo"
 	AuthKindSu            = "su"
@@ -41,7 +42,7 @@ const (
 // AuthEventKinds are the kinds the collector returns, but for
 // session_active: who is logged in now is no event.
 var AuthEventKinds = []string{
-	AuthKindLogin, AuthKindLoginFailed, "logout", "invalid_user", "login_denied", "max_attempts", "disconnect",
+	AuthKindLogin, AuthKindLoginFailed, "logout", AuthKindInvalidUser, "login_denied", "max_attempts", "disconnect",
 	"session_opened", "session_closed", "pam_auth_failed", AuthKindSudo, AuthKindSu, "boot", "shutdown",
 }
 
@@ -291,8 +292,19 @@ func (n *nearEvents) add(e *AuthEvent, dupOf string) {
 
 // match finds the event of another source that e is a duplicate of.
 func (n *nearEvents) match(e *AuthEvent) string {
+	id := n.nearest(e, e.pairKey())
+	if id == "" && e.Source == AuthSourceBtmp {
+		// For a name without an account sshd writes one to btmp before any password.
+		first := *e
+		first.Kind = AuthKindInvalidUser
+		id = n.nearest(e, first.pairKey())
+	}
+	return id
+}
+
+func (n *nearEvents) nearest(e *AuthEvent, key string) string {
 	best, id := authDupWindow+1, ""
-	for _, p := range n.primaries[e.pairKey()] {
+	for _, p := range n.primaries[key] {
 		apart := max(p.TsUs-e.TsUs, e.TsUs-p.TsUs)
 		if apart < best && p.Source != e.Source && n.claimed[[2]string{p.ID, e.Source}] < max(p.Count, 1) {
 			best, id = apart, p.ID
