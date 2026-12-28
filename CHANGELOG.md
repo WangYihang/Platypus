@@ -3,6 +3,12 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
+## v2.10.1 (2026-12-29)
+
+### Fixed (v2.10.1)
+
+- (web) **A text file opened a second time on the *Files* page was shown empty**, and saving it then replaced the file on the host with what had been typed. Earlier versions have this too: reload the page before you edit a file again.
+
 ## v2.10.0 (2026-12-29)
 
 ### Upgrading (v2.10.0)
@@ -42,7 +48,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.10.0)
 
-- (web) **A text file opened a second time on the *Files* page was shown empty**, and saving it then replaced the file on the host with what had been typed. Earlier versions have this too: reload the page before you edit a file again.
 - (cli) `platypus-cli plugin new` makes a plugin with a method `report`, which has a page in the web UI, and its hints show how to call each host function. They named functions that do not exist.
 - (web) A member whose tags match no host is told so, and no longer to install an agent.
 - (server) With several servers, a host whose agent has just gone is offline in a task, no longer a technical error.

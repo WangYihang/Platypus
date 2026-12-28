@@ -6,6 +6,14 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
+  - heading: v2.10.1
+    slug: v2.10.1
+    en:
+      new:
+        - "A text file opened a second time on the *Files* page keeps its text. In earlier versions the editor was empty then, and saving replaced the file on the host. Update before you edit files in the web UI."
+    zh:
+      new:
+        - "在“文件”页面再次打开同一个文本文件时，内容正常显示。在以前的版本中，此时编辑器为空，保存后会覆盖主机上的文件。请先升级，再在网页中编辑文件。"
   - heading: v2.10.0
     slug: v2.10.0
     en:
