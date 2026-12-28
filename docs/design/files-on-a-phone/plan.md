@@ -12,7 +12,7 @@ The pictures are the real web UI on the demo's data, at 390 px. `ui-prototype.pa
 
 - **Nothing typed:** everything closes at once, as today. Text typed and taken back counts as nothing.
 - **A tap outside a dialog with text does nothing.** On a phone that tap mostly puts the keyboard away; a question each time would annoy.
-- **x, Escape, Back, a menu item, another file, another folder and "文件列表" ask**, always the same question: 放弃 or 继续编辑. A reload asks in the browser's own words.
+- **x, Escape, Back, a menu item, another file, another folder and the way back to the list ask**, always the same question: 放弃 or 继续编辑. A reload asks in the browser's own words.
 - **取消 in a dialog closes at once.** The button says what it does, so a question would only repeat it.
 
 ## How
@@ -25,7 +25,8 @@ The pictures are the real web UI on the demo's data, at 390 px. `ui-prototype.pa
 
 ## Files (2)
 
-- Below 768 px an open file covers the whole screen. "文件列表" leads back to the same place in the list. Ticking a file does not open it there.
+- Below 768 px an open file covers the whole screen. The arrow leads back to the same place in the list. Ticking a file does not open it there.
+- One bar, not the two of the pictures: the arrow (文件列表 for screen readers) and the name of the file on the left, 未保存 and 保存 on the right. A long name is cut before its ending.
 - On a phone the text is 16 px, or iPhones zoom in, and long lines wrap. A computer keeps the split.
 - A failed save shows above the text in two lines at most, with 重试; the text keeps the rest of the screen.
 - File rows are 40 px for a finger, also with the compact density. With a mouse they stay as they are.
