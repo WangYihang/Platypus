@@ -370,14 +370,22 @@ export function ScopeLines({ cap }: { cap: DeclaredCapability }) {
     const t = useT();
     const lines = scopeFor(cap);
     if (lines.length === 0) return null;
+    const patterns = cap.paths?.some((path) => path !== "*" && /[*?]/.test(path));
     return (
-        <ul className="mt-1 flex flex-col gap-1.5">
-            {lines.map((line, i) => (
-                <li key={i} className="font-mono text-xs wrap-anywhere whitespace-pre-wrap text-foreground/80">
-                    {line === "*" ? t("plugins:grant.anything") : line}
-                </li>
-            ))}
-        </ul>
+        <>
+            <ul className="mt-1 flex flex-col gap-1.5">
+                {lines.map((line, i) => (
+                    <li key={i} className="font-mono text-xs wrap-anywhere whitespace-pre-wrap text-foreground/80">
+                        {line === "*" ? t("plugins:grant.anything") : line}
+                    </li>
+                ))}
+            </ul>
+            {patterns && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                    <Trans k="plugins:grant.patterns" parts={{ code: <code className="font-mono" /> }} />
+                </p>
+            )}
+        </>
     );
 }
 

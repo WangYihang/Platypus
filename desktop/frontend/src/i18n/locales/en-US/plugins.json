@@ -81,6 +81,7 @@
         "asksFor": "what the plugin asks for",
         "orCollection": "Or tick a collection",
         "anything": "* (anything, without limit)",
+        "patterns": "In a path, <code>?</code> stands for one character, <code>*</code> for any part of a name, and <code>**</code> for folders of any depth too. A path with one of these is only what fits it: <code>/pro?</code> fits the folder <code>/proc</code>, but not what is in it. Any other path includes everything below it.",
         "secrets": "This plugin can be given secrets of the project",
         "secretsWhy": "Somebody can choose passwords or tokens for it in its settings. The plugin can read their values and pass them on with all that is ticked above, such as to an address on the network. Whoever controls the host can read them too."
     },
