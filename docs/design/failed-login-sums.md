@@ -16,7 +16,7 @@ exports find it without a second query.
 | Column | In a sum |
 |---|---|
 | `times` | how many attempts |
-| `sum_from_us` (migration 160) | the first of them; 0 in a row that is no sum |
+| `sum_from_us` (migration 161) | the first of them; 0 in a row that is no sum |
 | `ts_us` | the last of them |
 | `event_key` | the hour and a hash of what the attempts share, so that a later step finds the row and adds to it |
 

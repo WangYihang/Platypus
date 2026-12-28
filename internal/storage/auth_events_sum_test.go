@@ -59,7 +59,11 @@ func TestSumFailed(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return days
+		remotes, err := db.AuthEvents().TopFailedRemotes(context.Background(), h.ID, 0, 9)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return []any{days, remotes}
 	}
 	before := counts()
 
@@ -90,7 +94,7 @@ func TestSumFailed(t *testing.T) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 
-	if e := listAuth(t, db, storage.AuthEventFilter{HostID: h.ID, Success: &no}, 9); len(e) != 1 || e[0].Count != 2 {
+	if e := listAuth(t, db, storage.AuthEventFilter{HostID: h.ID, Success: &no, Remote: "192.0.2.1"}, 9); len(e) != 1 || e[0].Count != 2 {
 		t.Errorf("found as failed: %+v", e)
 	}
 
