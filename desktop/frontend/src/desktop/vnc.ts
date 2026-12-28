@@ -1,5 +1,7 @@
 import type RFBType from "@novnc/novnc";
 
+import { isBroken } from "@/lib/comeBack";
+
 import { typeText } from "./keysym";
 import { type Desktop, type Events, type Keys, QUALITIES, type Quality, type Viewer, socketFor } from "./viewer";
 
@@ -59,7 +61,7 @@ export async function openVNC(at: HTMLElement, desktop: Desktop, quality: Qualit
     socket.addEventListener("close", (e) => {
         if (closed) return;
         closed = true;
-        on.onEnd(refused || e.reason);
+        on.onEnd(refused || e.reason, !refused && isBroken(e.code));
     });
     return {
         close: () => {

@@ -103,7 +103,7 @@ interface ScreenProps {
 }
 
 /** What is on the page until the desktop is. */
-function Opening({ state, rdp, onCancel, onAccount }: { state: State; rdp: boolean; onCancel: () => void; onAccount: (name: string) => void }) {
+function Opening({ state, rdp, account, onCancel, onAccount }: { state: State; rdp: boolean; account: string; onCancel: () => void; onAccount: (name: string) => void }) {
     const t = useT();
     switch (state.at) {
         case "connecting":
@@ -113,6 +113,8 @@ function Opening({ state, rdp, onCancel, onAccount }: { state: State; rdp: boole
                 <SignIn
                     needs={state.needs}
                     rdp={rdp}
+                    again={state.again}
+                    name={state.again ? account : ""}
                     onSubmit={(credentials) => {
                         onAccount(credentials.username);
                         state.answer(credentials);
@@ -169,6 +171,23 @@ function WhyEnded({ state, ...by }: { state: State } & ComponentProps<typeof End
     );
 }
 
+/** The picture has its place, also while the page connects again. */
+const shows = ({ at }: State) => at === "open" || at === "away";
+
+/** The questions are not in what fills the screen. */
+function useQuestionsInSight({ at }: State) {
+    const asks = at === "signIn" || at === "certificate";
+    useEffect(() => {
+        if (asks && document.fullscreenElement) void document.exitFullscreen();
+    }, [asks]);
+}
+
+function LineNotice({ state, silent }: { state: State; silent: boolean }) {
+    const t = useT();
+    if (state.at === "away") return <SilentNotice text={t("desktop:bar.away")} />;
+    return silent && <SilentNotice text={t("desktop:bar.silent")} />;
+}
+
 function Screen({ projectID, agentID, policy }: ScreenProps) {
     const t = useT();
     const { host } = useHostContext();
@@ -192,6 +211,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
             focusOr(choice.current?.querySelector<HTMLElement>("[data-slot=button]"));
         }
     }, [state.at]);
+    useQuestionsInSight(state);
     // As it was told, also if the switch changes while the desktop is open.
     const [recorded, setRecorded] = useState(policy.recorded);
     const [protocol = "", port = ""] = which.split(":");
@@ -230,8 +250,8 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
                     </div>
                 </>
             )}
-            <Opening state={state} rdp={!vnc} onCancel={stop} onAccount={setAccount} />
-            <div ref={whole} className={state.at === "open" ? "flex flex-col gap-2 bg-background" : "hidden"}>
+            <Opening state={state} rdp={!vnc} account={account} onCancel={stop} onAccount={setAccount} />
+            <div ref={whole} className={shows(state) ? "flex flex-col gap-2 bg-background" : "hidden"}>
                 <DesktopBar
                     recorded={recorded}
                     quality={quality}
@@ -264,7 +284,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
                         />
                         <GuestPointer screen={picture} share={share} />
                     </DropZone>
-                    {silent && <SilentNotice text={t("desktop:bar.silent")} />}
+                    <LineNotice state={state} silent={silent} />
                 </div>
             </div>
         </div>
