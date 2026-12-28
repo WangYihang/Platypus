@@ -5,6 +5,8 @@ import (
 	"errors"
 	"slices"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -21,6 +23,9 @@ import (
 // BulkInstallConcurrency caps the installs in flight in one bulk
 // install.
 const BulkInstallConcurrency = 4
+
+// dryRunConcurrency: a host only lists its plugins then.
+const dryRunConcurrency = 16
 
 // Outcomes of one agent's install in a bulk install.
 const (
@@ -43,6 +48,8 @@ const (
 	// BulkInstallUpToDate: an upgrade found the agent already running
 	// the version; nothing was sent.
 	BulkInstallUpToDate = "up_to_date"
+	// BulkInstallReady: a dry run found nothing against the install.
+	BulkInstallReady = "ready"
 )
 
 // bulkOutcomes are the outcome counts a bulk install or upgrade
@@ -69,6 +76,8 @@ type BulkInstallPluginRequest struct {
 	// only agents whose change has that digest.
 	ScopeApproval
 	BulkTaskOptions
+	// DryRun only says what would become of each agent.
+	DryRun bool `json:"dry_run,omitempty"`
 }
 
 // BulkInstallReply is one agent's outcome.
@@ -77,8 +86,9 @@ type BulkInstallReply struct {
 	// Status is installed, failed, in_progress (the progress stream
 	// ended early: outcome unknown), incompatible, offline,
 	// needs_approval (the agent has the plugin and the build widens
-	// its scope; nothing was sent) or, for an upgrade, up_to_date.
-	Status string `json:"status" enums:"installed,failed,in_progress,incompatible,offline,needs_approval,up_to_date"`
+	// its scope; nothing was sent), for an upgrade up_to_date, or in a
+	// dry run ready.
+	Status string `json:"status" enums:"installed,failed,in_progress,incompatible,offline,needs_approval,up_to_date,ready"`
 	// Code is the agent's error code of a failed install,
 	// needs_agent_upgrade / unsupported_plugin for an incompatible one,
 	// scope_change_needs_approval, publisher_not_trusted /
@@ -143,7 +153,7 @@ func (s *Service) registerBulkPluginInstall() {
 func (s *Service) bulkInstallPlugin(ctx context.Context, c *Call, req *BulkInstallPluginRequest) (*BulkInstallResult, error) {
 	return s.bulkPush(ctx, c, &bulkPush{
 		kind: bulkKindPluginInstall, BulkRequest: req.BulkRequest, BulkTaskOptions: req.BulkTaskOptions,
-		source: req.Source, resolve: req.Resolve, approval: req.ScopeApproval,
+		source: req.Source, resolve: req.Resolve, approval: req.ScopeApproval, dryRun: req.DryRun,
 	})
 }
 
@@ -173,6 +183,7 @@ type bulkPush struct {
 	// own grant.
 	requested []string
 	approval  ScopeApproval
+	dryRun    bool
 }
 
 // checkBulkPush refuses what needs no build to be refused.
@@ -218,6 +229,10 @@ func (s *Service) bulkPush(ctx context.Context, c *Call, req *bulkPush) (*BulkIn
 	if err := p.checkRequested(); err != nil {
 		return nil, err
 	}
+	if req.dryRun {
+		c.skipAudit()
+		return s.dryPush(ctx, c, p)
+	}
 	if req.approval.Digest != "" {
 		c.setMeta("scope_digest", req.approval.Digest)
 	}
@@ -256,36 +271,10 @@ func (s *Service) bulkPush(ctx context.Context, c *Call, req *bulkPush) (*BulkIn
 
 // installOnHost pushes p's build to one host and classifies the
 // outcome: the host's live plugin list decides the grant and the scope
-// change, then the approval, the compatibility check and the push.
+// change, then the compatibility check, the approval and the push.
 func (s *Service) installOnHost(ctx context.Context, h *storage.Host, actor string, p *pushPlan, source string) BulkInstallReply {
-	r := BulkInstallReply{AgentID: h.AgentID}
-	hp, err := s.planHost(ctx, h, p)
-	if hp != nil && hp.was != nil {
-		r.FromVersion, r.ScopeChange = hp.was.GetVersion(), hp.change
-	}
-	switch {
-	case KindOf(err) == apierror.CodeOffline:
-		r.Status, r.Error = BulkInstallOffline, "agent not connected"
-		return r
-	case KindOf(err) == apierror.CodeNotFound && p.upgrade:
-		r.Status, r.Code, r.Error = BulkInstallFailed, CodePluginNotInstalled, err.Error()
-		return r
-	case err != nil:
-		r.Status, r.Error = BulkInstallFailed, err.Error()
-		return r
-	}
-	if p.upgrade && hp.was.GetVersion() == hp.build.Version && !hp.change.PublisherChanged {
-		r.Status = BulkInstallUpToDate
-		return r
-	}
-	if err := hp.approve(); err != nil {
-		r.Status, r.Code, r.Error = BulkInstallNeedsApproval, CodeScopeChangeNeedsApproval, err.Error()
-		return r
-	}
-	if err := checkPluginCompat(h, hp.build); err != nil {
-		var inc *PluginIncompatible
-		errors.As(err, &inc)
-		r.Status, r.Code, r.Error, r.Missing = BulkInstallIncompatible, inc.Code, inc.Reason, inc.Missing
+	r, hp := s.checkHost(ctx, h, p)
+	if r.Status != BulkInstallReady {
 		return r
 	}
 	res, err := s.pushPlanned(ctx, h, actor, hp, source)
@@ -298,6 +287,64 @@ func (s *Service) installOnHost(ctx context.Context, h *storage.Host, actor stri
 		r.Code, r.Error = installFailure(res.Progress)
 	}
 	return r
+}
+
+// checkHost is what installOnHost finds before it sends anything: the plan of
+// a host that is ready, or why it gets nothing.
+func (s *Service) checkHost(ctx context.Context, h *storage.Host, p *pushPlan) (BulkInstallReply, *hostPlan) {
+	r := BulkInstallReply{AgentID: h.AgentID}
+	hp, err := s.planHost(ctx, h, p)
+	if hp != nil && hp.was != nil {
+		r.FromVersion, r.ScopeChange = hp.was.GetVersion(), hp.change
+	}
+	switch {
+	case KindOf(err) == apierror.CodeOffline:
+		r.Status, r.Error = BulkInstallOffline, "agent not connected"
+		return r, nil
+	case KindOf(err) == apierror.CodeNotFound && p.upgrade:
+		r.Status, r.Code, r.Error = BulkInstallFailed, CodePluginNotInstalled, err.Error()
+		return r, nil
+	case err != nil:
+		r.Status, r.Error = BulkInstallFailed, err.Error()
+		return r, nil
+	}
+	if p.upgrade && hp.was.GetVersion() == hp.build.Version && !hp.change.PublisherChanged {
+		r.Status = BulkInstallUpToDate
+		return r, nil
+	}
+	if err := checkPluginCompat(h, hp.build); err != nil {
+		var inc *PluginIncompatible
+		errors.As(err, &inc)
+		r.Status, r.Code, r.Error, r.Missing = BulkInstallIncompatible, inc.Code, inc.Reason, inc.Missing
+		return r, nil
+	}
+	if err := hp.approve(); err != nil {
+		r.Status, r.Code, r.Error = BulkInstallNeedsApproval, CodeScopeChangeNeedsApproval, err.Error()
+		return r, nil
+	}
+	r.Status = BulkInstallReady
+	return r, hp
+}
+
+// dryPush checks p on every host of the call, a few at a time.
+func (s *Service) dryPush(ctx context.Context, c *Call, p *pushPlan) (*BulkInstallResult, error) {
+	seen := map[string]bool{}
+	hosts := slices.DeleteFunc(slices.Clone(c.Hosts), func(h *storage.Host) bool {
+		again := seen[h.ID]
+		seen[h.ID] = true
+		return again
+	})
+	out := &BulkInstallResult{PluginID: p.build.PluginID, Version: p.build.Version, Replies: make([]BulkInstallReply, len(hosts))}
+	var g errgroup.Group
+	g.SetLimit(dryRunConcurrency)
+	for i, h := range hosts {
+		g.Go(func() error {
+			out.Replies[i], _ = s.checkHost(ctx, h, p)
+			return nil
+		})
+	}
+	_ = g.Wait()
+	return out, ctx.Err()
 }
 
 // pushFailure is the outcome of an install that ended without the agent's

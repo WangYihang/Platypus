@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	platypus "github.com/WangYihang/Platypus/sdk/go/v2"
 	"github.com/WangYihang/Platypus/sdk/go/v2/api"
 )
 
@@ -92,7 +93,7 @@ func (c *taskFollowCmd) Run(rc *runContext) error {
 	if err != nil {
 		return err
 	}
-	return follow(rc, task)
+	return follow(rc, []*platypus.Task{task}, nil)
 }
 
 type taskCancelCmd struct{ taskArg }
@@ -124,5 +125,5 @@ func (c *taskRetryCmd) Run(rc *runContext) error {
 	if err != nil {
 		return err
 	}
-	return startedTask(rc, client, t, c.Detach)
+	return startedTasks(rc, client, []*api.BulkTaskView{t}, nil, c.Detach)
 }

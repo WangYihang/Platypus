@@ -3,6 +3,20 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
+## v2.10.0 (Unreleased)
+
+### Added (v2.10.0)
+
+- (cli) **[Install a plugin by its name](docs/command-line.md#install-a-plugin)** on one host or many: `platypus-cli plugin install NAME --host HOST` or `--tag KEY=VALUE`. It lists every command, path and
+  address that the plugin asks for, and installs it only after `y`; `--yes` is for scripts. It takes the plugins of the marketplace, and those that come with the server but are not on every host.
+  `platypus-cli plugin search [WORD]` lists them. A plugin that you built is installed from its files as before, now also with `--host NAME` instead of `--agent ID`.
+- (api) `POST …/agents/bulk/install_plugin` takes the source `system` for a plugin that comes with the server, and `dry_run`, which says what would become of each host and sends nothing.
+  `GET /marketplace/plugins/{id}/versions/{version}` also reads a plugin that comes with the server, and has `os_targets` and `arch_targets`. `GET /marketplace/status` is in the SDKs.
+
+### Changed (v2.10.0)
+
+- (cli) `--version` is only for `platypus-cli` itself. After a command it is an error, except after `plugin install`, where it chooses the version of the plugin.
+
 ## v2.9.0 (2026-12-28)
 
 ### Upgrading (v2.9.0)

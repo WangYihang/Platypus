@@ -83,12 +83,19 @@ of its signed manifest. The server installs only the files that were shown; if
 the marketplace gives others by then, it refuses (`build_changed`) and you look
 again.
 
+From a terminal, one command does the same on one host or many ([more](../command-line.md#install-a-plugin)):
+
+```bash
+platypus-cli plugin install fail2ban --host web-1
+platypus-cli plugin install fail2ban --tag role=web
+```
+
 ### Included with the server
 
 Most plugins of Platypus are on every host. [Web servers](WEB_SERVERS.md) and
 [Databases](DATABASES.md) come with the server too, but you choose the hosts: **Install** in
 the list *Available* of a host's **Plugins** tab, or the **Marketplace** page under
-*Included with the server*, also when no marketplace is set up. The dialog shows every
+*Included with the server*, also when no marketplace is set up, or `platypus-cli plugin install sys-databases-linux --host HOST`. The dialog shows every
 command and path before the install, and everything is ticked: untick what the plugin shall not do.
 **Permissions…** in its menu opens the same dialog again later, and an installed plugin that lacks
 one says so.
@@ -141,7 +148,7 @@ platypus-cli plugin install \
     ./disk-monitor
 ```
 
-The argument is the plugin directory (the command reads `plugin.yaml`,
+`--host web-1`, with the name of the host, can stand in for `--agent`. The argument is the plugin directory (the command reads `plugin.yaml`,
 then the `runtime.entry` wasm and `signature.sig_file` it names, and a
 single `*.pub` there unless `--pubkey` is given), or the files
 themselves. Capabilities are granted only with `--grant`: `all` for
@@ -352,7 +359,8 @@ the server restarts, and the hosts that missed out can be retried later.
 The REST route is
 `POST /api/v1/projects/:pid/agents/bulk/install_plugin`, with the same
 artefact fields as the single-agent body above plus `agent_ids` and
-`source`; it needs `plugins:manage` and every agent in the project.
+`source` (`inline`, `marketplace`, or `system` for a plugin that comes with the server).
+With `"dry_run": true` it only says what would become of each host. It needs `plugins:manage` and every agent in the project.
 Details, statuses and an example:
 [hosts: install a plugin](../hosts.md#install-a-plugin).
 

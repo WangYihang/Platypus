@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -56,21 +55,16 @@ func (c *execCmd) Run(rc *runContext) error {
 	return &exitError{exitNotRun, err}
 }
 
+func (c *execCmd) chosen() hostChoice { return hostChoice{c.Hosts, c.Tag, c.All} }
+
 func (c *execCmd) check(command []string) error {
-	chosen := 0
-	for _, is := range []bool{len(c.Hosts) > 0, len(c.Tag) > 0, c.All} {
-		if is {
-			chosen++
-		}
-	}
-	switch {
-	case len(command) == 0 || command[0] == "":
+	if len(command) == 0 || command[0] == "" {
 		return usagef("no command: write it after two dashes, as in platypus-cli exec web-1 -- uptime")
-	case chosen == 0:
-		return usagef("no hosts: name them, or use --tag or --all")
-	case chosen > 1:
-		return usagef("either name hosts, or use --tag, or --all")
-	case c.Raw && (len(c.Hosts) != 1 || c.Detach || c.JSON):
+	}
+	if err := c.chosen().check("name them, or use"); err != nil {
+		return err
+	}
+	if c.Raw && (len(c.Hosts) != 1 || c.Detach || c.JSON) {
 		return usagef("--raw is for the output of one host that you name, without --json and --detach")
 	}
 	return nil
@@ -154,7 +148,7 @@ func (c *execCmd) onMany(rc *runContext) error {
 	if err != nil {
 		return err
 	}
-	agents, err := c.agents(rc, client, project)
+	agents, err := c.chosen().agents(rc, client, project)
 	if err != nil {
 		return err
 	}
@@ -172,9 +166,7 @@ func (c *execCmd) onMany(rc *runContext) error {
 	if c.Shell {
 		req.Command, req.Args, req.Shell = line, nil, new(true)
 	}
-	if len(c.Hosts) == 0 {
-		req.Selector = new(platypus.Filter{Tags: c.Tag, All: c.All}.String())
-	}
+	req.Selector = c.chosen().selector()
 	started, err := client.API().BulkExec(rc, project, req)
 	if err != nil {
 		return err
@@ -182,70 +174,5 @@ func (c *execCmd) onMany(rc *runContext) error {
 	if started.BulkTaskView == nil {
 		return fmt.Errorf("%w: no task", api.ErrNotPlatypus)
 	}
-	return startedTask(rc, client, started.BulkTaskView, c.Detach)
-}
-
-// where names the project and its server, so that nobody runs a command in
-// another place than they think.
-func (c *execCmd) where(ctx context.Context, client *platypus.Client, project string) (string, error) {
-	a, err := c.account()
-	if err != nil {
-		return "", err
-	}
-	all, err := client.API().ListProjects(ctx) // get_project takes a permission that login does not ask for
-	if err != nil {
-		return "", err
-	}
-	name := project
-	if i := slices.IndexFunc(all.Projects, func(p api.ProjectResponse) bool { return p.ID == project }); i >= 0 {
-		name = all.Projects[i].Name
-	}
-	return fmt.Sprintf("%s (%s)", name, hostOf(a.server)), nil
-}
-
-// agents are those of the hosts that get the command.
-func (c *execCmd) agents(rc *runContext, client *platypus.Client, project string) ([]string, error) {
-	var out []string
-	for _, name := range c.Hosts {
-		h, err := client.Host(rc, name)
-		if err != nil {
-			return nil, err
-		}
-		if !slices.Contains(out, h.AgentID) {
-			out = append(out, h.AgentID)
-		}
-	}
-	if len(c.Hosts) > 0 {
-		return out, nil
-	}
-	hosts, err := listHosts(rc, client, project, &api.ListHostsQuery{Tag: c.Tag})
-	if err != nil {
-		return nil, err
-	}
-	for _, h := range hosts {
-		if h.ApprovalStatus == "approved" && h.AgentID != "" {
-			out = append(out, h.AgentID)
-		}
-	}
-	if left := len(hosts) - len(out); left > 0 {
-		rc.say("Without %s not approved.", count(left, "host"))
-	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("host: %w: none matches", platypus.ErrNotFound)
-	}
-	return out, nil
-}
-
-func listHosts(ctx context.Context, client *platypus.Client, project string, q *api.ListHostsQuery) ([]api.HostResponse, error) {
-	return pages(func(cursor string) (*api.HostListResponse, error) {
-		q.Limit, q.Cursor = pageSize, cursor
-		return client.API().ListHosts(ctx, project, q)
-	}, func(p *api.HostListResponse) []api.HostResponse { return p.Hosts })
-}
-
-func count(n int, what string) string {
-	if n == 1 {
-		return "1 " + what
-	}
-	return fmt.Sprintf("%d %ss", n, what)
+	return startedTasks(rc, client, []*api.BulkTaskView{started.BulkTaskView}, nil, c.Detach)
 }

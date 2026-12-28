@@ -1676,9 +1676,10 @@ export interface BulkInstallReply {
      * Status is installed, failed, in_progress (the progress stream
      * ended early: outcome unknown), incompatible, offline,
      * needs_approval (the agent has the plugin and the build widens
-     * its scope; nothing was sent) or, for an upgrade, up_to_date.
+     * its scope; nothing was sent), for an upgrade up_to_date, or in a
+     * dry run ready.
      */
-    status: "installed" | "failed" | "in_progress" | "incompatible" | "offline" | "needs_approval" | "up_to_date";
+    status: "installed" | "failed" | "in_progress" | "incompatible" | "offline" | "needs_approval" | "up_to_date" | "ready";
 }
 
 export interface BulkInstallRequest {
@@ -1695,6 +1696,11 @@ export interface BulkInstallRequest {
     build_sha256?: string;
     /** ConfirmScopeChange approves the change. */
     confirm_scope_change?: boolean;
+    /**
+     * DryRun answers 200 with what would become of each agent and sends
+     * nothing. An agent that would get the build is ready.
+     */
+    dry_run?: boolean;
     granted_capabilities?: CapabilityID[];
     manifest_b64?: string;
     plugin_id: string;
@@ -1712,8 +1718,11 @@ export interface BulkInstallRequest {
      */
     selector?: string;
     signature_b64?: string;
-    /** Source is inline or marketplace. */
-    source: "inline" | "marketplace";
+    /**
+     * Source is inline, marketplace, or system for a plugin that comes with the
+     * server.
+     */
+    source: "inline" | "marketplace" | "system";
     version: string;
     wasm_b64?: string;
 }
@@ -4599,6 +4608,7 @@ export interface InspectRequest {
 }
 
 export interface InspectResponse {
+    arch_targets?: string[];
     author: string;
     capabilities: CapabilityScope[];
     description: string;
@@ -4607,6 +4617,11 @@ export interface InspectResponse {
     key_id_error?: string;
     manifest_key_id: string;
     name: string;
+    /**
+     * OSTargets and ArchTargets are the systems it is for, as Go names them
+     * (linux, amd64). Absent: it does not say.
+     */
+    os_targets?: string[];
     plugin_id: string;
     publisher_key_id?: string;
     /**
@@ -5669,6 +5684,7 @@ export interface MarkNetworkMachineRequest {
 }
 
 export interface MarketplaceBuildInfo {
+    arch_targets?: string[];
     author: string;
     /**
      * BuildSHA256 names the files read; an install that sends it back
@@ -5680,6 +5696,11 @@ export interface MarketplaceBuildInfo {
     entry: string;
     manifest_key_id: string;
     name: string;
+    /**
+     * OSTargets and ArchTargets are the systems it is for, as Go names them
+     * (linux, amd64). Absent: it does not say.
+     */
+    os_targets?: string[];
     plugin_id: string;
     publisher_key_id?: string;
     requires_features?: string[];
