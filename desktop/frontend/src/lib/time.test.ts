@@ -5,6 +5,7 @@ import { setLanguage } from "@/i18n";
 import {
     absoluteTimestamp,
     formatSeconds,
+    fromNow,
     fromNowPrecise,
     hostCounts,
     hostState,
@@ -28,6 +29,13 @@ describe("fromNowPrecise", () => {
     it("collapses anything within a few seconds to 'just now'", () => {
         expect(fromNowPrecise(now, now)).toBe("just now");
         expect(fromNowPrecise(ago(3 * S), now)).toBe("just now");
+    });
+
+    it("takes a time a little ahead for a clock that differs", () => {
+        expect(fromNowPrecise(ago(-59 * S), now)).toBe("just now");
+        expect(fromNowPrecise(ago(-61 * S), now)).toBe("in 1m 1s");
+        expect(fromNow(new Date(Date.now() + 30 * S))).toBe("just now");
+        expect(fromNow(new Date(Date.now() + 5 * MIN))).toBe("in 5 minutes");
     });
 
     it("renders two units for the past, most-significant first", () => {

@@ -13,8 +13,16 @@ dayjs.extend(relativeTime);
 // into a UI cell.
 export function fromNow(value: string | Date | null | undefined): string {
     if (!value) return "—";
+    if (justAhead(Date.now() - new Date(value).getTime())) return t("common:time.justNow");
     return dayjs(value).fromNow();
 }
+
+/** fromNow for a time that is meant to be ahead, such as the next run. */
+export const fromNowAhead = (value: string | Date) => dayjs(value).fromNow();
+
+// justAhead: a little in the future, as the clock of the host or the server
+// differs from that of the browser.
+const justAhead = (sinceMs: number) => sinceMs < 0 && sinceMs > -60_000;
 
 // ago renders how long since a timestamp: "3 hours", "a day".
 export function ago(value: string | Date): string {
@@ -29,7 +37,7 @@ export const JUST_NOW_MS = 5_000;
 // fromNowPrecise renders a timestamp as a two-unit relative time —
 // "1d 23h ago", "24m 12s ago", "3h 5m ago", or "in 2h 10m" for a future
 // time, but "3h ago" for 3h 7s — so a cell is more precise than dayjs's single-unit "a day ago"
-// (#494). Anything within JUST_NOW_MS reads "just now", and missing or
+// (#494). Anything within JUST_NOW_MS, or less than a minute ahead, reads "just now", and missing or
 // unparseable input reads "—". `now` is injectable for deterministic
 // tests.
 export function fromNowPrecise(
@@ -40,7 +48,7 @@ export function fromNowPrecise(
     const at = new Date(value).getTime();
     if (!Number.isFinite(at)) return "—";
     const deltaMs = now.getTime() - at;
-    if (Math.abs(deltaMs) < JUST_NOW_MS) return t("common:time.justNow");
+    if (Math.abs(deltaMs) < JUST_NOW_MS || justAhead(deltaMs)) return t("common:time.justNow");
     const time = units(Math.floor(Math.abs(deltaMs) / 1000), true);
     return t(deltaMs >= 0 ? "common:time.ago" : "common:time.in", { time });
 }

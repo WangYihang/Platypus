@@ -2,7 +2,7 @@ import DataList from "@/components/DataList";
 import Mono from "@/components/Mono";
 import SecretDialog from "@/components/SecretDialog";
 import { type IssueAccountPATResponse } from "@/lib/api";
-import { fromNow } from "@/lib/time";
+import { fromNowAhead } from "@/lib/time";
 import CopyBlock from "@/components/CopyBlock";
 import { useT } from "@/i18n";
 
@@ -29,7 +29,7 @@ export default function IssuedAccountPATDialog({ result, renewed = false, onClos
                         items={[
                             { label: t("common:labels.name"), value: result.name },
                             { label: t("account:tokens.scopes"), value: <Mono>{result.scopes.join(" ")}</Mono> },
-                            { label: t("account:tokens.expires"), value: fromNow(result.expires_at) },
+                            { label: t("account:tokens.expires"), value: fromNowAhead(result.expires_at) },
                         ]}
                     />
                 </>

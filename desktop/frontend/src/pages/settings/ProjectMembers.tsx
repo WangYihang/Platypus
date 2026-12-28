@@ -30,7 +30,7 @@ import { cn } from "@/lib/cn";
 import { limitText } from "@/lib/hostLimit";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
-import { clockTime, fromNow } from "@/lib/time";
+import { clockTime, fromNowAhead } from "@/lib/time";
 import { useAccess } from "@/lib/useAccess";
 import { roleName, useMemberChange, useProjectRoles } from "@/lib/useRoles";
 import { useTableState } from "@/lib/useTableState";
@@ -174,7 +174,7 @@ function MemberEnd({ endsAt }: { endsAt: string | undefined }) {
         <span className="inline-flex flex-wrap items-center gap-2">
             <span className="md:hidden">{t("common:end.column")}</span>
             {endsAt ? clockTime(endsAt) : t("common:end.never")}
-            {endsAt && Date.parse(endsAt) - opened < 3 * DAY && <Badge tone="warning">{fromNow(endsAt)}</Badge>}
+            {endsAt && Date.parse(endsAt) - opened < 3 * DAY && <Badge tone="warning">{fromNowAhead(endsAt)}</Badge>}
         </span>
     );
 }
