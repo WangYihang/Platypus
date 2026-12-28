@@ -14,9 +14,8 @@ import (
 // hosts, and nobody who lies can keep a host from asking the rest.
 const (
 	askShort  = mostAsked / 2
-	askAgain  = 2                // of the short ones: had a way within longAway, but none when last asked
+	askAgain  = 2                // of the short ones: had a way within the hour, but none when last asked
 	askFound  = mostAsked / 8    // at least, of those that only a search found
-	longAway  = 24 * time.Hour   // then the way of a host that is gone is forgotten
 	heardOnce = 10 * time.Minute // a host that never answered is asked early once in this time
 )
 
@@ -107,7 +106,7 @@ func shortest(all []candidate, most int) (short, rest []candidate) {
 // again returns a few hosts that had a way of at most so many hosts and lost
 // it, the one not asked for longest first. A gateway that is back would else
 // wait until all others had their turn. However many failed, or lie, they get
-// no more places than these. heard forgets the way of who is gone for longAway.
+// no more places than these. heard forgets the way of who is gone for an hour.
 func again(answered []candidate, most int) (ask []candidate) {
 	works := map[string]bool{}
 	var lost []candidate
@@ -155,7 +154,7 @@ func (r *Relay) heard(addr string, path []string, err error) {
 	if p := r.peers[addr]; p != nil {
 		if p.failed = err != nil; !p.failed {
 			p.hops = len(path)
-		} else if time.Since(p.seen) > longAway {
+		} else if time.Since(p.seen) > longHeld {
 			p.hops = 0
 		}
 	}

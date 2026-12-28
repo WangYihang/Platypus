@@ -17,7 +17,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (server, web) **Failed logins older than a month are kept as sums**: one row per hour, address, user and kind, with the number of attempts and the times of the first and the last (#684). Before, a public host added a row for each, for ever. Logins that worked stay one by one. The page, `sum_from_us` in the API and `sum_from` in
   exports say when a row is a sum.
-- (agent) A host that carried others and was away for up to a day is used again within minutes. After more than an hour it took up to 40 minutes in a project with many hosts.
 - (server) A security scan also reads the SSH settings, what starts by itself and the network settings again, if problems on the Security page come from them. It takes under a second longer.
 
 ### Fixed (v2.10.0)
