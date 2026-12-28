@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Tone } from "@/layout/theme";
 import type { Project } from "@/lib/api";
+import { noneInLimit } from "@/lib/hostLimit";
+import type { Access } from "@/lib/permissions";
 import { spaced } from "@/lib/nouns";
 
 import { allClear, attention, type Sources } from "./attention";
@@ -84,8 +86,7 @@ export default function NeedsAttention({ project, sources }: { project: Project;
                             <Row
                                 id="no-hosts"
                                 tone="neutral"
-                                title={t("overview:noHosts.title")}
-                                detail={noHosts(hosts.pending, sources.access.can("hosts:enroll"))}
+                                {...noHosts(hosts.pending, sources.access)}
                             />
                         )}
                     </ul>
@@ -95,9 +96,11 @@ export default function NeedsAttention({ project, sources }: { project: Project;
     );
 }
 
-function noHosts(pending: number, mayEnroll: boolean): string {
-    if (mayEnroll) return t("overview:noHosts.enroll");
-    return pending > 0 ? t("overview:noHosts.pending") : t("overview:noHosts.askAdmin");
+function noHosts(pending: number, access: Access): { title: string; detail: string } {
+    const limited = noneInLimit(access);
+    if (limited) return { title: limited.title, detail: limited.description };
+    const why = access.can("hosts:enroll") ? "enroll" : pending > 0 ? "pending" : "askAdmin";
+    return { title: t("overview:noHosts.title"), detail: t(`overview:noHosts.${why}`) };
 }
 
 // Row is one item: on a phone its action moves below the text.

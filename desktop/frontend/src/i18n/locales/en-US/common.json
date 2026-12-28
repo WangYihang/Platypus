@@ -822,6 +822,8 @@
         "now_other": "{{count}} hosts now: {{names}}",
         "nowMore": "{{count}} hosts now: {{names}} and {{more}} more",
         "none": "No host has these tags now.",
+        "mine": "No hosts that you can access",
+        "mineWhy": "You can only access hosts with {{tags}}, and no host has that now.",
         "others": "The other hosts of the project do not exist for this person. They also get hosts that are tagged this way later.",
         "wholeProject": "What the role allows for the whole project does not count then, such as managing members, alert rules and adding hosts.",
         "change": "Change hosts",
