@@ -3,21 +3,21 @@
 // interface that shows what Platypus does about it. On a wide window the clip
 // stays in the middle while the texts beside it go by, and it changes with
 // them; scrolling itself is left alone. On a phone, and without the script, it
-// is a plain sequence. The page itself loads nothing from another host: the
-// script fetches a poster when it is near and a clip when its turn comes. The
-// clip ends on its poster, which is all there is with reduced motion, with a
-// data saver and when the clip does not come.
+// is a plain sequence. The posters are in public/pains, the clips at MEDIA:
+// each is fetched when its turn comes and ends on its poster, which is all
+// there is with reduced motion, with a data saver and when the clip does not come.
 import { MEDIA } from "../../site.config.ts";
 import { type Lang, ZH } from "../lib/i18n.ts";
 import { must } from "../lib/util.ts";
 import type { Words } from "../lib/words.ts";
 
-/** `narrow` is what a phone shows of it, where only a part fits: from there on, in % of the way to the right. */
-interface Clip { name: string; narrow: number }
+/** `narrow` is what a phone shows of it, where only a square part fits: from there on, in % of the way to the right. "own" is a square clip of its own. */
+interface Clip { name: string; narrow: number | "own" }
 interface Props { t: Words<"landing">["screens"]; clips: Clip[]; lang: Lang; pause: string; play: string; all: string; /** The heading after this section. */ next: string }
 const { t, clips, lang, pause, play, all, next } = Astro.props;
 const items = t.items.map((x, i) => ({ ...x, ...must(clips[i], `the clip "${x.h}"`) }));
-const file = (name: string) => `${MEDIA}/pain-${name}-${lang === ZH ? "zh" : "en"}-v1`;
+const file = (name: string) => `pain-${name}-${lang === ZH ? "zh" : "en"}-v1`;
+const phone = "(max-width: 700px), (max-width: 900px) and (orientation: portrait)";
 ---
 <section class="screens" aria-label={t.label}>
   <div class="story" style={`--count: ${items.length}`}>
@@ -30,8 +30,11 @@ const file = (name: string) => `${MEDIA}/pain-${name}-${lang === ZH ? "zh" : "en
     {items.map((x, i) => (
       <div class="part" data-on={i === 0 ? "" : undefined}>
         <div class="text" id={`screen-${i + 1}`} style={`--row: ${i + 1}`}><strong>{x.h}</strong><p>{x.p}</p><p class="only">{x.only}</p></div>
-        <div class="pin"><div class="frame" style={`--narrow: ${x.narrow}%`} data-clip={`${file(x.name)}.mp4`}>
-          <img data-src={`${file(x.name)}.webp`} alt={x.alt} width="1824" height="1140" decoding="async" />
+        <div class="pin"><div class="frame" style={x.narrow === "own" ? undefined : `--narrow: ${x.narrow}%`} data-clip={`${MEDIA}/${file(x.name)}.mp4`} data-own={x.narrow === "own" ? `${MEDIA}/${file(`${x.name}-phone`)}.mp4` : undefined}>
+          <picture>
+            {x.narrow === "own" && <source media={phone} srcset={`/pains/${file(`${x.name}-phone`)}.webp`} />}
+            <img src={`/pains/${file(x.name)}.webp`} alt={x.alt} width="1440" height="900" loading="lazy" decoding="async" />
+          </picture>
           <button type="button" hidden aria-label={play} data-pause={pause} data-play={play}><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M5 3v10l8-5z" /><path class="stop" d="M4 3h3v10H4zM9 3h3v10H9z" /></svg></button>
         </div></div>
       </div>
@@ -49,6 +52,7 @@ const file = (name: string) => `${MEDIA}/pain-${name}-${lang === ZH ? "zh" : "en
   // One clip at a time: the one of the text on a wide window, else the one that
   // is in view. It starts anew each time. Who pauses one gets no other by itself.
   const pinned = matchMedia("(min-width: 901px) and (min-height: 580px)");
+  const phone = matchMedia("(max-width: 700px), (max-width: 900px) and (orientation: portrait)");
   const saver = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
   let alone = !saver && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   let now: HTMLElement | undefined, wait = 0;
@@ -68,8 +72,8 @@ const file = (name: string) => `${MEDIA}/pain-${name}-${lang === ZH ? "zh" : "en
       mine.addEventListener("playing", () => { mine.dataset.on = ""; plays(frame, true); });
       for (const end of ["pause", "ended"]) mine.addEventListener(end, () => plays(frame, false));
       mine.addEventListener("error", () => { plays(frame, false); mine.remove(); }); // The picture is still there.
-      mine.src = frame.dataset.clip!;
-      frame.querySelector("img")!.after(mine);
+      mine.src = (phone.matches && frame.dataset.own) || frame.dataset.clip!;
+      frame.querySelector("picture")!.after(mine);
     }
     video.play().catch(() => undefined);
   };
@@ -100,7 +104,8 @@ const file = (name: string) => `${MEDIA}/pain-${name}-${lang === ZH ? "zh" : "en
   const fetchPicture = (i: number) => {
     const img = parts[i]?.querySelector("img");
     if (!img) return Promise.resolve();
-    if (!img.src) img.src = img.dataset.src!;
+    parts[i]!.dataset.near = "";
+    img.loading = "eager";
     return img.decode().catch(() => undefined);
   };
   const show = (i: number) => {
@@ -146,7 +151,7 @@ const file = (name: string) => `${MEDIA}/pain-${name}-${lang === ZH ? "zh" : "en
   .text .only { font-size: 14px; color: var(--color-text-muted); }
   .frame { position: relative; isolation: isolate; max-width: max(320px, (100vh - 150px) * 1.6); aspect-ratio: 16 / 10; background: var(--color-surface); border-radius: var(--radius-lg); }
   .frame::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--color-border); border-radius: inherit; }
-  .frame > img, .frame > :global(video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--narrow) 0; border-radius: inherit; }
+  .frame img, .frame > :global(video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--narrow) 0; border-radius: inherit; }
   .frame > :global(video) { opacity: 0; transition: opacity 0.25s; }
   .frame > :global(video[data-on]) { opacity: 1; }
   .frame button { position: absolute; z-index: 1; right: 12px; bottom: 12px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: var(--color-text-primary); background: var(--color-background); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); cursor: pointer; }
@@ -156,8 +161,8 @@ const file = (name: string) => `${MEDIA}/pain-${name}-${lang === ZH ? "zh" : "en
   .frame:not([data-plays]) .stop, .frame[data-plays] .go { display: none; }
   .below { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 32px; }
   .below p { font-size: 13px; }
-  .frame > img:not([src]) { visibility: hidden; }
-  @media (scripting: none) { .pin { display: none; } .part { grid-template-columns: minmax(0, 1fr); } }
+  /* A lazy picture is fetched long before it is seen, with the page itself. */
+  @media (scripting: enabled) { .part:not([data-near]) img { display: none; } }
   @media (max-width: 1240px) { .screens { padding-right: 24px; } .part { grid-template-columns: 272px minmax(0, 1fr); column-gap: 32px; } }
 
   /* Each text has a row of --step, and all pictures lie in one cell beside all

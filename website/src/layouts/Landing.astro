@@ -25,7 +25,7 @@ import { main, urlOf } from "../lib/docs.ts";
 // Each with what a phone shows of it (Screens.astro).
 const clips = [
   { name: "reach", narrow: 0 },
-  { name: "task", narrow: 0 },
+  { name: "task", narrow: "own" as const },
   { name: "audit", narrow: 25 },
   { name: "disk", narrow: 0 },
   { name: "logs", narrow: 0 },

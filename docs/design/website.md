@@ -47,7 +47,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 
 The navigation is eight tabs, Overview, Features, Demo, Quick start, Platforms, Plugins, Docs and Download, with search on every page (button or `/`). It uses the web UI's header, fonts and colours; the colours are read from its `style.css` during the build. On a phone the tabs take up to two rows, and Overview is left out: the name above them leads there.
 
-The first page has, in this order: the first screen with the buttons and the figures, the common problems, the section on cloud agents, a film if there is one in the language, the comments, the contributors and sponsors.
+The first page has, in this order: the first screen with the buttons and the figures, the common problems, the section on cloud agents, a film if there is one in the language, the comparison, the comments, the contributors and sponsors.
 
 ## The first screen
 
@@ -59,7 +59,7 @@ It costs about 20 KB, compressed. The script is loaded when the picture is seen 
 
 Under the first screen, `Screens.astro` shows six problems of looking after hosts, each with what Platypus does about it, the condition for it, and a silent clip of 6 to 8 seconds of the web interface. On a wide window the clip stays in the middle while the texts go by; on a phone it is a plain sequence that shows a square part of each clip.
 
-The clips and their posters are at `MEDIA`, as `pain-<name>-<zh|en>-v1.mp4` and `.webp` (1824x1140, H.264, no sound); a changed clip gets a new version in its name. `MEDIA_URL` sets another address for a preview, and its server must answer range requests. Nothing of them is in the HTML, since a page loads nothing from another host: the script fetches a poster when it comes near, and without the script there are only the texts. A clip is fetched when its turn comes, plays once and ends on its poster, and stops when it is out of view. With reduced motion, with a data saver or when a clip does not come, the poster is all there is; the button beside the marks plays the clip anyway. They are recorded from a released server with made-up data, so a claim in the texts must be true for that release.
+The clips are at `MEDIA`, as `pain-<name>-<zh|en>-v1.mp4` (1824x1140, H.264, no sound), and their posters, the last frame, are in `website/public/pains` under the same name. One, `task-phone`, is square and only for a phone. A changed clip gets a new version in its name. `MEDIA_URL` sets another address for a preview, and its server must answer range requests. A poster is fetched when it comes near, and a clip when its turn comes: it plays once, ends on its poster, and stops when it is out of view. With reduced motion, with a data saver or when a clip does not come, the poster is all there is; the button beside the marks plays the clip anyway. They are recorded from a released server with made-up data, so a claim in the texts must be true for that release.
 
 The pictures on the other pages are from `docs/screenshots`, taken with `task e2e:screenshots` and made-up data. A Chinese page shows the picture of the same name in `docs/zh/screenshots`, and the English one if there is none. The same run takes both: it changes the language of the page as it stands. It needs a Chinese font on the machine; the ones in the repository were taken with Noto Sans CJK.
 
