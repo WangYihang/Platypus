@@ -15,7 +15,7 @@ vi.mock("@/platform/App.web", () => ({
     ListDirBrowse: vi.fn(async (_p: string, _a: string, path: string) => (path === "/" ? listing(f("docs", true), f("a.txt"), f("b.txt")) : listing(f("c.txt")))),
     WriteFile,
 }));
-vi.mock("./remoteFile", () => ({ useRemoteFileText: ({ path }: { path: string }) => ({ text: `text of ${path}`, isFetching: false, error: null, refetch: vi.fn() }) }));
+vi.mock("./remoteFile", async (original) => ({ ...(await original<object>()), useRemoteFileText: ({ path }: { path: string }) => ({ text: `text of ${path}`, isFetching: false, error: null, refetch: vi.fn() }) }));
 vi.mock("@uiw/react-codemirror", () => ({
     default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => <textarea aria-label="text" value={value} onChange={(e) => onChange(e.target.value)} />,
 }));

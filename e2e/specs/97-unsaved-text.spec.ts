@@ -27,6 +27,9 @@ async function keep(page: Page) {
 
 test("a file with changes asks before another file, the x, a menu item and Back", async ({ page }) => {
     await openBaselineHost(page);
+    // By a click, so that Back stays in the UI.
+    await page.getByRole("link", { name: "Hosts", exact: true }).click();
+    await page.getByTestId("hosts-table").getByRole("link").first().click();
     await page.getByTestId("host-view-files").click();
     await page.getByRole("button", { name: "Edit path" }).click();
     await page.getByLabel("Go to path").fill(dir);
@@ -42,7 +45,7 @@ test("a file with changes asks before another file, the x, a menu item and Back"
         () => row("b.txt").click(),
         () => pane.getByRole("button", { name: "Close preview" }).click(),
         () => page.getByRole("link", { name: "Hosts", exact: true }).click(),
-        () => page.goBack(),
+        () => page.evaluate(() => history.go(-2)),
     ];
     for (const leave of ways) {
         await leave();
@@ -64,13 +67,15 @@ test("a file with changes asks before another file, the x, a menu item and Back"
 });
 
 test("a dialog with typed text stays on a click outside, and its x asks", async ({ page }) => {
-    await page.goto("/projects/default/hosts");
-    const open = () => page.getByRole("button", { name: "Add host" }).first().click();
+    const open = () => page.getByRole("button", { name: "New project" }).click();
     const dialog = page.getByRole("dialog");
     await open();
     await expect(dialog).toBeVisible();
-    await page.mouse.click(5, 5);
-    await expect(dialog).toBeHidden();
+    // It listens for clicks outside a moment after it is shown.
+    await expect(async () => {
+        await page.mouse.click(5, 5);
+        await expect(dialog).toBeHidden({ timeout: 1_000 });
+    }).toPass();
 
     await open();
     const field = dialog.getByRole("textbox").first();

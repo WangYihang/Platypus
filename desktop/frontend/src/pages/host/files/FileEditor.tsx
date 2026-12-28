@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import CodeMirror from "@uiw/react-codemirror";
 import { EditorView } from "@codemirror/view";
 import { EditorState, Extension } from "@codemirror/state";
@@ -11,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { WriteFile } from "@/platform/App.web";
 import { useIsPhone } from "@/lib/useMediaQuery";
 import { useOnValueChange } from "@/lib/useOnValueChange";
-import { useRemoteFileText } from "./remoteFile";
+import { remoteFileKey, useRemoteFileText } from "./remoteFile";
 import { useLanguageExtension } from "./languageExtension";
 import StateView from "@/components/StateView";
 import InlineError from "@/components/InlineError";
@@ -34,7 +35,6 @@ interface Props {
 
 export default function FileEditor({ projectID, sessionHash, path, onSaved, onDirty, bar }: Props) {
     const t = useT();
-    const [dirty, setDirty] = useState(false);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<unknown>(null);
 
@@ -46,16 +46,19 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved, onDi
     const file = useRemoteFileText({ projectID, sessionHash, path });
     // A file that was open before has its text at once, which is no change below.
     const [content, setContent] = useState(file.text ?? "");
+    /** The text that the host has. */
+    const [saved, setSaved] = useState(content);
+    const dirty = content !== saved;
 
     // Seeded, not derived: this is the editor buffer, so once the
     // bytes land the operator owns it. Re-seeding on each arrival is
     // what "reload discards my edits" means, which is the behaviour
-    // the old effect had via setContent + setDirty(false). Edits stay
+    // the old effect had via setContent. Edits stay
     // when a tab with another host was in front, and the file is read again.
     useOnValueChange(file.text, (text) => {
         if (text === null || dirty) return;
         setContent(text);
-        setDirty(false);
+        setSaved(text);
     });
 
     const phone = useIsPhone();
@@ -69,11 +72,7 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved, onDi
     // editor bundle minimal.
     const langExt = useLanguageExtension(path);
 
-    const handleChange = useCallback((next: string) => {
-        setContent(next);
-        setDirty(true);
-    }, []);
-
+    const queries = useQueryClient();
     const save = useCallback(async () => {
         if (!dirty || saving) return;
         setSaving(true);
@@ -81,8 +80,14 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved, onDi
         try {
             // One request: the file is written in place, so that it keeps
             // its owner and mode. If it fails, the text stays here.
-            await WriteFile(projectID, sessionHash, path, new TextEncoder().encode(content));
-            setDirty(false);
+            const bytes = new TextEncoder().encode(content);
+            await WriteFile(projectID, sessionHash, path, bytes);
+            // Or the file would show its old text when it is opened again.
+            const key = remoteFileKey({ projectID, sessionHash, path });
+            queries.setQueryData(key, bytes);
+            void queries.invalidateQueries({ queryKey: [...key, "range"] });
+            // Not all that is typed now: more may have come meanwhile.
+            setSaved(content);
             toast.success(t("files:editor.saved", { path }));
             onSaved?.();
         } catch (err) {
@@ -90,7 +95,7 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved, onDi
         } finally {
             setSaving(false);
         }
-    }, [content, dirty, saving, projectID, sessionHash, path, onSaved, t]);
+    }, [content, dirty, saving, projectID, sessionHash, path, onSaved, queries, t]);
 
     useOffered("files.save");
     const keymapExt = useMemo<Extension>(
@@ -146,7 +151,7 @@ export default function FileEditor({ projectID, sessionHash, path, onSaved, onDi
                     className="h-full"
                     theme={oneDark}
                     extensions={extensions}
-                    onChange={handleChange}
+                    onChange={setContent}
                     basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true }}
                 />
             </div>
