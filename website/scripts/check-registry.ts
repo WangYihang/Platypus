@@ -2,27 +2,30 @@
 // Checks the registry of submitted plugins and prints what each new version
 // asks for, for the person who reviews it (docs/plugins/PUBLISHING.md).
 //
-//   node scripts/check-registry.ts [--base <commit>]
+//   node scripts/check-registry.ts [--base <commit> | --pull <number>]
 //
 // With --base, the report covers what is new since that commit, and a version
 // that was listed there must not have changed. Without it, it covers all.
+// With --pull, it checks what a pull request would make of the registry, with
+// the code that is here (scripts/pull.ts).
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "astro/zod";
 import { REPO, parseJson } from "../src/lib/data.ts";
-import { type Permission, capabilityMeta, everything, permissions } from "../src/lib/permissions.ts";
+import { type Permission, builtinNames, capabilityMeta, everything, permissions } from "../src/lib/permissions.ts";
 import { must, reason, unique } from "../src/lib/util.ts";
 import { download } from "./download.ts";
 import { systemPlugins } from "./plugins.ts";
+import { takePull } from "./pull.ts";
 import { type CheckedBundle, type Entry, FETCHED, FILES, type Get, fetchAll, parseEntry, pubFile, readEntries, safe } from "./registry.ts";
 
 const list = z.array(z.string()).optional();
 /** One line of scripts/inspect-plugin. With an error, nothing else in it counts. */
 const Answer = z.union([z.object({ error: z.string() }), z.object({
     error: z.undefined().optional(), id: z.string(), version: z.string(), name: z.string(), author: z.string(), os: z.array(z.string()).nullable(),
-    capabilities: z.array(z.object({ family: z.string(), paths: list, commands: list, hosts: list })).nullable(),
+    capabilities: z.array(z.object({ family: z.string(), paths: list, commands: list, hosts: list })).nullable(), secrets: z.array(z.string()).nullable(),
 })]);
 type Answer = z.infer<typeof Answer>;
 
@@ -45,8 +48,9 @@ export function disagreement(p: CheckedBundle, agent: Answer) {
 }
 
 // report describes one version, against the version before it.
-export function report(p: CheckedBundle, before?: CheckedBundle, notes: string[] = []) {
+export function report(p: CheckedBundle, before?: CheckedBundle, notes: string[] = [], secrets: string[] = []) {
     const may = permissions(p.manifest);
+    notes.push(...disguises(p));
     const lines = [
         `name       ${safe(p.manifest.name)}`,
         `publisher  ${safe(p.manifest.author.name)}, key ${safe(p.manifest.signature.key_id)}`,
@@ -54,6 +58,7 @@ export function report(p: CheckedBundle, before?: CheckedBundle, notes: string[]
         "",
         may.length ? "It may:" : "It asks for nothing: no files, no commands, no network.",
         ...may.flatMap((c) => [`  ${c.riskLabel.toUpperCase()}: ${c.label}. ${c.summary}`, ...c.scope.map((s) => `      - ${safe(s, true)}`)]),
+        ...(secrets.length ? ["It can be given secrets of a project, in the settings:", ...secrets.map((s) => `      - ${safe(s, true)}`)] : []),
     ];
     if (before) {
         const now = scopes(may), old = scopes(permissions(before.manifest)), changes: string[] = [];
@@ -107,18 +112,30 @@ export interface Named { id: string; manifest: { name: string } }
 // alike returns the plugins whose name a reader may take for that of p.
 export function alike(p: Named, all: Named[]): string[] {
     const plain = (name: string) => name.normalize("NFKD").toLowerCase().replace(/\((system|linux|darwin|windows)\)$/, "").replace(/[^\p{L}\p{N}]/gu, "");
-    return all.filter((q) => q.id !== p.id && plain(q.manifest.name) === plain(p.manifest.name)).map((q) => q.id);
+    return unique(all.filter((q) => q.id !== p.id && plain(q.manifest.name) === plain(p.manifest.name)).map((q) => q.id));
+}
+
+// disguises returns what makes a name look like something it is not. Letters of
+// other alphabets may be honest, so a person decides.
+export function disguises({ manifest: { name, author } }: { manifest: { name: string; author: { name: string } } }): string[] {
+    return [["name", name], ["publisher", author.name]].flatMap(([what, text = ""]) => [
+        ...(/[^\p{ASCII}\p{Script=Han}]/u.test(text.normalize("NFKC")) ? [`The ${what} has letters that can look like others: ${safe(text, true)}`] : []),
+        ...(/platypus/i.test(text.normalize("NFKC")) ? [`The ${what} has "Platypus" in it.`] : []),
+    ]);
 }
 
 const git = (...args: string[]) => execFileSync("git", ["-C", REPO, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 
 async function main() {
-    const base = process.argv[2] === "--base" ? git("rev-parse", "--verify", "--end-of-options", `${process.argv[3]}^{commit}`).trim() : undefined;
-    const { entries, wrong } = readEntries();
+    const [, , how, which] = process.argv;
+    const pull = how === "--pull" ? takePull(which ?? "") : undefined;
+    const base = pull?.base ?? (how === "--base" ? git("rev-parse", "--verify", "--end-of-options", `${which}^{commit}`).trim() : undefined);
+    const { entries, wrong } = readEntries(pull?.dir);
+    wrong.push(...(pull?.wrong ?? []));
     const got = await fetchAll(entries);
     wrong.push(...got.wrong);
     const said: string[] = [];
-    const all = [...[...got.packages.values()].flat(), ...systemPlugins()];
+    const all = [...[...got.packages.values()].flat(), ...systemPlugins(), ...builtinNames];
     const listed = new Set(!base ? [] : git("ls-tree", "--name-only", base, "website/registry/").trim().split("\n").map((f) => path.basename(f, ".yaml")).filter((n) => n && n !== "schema.json"));
     for (const entry of entries) {
         const old = listed.has(entry.id) ? parseEntry(`${entry.id}.yaml`, git("show", `${base}:website/registry/${entry.id}.yaml`)) : undefined;
@@ -130,12 +147,13 @@ async function main() {
         packages.forEach((p, i) => {
             const why = disagreement(p, must(agent[i], `the agent's answer about ${p.id}`));
             if (why) wrong.push(`${p.id} ${p.version}: ${why}`);
-            else if (fresh.includes(p.version)) said.push(report(p, packages[i + 1], [...notes, ...alike(p, all).map((id) => `${id} has the same name.`), `Repository: ${safe(entry.repository, true)}`]));
+            else if (fresh.includes(p.version)) said.push(report(p, packages[i + 1], [...notes, ...alike(p, all).map((id) => `${id} has the same name.`), `Repository: ${safe(entry.repository, true)}`], agent[i]?.error === undefined ? agent[i]?.secrets ?? [] : []));
         });
         if (!fresh.length && notes.length) said.push([`${entry.id}, no new version`, ...notes.map((n) => `  ! ${n}`)].join("\n"));
     }
     for (const id of listed) if (!entries.some((e) => e.id === id)) said.push(`${safe(id)} is not in the registry any more, or its file is wrong`);
     if (wrong.length) said.push(["WRONG", ...wrong.map((w) => `  ! ${safe(w)}`)].join("\n"));
+    if (pull) said.push(`Checked commit ${pull.head}. Merge that one: a later push was not checked.`);
     said.push(`registry: ${entries.length} plugins, ${[...got.packages.values()].flat().length} packages, ${wrong.length ? `${wrong.length} problems` : "all consistent"}`);
     const text = said.join("\n\n");
     console.log(text);

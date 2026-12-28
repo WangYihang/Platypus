@@ -27,6 +27,8 @@ type answer struct {
 	Author       string                         `json:"author"`
 	OS           []string                       `json:"os"`
 	Capabilities []pluginbundle.CapabilityScope `json:"capabilities"`
+	// Secrets are the settings that can have a secret of the project.
+	Secrets []string `json:"secrets"`
 }
 
 func inspect(pubFile, dir string) (answer, error) {
@@ -39,7 +41,7 @@ func inspect(pubFile, dir string) (answer, error) {
 	if err != nil {
 		return a, err
 	}
-	a = answer{ID: m.ID, Version: m.Version, Name: m.Name, Author: m.Author.Name, OS: m.Runtime.OSTargets, Capabilities: m.CapabilityScopes()}
+	a = answer{ID: m.ID, Version: m.Version, Name: m.Name, Author: m.Author.Name, OS: m.Runtime.OSTargets, Capabilities: m.CapabilityScopes(), Secrets: m.Config.SecretFields}
 	pk, _, err := pluginbundle.LoadPublicKey(pubFile)
 	if err != nil {
 		return a, err

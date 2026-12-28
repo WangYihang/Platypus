@@ -206,6 +206,10 @@ func TestRefuses(t *testing.T) {
 	f.load = system
 	f.signs()
 
+	f.versions = ""
+	f.add("1.0.0", "/")
+	f.refuses("signed with other files before")
+
 	f.write(f.index, "{}")
 	f.refuses("not signed by Platypus")
 	if err := f.check(); err == nil {

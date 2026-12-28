@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
+	"strings"
+	"unicode"
 
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/pluginindex"
@@ -21,9 +24,7 @@ func printChanges(w io.Writer, old, idx *pluginindex.Index, manifests map[string
 	}
 	for _, e := range idx.Plugins {
 		k := e.PluginID + " " + e.Version
-		if was := before[k]; was != nil {
-			printReplaced(w, was, &e)
-		} else {
+		if before[k] == nil {
 			printNew(w, &e, previous(old, &e), previous(idx, &e), manifests)
 		}
 		delete(before, k)
@@ -49,18 +50,6 @@ func printWithdrawn(w io.Writer, old, idx *pluginindex.Index) {
 		case reason != x.Reason:
 			fmt.Fprintf(w, "\nwithdrawn, other reason  %s: %q\n", k, x.Reason)
 		}
-	}
-}
-
-// printReplaced says what must not happen: a version that was signed
-// before has other files or another key now.
-func printReplaced(w io.Writer, was, e *pluginindex.Entry) {
-	k := e.PluginID + " " + e.Version
-	if was.WasmSHA256Hex != e.WasmSHA256Hex || was.ManifestSHA256Hex != e.ManifestSHA256Hex || was.SignatureSHA256Hex != e.SignatureSHA256Hex {
-		fmt.Fprintf(w, "\nOTHER FILES UNDER THE SAME VERSION  %s\n", k)
-	}
-	if was.PublisherPubkeyB64 != e.PublisherPubkeyB64 {
-		fmt.Fprintf(w, "\nOTHER KEY  %s: %s, was %s\n", k, e.PublisherKeyID, was.PublisherKeyID)
 	}
 }
 
@@ -93,7 +82,7 @@ func printNew(w io.Writer, e, signed, older *pluginindex.Entry, manifests map[st
 		what = "NEW VERSION"
 	}
 	fmt.Fprintf(w, "\n%s  %s %s\n", what, e.PluginID, e.Version)
-	fmt.Fprintf(w, "  name        %q by %q\n  repository  %s\n  key         %s\n", e.Name, e.Author, e.Repository, e.PublisherKeyID)
+	fmt.Fprintf(w, "  name        %s by %s\n  repository  %s\n  key         %s\n", quoted(e.Name), quoted(e.Author), e.Repository, e.PublisherKeyID)
 	if signed != nil && signed.PublisherPubkeyB64 != e.PublisherPubkeyB64 {
 		fmt.Fprintf(w, "  ANOTHER KEY THAN %s, which has %s\n", signed.Version, signed.PublisherKeyID)
 	}
@@ -111,6 +100,19 @@ func printNew(w io.Writer, e, signed, older *pluginindex.Entry, manifests map[st
 	} else if n == 0 {
 		fmt.Fprintln(w, "    none")
 	}
+	for _, field := range m.Config.SecretFields {
+		fmt.Fprintf(w, "  can be given a secret of a project, in the setting %s\n", quoted(field))
+	}
+}
+
+// quoted is s in quotes. With letters that can look like others it comes a
+// second time, spelled out.
+func quoted(s string) string {
+	odd := func(r rune) bool { return r > unicode.MaxASCII && !unicode.Is(unicode.Han, r) && unicode.IsPrint(r) }
+	if strings.ContainsFunc(s, odd) {
+		return fmt.Sprintf("%q (%+q)", s, s)
+	}
+	return strconv.Quote(s)
 }
 
 // printScopes prints what a allows and b does not, and says how many lines
@@ -132,7 +134,7 @@ func printScopes(w io.Writer, sign string, a, b []pluginbundle.CapabilityScope) 
 			n++
 		}
 		for _, x := range entries {
-			fmt.Fprintf(w, "    %s %s %q\n", sign, s.Family, x)
+			fmt.Fprintf(w, "    %s %s %s\n", sign, s.Family, quoted(x))
 			n++
 		}
 	}
