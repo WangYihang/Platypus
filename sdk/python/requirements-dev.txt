@@ -266,9 +266,9 @@ mypy-extensions==1.2.0 \
     # via
     #   librt
     #   mypy
-openapi-generator-cli==7.28.0 \
-    --hash=sha256:17a04bc3eb085796cba56a6304fa7402674c3c95e64ca78226f908b046298173 \
-    --hash=sha256:e9805cefb696c313d02ed450d7bbdaa01bdc1e087120598eeb414f2463fc0e07
+openapi-generator-cli==7.29.0 \
+    --hash=sha256:3092e3d6b4804dc67dcb3b6184f831d4d0794734ce877406a038da5f1cb4d685 \
+    --hash=sha256:7c609d897963258988d6832646421d60bf75b20e7ce52ebb6f2827d4a49494d4
     # via platypus-client (pyproject.toml:dev)
 packaging==26.4 \
     --hash=sha256:81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2 \
