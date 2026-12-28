@@ -75,3 +75,20 @@ people:
   commit: 1 次提交，[year] 年参与
   next: 成为下一位贡献者
   become: 成为赞助者
+# 表格的内容在 docs/zh/comparison.md 中，由 src/lib/comparison.ts 选取。
+compare:
+  h: 与其他工具的对比
+  p: 各工具的用途不同。下表列出部分功能，Teleport 和 JumpServer 以免费版为准。
+  feature: 功能
+  legend: { yes: 支持, partly: 部分支持，或需自行配置, paid: 仅付费版提供, no: 不属于该工具的用途，或其文档未提及 }
+  source: 内容来自各产品的官方文档和代码仓库，核对日期为 2026 年 12 月 27 日至 28 日。
+  all: 完整对比、说明和来源
+  measured:
+    h: Platypus 实测数据
+    p: 尚未测量其他产品，因此不比较速度。
+    all: 全部测量结果
+    items:
+      - { value: "5,000 台主机", what: 由一个服务端管理, how: 模拟主机，使用 PostgreSQL，共用 4 个核；仅测量一次 }
+      - { value: "2.3 GB", what: 服务端最高内存, how: "同一次测量，5,000 台主机，不含一年的历史数据" }
+      - { value: "3.3 秒", what: 在 500 台主机上执行一条命令, how: 同一次测量 }
+      - { value: "32–33 MB", what: 单个 agent 的常用内存, how: "分别在小型和繁忙的主机上测量，最高 99 MB" }
