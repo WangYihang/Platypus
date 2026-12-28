@@ -127,6 +127,7 @@ func TestCatalog_ReservedIDs(t *testing.T) {
 	cat := New(db, indexFile(t,
 		entry("com.platypus.other", "1.0.0", other),
 		entry("com.platypus.nokey", "1.0.0", nil),
+		entry("fail2ban", "1.0.0", other),
 		entry("com.platypus.system", "1.0.0", []byte(pluginbundle.SystemPublisherKey)),
 		entry("com.platypus.own", "1.0.0", own),
 		entry("com.example.a", "1.0.0", other),
@@ -135,7 +136,7 @@ func TestCatalog_ReservedIDs(t *testing.T) {
 		t.Fatalf("refresh = %d, %v, want 3", n, err)
 	}
 	for id, want := range map[string]bool{
-		"com.platypus.other": false, "com.platypus.nokey": false,
+		"com.platypus.other": false, "com.platypus.nokey": false, "fail2ban": false,
 		"com.platypus.system": true, "com.platypus.own": true, "com.example.a": true,
 	} {
 		if _, ok, err := cat.Get(t.Context(), id, "1.0.0"); err != nil || ok != want {

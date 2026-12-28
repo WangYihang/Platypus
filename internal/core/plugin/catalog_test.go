@@ -263,7 +263,7 @@ func TestCatalog_RefreshLoop_TolerantOfTransientError(t *testing.T) {
 // that is not a web address is dropped.
 func TestCatalog_RefreshBounds(t *testing.T) {
 	db := newTestDB(t)
-	body := []byte(`{"plugins":[{"plugin_id":"a","version":"1","homepage":"mailto:a@a.example"},{"plugin_id":"b","version":"1","homepage":"https://b.example"}]}`)
+	body := []byte(`{"plugins":[{"plugin_id":"example.a","version":"1","homepage":"mailto:a@a.example"},{"plugin_id":"example.b","version":"1","homepage":"https://b.example"}]}`)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(body) }))
 	defer srv.Close()
 	cat := New(db, srv.URL)
@@ -277,7 +277,7 @@ func TestCatalog_RefreshBounds(t *testing.T) {
 	if _, err := cat.Refresh(t.Context()); err == nil || !strings.Contains(err.Error(), "larger than") {
 		t.Errorf("a too large index: %v", err)
 	}
-	for id, want := range map[string]string{"a": "", "b": "https://b.example"} {
+	for id, want := range map[string]string{"example.a": "", "example.b": "https://b.example"} {
 		if row, ok, err := cat.Get(t.Context(), id, "1"); err != nil || !ok || row.Homepage != want {
 			t.Errorf("%s: homepage %q (%v, %v), want %q", id, row.Homepage, ok, err, want)
 		}
