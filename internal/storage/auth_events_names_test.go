@@ -16,6 +16,11 @@ func TestAuthEvents_CountsAttempts(t *testing.T) {
 		e.PID = pid
 		return e
 	}
+	closed := func(pid int64, at float64) *storage.AuthEvent {
+		e := line(log, "disconnect", pid, at)
+		e.Reason = "not authenticated"
+		return e
+	}
 	// The newest first, as they are collected.
 	for name, c := range map[string]struct {
 		want  int64
@@ -38,7 +43,14 @@ func TestAuthEvents_CountsAttempts(t *testing.T) {
 			{line(log, "login_failed", 8, 31), line(log, "invalid_user", 8, 30), line(log, "invalid_user", 7, 0)},
 			{line(btmp, "login_failed", 0, 31), line(btmp, "login_failed", 0, 30), line(btmp, "login_failed", 0, 0)},
 		}},
-		"known name, password": {1, [][]*storage.AuthEvent{{line(log, "login_failed", 7, 0)}, {line(btmp, "login_failed", 0, 0)}}},
+		"known name, password": {1, [][]*storage.AuthEvent{
+			{closed(7, 30), line(log, "login_failed", 7, 0)}, {line(btmp, "login_failed", 0, 0)},
+		}},
+		"known name, password in an earlier collection": {1, [][]*storage.AuthEvent{{line(log, "login_failed", 7, 0)}, {closed(7, 100)}}},
+		"known name, only keys, three times":            {3, [][]*storage.AuthEvent{{closed(9, 2), closed(8, 1), closed(7, 0)}}},
+		"known name, a login after a refused key": {0, [][]*storage.AuthEvent{
+			{line(log, "disconnect", 7, 60), line(log, "login", 7, 0)},
+		}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			db := storagetest.OpenDB(t)
@@ -67,5 +79,23 @@ func TestAuthEvents_CountsAttempts(t *testing.T) {
 				t.Errorf("counts %d, want %d: %+v", got, c.want, days)
 			}
 		})
+	}
+}
+
+// A page is stored in parts, and a connection may be in two of them.
+func TestAuthEvents_CountsAttemptsOfAPage(t *testing.T) {
+	db := storagetest.OpenDB(t)
+	h := authHost(t, db)
+	var page []*storage.AuthEvent
+	for i := range 1200 {
+		e := authEvent(storage.AuthSourceAuthLog, "disconnect", "x", 60-float64(i)/1000)
+		if e.PID, e.Reason = int64(i%600+1), "not authenticated"; i >= 600 {
+			e.Kind, e.Reason = storage.AuthKindLoginFailed, ""
+		}
+		page = append(page, e)
+	}
+	insertAuth(t, db, h, page...)
+	if n := len(listAuth(t, db, storage.AuthEventFilter{HostID: h.ID, Kind: storage.AuthKindLoginFailed}, 2000)); n != 600 {
+		t.Errorf("counts %d, want 600", n)
 	}
 }

@@ -12,7 +12,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   in small steps, up to 20 million rows an hour. The rows of single failed logins older than a month are gone then: export them first if you need them.
 - **Numbers of failed logins may be lower than before.** sshd and PAM write several lines for one attempt, and the timeline and *Logins* counted them all. Now they count attempts, as the alerts do. Alerts
   no longer count a name without an account twice when a password follows.
-- They may also be higher on hosts that take only keys: a name without an account counts as a failed login, also where the host has no `btmp`. An alert for many failed logins can rise there for the first time.
+- They may also be higher on hosts that take only keys: a name without an account counts as a failed login, also where the host has no `btmp`, and so does a connection that ends before the login. An alert for many failed logins can rise there for the first time.
 
 ### Added (v2.10.0)
 

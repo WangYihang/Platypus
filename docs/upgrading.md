@@ -192,7 +192,7 @@ The [usual steps](#upgrading-the-server) are enough, also with several replicas.
   [one row per hour](inventory/access.md#sums-of-old-failed-logins). It works in small steps, which can take some hours on a large database. This cannot be undone: only
   the backup has the single rows. If you need them, export them before the upgrade.
 - **Numbers of failed logins can differ from before.** They are lower where one attempt left several lines in the logs: the timeline and *Logins* now count it once, as the alerts do. They can be
-  higher on hosts that take only keys: a try with a name that has no account now counts as a failed login. An alert for many failed logins can rise there for the first time.
+  higher on hosts that take only keys: a try with a name that has no account, and a connection that ends before the login, now count as failed logins. An alert for many failed logins can rise there for the first time.
 - **The plugin directory is off.** A server admin turns it on with **Use the official directory** on the *Marketplace* page: see
   [what the server then sends](plugins/USERS.md#the-official-directory).
 
