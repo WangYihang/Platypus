@@ -39,7 +39,7 @@ const MAX_LABEL = 60;
 function labelsOf(v: unknown): Labels {
     return new Map(Object.entries(isRow(v) ? v : {}).flatMap(([key, label]) => {
         const text = typeof label === "string" ? label.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").trim() : "";
-        return text ? [[key, [...text].slice(0, MAX_LABEL).join("")] as const] : [];
+        return text ? [[key, Array.from(text).slice(0, MAX_LABEL).join("")] as const] : [];
     }));
 }
 
