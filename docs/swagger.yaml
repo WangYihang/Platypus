@@ -40841,8 +40841,9 @@ paths:
       - projects:settings
   /api/v1/projects/{pid}/terminals/{id}:
     delete:
-      description: Ends a terminal that you opened with keep=true, on whatever device.
-        Needs hosts:exec.
+      description: |-
+        Ends a terminal that you opened with keep=true, on whatever device.
+        Needs a sign-in, not an access token, and hosts:exec.
       operationId: close_terminal
       parameters:
       - description: Project ID
@@ -40865,7 +40866,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
-          description: it is not open, or not yours
+          description: it is not open, or not yours, or this is an access token
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
@@ -40885,7 +40886,7 @@ paths:
         It closes with code 4005 when another page has the terminal now, or had it since
         this one, unless take is true. When the terminal ended within the last hour it
         closes with the code and reason of that.
-        Needs hosts:exec.
+        Needs a sign-in, not an access token, and hosts:exec.
       operationId: attach_terminal
       parameters:
       - description: Project ID
@@ -40920,7 +40921,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
-          description: it is not open, or not yours
+          description: it is not open, or not yours, or this is an access token
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
@@ -41798,7 +41799,7 @@ paths:
     get:
       description: |-
         The terminals that you opened with keep=true, on all devices and in all projects
-        where you have hosts:exec, the oldest first.
+        where you have hosts:exec, the oldest first. For an access token there are none.
       operationId: list_terminals
       produces:
       - application/json

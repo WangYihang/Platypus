@@ -95,7 +95,7 @@ type AttachTerminalQuery struct {
 // It closes with code 4005 when another page has the terminal now, or had it since
 // this one, unless take is true. When the terminal ended within the last hour it
 // closes with the code and reason of that.
-// Needs hosts:exec.
+// Needs a sign-in, not an access token, and hosts:exec.
 func (c *Client) AttachTerminal(ctx context.Context, pid string, id string, q *AttachTerminalQuery) error {
 	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/terminals/" + url.PathEscape(id) + "/ws", query: query(q)})
 }
@@ -455,7 +455,8 @@ func (c *Client) CheckHostPackageFiles(ctx context.Context, pid string, hid stri
 }
 
 // CloseTerminal: End your terminal
-// Ends a terminal that you opened with keep=true, on whatever device. Needs hosts:exec.
+// Ends a terminal that you opened with keep=true, on whatever device.
+// Needs a sign-in, not an access token, and hosts:exec.
 func (c *Client) CloseTerminal(ctx context.Context, pid string, id string) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/terminals/" + url.PathEscape(id)})
 }
@@ -3649,7 +3650,7 @@ func (c *Client) ListSystemPlugins(ctx context.Context) (*SystemPluginsResponse,
 
 // ListTerminals: List your open terminals
 // The terminals that you opened with keep=true, on all devices and in all projects
-// where you have hosts:exec, the oldest first.
+// where you have hosts:exec, the oldest first. For an access token there are none.
 func (c *Client) ListTerminals(ctx context.Context) (*KeptTerminals, error) {
 	return call[KeptTerminals](ctx, c, request{method: "GET", path: "/api/v1/terminals"})
 }

@@ -111,6 +111,36 @@ func TestKeptTerminal_Closed(t *testing.T) {
 	}
 }
 
+// An access token of the same user neither sees the terminal nor gets at it,
+// open or ended.
+func TestKeptTerminal_NotForTokens(t *testing.T) {
+	s := openShared(t)
+	u, err := s.DB.Users().GetByID(t.Context(), "u-agent-route-admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := mintPATForTest(t, s.DB, u, []string{optoken.ScopeHostsExec})
+	path := "/api/v1/projects/" + s.ProjectID + "/terminals/" + s.id
+	refused := func() {
+		t.Helper()
+		for method, path := range map[string]string{http.MethodDelete: path, http.MethodGet: path + "/ws?take=true"} {
+			if code, body := s.do(t, method, token, path); code != http.StatusNotFound || !strings.Contains(body, "you have no such terminal open") {
+				t.Errorf("%s: %d %s", method, code, body)
+			}
+		}
+	}
+	refused()
+	if code, body := s.do(t, http.MethodGet, token, "/api/v1/terminals"); code != http.StatusOK || !strings.Contains(body, `{"terminals":[]}`) {
+		t.Errorf("the list: %d %s", code, body)
+	}
+	s.listed(t, func(operations.KeptTerminal) bool { return true })
+	if code, _ := s.do(t, http.MethodDelete, s.Token, path); code != http.StatusNoContent {
+		t.Fatalf("end it: %d", code)
+	}
+	s.comeBack(t, s.srv, s.Token, "page=first").wantClosed(websocket.StatusNormalClosure, "closed")
+	refused()
+}
+
 // Nobody is there: the access is checked as before, for the sign-in that had
 // the terminal last.
 func TestKeptTerminal_AccessEnds(t *testing.T) {

@@ -30175,7 +30175,7 @@
         },
         "/api/v1/projects/{pid}/terminals/{id}": {
             "delete": {
-                "description": "Ends a terminal that you opened with keep=true, on whatever device. Needs hosts:exec.",
+                "description": "Ends a terminal that you opened with keep=true, on whatever device.\nNeeds a sign-in, not an access token, and hosts:exec.",
                 "tags": [
                     "agents"
                 ],
@@ -30210,7 +30210,7 @@
                         }
                     },
                     "404": {
-                        "description": "it is not open, or not yours",
+                        "description": "it is not open, or not yours, or this is an access token",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -30228,7 +30228,7 @@
         },
         "/api/v1/projects/{pid}/terminals/{id}/ws": {
             "get": {
-                "description": "A WebSocket to a terminal that you opened with keep=true, here or on another device.\nOne connection has it at a time. All is as for open_terminal, but after \"4\" to \"7\"\ncomes \"8\", the whole screen with the lines above it, in place of all that was shown\nbefore. \"9\" to the server comes back at once, to see whether the connection works.\nIt closes with code 4005 when another page has the terminal now, or had it since\nthis one, unless take is true. When the terminal ended within the last hour it\ncloses with the code and reason of that.\nNeeds hosts:exec.",
+                "description": "A WebSocket to a terminal that you opened with keep=true, here or on another device.\nOne connection has it at a time. All is as for open_terminal, but after \"4\" to \"7\"\ncomes \"8\", the whole screen with the lines above it, in place of all that was shown\nbefore. \"9\" to the server comes back at once, to see whether the connection works.\nIt closes with code 4005 when another page has the terminal now, or had it since\nthis one, unless take is true. When the terminal ended within the last hour it\ncloses with the code and reason of that.\nNeeds a sign-in, not an access token, and hosts:exec.",
                 "tags": [
                     "agents"
                 ],
@@ -30281,7 +30281,7 @@
                         }
                     },
                     "404": {
-                        "description": "it is not open, or not yours",
+                        "description": "it is not open, or not yours, or this is an access token",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -31541,7 +31541,7 @@
         },
         "/api/v1/terminals": {
             "get": {
-                "description": "The terminals that you opened with keep=true, on all devices and in all projects\nwhere you have hosts:exec, the oldest first.",
+                "description": "The terminals that you opened with keep=true, on all devices and in all projects\nwhere you have hosts:exec, the oldest first. For an access token there are none.",
                 "produces": [
                     "application/json"
                 ],

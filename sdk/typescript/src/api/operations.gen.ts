@@ -93,7 +93,7 @@ export class Operations {
      * It closes with code 4005 when another page has the terminal now, or had it since
      * this one, unless take is true. When the terminal ended within the last hour it
      * closes with the code and reason of that.
-     * Needs hosts:exec.
+     * Needs a sign-in, not an access token, and hosts:exec.
      */
     attachTerminal(pid: string, id: string, query?: AttachTerminalQuery): Promise<void> {
         return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/terminals/${encodeURIComponent(id)}/ws`, { query });
@@ -366,7 +366,8 @@ export class Operations {
 
     /**
      * End your terminal
-     * Ends a terminal that you opened with keep=true, on whatever device. Needs hosts:exec.
+     * Ends a terminal that you opened with keep=true, on whatever device.
+     * Needs a sign-in, not an access token, and hosts:exec.
      */
     closeTerminal(pid: string, id: string): Promise<void> {
         return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/terminals/${encodeURIComponent(id)}`);
@@ -2519,7 +2520,7 @@ export class Operations {
     /**
      * List your open terminals
      * The terminals that you opened with keep=true, on all devices and in all projects
-     * where you have hosts:exec, the oldest first.
+     * where you have hosts:exec, the oldest first. For an access token there are none.
      */
     listTerminals(): Promise<t.KeptTerminals> {
         return this.#http.json("GET", `/api/v1/terminals`);

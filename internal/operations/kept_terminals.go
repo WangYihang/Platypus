@@ -158,12 +158,16 @@ func (s *Service) registerKeptTerminals() {
 	s.ListTerminals = define(s, Spec{Name: "list_terminals", Action: authz.Authenticated, Reach: ReachFiltered}, s.listTerminals)
 }
 
+// KeepsTerminals says whether c is a person who signed in: only they come back to
+// their terminals. An access token has none, whoever's it is.
+func (c *Caller) KeepsTerminals() bool { return c.Grant == nil && !c.Token }
+
 // myTerminal lets the caller at a terminal that they opened, and says as whom
 // they may work on its host now. All else is one answer: that there is a
 // terminal is nobody else's business.
 func (s *Service) myTerminal(ctx context.Context, c *Call, req *KeptRequest) (authz.HostUser, error) {
 	t, none := req.Terminal, Errorf(apierror.CodeNotFound, "you have no such terminal open")
-	if t == nil || c.Caller.Grant != nil || c.Caller.UserID != t.caller().UserID || t.Host.ProjectID != req.Project {
+	if t == nil || !c.Caller.KeepsTerminals() || c.Caller.UserID != t.caller().UserID || t.Host.ProjectID != req.Project {
 		return authz.HostUser{}, none
 	}
 	c.setTarget("agent", t.Host.AgentID, "")
@@ -192,6 +196,10 @@ func (s *Service) attachTerminal(ctx context.Context, c *Call, req *KeptRequest)
 
 // listTerminals leaves out those of projects where the caller may open none by now.
 func (s *Service) listTerminals(ctx context.Context, c *Call, _ *KeptListRequest) (*KeptTerminals, error) {
+	out := &KeptTerminals{Terminals: []KeptTerminal{}}
+	if !c.Caller.KeepsTerminals() {
+		return out, nil
+	}
 	may, err := s.authz.VisibleProjects(ctx, &c.Caller.Principal, authz.HostsExec)
 	if err != nil {
 		return nil, fromAuthz(err)
@@ -200,7 +208,6 @@ func (s *Service) listTerminals(ctx context.Context, c *Call, _ *KeptListRequest
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list open terminals", Err: err}
 	}
-	out := &KeptTerminals{Terminals: []KeptTerminal{}}
 	for _, w := range open {
 		if slices.Contains(may, w.ProjectID) {
 			out.Terminals = append(out.Terminals, KeptTerminal{

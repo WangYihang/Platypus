@@ -35,7 +35,7 @@ func (h *shareHandler) keptShell(c *gin.Context) (*hostShell, *operations.KeptRe
 // @Description It closes with code 4005 when another page has the terminal now, or had it since
 // @Description this one, unless take is true. When the terminal ended within the last hour it
 // @Description closes with the code and reason of that.
-// @Description Needs hosts:exec.
+// @Description Needs a sign-in, not an access token, and hosts:exec.
 // @ID          attach_terminal
 // @Tags        agents
 // @Param       pid  path  string true  "Project ID"
@@ -45,7 +45,7 @@ func (h *shareHandler) keptShell(c *gin.Context) (*hostShell, *operations.KeptRe
 // @Success     200 "never: it answers 101 and becomes the WebSocket"
 // @Failure     400 {object} errorJSON "not a WebSocket"
 // @Failure     403 {object} deniedJSON "missing hosts:exec"
-// @Failure     404 {object} errorJSON "it is not open, or not yours"
+// @Failure     404 {object} errorJSON "it is not open, or not yours, or this is an access token"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/terminals/{id}/ws [get]
 func (h *shareHandler) attach(c *gin.Context) {
@@ -81,7 +81,7 @@ func (h *shareHandler) attach(c *gin.Context) {
 // is false if nothing is known of that.
 func (h *shareHandler) sayHowItEnded(c *gin.Context, caller *operations.Caller) bool {
 	how, known := h.hub.Ending(c.Param("id"), caller.UserID)
-	if !known {
+	if !known || !caller.KeepsTerminals() {
 		return false
 	}
 	if ws, _, end := h.accept(c); ws != nil {
@@ -94,14 +94,15 @@ func (h *shareHandler) sayHowItEnded(c *gin.Context, caller *operations.Caller) 
 // closeKept ends a terminal, whether or not a page has it.
 //
 // @Summary     End your terminal
-// @Description Ends a terminal that you opened with keep=true, on whatever device. Needs hosts:exec.
+// @Description Ends a terminal that you opened with keep=true, on whatever device.
+// @Description Needs a sign-in, not an access token, and hosts:exec.
 // @ID          close_terminal
 // @Tags        agents
 // @Param       pid path string true "Project ID"
 // @Param       id  path string true "ID of the terminal, from list_terminals"
 // @Success     204
 // @Failure     403 {object} deniedJSON "missing hosts:exec"
-// @Failure     404 {object} errorJSON "it is not open, or not yours"
+// @Failure     404 {object} errorJSON "it is not open, or not yours, or this is an access token"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/terminals/{id} [delete]
 func (h *shareHandler) closeKept(c *gin.Context) {
@@ -118,7 +119,7 @@ func (h *shareHandler) closeKept(c *gin.Context) {
 //
 // @Summary     List your open terminals
 // @Description The terminals that you opened with keep=true, on all devices and in all projects
-// @Description where you have hosts:exec, the oldest first.
+// @Description where you have hosts:exec, the oldest first. For an access token there are none.
 // @ID          list_terminals
 // @Tags        agents
 // @Produce     json
