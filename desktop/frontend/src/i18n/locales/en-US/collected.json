@@ -438,6 +438,7 @@
         "event": "Event",
         "times_one": "{{count}} time",
         "times_other": "{{count}} times",
+        "sum": "Sum of one hour, first at {{time}}",
         "as": "as <user/>",
         "from": "From",
         "details": "Details",

@@ -22,7 +22,7 @@ import ChangeDetails from "../changes/ChangeDetails";
 import { useHostContext } from "../HostContext";
 import { text } from "../plugins/shared/details";
 import HiddenValue from "../plugins/shared/HiddenValue";
-import { NAME_HIDDEN, loginFrom } from "../plugins/sys-logins/authEventColumns";
+import { NAME_HIDDEN, loginFrom, sumText } from "../plugins/sys-logins/authEventColumns";
 import AroundLink from "./AroundLink";
 import { type Entry, eventTime, titleOf, userOf } from "./timeline";
 import { locale, t, useT, word } from "@/i18n";
@@ -77,6 +77,7 @@ function Several({ entry }: { entry: Entry }) {
                         <span className="min-w-0 wrap-anywhere">{titleOf(e)}</span>
                         {userOf(e) && <User event={e} />}
                         {!!e.login?.count && <span className="text-text-muted">{t("host:timeline.nTimes", { count: e.login.count })}</span>}
+                        {!!e.login?.sum_from_us && <span className="text-text-muted">{sumText(t, e.login)}</span>}
                     </li>
                 ))}
             </ul>
@@ -122,6 +123,7 @@ function facts(e: TimelineEvent): DataListItem[] {
             ...text(t("host:timeline.fact.reason"), l.reason),
             ...text(t("host:timeline.fact.lasted"), l.session && formatSeconds(l.session.seconds)),
             ...text(t("host:timeline.fact.times"), l.count),
+            ...text(t("host:timeline.fact.sum"), sumText(t, l)),
             ...text(t("host:timeline.fact.log"), l.sources.join(", ")),
         ];
     }

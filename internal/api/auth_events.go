@@ -224,7 +224,7 @@ func (h *HostsHandler) ExportAuthEvents(c *gin.Context) {
 	file := newExportFile(format, "events", []string{
 		"host_id", "hostname", "time", "kind", "success", "user", "user_hidden", "target_user", "target_group",
 		"remote_ip", "remote_host", "remote_port", "service", "tty", "pid", "method", "key_fingerprint", "count",
-		"session_ended", "session_end", "cwd", "command", "reason", "sources", "flags",
+		"session_ended", "session_end", "cwd", "command", "reason", "sources", "flags", "sum_from",
 	}, authEventRow)
 	req.Each = file.add
 	res, err := h.ops.ExportAuthEvents.Do(c.Request.Context(), restCaller(c), req)
@@ -248,10 +248,14 @@ func authEventRow(e *operations.AuthEventView) []string {
 	if e.Session != nil {
 		ended, end = microRFC3339(e.Session.EndedUs), e.Session.End
 	}
+	sumFrom := ""
+	if e.SumFromUs != 0 {
+		sumFrom = microRFC3339(e.SumFromUs)
+	}
 	return []string{
 		e.HostID, e.Hostname, microRFC3339(e.TsUs), e.Kind, success, e.User, strconv.FormatBool(e.UserHidden), e.TargetUser, e.TargetGroup,
 		e.RemoteIP, e.RemoteHost, optInt(e.RemotePort), e.Service, e.TTY, optInt(e.PID), e.Method, e.KeyFingerprint, optInt(e.Count),
-		ended, end, e.Cwd, e.Command, e.Reason, strings.Join(e.Sources, " "), strings.Join(e.Flags, " "),
+		ended, end, e.Cwd, e.Command, e.Reason, strings.Join(e.Sources, " "), strings.Join(e.Flags, " "), sumFrom,
 	}
 }
 

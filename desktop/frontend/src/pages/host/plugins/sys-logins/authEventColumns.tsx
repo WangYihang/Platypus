@@ -21,6 +21,10 @@ export const SOURCE_OPTIONS = AUTH_EVENT_SOURCES.map((s) => ({ value: s, label: 
 
 export const loginFrom = (e: { remote_ip?: string; remote_host?: string }) => e.remote_ip || e.remote_host;
 
+/** That it is a sum of failed logins: old ones are kept so. */
+export const sumText = (t: T, { count, sum_from_us }: AuthEvent) =>
+    count && sum_from_us ? t("collected:logins.sum", { time: new Date(sum_from_us / 1000).toLocaleTimeString(locale()) }) : undefined;
+
 const None = () => <span className="font-sans text-text-muted">{useT()("collected:facts.none")}</span>;
 
 // authEventColumns show the login timeline, of one host or of all.
@@ -105,6 +109,8 @@ function ended({ end, seconds }: NonNullable<AuthEvent["session"]>, t: T) {
 function Details({ event: e }: { event: AuthEvent }) {
     const t = useT();
     const parts: ReactNode[] = [];
+    const sum = sumText(t, e);
+    if (sum) parts.push(sum);
     if (e.command) parts.push(<span className="font-mono wrap-anywhere">{e.command}</span>);
     if (e.method) parts.push(e.method);
     if (e.key_fingerprint) parts.push(<span className="font-mono wrap-anywhere">{e.key_fingerprint}</span>);

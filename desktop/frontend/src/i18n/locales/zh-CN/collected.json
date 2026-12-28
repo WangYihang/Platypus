@@ -429,6 +429,7 @@
         "about": "{{time}}（大约）",
         "event": "事件",
         "times_other": "{{count}} 次",
+        "sum": "一小时的合计，第一次在 {{time}}",
         "as": "切换为 <user/>",
         "from": "来源",
         "details": "详情",

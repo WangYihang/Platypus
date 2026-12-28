@@ -94,9 +94,10 @@ anew. Backups on the same disk come on top.
 
 **If many of your hosts are open to the internet, limit how long login events are
 kept**: set `inventory.auth_events_retention_days` ([host inventory](host-inventory.md)). They
-are kept for ever by default, and a host with 1,000 a day adds about 260 MB a year on SQLite and 370 MB
-on PostgreSQL. With 40,000 a day it is 40 times as much: 10 or 15 GB a year for one host. A failed login that two
-logs record counts twice.
+are kept for ever by default, and 1,000 a day for a year are about 260 MB on SQLite and 370 MB
+on PostgreSQL; a failed login that two logs record counts twice. After a month failed logins are
+[summed by hour](inventory/access.md#sums-of-old-failed-logins). In a test with many addresses and names a
+quarter of the rows was left.
 
 An SQLite file does not get smaller by itself:
 [database](database.md#the-size-of-an-sqlite-file).

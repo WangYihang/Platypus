@@ -1060,10 +1060,14 @@ type AuthEventView struct {
 	Service    string           `json:"service,omitzero"`
 	Session    *AuthSessionView `json:"session,omitzero"`
 	// Sources are the logs that have the event.
-	Sources     []string `json:"sources"`
-	Success     bool     `json:"success,omitzero"`
-	TargetGroup string   `json:"target_group,omitzero"`
-	TargetUser  string   `json:"target_user,omitzero"`
+	Sources []string `json:"sources"`
+	Success bool     `json:"success,omitzero"`
+	// SumFromUs is set on a sum: count failed logins with this user from this
+	// address in one hour, the first at sum_from_us and the last at ts_us.
+	// Those older than a month are kept so.
+	SumFromUs   int64  `json:"sum_from_us,omitzero"`
+	TargetGroup string `json:"target_group,omitzero"`
+	TargetUser  string `json:"target_user,omitzero"`
 	// Truncated: names or texts were cut for a bounded (MCP) caller.
 	Truncated bool `json:"truncated,omitzero"`
 	// TsInferred: the log has no year or zone and they were worked out.

@@ -453,6 +453,7 @@
             "reason": "原因",
             "lasted": "持续时间",
             "times": "次数",
+            "sum": "保存方式",
             "log": "日志",
             "shell": "shell",
             "file": "文件",

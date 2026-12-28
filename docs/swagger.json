@@ -37547,6 +37547,10 @@
                 "success": {
                     "type": "boolean"
                 },
+                "sum_from_us": {
+                    "description": "SumFromUs is set on a sum: count failed logins with this user from this\naddress in one hour, the first at sum_from_us and the last at ts_us.\nThose older than a month are kept so.",
+                    "type": "integer"
+                },
                 "target_group": {
                     "type": "string"
                 },
