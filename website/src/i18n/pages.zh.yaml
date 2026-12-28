@@ -13,4 +13,4 @@ missing:
   title: 页面不存在，Platypus
   description: 页面不存在。
   h1: 页面不存在
-  p: '1.x 版本文档的链接会转到本页，<a href="/v1/">1.x 版本已停止维护</a>。2.x 版本请参阅<a href="/quickstart/">快速开始</a>，或按 / 搜索。'
+  p: '请返回<a href="/">首页</a>，或按 / 搜索。'

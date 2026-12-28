@@ -142,7 +142,6 @@ const current = (href: string) => (href === "/" ? page === "/" : page.startsWith
         {shownPosts().length > 0 && <a href={inLang(lang, "/blog/")}>{t.blog}</a>}
         <a href={inLang(lang, "/sponsor/")}>{t.foot[3]}</a>
         <a href={`${REPOSITORY}/blob/main/SECURITY.md`}>{t.foot[4]}</a>
-        <a href="/v1/">{t.foot[5]}</a>
       </div>
     </footer>
     <dialog class="search" id="search" aria-label={t.search} data-english={t.english} data-found={t.found} data-broken={t.noIndex}>
