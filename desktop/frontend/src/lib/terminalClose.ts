@@ -6,7 +6,8 @@ import { t } from "@/i18n";
 
 export const CONNECTION_MOVED = "connection_moved";
 
-// Of this page, not of the server: the connection broke without a word.
+// Of this page, not of the server: the connection broke, and when it was there
+// again the shell was gone.
 export const CONNECTION_LOST = "connection_lost";
 
 // A shell the agent could not start (#500): an explicitly chosen shell
@@ -21,6 +22,10 @@ export const LINK_LOST = "link_lost";
 
 // The user signed out, or may no longer open a shell on the host.
 export const ACCESS_ENDED = "access_ended";
+
+// Nobody had the terminal open for a day (KeptUnattended in
+// internal/operations/kept_terminals.go).
+export const UNATTENDED = "unattended";
 
 // The project was deleted, and the host with it. The desktop app quotes the
 // reason; ACCESS_ENDED has this word in it as well.
@@ -76,6 +81,7 @@ export function terminalClosedMessage(reason?: string): string {
     if (reason?.includes(LINK_LOST)) {
         return line(t("common:terminalClosed.linkLost"));
     }
+    if (reason === UNATTENDED) return line(t("common:terminalClosed.unattended"));
     if (projectDeleted(reason)) {
         return line(t("common:terminalClosed.projectDeleted"));
     }

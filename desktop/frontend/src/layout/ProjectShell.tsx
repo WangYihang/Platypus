@@ -19,7 +19,6 @@ import { useTerminals } from "../terminal/terminals";
 import ServerAddressNotice from "../components/ServerAddressNotice";
 import CannotSaveNotice from "../components/CannotSaveNotice";
 import StatusBar from "../components/StatusBar";
-import TerminalDock from "../terminal/TerminalDock";
 import { TransfersDrawer, TransfersDrawerProvider } from "../components/TransfersDrawer";
 import { Project, listProjects } from "../lib/api";
 import { type SessionUser, getSessionUser, getSession } from "../lib/auth";
@@ -32,9 +31,10 @@ import { focusOr } from "@/lib/returnFocus";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
 import { useAccess } from "@/lib/useAccess";
 import { useT, withTexts } from "@/i18n";
-import { lazyPart, asDialog } from "@/components/lazyPart";
+import { lazyPart, asDialog, withoutSpinner } from "@/components/lazyPart";
 // The dialogs bring cmdk and the form libraries, so each is fetched when
 // it is first opened.
+const Dock = withoutSpinner(lazyPart(() => import("../terminal/TerminalDock")));
 const CommandPalette = lazyPart(() => import("./CommandPalette"), asDialog);
 const AddServerDialog = lazyPart(withTexts(() => import("./AddServerDialog"), "onboarding"), asDialog);
 const CreateProjectDialog = lazyPart(() => import("./CreateProjectDialog"), asDialog);
@@ -247,7 +247,7 @@ function ShellChrome({
             {/* Also what the transfers drawer covers. */}
             <div className="relative flex min-h-0 flex-1 flex-col">
                 <MainColumn>{children}</MainColumn>
-                <TerminalDock />
+                <Dock />
                 <TransfersDrawer />
             </div>
             <StatusBar />

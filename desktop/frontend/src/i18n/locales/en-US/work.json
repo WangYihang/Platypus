@@ -16,6 +16,7 @@
         "task": "task"
     },
     "started": "started <time/>",
+    "unattended": "unattended, left <time/>",
     "since": "{{what}}, {{time}}",
     "semicolon": "; ",
     "person": "{{who}} ({{work}})",

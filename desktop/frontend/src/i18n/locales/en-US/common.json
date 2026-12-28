@@ -588,7 +588,6 @@
         "forbidden": "Your role does not allow this. Ask an admin for access.",
         "notLoggedIn": "not logged in",
         "notConnected": "not connected — log in first",
-        "noServerUrl": "no server URL set",
         "noTerminal": "terminal ws failed to open",
         "serverTooOldForRole": "This server is too old for a role with a user of the hosts. The role was not created."
     },
@@ -632,7 +631,8 @@
     "terminalClosed": {
         "endedBy": "{{name}} ended this terminal",
         "moved": "the server restarted, which ended this terminal",
-        "lost": "the connection to the server broke, which ended this terminal",
+        "lost": "the terminal ended while the connection was lost",
+        "unattended": "nobody had the terminal open for 24 hours, and it ended",
         "shellFailed": "the shell could not start: {{error}}",
         "reconnected": "the host's agent connected again, which ended this terminal",
         "linkLost": "the connection to the host was lost",

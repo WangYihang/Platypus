@@ -101,6 +101,7 @@ function Row({ work: w, children }: { work: HostWorkItem; children?: ReactNode }
                 )}
             </span>
             <span className="shrink-0 text-text-secondary"><Trans k="work:started" parts={{ time: <RelativeTime value={new Date(w.started_at_ms)} /> }} /></span>
+            {!!w.detached_at_ms && <span className="shrink-0 text-text-secondary"><Trans k="work:unattended" parts={{ time: <RelativeTime value={new Date(w.detached_at_ms)} /> }} /></span>}
             {children}
         </li>
     );

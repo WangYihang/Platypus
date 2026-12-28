@@ -5,11 +5,12 @@ import { toast } from "sonner";
 import "@xterm/xterm/css/xterm.css";
 
 import {
-    CloseTerminal,
+    AttachTerminal,
+    LeaveTerminal,
     OpenTerminal,
     ResizeTerminal,
     SendTerminalInput,
-    SendTerminalScreen,
+    TakeTerminal,
 } from "@/platform/App.web";
 import { EventsOff, EventsOn } from "@/platform/runtime.web";
 import { font, palette } from "../layout/theme";
@@ -22,7 +23,7 @@ import { cdCommand, shellName } from "../lib/terminalShells";
 import { touchScroll } from "@/lib/touchScroll";
 import { keepEarlyInput } from "@/terminal/earlyInput";
 import { tellPaneSize } from "@/terminal/paneSize";
-import { useTerminals } from "../terminal/terminals";
+import { type Attach, type LinkState, useTerminals } from "../terminal/terminals";
 import { xtermTheme } from "../terminal/theme";
 import { useTransfers } from "../terminal/useTransfers";
 import DropZone from "@/drop/DropZone";
@@ -46,6 +47,8 @@ interface Props {
     host: string;
     // The ID of the container to start it in, instead of the host itself.
     container?: string;
+    // The terminal that runs already, to come back to instead of opening one.
+    attach?: Attach;
     // The host cannot start a shell yet. What is typed is kept until then.
     waits?: boolean;
     // onShellStarted gets the shell the server reports it started.
@@ -65,7 +68,7 @@ function gate() {
 // One <Terminal> per open session tab. Owns the xterm instance and the
 // underlying termID returned from OpenTerminal; reroutes Wails events to
 // xterm.write() and xterm.onData → SendTerminalInput.
-export default function Terminal({ projectID, sessionHash, shellId, focus, host, shell = "", container = "", waits = false, onShellStarted, onClose, onNotOpened }: Props) {
+export default function Terminal({ projectID, sessionHash, shellId, focus, host, shell = "", container = "", attach, waits = false, onShellStarted, onClose, onNotOpened }: Props) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const xtermRef = useRef<Xterm | null>(null);
     const fitRef = useRef<FitAddon | null>(null);
@@ -90,6 +93,8 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, host,
     const { panel, onMessage: onTransfer, stop: stopTransfer, choose: giveToTransfer } = useTransfers(() => xtermRef.current?.focus());
 
     const [ready] = useState(gate);
+    // Where it began: a new one is in the list too, later.
+    const [from] = useState(attach);
     useEffect(() => {
         if (!waits) ready.open();
     }, [waits, ready]);
@@ -150,11 +155,11 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, host,
         });
 
         ready.promise
-            .then(() => (cancelled ? "" : OpenTerminal(projectID, sessionHash, shell, container)))
+            .then(() => (cancelled ? "" : from ? AttachTerminal(projectID, from.id, from.take) : OpenTerminal(projectID, sessionHash, shell, container)))
             .then((id: string) => {
                 if (!id) return;
                 if (cancelled) {
-                    void CloseTerminal(id);
+                    void LeaveTerminal(id);
                     return;
                 }
                 termIDRef.current = id;
@@ -225,18 +230,21 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, host,
                 });
                 EventsOn(`terminal:recording:${id}`, (recording: string) => useTerminals.getState().setRecording(shellId, recording));
                 let unfollow: (() => void) | undefined;
-                // Loaded before anybody can look on, as an answer has to be the
-                // screen at the moment of the question.
-                let snapshot: typeof import("../terminal/snapshot") | undefined;
-                EventsOn(`terminal:share:${id}`, (message: { id?: string; screen?: number }) => {
-                    const { id: shareID, screen } = message;
-                    if (screen) void snapshot?.screenOf(xterm).then((data) => SendTerminalScreen(id, screen, data));
-                    if (shareID) {
-                        openID.current = shareID;
-                        import("../terminal/snapshot").then((loaded) => (snapshot = loaded)).catch(() => {}); // the guest is told that it is not there
-                        unfollow = followGuests(shareID, (share) => useTerminals.getState().setShare(shellId, share));
-                    }
+                // Each time that the page comes back: another one may have had the guests.
+                EventsOn(`terminal:share:${id}`, (terminal: string) => {
+                    openID.current = terminal;
+                    unfollow?.();
+                    unfollow = followGuests(terminal, (share) => useTerminals.getState().setShare(shellId, share));
+                    useTerminals.getState().setTerminal(shellId, terminal);
                 });
+                const gone = (link: LinkState) => {
+                    stopTransfer();
+                    unfollow?.();
+                    useTerminals.getState().setLink(shellId, link);
+                };
+                EventsOn(`terminal:away:${id}`, () => gone({ state: "away" }));
+                EventsOn(`terminal:elsewhere:${id}`, () => gone({ state: "elsewhere", take: () => TakeTerminal(id) }));
+                EventsOn(`terminal:back:${id}`, () => useTerminals.getState().setLink(shellId, undefined));
                 cleanupFns.push(() => unfollow?.());
                 EventsOn(`terminal:hostUser:${id}`, (user: string) => useTerminals.getState().setHostUser(shellId, user));
                 EventsOn(`terminal:transfer:${id}`, onTransfer);
@@ -252,6 +260,9 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, host,
                     EventsOff(`terminal:shell:${id}`);
                     EventsOff(`terminal:recording:${id}`);
                     EventsOff(`terminal:share:${id}`);
+                    EventsOff(`terminal:away:${id}`);
+                    EventsOff(`terminal:elsewhere:${id}`);
+                    EventsOff(`terminal:back:${id}`);
                     EventsOff(`terminal:hostUser:${id}`);
                     EventsOff(`terminal:transfer:${id}`);
                     EventsOff(`terminal:closed:${id}`);
@@ -261,7 +272,7 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, host,
                 size = tellPaneSize(measure, ({ cols, rows }) => void ResizeTerminal(id, cols, rows));
                 cleanupFns.push(size.stop);
                 // What was typed goes after the cd to its directory, not into it.
-                if (!useTerminals.getState().shells.find((s) => s.id === shellId)?.initialDir) typed.sendTo(send);
+                if (!from && !useTerminals.getState().shells.find((s) => s.id === shellId)?.initialDir) typed.sendTo(send);
             })
             .catch((err: unknown) => {
                 typed.drop();
@@ -275,11 +286,11 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, host,
             cleanupFns.forEach((fn) => fn());
             const id = termIDRef.current;
             if (id) {
-                CloseTerminal(id).catch(() => {});
+                void LeaveTerminal(id);
             }
             xterm.dispose();
         };
-    }, [projectID, sessionHash, shellId, shell, container, ready, onTransfer, stopTransfer]);
+    }, [projectID, sessionHash, shellId, shell, container, from, ready, onTransfer, stopTransfer]);
 
     // After the setup above, so a new terminal takes the keyboard too.
     useEffect(() => {

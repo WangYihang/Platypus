@@ -31,7 +31,8 @@ export default function ShareButton({ what, share: { shared, guests, tell }, lin
             <PopoverTrigger asChild>
                 <Button variant={shared ? "outline" : "ghost"} size="xs" className={cn("h-7", !shared && "text-text-secondary", className)} data-testid="share">
                     <Users className="size-3.5!" />
-                    {!shared ? t("share:button.share") : count === 0 ? t("share:button.shared") : t("share:button.sharedWith", { count })}
+                    <span className="max-md:sr-only">{!shared ? t("share:button.share") : count === 0 ? t("share:button.shared") : t("share:button.sharedWith", { count })}</span>
+                    {count > 0 && <span aria-hidden className="md:hidden">{count}</span>}
                 </Button>
             </PopoverTrigger>
             <PopoverContent

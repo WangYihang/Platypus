@@ -15,6 +15,7 @@ import { type Over, type ShellEntry, useTerminals, whyNoTerminal } from "./termi
 const WHY: Record<Over, TextKey> = {
     restarted: "terminal:over.restarted",
     lost: "terminal:over.lost",
+    unattended: "terminal:over.unattended",
     notOpened: "terminal:over.notOpened",
 };
 

@@ -1,6 +1,6 @@
 # The shell goes on when the browser goes away (#695), and keys for phones (#696)
 
-**Status: proposed.** Only a prototype of [the screen on the server](#what-the-server-keeps) is built (`internal/screen`). Wanglei follows a log on the phone, answers a call and comes back after 12 minutes. The shell
+**Status: the shell and coming back to it are built (#695). [The keys](#the-keys) (#696) are proposed.** An operator follows a log on the phone, answers a call and comes back after 12 minutes. The shell
 has gone on, and the screen is as it is now. At the desk they open the same shell on the laptop.
 
 | The keys, with Ctrl held for the next key | Back after 12 minutes |
@@ -37,8 +37,9 @@ Tried with seven captured sessions at 100 x 30, each cut at 25 places. At each, 
 - Raw output is right until its limit cuts off the start of a full-screen program. The text is then still there, but the browser does not know of the second screen and the modes: arrow keys send the wrong thing, and leaving vim does not bring the shell back. Nobody can say when that happens.
 - Raw output would also show a guest what scrolled out long ago, which [sharing](share-terminal.md#joining-and-looking-on) rules out, and it was written for the size of another device. The state wraps lines again when the size changes.
 - The differences at the right edge are the two emulators' own: where a line is exactly full. Most go as the program goes on: at the end of the session `grep` was right 25 of 25 times and `top` 20.
-- **Memory follows people, not hosts**: 200 open shells are about 1 GB, on 5,000 hosts as on 50. 4 MB of each is one buffer that the library reserves for long sequences, such as pictures; it has no option for that, and we should ask for one. Without the buffer a shell takes 0.2 to 2.5 MB.
+- **Memory follows people, not hosts**: 200 open shells are about 1 GB, on 5,000 hosts as on 50. 4 MB of each is one buffer that the library reserves for long sequences, such as pictures; it has no option for that, and we should ask for one. Without the buffer a shell takes 0.2 to 2.5 MB. Only what was written of it counts: 100 new emulators take 43 MB of real memory, or 146 MB where Go uses memory again. So we live with it.
 - **Processor**: it reads 14 to 48 MB/s on one core. A shell that prints nothing costs nothing.
+- **Hostile output** can make it slow (0.12 MB/s for a stream of resets), which slows that shell only. The size, links and lines above are bounded, answers to a program are only those on a list, and if the library panics the screen starts empty and the shell goes on.
 
 The guests get their screen from here too. So the question to the owner's browser (kind `7`, `screen`), `snapshot.ts` and the add-on `serialize` go, and a guest can join while the owner is away.
 
@@ -49,7 +50,7 @@ The kinds of today stay. New ones:
 | | |
 |---|---|
 | `GET …/agents/{agent}/terminal/ws?keep=true&page=<random>` | opens a shell, as today. `page` names the page of the browser |
-| `GET /projects/{pid}/terminals/{id}/ws?page=…&take=true` | attaches. The browser sends its size first, then gets `4` to `7` as after opening, then `8`, then output |
+| `GET /projects/{pid}/terminals/{id}/ws?page=…&take=true` | attaches. The browser sends its size first, then gets `4` to `7` as after opening, then `8`, then output. For an hour after the end it closes with the reason of the end; else, and for anybody else, 404 |
 | `8`, from the server | the whole screen: the browser clears its terminal and draws this, without answering what is asked in it |
 | `9`, both ways | the server sends it back at once: is this connection alive? |
 | `GET /terminals`, `DELETE /projects/{pid}/terminals/{id}` | my open shells in all projects; end one |
@@ -62,7 +63,8 @@ A program that asks its terminal something (where is the cursor?) gets the answe
 - **The phone** looks as soon as the page is seen again or the network is back: it sends `9`. Without an answer within 2 seconds it drops the connection and attaches again. Later tries follow after 1, 2, 5 and then every 10 seconds while the page is seen.
 - **The server** lets the new connection replace the old one at once, dead or not. So a dead one is never waited for. By itself it notices after 1 minute without an answer to its pings (today 5), as losing a browser costs nothing any more.
 - **A slow browser** holds the output back, as today, so that `cat` of a large file arrives whole. If it takes nothing for 10 seconds it is detached and the shell goes on.
-- **While nobody is there** a program may print 16 MB at full speed and then 64 KB/s, or a forgotten `yes` fills the disk with its recording: at that rate about 6 GB in 24 hours at most.
+- **While nobody is there** a program may print 256 MB at full speed and then 1 MB/s, so that a long build is not held up and the recording stays complete. A forgotten `yes` then writes about **87 GB** of recording in the 24 hours until its shell ends.
+  Proposed: a third step to 64 KB/s after 4 GB unattended, which no build prints. That makes it about 10 GB.
 
 ## Two devices, and the size
 
@@ -81,7 +83,7 @@ A program that asks its terminal something (where is the cursor?) gets the answe
 | The agent, its link or the server ends | as today |
 
 Attaching asks for `hosts:exec` again, and only the user who opened the shell can attach. The activity log gets `shell.attach` when the sign-in or the address is another one than before, and `shell.close` says why it ended.
-Who comes back after the end reads why, if the page is still open; else the tab is gone and the recording has the rest.
+Who comes back after the end reads why, if the page is still open; else the tab is gone and the recording has the rest. The replica that had the shell remembers the reason for an hour, and loses it when it restarts.
 
 ## What is around it
 
@@ -95,6 +97,7 @@ Who comes back after the end reads why, if the page is still open; else the tab 
 ## Seeing and ending shells left open
 
 The tabs of the panel are the list. When the web UI loads it asks for the open shells of the user and shows a tab for each, also those of another device; the panel stays closed and its bar says how many. A tab attaches when it is opened, so a laptop that starts takes nothing from the phone.
+A page that is loaded again takes up the terminal that was in front, unless another device has it by then: the name of the page and that terminal are in `sessionStorage`.
 The x ends a shell. Closing the browser does not, and the text of that question says so. On a phone the tab leaves out the name of the shell, so that the x fits.
 
 ## The keys
@@ -111,7 +114,7 @@ Two rows of seven keys, 40 px high, under every terminal on a touch screen (`hov
 
 ## Room in the first load
 
-It is 278.2 of 280 kB in this build. The whole panel goes out (`TerminalDock` with `PanelTabs`), into a part that loads right after the page: 276.5 kB, measured. The keys and attaching load with the terminal; the first load gets only the question for open shells.
+It was 278.2 of 280 kB. The panel is now a part that loads right after the page, and with attaching built the first load is 276.8 kB. The keys will load with the terminal.
 If that is not enough: `sonner`, the short messages, is 9.2 kB (269.0 without it), but 126 files import it.
 
 ## Not in this

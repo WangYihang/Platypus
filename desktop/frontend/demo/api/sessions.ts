@@ -46,6 +46,8 @@ function list({ at, query }: Call) {
 }
 
 export const sessionRoutes: Routes = {
+    // The demo has its terminals in the page, so none is left from before.
+    "GET /api/v1/terminals": () => ({ terminals: [] }),
     [`GET ${P}/sessions`]: list,
     [`GET ${P}/sessions/stats`]: ({ at }) => stats(at.project),
     [`GET ${HOST}/sessions`]: ({ at }) => ({ sessions: sessions.filter((s) => s.host_id === at.host) }),

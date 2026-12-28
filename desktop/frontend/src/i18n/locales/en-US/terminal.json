@@ -40,8 +40,9 @@
     "theTerminal": "the terminal",
     "close": {
         "title": "Close the terminal on {{name}}?",
-        "description": "Its shell ends, and with it what runs in it. To keep it running, collapse the dock instead.",
-        "confirm": "Close terminal"
+        "description": "The shell and the programs in it end with it. To keep them running, collapse the panel or close the page: you can go on with them on any device within 24 hours.",
+        "confirm": "Close terminal",
+        "failed": "The terminal {{name}} did not end"
     },
     "recorded": "This session is recorded, with all you type",
     "notRecorded": "This session is not recorded: recording is turned off",
@@ -77,9 +78,15 @@
         "shell": "{{shell}} could not start on this host",
         "byOther": "Terminal closed: {{name}} ended your terminal on {{host}}"
     },
+    "link": {
+        "away": "The connection to the server is lost, connecting again. The shell still runs on the host.",
+        "elsewhere": "This terminal is open on another device",
+        "take": "Continue here"
+    },
     "over": {
         "restarted": "The server restarted, which ended this terminal.",
-        "lost": "The connection to the server broke, which ended this terminal.",
+        "lost": "The terminal ended while the connection was lost.",
+        "unattended": "The terminal ended by itself: no device had it open for 24 hours.",
         "notOpened": "The terminal did not open.",
         "wait": "{{what}} You can open a new one once the server and the host are back.",
         "refused": "{{what}} You cannot open a new one. {{why}}.",

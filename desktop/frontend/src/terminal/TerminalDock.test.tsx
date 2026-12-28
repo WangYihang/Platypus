@@ -62,14 +62,19 @@ vi.mock("@/layout/ProjectShell", () => {
 });
 
 const OpenTerminal = vi.fn();
-const CloseTerminal = vi.fn();
+const LeaveTerminal = vi.fn();
+const AttachTerminal = vi.fn();
+const TakeTerminal = vi.fn();
 const SendTerminalInput = vi.fn();
 vi.mock("@/platform/App.web", () => ({
     OpenTerminal: (...args: unknown[]) => OpenTerminal(...args),
-    CloseTerminal: (...args: unknown[]) => CloseTerminal(...args),
+    LeaveTerminal: (...args: unknown[]) => LeaveTerminal(...args),
+    AttachTerminal: (...args: unknown[]) => AttachTerminal(...args),
+    TakeTerminal: (...args: unknown[]) => TakeTerminal(...args),
     ResizeTerminal: () => Promise.resolve(),
     SendTerminalInput: (...args: unknown[]) => SendTerminalInput(...args),
 }));
+vi.mock("@/lib/api/terminals", () => ({ listTerminals: vi.fn(), closeTerminal: vi.fn() }));
 // What the terminals listen to, so a test can play the server.
 const events = new Map<string, (...args: unknown[]) => void>();
 vi.mock("@/platform/runtime.web", () => ({
@@ -80,6 +85,7 @@ vi.mock("@/platform/runtime.web", () => ({
     EventsOff: () => {},
 }));
 
+import { type KeptTerminal, closeTerminal, listTerminals } from "@/lib/api/terminals";
 import { rememberShell, rememberedShell } from "@/lib/terminalShells";
 
 import { START, milestone, plugin, preparation } from "@/preparation/testing";
@@ -117,7 +123,11 @@ beforeEach(() => {
     state.logs = () => logs([]);
     let n = 0;
     OpenTerminal.mockReset().mockImplementation(() => Promise.resolve(`t${++n}`));
-    CloseTerminal.mockReset().mockResolvedValue(undefined);
+    LeaveTerminal.mockReset().mockResolvedValue(undefined);
+    AttachTerminal.mockReset().mockImplementation(() => Promise.resolve(`t${++n}`));
+    vi.mocked(listTerminals).mockReset().mockResolvedValue([]);
+    vi.mocked(closeTerminal).mockReset().mockResolvedValue(undefined);
+    sessionStorage.clear();
     SendTerminalInput.mockReset().mockResolvedValue(undefined);
     useTerminals.getState().closeAll();
 });
@@ -197,7 +207,7 @@ describe("<TerminalDock>", () => {
         expect(within(screen.getByRole("tablist", { name: "Terminals" })).getAllByRole("tab")).toHaveLength(2);
         press({ key: "`", ctrlKey: true });
         expect([...container.querySelectorAll(".xterm")]).toEqual(before);
-        expect(CloseTerminal).not.toHaveBeenCalled();
+        expect(LeaveTerminal).not.toHaveBeenCalled();
         expect(OpenTerminal).toHaveBeenCalledTimes(2);
     });
 
@@ -226,7 +236,7 @@ describe("<TerminalDock>", () => {
         // This one breaks without a word, and has nothing to ask about when it is closed.
         await started("t2", "/bin/bash");
         act(() => events.get("terminal:closed:t2")?.("connection_lost"));
-        expect(screen.getByRole("status")).toHaveTextContent("The connection to the server broke, which ended this terminal.");
+        expect(screen.getByRole("status")).toHaveTextContent("The terminal ended while the connection was lost.");
         await userEvent.click(screen.getByRole("button", { name: "Close terminal web-1" }));
         expect(useTerminals.getState().shells).toHaveLength(0);
     });
@@ -260,9 +270,9 @@ describe("<TerminalDock>", () => {
         expect(await screen.findByText("bash")).toBeInTheDocument();
         await userEvent.click(screen.getByRole("button", { name: "Close terminal web-1" }));
         const dialog = await screen.findByRole("alertdialog");
-        expect(CloseTerminal).not.toHaveBeenCalled();
+        expect(LeaveTerminal).not.toHaveBeenCalled();
         await userEvent.click(within(dialog).getByRole("button", { name: "Close terminal" }));
-        await waitFor(() => expect(CloseTerminal).toHaveBeenCalledWith("t1"));
+        await waitFor(() => expect(LeaveTerminal).toHaveBeenCalledWith("t1"));
         expect(dock()).toHaveAttribute("data-open", "false");
         expect(await screen.findByText("No open sessions")).toBeInTheDocument();
     });
@@ -379,7 +389,7 @@ describe("<TerminalDock>", () => {
         await act(async () => fail(new Error("no connection")));
         act(() => useTerminals.getState().closeShell(nth(useTerminals.getState().shells, 1).id));
         await act(async () => connect("t2"));
-        expect(CloseTerminal).toHaveBeenCalledWith("t2");
+        expect(LeaveTerminal).toHaveBeenCalledWith("t2");
         open();
         await started("t1", "/bin/bash");
         paste("for the new one", 1);
@@ -403,6 +413,51 @@ describe("<TerminalDock>", () => {
         await waitFor(() => expect(OpenTerminal).toHaveBeenCalledTimes(1));
         unmount();
         expect(useTerminals.getState().shells).toEqual([]);
+    });
+});
+
+describe("a terminal that goes on without the page (#695)", () => {
+    const kept = (id: string, more: Partial<KeptTerminal> = {}): KeptTerminal => ({ id, project_id: "p1", host_id: "h1", shell: "/bin/bash", started_at_ms: 1, ...more });
+    const tab = (name: RegExp) => screen.findByRole("tab", { name });
+
+    it("is a tab, and is attached to when somebody opens it", async () => {
+        state.hosts = [host(), host({ id: "h2", hostname: "db-1" })];
+        vi.mocked(listTerminals).mockResolvedValue([kept("k1"), kept("k2", { host_id: "h2", container_id: "c1", container: "redis" })]);
+        renderDock("/projects/x/overview");
+        await tab(/web-1/);
+        expect(dock()).toHaveAttribute("data-open", "false");
+        await userEvent.click(await tab(/redis · db-1/));
+        await waitFor(() => expect(AttachTerminal).toHaveBeenCalledWith("p1", "k2", true));
+        expect(AttachTerminal).toHaveBeenCalledOnce();
+        expect(OpenTerminal).not.toHaveBeenCalled();
+        await waitFor(() => expect(sessionStorage.getItem("platypus.terminal")).toContain("k2"));
+    });
+
+    it("is in front again after a reload, without taking it from another device", async () => {
+        sessionStorage.setItem("platypus.terminal", JSON.stringify({ terminal: "k2", maximized: true }));
+        vi.mocked(listTerminals).mockResolvedValue([kept("k1"), kept("k2")]);
+        renderDock("/projects/x/overview");
+        await waitFor(() => expect(AttachTerminal).toHaveBeenCalledWith("p1", "k2", false));
+        expect(dock()).toHaveAttribute("data-open", "true");
+
+        await waitFor(() => expect(events.has("terminal:elsewhere:t1")).toBe(true));
+        act(() => events.get("terminal:elsewhere:t1")?.());
+        expect(screen.getByRole("status")).toHaveTextContent("This terminal is open on another device");
+        await userEvent.click(screen.getByRole("button", { name: "Continue here" }));
+        expect(TakeTerminal).toHaveBeenCalledWith("t1");
+        act(() => events.get("terminal:back:t1")?.());
+        expect(screen.queryByRole("status")).toBeNull();
+    });
+
+    it("ends with the x, and its tab comes back if it did not", async () => {
+        vi.mocked(closeTerminal).mockRejectedValueOnce(new Error("no connection"));
+        vi.mocked(listTerminals).mockResolvedValue([kept("k1")]);
+        renderDock("/projects/x/overview");
+        await userEvent.click(await screen.findByRole("button", { name: "Close terminal web-1" }));
+        await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Close terminal" }));
+        expect(closeTerminal).toHaveBeenCalledWith("p1", "k1");
+        await waitFor(() => expect(listTerminals).toHaveBeenCalledTimes(2));
+        await tab(/web-1/);
     });
 });
 
@@ -506,7 +561,7 @@ describe("the log in the dock (#677)", () => {
         await started("t1", "/bin/bash");
         await userEvent.click(tab("Log"));
         expect(await screen.findByText("There is no record of this host's preparation.")).toBeInTheDocument();
-        expect(CloseTerminal).not.toHaveBeenCalled();
+        expect(LeaveTerminal).not.toHaveBeenCalled();
         press({ key: "`", ctrlKey: true });
         expect(tab("Terminal")).toHaveAttribute("aria-selected", "true");
         expect(dock()).toHaveAttribute("data-open", "true");

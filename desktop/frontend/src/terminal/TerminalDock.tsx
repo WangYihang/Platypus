@@ -24,6 +24,7 @@ import { useT, withTexts } from "@/i18n";
 
 import PanelTabs, { PanelDivider, showPart, useDockParts } from "./PanelTabs";
 import { type DockPart, logHost, useTerminals, whyNoTerminal } from "./terminals";
+import { useKept } from "./useKept";
 
 // Most visits open no terminal, and see only the bar.
 const loadTabs = withTexts(() => import("./DockTabs"), "drop", "share", "terminal");
@@ -53,8 +54,9 @@ export default function TerminalDock() {
     const [height, setHeight] = usePreference("terminal.dockHeight");
     const dock = useRef<HTMLElement>(null);
     const { toggle, onFocus } = useDockToggle(dock, parts);
+    useKept(access.can("hosts:exec"));
 
-    // Without the dock there are no connections: signed out, say.
+    // Without the dock there are no connections: signed out, say. The shells go on.
     useEffect(() => closeAll, [closeAll]);
 
     useEffect(() => {

@@ -40,10 +40,19 @@ opens the shell.
 
 ## How long a terminal stays open
 
-As long as you like, also in a tab in the background. It ends when you close it, sign
-out, lose the permission, or when the agent or the server restarts.
+A terminal does not need your browser. Close the page, put the phone away or lose the network: the shell goes on, and the
+page comes back to it by itself with the screen as it is then.
 
-Your sign-in ends 24 hours after you last used the web UI. An open terminal or
+- **On another device** the panel has a tab for each of your open terminals. The one that you open moves to this device; the
+  other one says so, and **Continue here** moves it back. The size is that of the device that has it.
+- **The x ends the shell**, as `exit` does. Closing the page does not.
+- It also ends when you sign out where you used it last, lose the permission, when the agent or the server restarts, or
+  after 24 hours in which none of your devices had it.
+- You can have 16 terminals open, in all projects together.
+- A program that prints without end is slowed down to 1 MB/s once it has printed 256 MB with nobody there, because all of it is recorded.
+- Terminals of the command line and the SDKs end with their connection.
+
+Your sign-in ends 24 hours after you last used the web UI. A terminal that a browser shows or a
 [remote desktop](remote-desktop.md) counts as use. 30 days after you signed in it ends in
 any case, and what is open ends with it.
 
@@ -64,8 +73,8 @@ keys go to your shell, with its user, so allow it only to people you would give 
 Somebody whose role [names a user of the host](permissions.md#a-user-of-the-hosts-for-a-role) types only in a
 terminal that runs as that user; in any other they can look on.
 
-The right to type also ends when either of you closes the page or loses the connection, and
-when they lose a permission. **Stop sharing** sends everybody away; the terminal stays open.
+While you are away the others can still look on. The right to type also ends when either of you closes the page or loses the
+connection, and when they lose a permission. **Stop sharing** sends everybody away; the terminal stays open.
 Files with `sz` and `rz` go to and from your browser only.
 
 An administrator (`projects:settings`) sees **Look on** and **End** beside each terminal under
@@ -134,7 +143,7 @@ already working on; for folders and large files use the **Files** page.
   directory. `rz` keeps a file that exists; `rz -y` overwrites it.
 
 **Cancel**, or Ctrl+C in the terminal, ends a transfer, and the shell is
-ready again. A canceled or failed transfer starts over; it cannot resume.
+ready again. It also ends when the page is closed or loses the connection. A canceled or failed transfer starts over; it cannot resume.
 
 `sz` needs the permission `files:read` and `rz` needs `files:write`, as on
 the **Files** page. Each file shows in **Transfers** and in the activity
@@ -176,10 +185,10 @@ A message says why:
   with `sz` or `rz` ends too when only `files:read` or `files:write` is
   gone; the terminal stays open. While the
   server cannot read its database, both keep going for up to 5 minutes.
+- **Nobody had it open for 24 hours** (close code 4004, `unattended`).
 
-A terminal in which nothing happens stays open. But when your computer sleeps
-or is offline for more than five minutes, the server ends its terminals, as if you
-had closed their tabs. Run what must go on without you in `tmux` or `screen`.
+A terminal in which nothing happens stays open. A restart of the server or the agent ends it: run what must survive that in
+`tmux` or `screen`.
 
 If terminals close again and again, a few seconds to a minute after they
 open, two agents with the same identity are running and keep cutting each

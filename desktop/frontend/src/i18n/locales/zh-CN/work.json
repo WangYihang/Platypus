@@ -16,6 +16,7 @@
         "task": "任务"
     },
     "started": "<time/>开始",
+    "unattended": "<time/>起无人连接",
     "since": "{{what}}，{{time}}",
     "semicolon": "；",
     "person": "{{who}}（{{work}}）",

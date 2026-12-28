@@ -55,6 +55,7 @@ into a root shell. The guest's page says so and has no button to ask; the server
 
 - **Another replica.** The guest's request may reach any replica. That one reads the replica's name in `host_work` and passes the WebSocket on with `ForwardHTTP`, as for the log of a host. The
   target signs the guest in again by itself (`TestForwardWebSocket`: messages, subprotocol, token and close code arrive). If the owner's replica stops, the terminal ends for all, as today. If only the guest's stops, their page connects again; the right to type is then gone.
+- **Since [#695](terminal-stays.md) the server has the screen itself**, so it no longer asks the owner's browser, and guests stay while the owner is away. What follows was the first version.
 - **Earlier output: only the screen as it is now.** The server does not know the screen, but the owner's xterm does. The server asks it at one exact
   point of the output, and the guest gets the answer and all output after that point. The question goes through the terminal's own WebSocket (kind `7`, which also says the id), the only new message there. Tried with xterm 6 and its add-on `serialize` (MIT, 16 KB): text,
   colours, cursor and full-screen programs are the same, and the lines above the screen are not in it. A scroll region is lost, so such a program may look wrong until it draws again.

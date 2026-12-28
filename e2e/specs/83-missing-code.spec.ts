@@ -38,7 +38,9 @@ test("a terminal stays open when a page's code is gone", async ({ page }) => {
     await page.route(CODE, (route) => route.fulfill({ status: 404 }));
     await page.getByRole("link", { name: /^Alerts/ }).first().click();
     const missing = page.getByRole("alert").filter({ hasText: "Part of the page could not be loaded" });
-    await expect(missing).toContainText("Reloading the page closes the open terminal.", { timeout: 15_000 });
+    // The terminal is there again after a reload, so nothing warns of it.
+    await expect(missing).toBeVisible({ timeout: 15_000 });
+    await expect(missing).not.toContainText("terminal");
     await expect(missing.getByRole("button", { name: "Reload page" })).toBeVisible();
 
     await page.locator(".xterm-helper-textarea").first().focus();

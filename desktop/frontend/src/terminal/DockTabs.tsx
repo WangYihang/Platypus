@@ -1,6 +1,7 @@
 import { Container, TerminalSquare, Upload, X } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { Suspense, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Suspense, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import StateView from "@/components/StateView";
@@ -10,11 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { pickFor } from "@/drop/pickers";
 import { listRecordings } from "@/lib/api";
+import { closeTerminal } from "@/lib/api/terminals";
 import { cn } from "@/lib/cn";
+import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
 import { shellName } from "@/lib/terminalShells";
-import { useT, withTexts } from "@/i18n";
+import { t, useT, withTexts } from "@/i18n";
 
 import DockControls from "./DockControls";
 import NewTerminalButton from "./NewTerminalButton";
@@ -30,12 +33,16 @@ const OpenTerminal = lazyPart(withTexts(() => import("./OpenTerminal"), "drop", 
 // DockTabs are the open terminals, a tab for each.
 export default function DockTabs({ toggle }: { toggle: () => void }) {
     const t = useT();
-    const { shells, activeID, open: dockOpen, part, focus, activate, closeShell } = useTerminals();
+    const { shells, activeID, open: dockOpen, part, focus, activate, wake } = useTerminals();
+    const end = useEnd();
     const [closing, setClosing] = useState<ShellEntry | null>(null);
     const active = shells.find((s) => s.id === activeID);
     const log = dockOpen && part === "log";
     const open = dockOpen && !log;
     useHostActs();
+    useEffect(() => {
+        if (open && active?.asleep) wake(active.id);
+    }, [open, active, wake]);
     // A list of tabs may hold only tabs, so the buttons lie over their ends. In
     // the document those before the open tab come first: Tab goes from a tab to its own.
     const at = Math.max(0, shells.findIndex((s) => s.id === activeID));
@@ -47,7 +54,7 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
             aria-label={t("terminal:closeOne", { name: s.label })}
             className="z-1 row-start-1 mr-1 self-center justify-self-end text-text-secondary"
             style={{ gridColumn: i + 1 }}
-            onClick={() => (s.startedShell && !s.over ? setClosing(s) : closeShell(s.id))}
+            onClick={() => (s.startedShell && !s.over ? setClosing(s) : end(s))}
         >
             <X className="size-3.5!" />
         </Button>
@@ -79,7 +86,7 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                                     <span
                                         data-testid="terminal-started-shell"
                                         title={t("terminal:startedShell", { shell: s.startedShell, asked: s.shell || t("terminal:hostDefault") })}
-                                        className="font-mono text-xs text-text-secondary"
+                                        className="font-mono text-xs text-text-secondary max-md:hidden"
                                     >
                                         {shellName(s.startedShell)}
                                     </span>
@@ -99,7 +106,7 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                     {active && !active.over && <RecordingNote key={active.id} shell={active} />}
                 </span>
                 {active?.share && <ShellShare shell={active} share={active.share} />}
-                {active && !active.over && <UploadButton id={active.id} />}
+                {active && !active.over && !active.link && <UploadButton id={active.id} />}
                 <DockControls toggle={toggle} />
             </div>
             <div className={cn("relative min-h-0 flex-1 border-t border-border bg-main", !open && "hidden")}>
@@ -108,7 +115,7 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                         key={s.id}
                         value={s.id}
                         // Every terminal stays mounted: unmounting closes its
-                        // connection and ends what runs in it.
+                        // connection.
                         forceMount
                         tabIndex={-1}
                         className="absolute inset-0 flex flex-col data-[state=inactive]:hidden"
@@ -116,7 +123,7 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                         <ShellStrips shell={s} shown={open && s.id === activeID} />
                         <div className="min-h-0 flex-1 px-4 py-3 md:px-8">
                             <Suspense fallback={<StateView state="loading" what={t("terminal:theTerminal")} />}>
-                                <OpenTerminal shell={s} focus={open && s.id === activeID ? focus : 0} />
+                                {!s.asleep && <OpenTerminal shell={s} focus={open && s.id === activeID ? focus : 0} />}
                             </Suspense>
                         </div>
                     </TabsContent>
@@ -129,10 +136,24 @@ export default function DockTabs({ toggle }: { toggle: () => void }) {
                 description={t("terminal:close.description")}
                 confirmLabel={t("terminal:close.confirm")}
                 destructive
-                onConfirm={() => closing && closeShell(closing.id)}
+                onConfirm={() => closing && end(closing)}
             />
         </Tabs>
     );
+}
+
+/** Ends what runs in a tab, and closes it. */
+function useEnd() {
+    const closeShell = useTerminals((s) => s.closeShell);
+    const client = useQueryClient();
+    return (s: ShellEntry) => {
+        closeShell(s.id);
+        if (!s.terminal || s.over) return;
+        closeTerminal(s.projectID, s.terminal).catch((e: unknown) => {
+            toast.error(t("terminal:close.failed", { name: s.label }), { description: humanizeError(e) });
+            void client.invalidateQueries({ queryKey: qk.terminals() }); // its tab comes back
+        });
+    };
 }
 
 // What the server said as the shell opened: turning recording on or off later

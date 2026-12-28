@@ -1,5 +1,7 @@
 import { type BrowserContext, ConsoleMessage, test as base, expect } from "@playwright/test";
 
+import { backendURL } from "./env";
+
 // Shared test base that attaches a console watcher to every page. Any
 // browser console.error / console.warn or uncaught page error during
 // the test fails it at teardown — so silent UI regressions (e.g. the
@@ -106,6 +108,11 @@ function isEndedShare(m: Capture): boolean {
     return /WebSocket connection to '\S+\/shared\/[^/]+\/owner\/ws' failed: .*(\b404|Connection closed before receiving a handshake response)$/.test(m.text);
 }
 
+// The tries to come back to a terminal while the line is cut; the browser logs each.
+function isWayBack(m: Capture): boolean {
+    return /WebSocket connection to '\S+\/terminals\/[^/]+\/ws\?\S+' failed: .*net::ERR_/.test(m.text);
+}
+
 // Whether the recording has a link to its bucket; there is none on local disk.
 function isRecordingOnDisk(m: Capture): boolean {
     return /status of 404/.test(m.text) && /\/recordings\/[^/]+\/download_url$/.test(m.location ?? "");
@@ -139,7 +146,7 @@ function isDeletedHost(m: Capture): boolean {
 }
 
 function isIgnored(m: Capture): boolean {
-    return isRecordingOnDisk(m) || isEndedShare(m) || isDeletedHost(m) || isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isStopQuestion(m) || isGoneFile(m) || isTransferWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedSettings(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isRecordingOnDisk(m) || isEndedShare(m) || isWayBack(m) || isDeletedHost(m) || isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isStopQuestion(m) || isGoneFile(m) || isTransferWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedSettings(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 /** Lets the page read and write the clipboard, as each engine wants it. */
@@ -148,7 +155,23 @@ export async function allowClipboard(context: BrowserContext, browserName: strin
     await context.grantPermissions(["clipboard-read", ...(browserName === "chromium" ? ["clipboard-write"] : [])]);
 }
 
-export const test = base.extend<{ quietConsole: void }>({
+/** Ends the terminals of the admin, which go on without the page of the test that opened them. */
+async function endTerminals() {
+    const headers = { Authorization: `Bearer ${process.env.PLATYPUS_E2E_ADMIN_TOKEN}` };
+    const r = await fetch(`${backendURL}/api/v1/terminals`, { headers }).catch(() => undefined); // a test may have stopped the server
+    if (!r?.ok) return;
+    const { terminals } = (await r.json()) as { terminals: { id: string; project_id: string }[] };
+    await Promise.all(terminals.map((t) => fetch(`${backendURL}/api/v1/projects/${t.project_id}/terminals/${t.id}`, { method: "DELETE", headers })));
+}
+
+export const test = base.extend<{ quietConsole: void; noTerminals: void }>({
+    noTerminals: [
+        async ({}, use) => {
+            await endTerminals();
+            await use();
+        },
+        { auto: true },
+    ],
     quietConsole: [
         async ({ page }, use, testInfo) => {
             const captured: Capture[] = [];

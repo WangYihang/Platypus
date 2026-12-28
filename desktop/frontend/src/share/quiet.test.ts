@@ -1,8 +1,6 @@
 import { Terminal } from "@xterm/xterm";
 import { expect, it } from "vitest";
 
-import { screenOf } from "@/terminal/snapshot";
-
 import { keepQuiet } from "./quiet";
 
 const QUESTIONS = [
@@ -16,7 +14,7 @@ async function answers(quiet: boolean): Promise<string[]> {
     const said: string[] = [];
     term.onData((data) => said.push(data));
     await new Promise<void>((done) => term.write(QUESTIONS.join("") + "\x1b]10;#ffffff\x07text", done));
-    expect(await screenOf(term)).toContain("text");
+    expect(term.buffer.active.getLine(0)?.translateToString()).toContain("text");
     return said;
 }
 

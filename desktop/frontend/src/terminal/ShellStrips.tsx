@@ -5,6 +5,7 @@ import { useT } from "@/i18n";
 import ActStrips from "@/share/ActStrips";
 import ShareBar from "@/share/ShareBar";
 
+import LinkStrip from "./LinkStrip";
 import OverStrip from "./OverStrip";
 import { type ShellEntry, useTerminals } from "./terminals";
 
@@ -26,6 +27,7 @@ export default function ShellStrips({ shell, shown }: { shell: ShellEntry; shown
     return (
         <>
             {shell.over && <OverStrip shell={shell} over={shell.over} />}
+            {shell.link && <LinkStrip key={shell.link.state} link={shell.link} onTake={() => activate(shell.id)} />}
             {shell.share && <ShareBar what="terminal" share={shell.share} onDone={() => activate(shell.id)} />}
             <ActStrips acts={shell.acts} onClose={() => { closeActs(shell.id); activate(shell.id); }} />
         </>

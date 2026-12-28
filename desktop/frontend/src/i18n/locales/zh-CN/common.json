@@ -444,7 +444,6 @@
         "forbidden": "你的角色不允许此操作，如需开通，请联系管理员。",
         "notLoggedIn": "未登录",
         "notConnected": "未连接，先登录",
-        "noServerUrl": "没有设置服务端地址",
         "noTerminal": "无法建立终端的 WebSocket 连接",
         "serverTooOldForRole": "服务端版本过低，不支持在角色中指定主机上的用户。角色未创建。"
     },
@@ -488,7 +487,8 @@
     "terminalClosed": {
         "endedBy": "{{name}} 结束了这个终端",
         "moved": "服务端重启，终端已结束",
-        "lost": "与服务端的连接断开，终端已结束",
+        "lost": "连接断开期间，终端已结束",
+        "unattended": "终端 24 小时无人连接，已自动结束",
         "shellFailed": "shell 无法启动：{{error}}",
         "reconnected": "主机的 agent 重新连接了，这个终端随之结束",
         "linkLost": "与主机的连接已断开",

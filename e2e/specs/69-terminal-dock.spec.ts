@@ -95,7 +95,7 @@ test("a shell outlives navigation and collapsing, and closing it asks", async ({
 
     await page.getByRole("button", { name: /^Close terminal/ }).click();
     const ask = page.getByRole("alertdialog");
-    await expect(ask).toContainText("Its shell ends");
+    await expect(ask).toContainText("The shell and the programs in it end with it");
     await ask.getByRole("button", { name: "Cancel" }).click();
     // Its button has the name of the tab's while it fades out.
     await expect(ask).toHaveCount(0);
@@ -135,15 +135,13 @@ test("tabs, height and maximize", async ({ page }) => {
     await expect(page.getByRole("main")).toBeVisible();
     expect(Math.abs((await height()) - after)).toBeLessThanOrEqual(1);
 
-    // A reload ends the shells and opens none; the height is remembered.
+    // A reload opens no new shell: both are there again, and the height is remembered.
     const started = await shellsStarted();
     await page.reload();
-    await expect(openButton(page)).toBeEnabled({ timeout: 15_000 });
-    await expect(dock(page)).toHaveAttribute("data-open", "false");
-    await page.waitForTimeout(1_000); // time for a shell to open, which must not happen
-    await expect(page.locator(".xterm")).toHaveCount(0);
+    await expect(tabs).toHaveCount(2);
+    await expect(page.locator(".xterm")).toHaveCount(1);
+    await expect(rows(page)).toContainText(/[$#]/);
     expect(await shellsStarted()).toBe(started);
-    await page.keyboard.press("Control+Backquote");
     expect(Math.abs((await height()) - after)).toBeLessThanOrEqual(1);
 });
 

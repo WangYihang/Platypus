@@ -105,6 +105,7 @@ export const qk = {
         ["hostTimeline", projectId, hostId] as const,
     hostNeighbours: (projectId: string, hostId: string) =>
         ["hostNeighbours", projectId, hostId] as const,
+    terminals: () => ["terminals"] as const,
     networkMachines: (projectId: string, query?: object) =>
         query ? (["networkMachines", projectId, query] as const) : (["networkMachines", projectId] as const),
     vulnerabilities: (projectId: string, query?: object) =>
