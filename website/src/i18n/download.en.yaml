@@ -5,29 +5,29 @@ description: "The server, the agent and the command line tool of Platypus for ea
 crumb: Download
 h1: Download Platypus
 lead: "The newest release is {tag}, published on {day}."
-install: 'This command installs the server on Linux and macOS. The <a href="/quickstart/">quick start</a> has the next steps, and the commands for Windows, Docker, Docker Compose and Helm.'
+install: 'Installs the server on Linux and macOS. The <a href="/quickstart/">quick start</a> has the other ways.'
 yours:
   h: Files for this computer
-  p: "Your browser reports {system}."
-  unsure: It does not say which processor the computer has, so there may be more than one file for each program.
+  unsure: Your browser does not say which processor the computer has. Choose by processor.
 columns: { cpu: Processor, file: File, size: Size, sha: sha256 }
 copy: "Copy the sha256 of {file}"
 programs:
   server:
     h: Server
-    p: 'The server contains the web interface and a database. It is installed once, and the agents connect to it. Next: <a href="/docs/install/#one-file">install it</a> and <a href="/docs/install/#add-the-first-host">add the first host</a>, or <a href="/docs/upgrading/">upgrade</a> the one you have.'
+    p: 'With the web interface and a database. How to <a href="/docs/install/#one-file">install</a> and <a href="/docs/upgrading/">upgrade</a> it.'
   agent:
     h: Agent
-    p: 'The agent runs on every host you want to manage. The server gives you an install command under <strong>Enroll agent</strong>, and that command downloads the right file. <a href="/platforms/">Compatibility</a> says on which systems and processors the agent was tested.'
+    p: 'Usually not downloaded by hand: the command under <strong>Enroll agent</strong> in the web interface gets the right file. <a href="/platforms/">Compatibility</a> has the systems it was tested on.'
   cli:
     h: Command line tool
-    p: 'platypus-cli is for your own computer. It does <a href="/docs/port-forwarding/">port forwarding</a>: it connects a port of your computer to a service in the network of a host. It also creates, signs, checks and installs plugins; see the <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for plugin authors</a>. In versions after v2.0.0 it <a href="/docs/command-line/">runs commands, copies files and opens terminals</a>, too.'
+    p: '<a href="/docs/command-line/">Runs commands, copies files and opens terminals</a> from your own computer.'
+more: Other systems and processors
 compose:
   h: Compose and Helm
   items:
-    quick: '{quick} starts the server with Docker Compose, from this one file. <a href="/docs/install/#docker-compose">Install</a> has the commands.'
-    full: '{full} is the <a href="/docs/deploy-compose/">full Compose setup</a>, with your own key, automatic HTTPS and monitoring.'
-    chart: '{chart} is the Helm chart, for a cluster without access to the registry. <a href="/docs/deploy-kubernetes/">Kubernetes</a> has the usual way.'
+    quick: '{quick}: <a href="/docs/install/#docker-compose">the server from one file</a>.'
+    full: '{full}: <a href="/docs/deploy-compose/">the full Compose setup</a>.'
+    chart: '{chart}: <a href="/docs/deploy-kubernetes/">the Helm chart for Kubernetes</a>.'
 cpus:
   amd64: Intel or AMD, 64-bit
   arm64: ARM, 64-bit
@@ -45,19 +45,17 @@ cpus:
   darwin_arm64: Apple silicon
 check:
   h: Check a download
-  files: 'Put the program you downloaded and {sums} in the same folder, and open a terminal there. For the signature you also need {sig}. The installation command above checks the sha256 by itself, and the signature too when OpenSSL 3 is installed.'
-  sum: sha256
-  linux: "On Linux. The answer is the name of the file, followed by OK:"
-  macos: "On macOS:"
-  windows: "On Windows, in PowerShell. Compare the answer with the sha256 on this page; capital letters make no difference:"
-  signature: Signature
-  why: "checksums.txt is signed with the release key of the project. The signature shows that the list comes from the project and was not changed. You need OpenSSL 3; the openssl that comes with macOS is LibreSSL and cannot do this."
-  key: "This command writes the public key of the project to a file."
-  verify: "This command checks the signature. The answer is “Signature Verified Successfully”:"
+  files: The installation command above checks the sha256 by itself, and the signature too when OpenSSL 3 is installed.
+  sum: Check the sha256
+  folder: 'Put the program and {sums} in the same folder and run the command there. The answer is the name of the file, followed by OK.'
+  windows: Compare the answer with the sha256 on this page; capital letters make no difference.
+  signature: Check the signature
+  why: 'You also need {sig} and OpenSSL 3. The openssl that comes with macOS is LibreSSL and cannot do this.'
+  key: Write the public key of the project to a file.
+  verify: "Check the signature of checksums.txt. The answer is “Signature Verified Successfully”."
   source: 'The same key is in <a href="{repository}/blob/main/scripts/release-signing.pub">the repository</a>.'
 other:
-  h: Other files and releases
+  h: Other releases
   items:
-    - '<a href="{repository}/releases/tag/{tag}">All files of {tag}</a>, with the location databases and the signatures.'
-    - '<a href="{repository}/releases">Older releases</a> on GitHub.'
-    - '<a href="{repository}/releases/tag/v1.5.1">Version 1.5.1</a> is the last release of version 1, which is no longer maintained. <a href="/v1/">About version 1</a>.'
+    - '<a href="{repository}/releases/tag/{tag}">All files of {tag}</a>'
+    - '<a href="{repository}/releases">Older releases</a>'
