@@ -62,7 +62,7 @@ func InspectBundle(manifest, pubkey []byte) (*BundleInfo, error) {
 		ManifestKeyID: m.Signature.KeyID, Capabilities: m.CapabilityScopes(),
 		RequiresFeatures: m.RequiresFeatures, SecretFields: m.Config.SecretFields,
 		Translations: m.Translations,
-		OSTargets: m.Runtime.OSTargets, ArchTargets: m.Runtime.ArchTargets,
+		OSTargets:    m.Runtime.OSTargets, ArchTargets: m.Runtime.ArchTargets,
 	}
 	if len(pubkey) == 0 {
 		return info, nil

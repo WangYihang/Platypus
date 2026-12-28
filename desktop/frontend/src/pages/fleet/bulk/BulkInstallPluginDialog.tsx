@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { type BulkInstallSource, startBulkInstall } from "@/lib/api/agents/plugins";
 import type { MarketplacePlugin } from "@/lib/api/marketplace";
+import { pluginName } from "@/lib/pluginName";
 import ConfirmMarketplacePlugin from "@/pages/host/plugins/ConfirmMarketplacePlugin";
 import { MarketplacePicker } from "@/pages/host/plugins/MarketplacePicker";
 import {
@@ -99,7 +100,7 @@ function PickBuild({ files: state, onApprove }: { files: PluginFilesState; onApp
                         onCancel={() => setMarket(null)}
                         onApprove={({ granted, buildSHA256 }) =>
                             onApprove({
-                                plugin: `${market.name} ${market.version}`,
+                                plugin: `${pluginName({ ...market, id: market.plugin_id })} ${market.version}`,
                                 granted,
                                 source: () =>
                                     Promise.resolve({
@@ -133,7 +134,7 @@ function PickBuild({ files: state, onApprove }: { files: PluginFilesState; onApp
                         declared={info.capabilities}
                         onApprove={(granted) =>
                             onApprove({
-                                plugin: `${info.name} ${info.version}`,
+                                plugin: `${pluginName({ ...info, id: info.plugin_id })} ${info.version}`,
                                 granted,
                                 source: async () => ({ kind: "files", build: await readPluginBuild(files, info, granted) }),
                             })
