@@ -1200,6 +1200,12 @@ export interface AuthEventView {
     /** Sources are the logs that have the event. */
     sources: string[];
     success?: boolean;
+    /**
+     * SumFromUs is set on a sum: count failed logins with this user from this
+     * address in one hour, the first at sum_from_us and the last at ts_us.
+     * Those older than a month are kept so.
+     */
+    sum_from_us?: number;
     target_group?: string;
     target_user?: string;
     /** Truncated: names or texts were cut for a bounded (MCP) caller. */
@@ -1676,9 +1682,15 @@ export interface BulkInstallReply {
      * Status is installed, failed, in_progress (the progress stream
      * ended early: outcome unknown), incompatible, offline,
      * needs_approval (the agent has the plugin and the build widens
-     * its scope; nothing was sent) or, for an upgrade, up_to_date.
+     * its scope; nothing was sent), for an upgrade up_to_date, or in a
+     * dry run ready.
      */
-    status: "installed" | "failed" | "in_progress" | "incompatible" | "offline" | "needs_approval" | "up_to_date" | (string & {});
+    status: "installed" | "failed" | "in_progress" | "incompatible" | "offline" | "needs_approval" | "up_to_date" | "ready" | (string & {});
+    /**
+     * WithdrawnReason says, in a dry run, why the plugin index withdrew
+     * FromVersion, if it did.
+     */
+    withdrawn_reason?: string;
 }
 
 export interface BulkInstallRequest {
@@ -1695,6 +1707,11 @@ export interface BulkInstallRequest {
     build_sha256?: string;
     /** ConfirmScopeChange approves the change. */
     confirm_scope_change?: boolean;
+    /**
+     * DryRun answers 200 with what would become of each agent and sends
+     * nothing. An agent that would get the build is ready.
+     */
+    dry_run?: boolean;
     granted_capabilities?: CapabilityID[];
     manifest_b64?: string;
     plugin_id: string;
@@ -1712,8 +1729,11 @@ export interface BulkInstallRequest {
      */
     selector?: string;
     signature_b64?: string;
-    /** Source is inline or marketplace. */
-    source: "inline" | "marketplace" | (string & {});
+    /**
+     * Source is inline, marketplace, or system for a plugin that comes with the
+     * server.
+     */
+    source: "inline" | "marketplace" | "system" | (string & {});
     version: string;
     wasm_b64?: string;
 }
@@ -4604,6 +4624,7 @@ export interface InspectRequest {
 }
 
 export interface InspectResponse {
+    arch_targets?: string[];
     author: string;
     capabilities: CapabilityScope[];
     description: string;
@@ -4612,6 +4633,11 @@ export interface InspectResponse {
     key_id_error?: string;
     manifest_key_id: string;
     name: string;
+    /**
+     * OSTargets and ArchTargets are the systems it is for, as Go names them
+     * (linux, amd64). Absent: it does not say.
+     */
+    os_targets?: string[];
     plugin_id: string;
     publisher_key_id?: string;
     /**
@@ -4627,6 +4653,8 @@ export interface InspectResponse {
      */
     secret_fields?: string[];
     sig_file: string;
+    /** Translations are by language code, such as zh. */
+    translations?: Record<string, ManifestText>;
     version: string;
     /** WithdrawnReason is set if the plugin index withdrew the version. */
     withdrawn_reason?: string;
@@ -4996,6 +5024,11 @@ export interface InstalledPlugin {
      * for which an upgrade's scope change is unknown.
      */
     declared_scopes?: CapabilityScope[];
+    /**
+     * Description and Translations (by language code, such as zh) are only of
+     * plugins by others; absent from agents before 2.10.0.
+     */
+    description?: string;
     enabled: boolean;
     granted_capabilities: string[];
     id: string;
@@ -5014,6 +5047,7 @@ export interface InstalledPlugin {
     source_url?: string;
     /** TakesSettings: the plugin has settings that can be saved for the host. */
     takes_settings?: boolean;
+    translations?: Record<string, ManifestText>;
     version: string;
     /** WithdrawnReason is set if the plugin index withdrew the version. */
     withdrawn_reason?: string;
@@ -5682,6 +5716,11 @@ export interface MachineHardware {
     virtual?: boolean;
 }
 
+export interface ManifestText {
+    description?: string;
+    name?: string;
+}
+
 export interface MarkNetworkMachineRequest {
     /** Expected: it is known what the machine is, and it needs no agent. */
     expected: boolean;
@@ -5693,6 +5732,7 @@ export interface MarkNetworkMachineRequest {
 }
 
 export interface MarketplaceBuildInfo {
+    arch_targets?: string[];
     author: string;
     /**
      * BuildSHA256 names the files read; an install that sends it back
@@ -5704,6 +5744,11 @@ export interface MarketplaceBuildInfo {
     entry: string;
     manifest_key_id: string;
     name: string;
+    /**
+     * OSTargets and ArchTargets are the systems it is for, as Go names them
+     * (linux, amd64). Absent: it does not say.
+     */
+    os_targets?: string[];
     plugin_id: string;
     publisher_key_id?: string;
     requires_features?: string[];
@@ -5713,6 +5758,8 @@ export interface MarketplaceBuildInfo {
      */
     secret_fields?: string[];
     sig_file: string;
+    /** Translations are by language code, such as zh. */
+    translations?: Record<string, ManifestText>;
     version: string;
 }
 
@@ -6475,6 +6522,11 @@ export interface PluginRow {
     publisher_key_id: string;
     signature_url: string;
     tags?: string[];
+    /**
+     * Translations of the name and the description are by language code, such
+     * as zh.
+     */
+    translations?: Record<string, ManifestText>;
     version: string;
     wasm_sha256_hex: string;
     wasm_url: string;
@@ -7391,6 +7443,7 @@ export type ReportState = "included" | "not_collected" | "not_permitted" | "left
 export interface ReportingPlugin {
     id: string;
     name: string;
+    translations?: Record<string, ManifestText>;
 }
 
 export interface RescanRequest {

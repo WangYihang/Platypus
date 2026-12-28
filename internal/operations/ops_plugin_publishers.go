@@ -116,6 +116,9 @@ func (s *Service) classifyPublisher(ctx context.Context, c *Call, b *PluginBuild
 	if err != nil {
 		return "", "", Errorf(apierror.CodeInvalidArgument, "manifest: %v", err)
 	}
+	if err := m.CheckTexts(); err != nil {
+		return "", "", Errorf(apierror.CodeInvalidArgument, "manifest: %v", err)
+	}
 	if !pluginbundle.KeyIDMatches(m.Signature.KeyID, pk) {
 		return "", "", Errorf(apierror.CodeInvalidArgument, "manifest signature.key_id %q does not name the publisher key %s", m.Signature.KeyID, keyID)
 	}

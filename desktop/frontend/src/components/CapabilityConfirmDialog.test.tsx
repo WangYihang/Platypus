@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+import { setLanguage } from "@/i18n";
 
 import CapabilityConfirmDialog, {
     DeclaredCapability,
@@ -37,10 +39,20 @@ function baseProps(overrides: Partial<React.ComponentProps<typeof CapabilityConf
 }
 
 describe("<CapabilityConfirmDialog>", () => {
+    afterEach(() => setLanguage("en-US"));
+
     it("shows the plugin name + version in the header", () => {
         render(<CapabilityConfirmDialog {...baseProps()} />);
         expect(screen.getByText(/Test Plugin/i)).toBeInTheDocument();
         expect(screen.getByText(/1\.0\.0/)).toBeInTheDocument();
+    });
+
+    it("shows a translated name and still the plugin's own, with its id", async () => {
+        await setLanguage("zh-CN");
+        render(<CapabilityConfirmDialog {...baseProps({ description: "Tests.", translations: { zh: { name: "测试插件" } } })} />);
+        expect(screen.getByRole("heading")).toHaveTextContent("测试插件");
+        expect(screen.getByText(/^Test Plugin ·/)).toHaveTextContent("Test Plugin · com.example.test");
+        expect(screen.getByText("Tests.")).toBeInTheDocument();
     });
 
     it("offers the collections", () => {

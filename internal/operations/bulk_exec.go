@@ -14,6 +14,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/cluster"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/hostuser"
@@ -184,7 +185,7 @@ func callFailed(agentID string, err error) bulkOutcome {
 		return notSent(err.Error())
 	}
 	switch {
-	case errors.As(err, &offline):
+	case errors.As(err, &offline), errors.Is(err, cluster.ErrNotHere): // it just left another replica
 		return bulkOutcome{state: storage.BulkOffline, err: offlineReplyPrefix + agentID}
 	case errors.As(err, &unsent):
 		return bulkOutcome{state: storage.BulkFailed, code: bulkCodeNotSent, err: err.Error()}

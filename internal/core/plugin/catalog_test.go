@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
@@ -36,7 +37,8 @@ func TestCatalog_RefreshPopulatesAndSearchFinds(t *testing.T) {
 				LatestVersion: "2.0.0", PublisherKeyID: "BBB",
 				WasmURL: "https://example/b.wasm", SignatureURL: "https://example/b.sig",
 				WasmSHA256Hex: "cafebabe", Capabilities: []string{"exec"},
-				Tags: []string{"network", "diagnostics"},
+				Tags:         []string{"network", "diagnostics"},
+				Translations: map[string]pluginbundle.ManifestText{"zh": {Name: "网络诊断"}},
 			},
 			// Older version of beta — should not appear in default Search.
 			{PluginID: "com.example.beta", Version: "1.5.0", Name: "Beta Tool",
@@ -69,6 +71,13 @@ func TestCatalog_RefreshPopulatesAndSearchFinds(t *testing.T) {
 	}
 	if len(rows) != 2 {
 		t.Errorf("search empty = %d rows, want 2", len(rows))
+	}
+	// A translation is stored and found; its keys are no text of the plugin.
+	if found, err := cat.Search(t.Context(), "诊断"); err != nil || len(found) != 1 || found[0].Translations["zh"].Name != "网络诊断" {
+		t.Errorf("search in Chinese = %+v, %v", found, err)
+	}
+	if found, err := cat.Search(t.Context(), "zh"); err != nil || len(found) != 0 {
+		t.Errorf("search for a key = %+v, %v", found, err)
 	}
 	// Sorted by name: "Alpha" before "Beta Tool".
 	if rows[0].PluginID != "com.example.alpha" {
@@ -254,7 +263,7 @@ func TestCatalog_RefreshLoop_TolerantOfTransientError(t *testing.T) {
 // that is not a web address is dropped.
 func TestCatalog_RefreshBounds(t *testing.T) {
 	db := newTestDB(t)
-	body := []byte(`{"plugins":[{"plugin_id":"a","version":"1","homepage":"mailto:a@a.example"},{"plugin_id":"b","version":"1","homepage":"https://b.example"}]}`)
+	body := []byte(`{"plugins":[{"plugin_id":"example.a","version":"1","homepage":"mailto:a@a.example"},{"plugin_id":"example.b","version":"1","homepage":"https://b.example"}]}`)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(body) }))
 	defer srv.Close()
 	cat := New(db, srv.URL)
@@ -268,7 +277,7 @@ func TestCatalog_RefreshBounds(t *testing.T) {
 	if _, err := cat.Refresh(t.Context()); err == nil || !strings.Contains(err.Error(), "larger than") {
 		t.Errorf("a too large index: %v", err)
 	}
-	for id, want := range map[string]string{"a": "", "b": "https://b.example"} {
+	for id, want := range map[string]string{"example.a": "", "example.b": "https://b.example"} {
 		if row, ok, err := cat.Get(t.Context(), id, "1"); err != nil || !ok || row.Homepage != want {
 			t.Errorf("%s: homepage %q (%v, %v), want %q", id, row.Homepage, ok, err, want)
 		}

@@ -3,17 +3,20 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync, randomBytes, sign } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import https from "node:https";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { dump } from "js-yaml";
 import { SITE } from "../site.config.ts";
+import { directoryIsOpen } from "../src/lib/data.ts";
+import { builtinNames } from "../src/lib/permissions.ts";
 import { must } from "../src/lib/util.ts";
-import { alike, askAgent, compare, disagreement, keyInRepository, report } from "./check-registry.ts";
+import { alike, askAgent, compare, disagreement, disguises, keyInRepository, report, sameEnd } from "./check-registry.ts";
 import { type Options, download, isPublic } from "./download.ts";
-import { EMBEDDED, verify } from "./plugins.ts";
+import { EMBEDDED, verify, verifyIndex } from "./plugins.ts";
+import { takePull } from "./pull.ts";
 import { type Entry, FILES, fetchAll, indexed, parseEntry, pubFile, readEntries, safe } from "./registry.ts";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "platypus-registry-"));
@@ -131,6 +134,8 @@ test("the manifest must be the one of the entry, and readable", async () => {
     await refuses({ change: { name: "x".repeat(61) } }, /1 to 60/);
     await refuses({ change: { author: { name: " Platypus" } } }, /must be yours/);
     await refuses({ change: { runtime: { entry: "disk.wasm" } } }, /os_targets/);
+    const paths = ["/a"]; // dump writes the second one as an alias
+    await refuses({ change: { capabilities: { "fs.read": { paths }, "fs.write": { paths } } } }, /YAML alias/);
 });
 
 test("entries follow the schema and the rules", () => {
@@ -143,7 +148,7 @@ test("entries follow the schema and the rules", () => {
     assert.throws(parse({ id: "../x" }, "../x.yaml"), /id/);
     assert.throws(parse({ id: "com.platypus.sys-info" }, "com.platypus.sys-info.yaml"), /id/);
     assert.throws(parse({ description: "trust me" }), /additional properties/);
-    assert.throws(parse({ repository: "javascript:alert(1)" }), /repository/);
+    for (const repository of ["javascript:alert(1)", "https://github.com/anna/..", "https://github.com/anna/a/b"]) assert.throws(parse({ repository }), /repository/);
     assert.throws(parse({ versions: [first, first] }), /listed twice/);
     assert.throws(parse({ id: "com.example.disk" }, "com.example.disk.yaml"), /id/);
     assert.throws(parse({ repository: "https://github.com/bob/disk" }), /GitHub account anna/);
@@ -181,6 +186,7 @@ test("the report says what is new", async () => {
     const text = report(p, before);
     for (const line of ["HIGH RISK: Execute commands", "- /bin/s\\u{4bb}", "+ NEW PERMISSION: Execute commands", "+ Filesystem read: /", "The code is that of 1.0.0", '! "Execute commands" has no limit: *', '! "Filesystem read" has no limit: /']) assert.ok(text.includes(line), `${line}\n${text}`);
     assert.ok(report(before).includes("MEDIUM RISK: Filesystem read"));
+    assert.ok(text.includes(`key ${key.id}`));
 });
 
 test("a reviewed version does not change", () => {
@@ -207,6 +213,75 @@ test("a name that looks like another plugin's is reported", () => {
     const p = (id: string, name: string) => ({ id, manifest: { name } }), mine = p(ID, "Disk usage");
     const all = [mine, p("com.platypus.sys-disk-linux", "Disk Usage (linux)"), p("io.github.bob.disk", "Disk-usage"), p("io.github.bob.net", "Network")];
     assert.deepEqual(alike(mine, all), ["com.platypus.sys-disk-linux", "io.github.bob.disk"]);
+});
+
+test("a last part of an id that people can mistake is reported", () => {
+    const to = (...ids: string[]) => sameEnd({ id: ID }, [ID, ...ids].map((id) => ({ id })));
+    assert.deepEqual(to("io.github.bob.net", "io.github.bob.disks"), []); // too short to compare by a letter
+    assert.match(to("io.github.bob.disk").join(), /^io\.github\.bob\.disk ends with the same name, "disk"/);
+    assert.equal(to("com.platypus.sys-disk-linux", "com.platypus.sys-disk-darwin").length, 1);
+    const near = (id: string) => sameEnd({ id: "io.github.anna.fail2ban" }, [{ id }]).length;
+    assert.deepEqual(["fail2bann", "fail2bam", "fai2ban", "failban2", "docker"].map((x) => near(`io.github.bob.${x}`)), [1, 1, 1, 0, 0]);
+});
+
+test("a plugin can bring its Chinese", async () => {
+    const change = { translations: { zh: { name: "磁盘用量", description: "查看磁盘。\n每行一条。\n" } } };
+    const { packages: [p], wrong } = await fetched(submission({ change }));
+    assert.deepEqual(wrong, []);
+    const said = report(must(p, "the package"));
+    assert.match(said, /name +Disk\n +in Chinese 磁盘用量\n/);
+    assert.match(said, /\| Looks at disks\.\n[^|]*\| 查看磁盘。\n +\| 每行一条。\n/);
+    assert.deepEqual(alike(must(p, "the package"), builtinNames), ["com.platypus.sys-disk"]);
+    for (const [zh, why] of [[{}, /needs a name or/], [{ name: " " }, /1 to 60/], [{ name: "a".repeat(61) }, /1 to 60/], [{ description: 3 }, /1 to 4000/], [{ name: "a\u202eb" }, /invisible/], [{ name: "a\nb" }, /invisible/]] as const) {
+        await refuses({ change: { translations: { zh } } }, why);
+    }
+    await refuses({ change: { translations: { zh: { name: "a" }, de: { name: "b" } } } }, /can only have zh/);
+});
+
+test("names that imitate are reported", () => {
+    assert.deepEqual(alike({ id: ID, manifest: { name: "\u78c1\u76d8\u7528\u91cf" } }, builtinNames), ["com.platypus.sys-disk"]);
+    const says = (name: string, by = "Anna") => disguises({ manifest: { name, author: { name: by } } }).join();
+    assert.equal(says("Disk 2 \u78c1\u76d8"), "");
+    assert.match(says("D\u0456sk"), /name has letters.*D\\u\{456\}sk/);
+    assert.match(says("Disk", "The Platypus team"), /publisher has "Platypus"/);
+});
+
+test("a pull request is read without checking it out", () => {
+    const repo = mkdtempSync(path.join(tmp, "repo")), git = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { encoding: "utf8", stdio: "pipe" }).trim();
+    const write = (file: string, text: string) => { mkdirSync(path.dirname(path.join(repo, file)), { recursive: true }); writeFileSync(path.join(repo, file), text); };
+    const commit = () => { git("add", "."); git("commit", "-qm", "x"); return git("rev-parse", "HEAD"); };
+    git("init", "-qb", "main");
+    git("remote", "add", "origin", repo);
+    write("website/registry/a.yaml", "old");
+    commit();
+    git("checkout", "-qb", "one");
+    write("website/registry/b.yaml", "new");
+    git("update-ref", "refs/pull/1/head", commit());
+    write("website/scripts/check.ts", "evil");
+    git("update-ref", "refs/pull/2/head", commit());
+    git("checkout", "-q", "main");
+    write("website/registry/c.yaml", "came later");
+    const main = commit(), one = takePull("1", repo), two = takePull("2", repo);
+    assert.deepEqual([one.base, one.head, one.wrong], [main, git("rev-parse", "refs/pull/1/head"), []]);
+    assert.deepEqual(readdirSync(one.entries).sort(), ["a.yaml", "b.yaml", "c.yaml"]);
+    assert.match(two.wrong.join(), /outside the entries.*website\/scripts\/check\.ts/);
+    assert.throws(() => takePull("--upload-pack=x", repo), /say the number/);
+    for (const { dir } of [one, two]) rmSync(dir, { recursive: true });
+});
+
+test("the site takes only a signed index, and opens with its release", () => {
+    const pub = path.join(tmp, "index.pub"), index = Buffer.from('{"plugins": []}\n');
+    writeFileSync(pub, `untrusted comment: x\n${key.line}\n`);
+    const signed = (comment: string) => key.sign(index, comment).toString();
+    verifyIndex(index, signed("platypus-index:1"), pub);
+    assert.throws(() => verifyIndex(Buffer.from("{}"), signed("platypus-index:1"), pub), /does not match the index/);
+    assert.throws(() => verifyIndex(index, signed("platypus-plugin:1"), pub), /not one of an index/);
+    assert.throws(() => verifyIndex(index, signed("platypus-index:1")), /another key/);
+    assert.deepEqual(["v2.9.0", "v2.9.10", "v2.10.0", "v3.0.0"].map(directoryIsOpen), [false, false, true, true]);
+});
+
+test("no text of a publisher goes into HTML", () => {
+    for (const lang of ["en", "zh"]) for (const line of readFileSync(`src/i18n/plugins.${lang}.yaml`, "utf8").split("\n")) assert.doesNotMatch(line, /<.*\{(author|title)\}|\{(author|title)\}.*</);
 });
 
 test("the build takes the packages of the signed index", async () => {
@@ -277,6 +352,7 @@ test("the agent's own code agrees", { timeout: 300_000 }, async () => {
     assert.throws(() => verify(p, pubFile(root, ID)), /for another plugin.yaml/);
     assert.match(disagreement(p, answerOf(pubFile(root, ID), p.dir)) ?? "", /for another plugin.yaml/);
     assert.equal(await ask({}), undefined);
+    assert.equal(await ask({ translations: { zh: { name: "磁盘" } } }), undefined);
     assert.match((await ask({ capabilities: { "fs.read": { paths: ["relative"] } } })) ?? "", /an agent refuses it: .*absolute path/);
     assert.match((await ask({ capabilities: { fs_read: { paths: ["/etc"] } } })) ?? "", /reads plugin.yaml differently/);
     // The line of a fixed command is written twice, here and in Go.

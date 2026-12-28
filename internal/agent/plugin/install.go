@@ -217,6 +217,9 @@ func checkManifestForInstall(manifest *pluginbundle.Manifest, params InstallPara
 	if err := manifest.ValidateGranted(params.GrantedCapabilities); err != nil {
 		return "capability_overgrant", err
 	}
+	if err := manifest.CheckTexts(); err != nil {
+		return "manifest_invalid", err
+	}
 	if err := checkRequiredFeatures(manifest); err != nil {
 		return CodeNeedsAgentUpgrade, err
 	}

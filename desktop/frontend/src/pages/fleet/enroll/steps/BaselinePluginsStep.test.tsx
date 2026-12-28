@@ -7,6 +7,7 @@
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import { setLanguage } from "@/i18n";
 import userEvent from "@testing-library/user-event";
 import { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -94,7 +95,16 @@ describe("<BaselinePluginsStep>", () => {
         await waitFor(() => {
             expect(screen.getByRole("checkbox", { name: /System Info/i })).toBeInTheDocument();
         });
-        expect(screen.getByRole("checkbox", { name: /System Procs/i })).toBeInTheDocument();
+        expect(screen.getByRole("checkbox", { name: /sys-procs-linux/ })).toBeInTheDocument();
+    });
+
+    it("describes the plugins in the language of the page", async () => {
+        await setLanguage("zh-CN");
+        mocked.listSystemPlugins.mockResolvedValueOnce(fakePlugins);
+        renderStep([]);
+        expect(await screen.findByText("查看主机上正在运行的进程。")).toBeInTheDocument();
+        expect(screen.queryByText("Walk /proc/<pid>")).toBeNull();
+        await setLanguage("en-US");
     });
 
     it("renders an empty-state hint when the catalog is empty", async () => {

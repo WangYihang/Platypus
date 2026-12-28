@@ -44,18 +44,30 @@ Plugins are written in **Rust** against the
 [Extism PDK](https://extism.org/docs/concepts/pdk) — smallest
 binaries, fastest startup, strongest type system. The scaffolder
 (`platypus-cli plugin new`) and every shipped example
-(`examples/plugins/echo/`, `plugins/system/*`) target Rust;
+(`examples/plugins/*`, `plugins/system/*`) target Rust;
 the bundled toolchain expects a `cargo build --release --target
 wasm32-unknown-unknown` artefact.
 
 ## 1. Scaffold the project
 
-Easiest: copy `examples/plugins/echo/`. The structure for a Rust
-plugin is:
+Easiest: `platypus-cli plugin new`, or copy an example:
+
+| Example | Shows |
+|---|---|
+| `examples/plugins/echo` | the smallest plugin there is |
+| [nvidia-gpu](https://github.com/WangYihang/platypus-plugins/tree/main/nvidia-gpu) | a [report](#a-page-for-what-your-plugin-finds) from one [fixed command](#fixed-commands), tested with recorded outputs |
+| [fail2ban](https://github.com/WangYihang/platypus-plugins/tree/main/fail2ban) | the same with a command that has to ask several times, and long lists |
+| `examples/plugins/echo-stream` | a stream |
+
+They need nothing else from this repository; the middle two have one of their own, with scripts to build and release. The plugins in `plugins/system` share crates that are not published, so
+they cannot be built outside of it.
+
+The structure for a Rust plugin is:
 
 ```
 your-plugin/
   Cargo.toml          # crate-type=cdylib, depends on extism-pdk
+  Cargo.lock          # commit it, see "A build that others can repeat"
   plugin.yaml         # Platypus manifest (id, version, capabilities, …)
   src/lib.rs          # one or more #[plugin_fn] exports
   README.md
@@ -133,22 +145,29 @@ manifest (and operator confirmation at install time):
 | `host_net_accept`               | `net.listen` | Wait for the next connection to a listener: takes the handle, or `{"handle": 1, "timeout_ms": 30000}`. Returns `accept_timeout` after 10 s unless set, then call it again. The time limit of the plugin's call (`max_invocation_ms`) runs on while it waits |
 | `host_stream_read` / `host_stream_write` / `host_stream_close` | none | Read, write and end the stream the method was called for (see [streams](../design/streaming-abi.md), a draft) |
 
-Bind them from Rust with `extism_pdk::host_fn!`. If you make hundreds of
-calls in one invocation, import them as plain functions instead and free each
-result, as `plugins/shared/collector/src/wasm.rs` does: `host_fn!`
-frees none, and every call gets slower with what is not freed.
+Bind them from Rust with the attribute `host_fn`:
 
 ```rust
-extism_pdk::host_fn!("platypus" "host_log" (level: i32, msg: u64));
-extism_pdk::host_fn!("platypus" "host_fs_read" (path: u64) -> u64);
+#[host_fn("platypus")]
+extern "ExtismHost" {
+    fn host_command(name: String) -> String;
+}
+
+let answer = unsafe { host_command("status".into())? };
 ```
 
-The wire convention for input/output offsets follows extism's own
-PDK; consult its docs.
+Every function but `host_log` and those for streams answers with JSON around what is described here:
+`{"ok": true, "data": {…}}`, or `{"ok": false, "error": "capability_denied: …"}`. `agent.rs` of the example
+[fail2ban](https://github.com/WangYihang/platypus-plugins/tree/main/fail2ban) is a small reader for it.
+
+`host_log` takes a number and an offset, which the attribute cannot express: `platypus-cli plugin new` writes the
+import for it. If you make hundreds of calls in one invocation, import the others in that way too and free each
+result, as `plugins/shared/collector/src/wasm.rs` does: the attribute frees none, and every call gets slower with
+what is not freed.
 
 ### Sending a file to the stream
 
-A plugin that serves `STREAM_TYPE_FILE_READ` can let the agent answer, which is
+A plugin that serves `STREAM_TYPE_FILE_READ` (only one that comes with Platypus may) can let the agent answer, which is
 some ten times faster than reading and writing each piece. Write nothing
 yourself and call `host_fs_read_range` once, with `to_stream`:
 
@@ -225,6 +244,12 @@ capabilities:
 `cannot_switch_user` says that the agent is not root, `unsafe_program` that others than root could
 change the program, *no such file* that none of them exists ([rules](SECURITY.md#fixed-commands-commands)).
 A program with file capabilities (`getcap`) is not refused, and has them also as another `user`.
+
+- **At the time limit** the answer is no error: `exit_code` is -1, `stderr` ends with `timed out after 8 s`, and what
+  the program wrote until then is there.
+- **There are no placeholders.** If a program has to be asked once for each of something, a short fixed line for
+  `/bin/sh` can do that, as in the example `fail2ban`. Whoever installs the plugin reads that line: keep it short, and use
+  double quotes in it, as the dialog puts single ones around it.
 
 ### Listing directories
 
@@ -414,6 +439,7 @@ Every field that affects security is operator-visible at install time.
 ```yaml
 api_version: 1                              # only 1 is accepted today
 id: com.acme.disk-monitor                   # reverse-DNS, globally unique; not com.platypus.*
+                                            # for the directory: io.github.<account>.<plugin>
 name: Disk Monitor
 version: 1.4.2                              # strict semver MAJOR.MINOR.PATCH
 author:
@@ -500,7 +526,7 @@ are rejected at manifest validation.
 ### A page for what your plugin finds
 
 A plugin with a method `report` gets the button **Show report** on the **Plugins** page of a host, and an entry in
-the side list of the host. The method is called with `{}`, changes nothing, and answers with a JSON object:
+the side list of the host. The method changes nothing and answers with a JSON object:
 
 ```json
 {"size_bytes": 2048, "disks": [{"level": "warning", "name": "sda", "ends_unix": 1798479636}]}
@@ -509,10 +535,49 @@ the side list of the host. The method is called with `{}`, changes nothing, and 
 - A list of objects is a table, everything else a line. Values are shown as text.
 - The end of a name says what a number is: `_unix`, `_bytes`, `_seconds`, `_percent`.
 - `level` is `ok`, `warning` or `critical`.
+- Everything is shown in your order. Put `notes` before a list that may be long.
+
+- A number without such an end gets separators, as in 12,345. Send a pid, a port or an id as text.
+- `null` is shown as a dash, and a column with nothing but `null` is left out. So say `null` for what is not known,
+  never 0, and why in a list `notes` with `about` and `note`.
+- The page shows 1,000 rows of a table. An answer over 1 MiB does not arrive at all: set a limit, and say what is left out.
+
+**Headings and languages.** From Platypus 2.10.0 on, the page calls `report` with the language it is shown in, `{"lang": "zh"}` or
+`{"lang": "en"}`; before, with `{}`. Write your notes in that language, and in English for every other one. With `_labels` you give
+your keys their headings, also in English, for example to name a unit that the page does not know:
+
+```json
+{"_labels": {"cards": "显卡", "temperature_celsius": "温度（°C）"}, "cards": [{"name": "Tesla T4", "temperature_celsius": 41}]}
+```
+
+- Send `_labels` only when you were asked with `lang`: an older page shows it as data.
+- A heading is plain text of at most 60 characters. A key without one gets the word that the web UI has for it, such as
+  `name`, `address`, `version` or `notes` (`desktop/frontend/src/i18n/locales/*/pluginReport.json`), or else the key itself: `failed_total` reads *Failed total*.
+- Values are never translated, except the three levels and the codes in that file. The rest of the page keeps its own words.
+
+The name and the description of the plugin are in the manifest, in English and, if you like, in Chinese. The signature covers them:
+
+```yaml
+translations:
+  zh:
+    name: 磁盘监控                   # at most 60 characters
+    description: 监控每个文件系统的使用情况。   # at most 4,000
+```
+
+Leave out what is the same in both; the English one is shown then. The install dialog always shows the English name and the id too.
+Agents and servers before 2.10.0 ignore the block.
+
+The name has at most 60 characters, the author 100 and the description 8,000. Invisible characters, such as those that turn the
+direction of writing, are refused there and in paths, hosts and commands: when you sign, in the directory, and at an install.
 
 The call may take 30 seconds. More is in [the design](../design/optional-plugin-pages.md).
 
-## 4. Generate a publisher key
+## 4. Test it
+
+Host functions exist only in WebAssembly. Keep them behind `#[cfg(target_arch = "wasm32")]`, let the rest take their answers as
+arguments, and `cargo test` runs on your machine. The best input is a recorded output of the real program; say where it comes from.
+
+## 5. Generate a publisher key
 
 If you don't already have one:
 
@@ -522,19 +587,20 @@ platypus-cli plugin keygen \
     --out-public  ~/.platypus/keys/me.pub
 ```
 
-The public key id (printed by the command) goes into your manifest's
-`signature.key_id`. The secret stays on your build machine — never
+The public key id goes into your manifest's `signature.key_id`; `plugin sign --set-key-id` writes it. It is spelled in two
+ways, the same 8 bytes in one order (`keygen`, the server) or the other (`--set-key-id`, minisign), and both are accepted. The secret stays on your build machine — never
 checked in, never published.
 
 The public key (`me.pub`) travels with every install: the agent
 verifies your signature with it and pins it to its key id on first
 use, so a later install under the same key id with a different key is
-refused (`publisher_key_conflict`). Keep using one key per key id; to
+refused (`publisher_key_conflict`). One key can sign all your plugins. Keep a copy of the secret
+in a safe place: without it you need a new key, and every host has to approve that change. Keep using one key per key id; to
 change keys, generate a new pair, which has a new key id. System
 plugins are signed with the system publisher key compiled into the
 agent (`internal/server/sysplugins/embedded/system-plugins/publisher.pub`).
 
-## 5. Build + sign + ship
+## 6. Build + sign + ship
 
 ```
 # Build to WebAssembly
@@ -555,6 +621,21 @@ and sign again after any change to it, under a new `version`. `--set-key-id`
 writes your key's id into the manifest first. `platypus-cli plugin verify`
 checks the result as a server does.
 
+### A build that others can repeat
+
+Without more, the wasm holds the paths of your machine, such as `/home/anna/.cargo/registry/…`. They are nobody's
+business, and nobody else can build the same file. So leave them out, commit `Cargo.lock`, and name your
+compiler in the README:
+
+```
+RUSTFLAGS="--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/src" \
+    cargo +1.93.0 build --release --locked --target wasm32-unknown-unknown
+```
+
+The same compiler then makes the same bytes in any directory, and a reviewer can compare them with your release.
+
+### Signing with minisign
+
 You can sign with [minisign(1)](https://jedisct1.github.io/minisign/) and a key
 of its own instead. Sign the wasm, with a trusted comment of exactly this form:
 
@@ -574,7 +655,8 @@ disk_monitor.wasm.minisig
 Distribution paths:
 
 - **Direct install** onto one agent, by you or an operator with
-  `plugins:manage`: the three files plus your `me.pub`, either from the
+  `plugins:manage`. An administrator has to trust your key first, once, under **Admin → Plugin publishers**
+  ([more](USERS.md#trusting-a-publisher)); until then the server answers `publisher_not_trusted`. It takes the three files plus your `me.pub`, either from the
   host's **Plugins** view (**Install from files**: pick or drop the four
   files, review the manifest and grant capabilities) or from the
   command line:
@@ -599,7 +681,7 @@ Distribution paths:
   list (**Install plugin…**), or on every host with a tag:
   see [USERS.md](USERS.md#installing-on-many-agents).
 
-- **Marketplace** (not open yet): a pull request adds your plugin to the
+- **The official directory** (from v2.10.0): a pull request adds your plugin to the
   directory of the Platypus website, after a check and a review; see
   [PUBLISHING.md](PUBLISHING.md).
 
@@ -612,9 +694,9 @@ Distribution paths:
 
 A build may have a wasm of up to 64 MiB, a manifest of up to 1 MiB and a
 signature of up to 8 KiB; the server refuses a larger one before it
-sends it to an agent.
+sends it to an agent. The directory takes a wasm of up to 20 MiB.
 
-## 6. Iterate
+## 7. Iterate
 
 After install, the agent surfaces your plugin's stdout/stderr-style
 log lines (everything you wrote with `host_log`) via the
@@ -638,6 +720,6 @@ reconnect.
   shell-out + column parsing (M4a `sys-services-darwin`),
   `host_fs_read` + structured-text parsing (M3a `sys-net-linux`),
   and PowerShell injection-safe string builders (M4b `sys-services-windows`)
-- `examples/plugins/echo/` — minimal complete reference
+- `examples/plugins/` — complete plugins to copy from
 - [Extism Rust PDK](https://extism.org/docs/concepts/pdk) — PDK
   reference for the toolchain

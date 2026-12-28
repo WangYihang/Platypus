@@ -9,9 +9,12 @@ import { at } from "./util.ts";
 import { type Lang, ZH } from "./i18n.ts";
 
 // The two differ in the plurals of the texts that the site does not use.
-const byLang: Record<Lang, Pick<typeof english, "risk" | "capability">> = { en: english, [ZH]: chinese };
+const byLang: Record<Lang, Pick<typeof english, "risk" | "capability" | "name">> = { en: english, [ZH]: chinese };
 
 export const risksIn = (lang: Lang): Record<CapabilityRisk, string> => byLang[lang].risk;
+
+/** What the web UI calls the built-in plugins, in both languages, for the check of names. */
+export const builtinNames = Object.values(byLang).flatMap((texts) => Object.entries(texts.name).map(([id, name]) => ({ id: `com.platypus.${id}`, manifest: { name } })));
 
 export interface Permission { family: string; scope: string[]; risk: CapabilityRisk; riskLabel: string; label: string; summary: string }
 

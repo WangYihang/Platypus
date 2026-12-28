@@ -28,7 +28,7 @@ type GCSettings interface {
 }
 
 // GC prunes command history, login events, changes, network machines and backups by age,
-// the first three also by per-host count,
+// the first three also by per-host count, sums old failed logins,
 // and publishes inventory storage metrics. Environment snapshots need no
 // pruning: there is one row per host, removed with the host.
 type GC struct {
@@ -127,6 +127,9 @@ func (g *GC) Sweep(ctx context.Context) GCResult {
 	n, err := g.db.FileIntegrity().DeleteUnusedContents(ctx)
 	g.report("file contents", "unused", n, err)
 	g.publishUsage(ctx)
+	// Last, as it can take long after an upgrade.
+	n, err = g.db.AuthEvents().SumFailed(ctx, g.now())
+	g.report("failed logins", "summed", n, err)
 	return res
 }
 

@@ -200,9 +200,17 @@ func (s *Service) withInventory(ctx context.Context, reach storage.HostReach, ho
 	if len(inv.Findings) == 0 && !inv.Replaces {
 		return res, nil
 	}
+	collected, err := s.db.InventoryStatuses().ListByHost(ctx, hostID)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load the collection status", Err: err}
+	}
 	rows := make([]scanCheckRow, len(inv.Findings))
 	for i, f := range inv.Findings {
 		rows[i] = scanCheckRow{ID: f.CheckID, Category: f.Category, Status: "ok", FindingCount: 1}
+		// It may have changed since the host was last read.
+		if st := collected[f.Kind]; st != nil && st.ConsecutiveFailures > 0 {
+			rows[i].Status, rows[i].Error = "error", st.LastError
+		}
 	}
 	fresh, err := json.Marshal(rows)
 	if err != nil {

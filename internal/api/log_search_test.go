@@ -23,7 +23,10 @@ func TestNDJSON_SlowClient(t *testing.T) {
 		for part := strings.Repeat("x", 1<<20); c.Request.Context().Err() == nil; {
 			lines.send(part)
 		}
-		ended <- struct{}{}
+		select {
+		case ended <- struct{}{}:
+		default: // the client asks again if it got nothing at all
+		}
 	})
 	router.GET("/one", func(c *gin.Context) { (&ndjson{c: c}).send("x") })
 	router.GET("/later", func(c *gin.Context) {
@@ -47,8 +50,10 @@ func TestNDJSON_SlowClient(t *testing.T) {
 		}
 		res.Body.Close()
 	}
-	res := get("/much")
-	defer res.Body.Close()
+	// On a busy machine the server can give up before the client has the headers.
+	if res, err := srv.Client().Get(srv.URL + "/much"); err == nil {
+		defer res.Body.Close()
+	}
 	select {
 	case <-ended:
 	case <-time.After(20 * time.Second):

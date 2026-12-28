@@ -52,17 +52,20 @@ Install the signed plugin on one agent, from this directory:
 export PLATYPUS_TOKEN=pat_...   # Account → Tokens in the web UI
 platypus-cli plugin install \
     --server https://platypus.example.com \
-    --project <project-id> --agent <agent-id> \
+    --project <project> --host <host> \
     --pubkey ~/.platypus/publisher.pub \
     --grant all .
 ```
+
+**Show report** on the host's Plugins tab then opens its page.
 
 Or use **Install from files** on the host's Plugins tab in the web UI
 and pick `plugin.yaml`, `{{.EntryWasm}}`, `{{.EntryWasm}}.minisig` and
 `publisher.pub`. The agent verifies the signature and pins your public
 key to its key id on first use.
 
-For marketplace-distributed plugins, publish to your index.
+To offer it in the directory of the Platypus website, see
+[PUBLISHING.md](https://github.com/WangYihang/Platypus/blob/main/docs/plugins/PUBLISHING.md).
 {{- if .WithConfig }}
 
 ## Configuration
@@ -71,7 +74,7 @@ This plugin declares an install-time config schema (see `plugin.yaml`'s
 `config:` block). Operators see a form in the enroll wizard with two
 fields:
 
-- `greeting` — the word prefixed before the name (default `Hello`)
+- `greeting` — the first word of the greeting (default `Hello`)
 - `shout` — uppercase the output (default `false`)
 
 See [docs/plugins/CONFIG_AUTHORING.md](https://github.com/WangYihang/Platypus/blob/main/docs/plugins/CONFIG_AUTHORING.md)

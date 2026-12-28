@@ -138,6 +138,19 @@ func TestAuthEvents_CollapseSudoAndRepeats(t *testing.T) {
 	}
 }
 
+// sshd writes to btmp when it reads a name without an account, and again for each
+// password.
+func TestAuthEvents_CollapseInvalidUser(t *testing.T) {
+	db := storagetest.OpenDB(t)
+	h := storagetest.SeedFleet(t, db, 1, 1).Hosts[0][0]
+	insertAuth(t, db, h, authEvent("auth_log", "invalid_user", "x", 1.3), authEvent("auth_log", "login_failed", "x", 2.9), authEvent("auth_log", "login_failed", "x", 5.2))
+	insertAuth(t, db, h, authEvent("btmp", "login_failed", "x", 5), authEvent("btmp", "login_failed", "x", 2), authEvent("btmp", "login_failed", "x", 1))
+	got := listAuth(t, db, storage.AuthEventFilter{ProjectID: h.ProjectID, HostID: h.ID}, 50)
+	if s := authKeys(got); s != "auth_log+btmp:x@5 auth_log+btmp:x@2 auth_log+btmp:x@1" || got[2].Kind != "invalid_user" {
+		t.Errorf("got %s", s)
+	}
+}
+
 // Reading a timeline while events, older, newer and duplicates, arrive
 // shows what was there exactly once, and nothing twice.
 func TestAuthEvents_PagingUnderInserts(t *testing.T) {

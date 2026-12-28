@@ -9,7 +9,7 @@ import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { type T, locale, useT, word } from "@/i18n";
+import { type T, locale, useLanguage, useT, word } from "@/i18n";
 import type { Tone } from "@/layout/theme";
 import { getPluginReport } from "@/lib/api/agents/plugins";
 import { cn } from "@/lib/cn";
@@ -18,7 +18,7 @@ import { usePluginReports } from "@/lib/installedPlugins";
 import { formatSeconds } from "@/lib/time";
 
 import { useWhyNot } from "./HostContext";
-import { pluginName } from "@/lib/pluginName";
+import { pluginLanguage, pluginName } from "@/lib/pluginName";
 
 type Row = Record<string, unknown>;
 
@@ -32,8 +32,19 @@ const isEmpty = (v: unknown) => v === null || v === undefined || v === "" || (Ar
 /** A path wraps anywhere, so that dates and numbers beside it need not. */
 const isText = (v: unknown) => !isEmpty(v) && typeof v !== "number";
 
+type Labels = Map<string, string>;
+const MAX_LABEL = 60;
+
+/** The headings that the plugin has for its own keys: one short line of text each. */
+function labelsOf(v: unknown): Labels {
+    return new Map(Object.entries(isRow(v) ? v : {}).flatMap(([key, label]) => {
+        const text = typeof label === "string" ? label.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").trim() : "";
+        return text ? [[key, Array.from(text).slice(0, MAX_LABEL).join("")] as const] : [];
+    }));
+}
+
 /** errors_percent reads "Errors percent" where there is no word for it. */
-const nameOf = (key: string) => word("pluginReport:key", key, key.charAt(0).toUpperCase() + key.slice(1).replaceAll("_", " "));
+const nameOf = (key: string, labels: Labels) => labels.get(key) ?? word("pluginReport:key", key, key.charAt(0).toUpperCase() + key.slice(1).replaceAll("_", " "));
 
 // PluginReport shows what a plugin that is not built in found. It knows
 // nothing of the plugin: docs/design/optional-plugin-pages.md.
@@ -41,9 +52,11 @@ export default function PluginReport({ projectID, agentID, pluginID }: { project
     const t = useT();
     const plugins = usePluginReports(projectID, agentID);
     const seesAll = !useWhyNot("plugins:read");
+    useLanguage();
+    const lang = pluginLanguage();
     const report = useQuery({
-        queryKey: ["plugin-report", projectID, agentID, pluginID],
-        queryFn: () => getPluginReport(projectID, agentID, pluginID),
+        queryKey: ["plugin-report", projectID, agentID, pluginID, lang],
+        queryFn: () => getPluginReport(projectID, agentID, pluginID, lang),
         retry: false,
         refetchOnWindowFocus: false,
     });
@@ -75,25 +88,26 @@ export default function PluginReport({ projectID, agentID, pluginID }: { project
     );
 }
 
-function Answer({ answer }: { answer: Row }) {
+function Answer({ answer: { _labels, ...answer } }: { answer: Row }) {
     const t = useT();
+    const labels = labelsOf(_labels);
     const entries = Object.entries(answer);
     const tables = entries.flatMap(([key, v]) => (Array.isArray(v) && v.every(isRow) ? [{ key, rows: v }] : []));
     const facts = entries.filter(([key]) => !tables.some((table) => table.key === key));
     return (
         <>
-            {facts.length > 0 && <DataList items={facts.map(([key, v]) => ({ label: nameOf(key), value: shown(t, key, v) }))} />}
+            {facts.length > 0 && <DataList items={facts.map(([key, v]) => ({ label: nameOf(key, labels), value: shown(t, key, v) }))} />}
             {tables.map(({ key, rows }) => (
                 <section key={key} className="grid grid-cols-[minmax(0,1fr)] gap-2">
-                    <h3 className="text-sm font-semibold">{nameOf(key)}</h3>
-                    {rows.length > 0 ? <Rows rows={rows} /> : <p className="text-sm text-text-secondary">{t("pluginReport:nothing")}</p>}
+                    <h3 className="text-sm font-semibold">{nameOf(key, labels)}</h3>
+                    {rows.length > 0 ? <Rows rows={rows} labels={labels} /> : <p className="text-sm text-text-secondary">{t("pluginReport:nothing")}</p>}
                 </section>
             ))}
         </>
     );
 }
 
-function Rows({ rows }: { rows: Row[] }) {
+function Rows({ rows, labels }: { rows: Row[]; labels: Labels }) {
     const t = useT();
     // A column that is empty in every row says nothing.
     const columns = [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((c) => rows.some((r) => !isEmpty(r[c])));
@@ -103,7 +117,7 @@ function Rows({ rows }: { rows: Row[] }) {
                 <TableHeader>
                     <TableRow>
                         {columns.map((c) => (
-                            <TableHead key={c}>{nameOf(c)}</TableHead>
+                            <TableHead key={c}>{nameOf(c, labels)}</TableHead>
                         ))}
                     </TableRow>
                 </TableHeader>

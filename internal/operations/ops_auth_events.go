@@ -156,6 +156,10 @@ type AuthEventView struct {
 	LogHost        string `json:"log_host,omitempty" jsonschema:"The host name in the line of a text log."`
 	// Count is how many times it happened, when that is more than once.
 	Count int64 `json:"count,omitempty"`
+	// SumFromUs is set on a sum: count failed logins with this user from this
+	// address in one hour, the first at sum_from_us and the last at ts_us.
+	// Those older than a month are kept so.
+	SumFromUs int64 `json:"sum_from_us,omitempty" jsonschema:"Set on a sum of failed logins (older than a month: one row per hour, address and user): the time of the first; ts_us is the last."`
 	// Sources are the logs that have the event.
 	Sources []string `json:"sources"`
 	// DuplicateOf is the id of the event that this record is part of;
@@ -421,7 +425,7 @@ func authEventView(e *storage.AuthEvent, privateNames bool) AuthEventView {
 		RemoteIP: e.RemoteIP, RemoteHost: e.RemoteHost, RemotePort: e.RemotePort,
 		Service: e.Service, TTY: e.TTY, PID: e.PID, Method: e.Method, KeyType: e.KeyType, KeyFingerprint: e.KeyFingerprint,
 		Command: e.Command, Cwd: e.Cwd, Reason: e.Reason, LogHost: e.LogHost,
-		Sources: e.Sources, DuplicateOf: e.DupOf, Flags: e.Flags,
+		Sources: e.Sources, DuplicateOf: e.DupOf, Flags: e.Flags, SumFromUs: e.SumFromUs,
 	}
 	if e.NamePrivate && !privateNames {
 		v.User, v.UserHidden = inventory.Mask, true

@@ -314,10 +314,10 @@ Made by the owner on 2026-12-22.
 | Question | Decision |
 | --- | --- |
 | Hosting | GitHub Pages |
-| Domain | `platypus.overflow.host`, the owner's (2026-12-25). Servers do not know it yet: `Address` in `internal/website` is empty, so they offer no index |
+| Domain | `platypus.overflow.host`, the owner's (2026-12-25). Servers know it from v2.10.0 on: `Address` in `internal/website` |
 | Languages | English and Chinese for all pages of the site, chosen by the languages of the browser (2026-12-23). The guides one by one |
 | What the first page says | What a new visitor needs. No test matrix, no list of what is missing (2026-12-23) |
-| Official index on by default | No. The operator sets `--plugin-index`. On by default also means that every server calls the site every 15 minutes, which is the operator's choice |
+| Official index on by default | No. An administrator turns it on, or the operator sets an index of their own with `--plugin-index` |
 | Who may submit plugins | Anyone, by pull request; the owner reviews every version |
 | Light mode | No. The web UI and its pictures are dark only |
 | Old site | `docs/platypus` and its workflow are removed |

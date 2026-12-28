@@ -24,7 +24,7 @@ function eventsOf(h: Host): Event[] {
         })),
     ]);
     const failed = h.failures.map((f): Event => ({
-        ...on, id: `failed-${f.at}-${f.port}`, kind: f.known ? "login_failed" : "invalid_user", ts_us: f.at * 1e6, user: f.user, user_known: f.known, success: false, remote_ip: f.ip, remote_port: f.port, method: "password", service: "sshd",
+        ...on, id: `failed-${f.at}-${f.port}`, kind: "login_failed", ts_us: f.at * 1e6, user: f.user, user_known: f.known, success: false, remote_ip: f.ip, remote_port: f.port, method: "password", service: "sshd",
         sources: ["journal", "btmp"], ...(f.count > 1 && { count: f.count }),
     }));
     const boot: Event = { ...on, id: `boot-${h.facts.bootedAt}`, kind: "boot", ts_us: h.facts.bootedAt * 1e6, sources: ["wtmp"] };

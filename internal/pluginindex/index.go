@@ -21,8 +21,8 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// Address is where the official index is served. Empty until the website
-// has a domain of its own: servers then do not offer the directory.
+// Address is where the official index is served. Empty in a build without a
+// website: such a server does not offer the directory.
 func Address() string {
 	if website.Address == "" {
 		return ""
@@ -64,6 +64,8 @@ type Entry struct {
 	Tags               []string `json:"tags,omitempty"`
 	OSTargets          []string `json:"os_targets,omitempty"`
 	Repository         string   `json:"repository,omitempty"`
+	// Translations of the name and the description, by language code.
+	Translations map[string]pluginbundle.ManifestText `json:"translations,omitempty"`
 }
 
 // Withdrawn is a version that must not be used any more.
@@ -204,6 +206,9 @@ func (e *Entry) check() error {
 	}
 	if !versionFormat.MatchString(e.Version) {
 		return errors.New("the version has to be three numbers")
+	}
+	if err := pluginbundle.CheckTexts(e.Name, e.Author, e.Description, e.Translations); err != nil {
+		return err
 	}
 	for what, sum := range map[string]string{"wasm": e.WasmSHA256Hex, "manifest": e.ManifestSHA256Hex, "signature": e.SignatureSHA256Hex} {
 		if b, err := hex.DecodeString(sum); err != nil || len(b) != 32 {

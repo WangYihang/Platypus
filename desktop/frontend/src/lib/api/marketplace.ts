@@ -19,7 +19,7 @@ export type MarketplacePlugin = api.PluginRow;
 export interface MarketplaceRefreshStatus {
     index_url: string;
     last_fetched_unix: number;
-    last_status: "ok" | "http_error" | "parse_error" | "fetch_error" | "db_error" | "signature_error" | "older_index";
+    last_status: "ok" | "http_error" | "parse_error" | "fetch_error" | "db_error" | "signature_error" | "older_index" | "not_published";
     last_error?: string;
     plugin_count: number;
     /** When the signed index was made; absent when it is not signed. */
@@ -75,10 +75,11 @@ export function marketplaceStatus(): Promise<MarketplaceStatus> {
     return authJSON<MarketplaceStatus>("/api/v1/marketplace/status");
 }
 
-/** Turns the official directory on and fetches it. Needs admin:settings. */
-export async function turnOnOfficialDirectory(): Promise<number> {
+/** Turns the official directory on and fetches it. Needs admin:settings. It is on even if it
+ *  cannot be fetched now: then the answer is null, and the status says why. */
+export async function turnOnOfficialDirectory(): Promise<number | null> {
     await updateSetting("plugins.official_index", true);
-    return refreshCatalog();
+    return refreshCatalog().catch(() => null);
 }
 
 /**

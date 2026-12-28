@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { setLanguage } from "@/i18n";
 import { MemoryRouter, useLocation } from "react-router-dom";
 
 vi.mock("../lib/api/marketplace", async (orig) => ({
@@ -22,11 +23,13 @@ vi.mock("../components/HostPicker", () => ({ default: (p: { onChange: (id: strin
 vi.mock("../lib/queries/hosts", () => ({ useHost: (_project: string, id: string) => ({ data: id ? { id, os: held.os } : undefined }) }));
 const held = vi.hoisted(() => ({ settings: true, install: true, os: "linux" }));
 
-import { type MarketplaceStatus, marketplaceStatus, refreshCatalog, turnOnOfficialDirectory } from "../lib/api/marketplace";
+import { type MarketplaceStatus, marketplaceStatus, refreshCatalog, searchPlugins, turnOnOfficialDirectory } from "../lib/api/marketplace";
 import { listSystemPlugins } from "../lib/api/system_plugins";
 import MarketplacePage from "./MarketplacePage";
 
 const synced = { index_url: "https://x", last_fetched_unix: 1, last_status: "ok", plugin_count: 0 } as const;
+
+const listed = { plugin_id: "io.github.anna.disk", version: "1.0.0", latest_version: "1.0.0", name: "Disk health", description: "", author: "Anna", license: "MIT", homepage: "", publisher_key_id: "ab", capabilities: [], wasm_url: "", signature_url: "", wasm_sha256_hex: "", fetched_at_unix: 1 };
 
 function Address() {
     const { pathname, search } = useLocation();
@@ -56,6 +59,8 @@ it.each<[string, MarketplaceStatus, string, boolean]>([
         "The plugin index is not signed by Platypus, or somebody changed it. The server keeps the list it had.",
         true,
     ],
+    ["no list yet", { configured: true, official: true, official_available: true, status: { ...synced, last_status: "not_published" } }, "The official directory lists no plugins yet", true],
+    ["no internet", { configured: true, official: true, official_available: true, status: { ...synced, last_status: "fetch_error", last_error: "dial tcp" } }, "The official directory cannot be reached", true],
     ["synced and empty", { configured: true, official: false, official_available: false, status: synced }, "No plugins yet", true],
 ])("says why it is empty: %s", async (_name, status, text, refresh) => {
     show(status);
@@ -66,13 +71,31 @@ it.each<[string, MarketplaceStatus, string, boolean]>([
 it.each([true, false])("offers the official directory to those who may turn it on: %s", async (may) => {
     held.settings = may;
     show({ configured: false, official: false, official_available: true, status: "never_synced" });
-    expect(await screen.findByText(/The official directory lists plugins by other people/)).toBeInTheDocument();
+    expect(await screen.findByText(/The official directory lists plugins to install where you need them/)).toBeInTheDocument();
     const button = screen.queryByRole("button", { name: "Use the official directory" });
     expect(button !== null).toBe(may);
     expect(screen.queryAllByText("A server admin can turn it on here.")).toHaveLength(may ? 0 : 1);
     if (!button) return;
     fireEvent.click(button);
     await waitFor(() => expect(turnOnOfficialDirectory).toHaveBeenCalledOnce());
+});
+
+it("keeps the list, calmly, while the official directory cannot be reached", async () => {
+    vi.mocked(searchPlugins).mockResolvedValueOnce([{ ...listed, tags: ["look", "smart"] }]);
+    show({ configured: true, official: true, official_available: true, status: { ...synced, last_status: "fetch_error", last_error: "dial tcp" } });
+    expect(await screen.findByText("the official directory cannot be reached; the list from before stays")).toBeInTheDocument();
+    expect(screen.getByText("Disk health")).toBeInTheDocument();
+    for (const name of ["Look", "smart"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    expect(screen.queryByText(/dial tcp|0 plugin versions/)).toBeNull();
+});
+
+it("shows a plugin in Chinese when it brings the texts", async () => {
+    await setLanguage("zh-CN");
+    vi.mocked(searchPlugins).mockResolvedValueOnce([{ ...listed, description: "Looks at disks", translations: { zh: { name: "磁盘检查" } } }]);
+    show({ configured: true, official: true, official_available: true, status: synced });
+    expect(await screen.findByRole("heading", { name: "磁盘检查" })).toBeInTheDocument();
+    expect(screen.getByText("Looks at disks")).toBeInTheDocument();
+    await setLanguage("en-US");
 });
 
 it("goes on syncing when the page is left, and does not start twice", async () => {

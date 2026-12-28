@@ -22,9 +22,15 @@ type BundleInfo struct {
 	PublisherKeyID   string            `json:"publisher_key_id,omitempty"`
 	Capabilities     []CapabilityScope `json:"capabilities"`
 	RequiresFeatures []string          `json:"requires_features,omitempty"`
+	// OSTargets and ArchTargets are the systems it is for, as Go names them
+	// (linux, amd64). Absent: it does not say.
+	OSTargets   []string `json:"os_targets,omitempty"`
+	ArchTargets []string `json:"arch_targets,omitempty"`
 	// SecretFields are JSON pointers of the settings that take a secret of the
 	// project: the plugin can read the value of each that it is given.
 	SecretFields []string `json:"secret_fields,omitempty"`
+	// Translations are by language code, such as zh.
+	Translations map[string]ManifestText `json:"translations,omitempty"`
 }
 
 // CapabilityScope is one requested capability family with the
@@ -50,11 +56,16 @@ func InspectBundle(manifest, pubkey []byte) (*BundleInfo, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := m.CheckTexts(); err != nil {
+		return nil, fmt.Errorf("plugin: %w", err)
+	}
 	info := &BundleInfo{
 		ID: m.ID, Name: m.Name, Version: m.Version, Author: m.Author.Name,
 		Description: m.Description, Entry: m.Runtime.Entry, SigFile: m.Signature.SigFile,
 		ManifestKeyID: m.Signature.KeyID, Capabilities: m.CapabilityScopes(),
 		RequiresFeatures: m.RequiresFeatures, SecretFields: m.Config.SecretFields,
+		Translations: m.Translations,
+		OSTargets:    m.Runtime.OSTargets, ArchTargets: m.Runtime.ArchTargets,
 	}
 	if len(pubkey) == 0 {
 		return info, nil
@@ -68,6 +79,7 @@ func InspectBundle(manifest, pubkey []byte) (*BundleInfo, error) {
 		return info, fmt.Errorf("%w: the manifest names %q, the public key is %s",
 			ErrPublisherKeyIDMismatch, m.Signature.KeyID, keyID)
 	}
+	info.ManifestKeyID = keyID // a manifest may spell the same id in the other byte order
 	return info, nil
 }
 

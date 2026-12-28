@@ -221,11 +221,13 @@ func TestPluginInstallRefusesLocally(t *testing.T) {
 			_ = os.WriteFile(filepath.Join(dir, "publisher.pub"), []byte(pluginbundle.EncodePublicKey(pk, "")), 0o600)
 			return []string{dir}
 		},
-		"unknown file": func(dir string) []string { return []string{filepath.Join(dir, "README.md")} },
+		"unknown file": func(dir string) []string { return []string{filepath.Join(dir, "plugin.yaml"), "README.md"} },
+		"no such file": func(dir string) []string { return []string{filepath.Join(dir, "none")} },
 	}
 	want := map[string]string{
 		"tampered wasm": "signature check failed", "no public key": "--pubkey",
 		"other key": "does not match the publisher public key", "unknown file": "not a plugin file",
+		"no such file": "no such file",
 	}
 	for name, setup := range cases {
 		fs := newFakeServer(t, http.StatusOK, installedReply)

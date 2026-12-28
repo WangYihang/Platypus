@@ -113,7 +113,8 @@ func (c *Catalog) Configured() bool { return c.index() != "" }
 // error is recorded for GET /marketplace/status and does not end the loop.
 //
 // Without an index or interval it only drops what another index listed, so
-// callers run it always. The official index is asked once a day at most.
+// callers run it always. The official index is asked once a day, after a
+// failure once an hour.
 func (c *Catalog) RefreshLoop(ctx context.Context, interval time.Duration) {
 	if (c.own == "" && c.official == "") || interval <= 0 {
 		if err := c.DropOthers(ctx); err != nil {
@@ -146,7 +147,11 @@ func (c *Catalog) RefreshLoop(ctx context.Context, interval time.Duration) {
 func (c *Catalog) refreshAlone(ctx context.Context) {
 	if _, official := c.Official(); official {
 		rs, ok, err := c.LastRefresh(ctx)
-		if err == nil && ok && rs.IndexURL == c.official && rs.LastStatus == "ok" && c.now().Sub(time.Unix(rs.LastFetchedUnix, 0)) < officialInterval {
+		wait := officialInterval
+		if rs.LastStatus != "ok" {
+			wait = officialRetry
+		}
+		if err == nil && ok && rs.IndexURL == c.official && c.now().Sub(time.Unix(rs.LastFetchedUnix, 0)) < wait {
 			return
 		}
 	}
@@ -155,8 +160,14 @@ func (c *Catalog) refreshAlone(ctx context.Context) {
 	}
 }
 
-// officialInterval is how often a server asks for the official index.
-const officialInterval = 24 * time.Hour
+// How often a server asks for the official index, and after a failure.
+const (
+	officialInterval = 24 * time.Hour
+	officialRetry    = time.Hour
+)
+
+// errNotPublished: the website has no official index yet. That is no failure.
+var errNotPublished = errors.New("the official plugin directory has no list yet")
 
 // ErrOlder is a signed index made before one that was accepted from the same
 // address: somebody may be hiding a newer one.
@@ -228,6 +239,9 @@ func (c *Catalog) refresh(ctx context.Context, url string) (int, error) {
 			msg = ErrStore.Error()
 		}
 		_ = c.recordRefresh(ctx, c.db, url, errorBucket(err), msg, 0)
+		if errors.Is(err, errNotPublished) {
+			err = nil
+		}
 		return 0, err
 	}
 	if c.index() != url {
@@ -304,12 +318,13 @@ func (c *Catalog) insert(ctx context.Context, tx *sql.Tx, idx *Index) error {
 		}
 		caps, _ := json.Marshal(e.Capabilities)
 		tags, _ := json.Marshal(e.Tags)
+		translations, _ := json.Marshal(e.Translations)
 		if _, err := stmt.ExecContext(ctx,
 			e.PluginID, e.Version, e.Name, e.Author, e.License, webURL(e.Homepage),
 			e.Description, e.LatestVersion, e.PublisherKeyID,
 			e.WasmURL, e.SignatureURL, e.ManifestURL, e.WasmSHA256Hex, e.ManifestSHA256Hex,
 			string(caps), string(tags), c.now().Unix(),
-			pubkeyOf(e),
+			pubkeyOf(e), string(translations),
 		); err != nil {
 			return fmt.Errorf("insert %s/%s: %w", e.PluginID, e.Version, err)
 		}
@@ -336,6 +351,15 @@ func pubkeyOf(e IndexEntry) []byte {
 	return key
 }
 
+// badEntry reports, and logs, that no plugin can have the id or the texts of e.
+func badEntry(e IndexEntry) bool {
+	err := cmp.Or(pluginbundle.ValidatePluginID(e.PluginID), pluginbundle.CheckTexts(e.Name, e.Author, e.Description, e.Translations))
+	if err != nil {
+		log.L.Warn("plugin catalog: entry ignored", "plugin", e.PluginID, "version", e.Version, "error", err)
+	}
+	return err != nil
+}
+
 // reservedID reports, and logs, that e has an id its key may not sign
 // (pluginbundle.MaySignID).
 func (c *Catalog) reservedID(e IndexEntry) bool {
@@ -355,8 +379,8 @@ const insertSQL = `INSERT INTO marketplace_plugin_versions
     (plugin_id, version, name, author, license, homepage, description,
      latest_version, publisher_key_id, wasm_url, signature_url,
      manifest_url, wasm_sha256_hex, manifest_sha256_hex, capabilities_json, tags_json,
-     fetched_at_unix, publisher_pubkey)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+     fetched_at_unix, publisher_pubkey, translations_json)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 
 // fetchIndex says also whether the index is signed. For one of the operator's
 // own a signature that is missing, or by a key of their own, is no error,
@@ -366,7 +390,7 @@ func (c *Catalog) fetchIndex(ctx context.Context, url string) (*Index, bool, err
 	defer cancel()
 	body, err := readURLBytes(fetchCtx, c.httpClient, url)
 	if err != nil {
-		return nil, false, err
+		return nil, false, c.orNotPublished(ctx, url, err)
 	}
 	idx, err := c.verifyIndex(fetchCtx, url, body)
 	signed := err == nil
@@ -381,7 +405,7 @@ func (c *Catalog) fetchIndex(ctx context.Context, url string) (*Index, bool, err
 		}
 	}
 	idx.Resolve(url)
-	idx.Plugins = slices.DeleteFunc(idx.Plugins, c.reservedID)
+	idx.Plugins = slices.DeleteFunc(idx.Plugins, func(e IndexEntry) bool { return badEntry(e) || c.reservedID(e) })
 	idx.Withdrawn = slices.DeleteFunc(idx.Withdrawn, func(w pluginindex.Withdrawn) bool {
 		return strings.HasPrefix(w.PluginID, pluginbundle.ReservedIDPrefix)
 	})
@@ -404,11 +428,27 @@ func (c *Catalog) verifyIndex(ctx context.Context, url string, body []byte) (*In
 	return pluginindex.Verify(c.indexKey, body, sig)
 }
 
+// orNotPublished is errNotPublished if err says that there is no official
+// index, and this server never had one.
+func (c *Catalog) orNotPublished(ctx context.Context, url string, err error) error {
+	if status := httpError(0); url != c.official || !errors.As(err, &status) || status != http.StatusNotFound {
+		return err
+	}
+	if never, dbErr := c.neverSigned(ctx, url); dbErr != nil || !never {
+		return cmp.Or(dbErr, err)
+	}
+	return errNotPublished
+}
+
 // mayBeUnsigned: neither the official index nor one that was signed before.
 func (c *Catalog) mayBeUnsigned(ctx context.Context, url string) (bool, error) {
 	if url == c.official {
 		return false, nil
 	}
+	return c.neverSigned(ctx, url)
+}
+
+func (c *Catalog) neverSigned(ctx context.Context, url string) (bool, error) {
 	var n int
 	if err := c.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM marketplace_signed_indexes WHERE index_url = ?`, url).Scan(&n); err != nil {
 		return false, fmt.Errorf("%w: signed index: %w", ErrStore, err)
@@ -478,6 +518,8 @@ func errorBucket(err error) string {
 	switch {
 	case errors.Is(err, ErrStore):
 		return "db_error"
+	case errors.Is(err, errNotPublished):
+		return "not_published"
 	case errors.Is(err, pluginindex.ErrSignature):
 		return "signature_error"
 	case errors.Is(err, ErrOlder):

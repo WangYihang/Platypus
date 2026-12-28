@@ -20,7 +20,7 @@ import { type HostView, guidesInstall, missingPlugins, readLive, viewLimits } fr
 import Trans from "@/i18n/Trans";
 import { humanizeError } from "@/lib/humanizeError";
 import { useT, withTexts } from "@/i18n";
-import { pluginName } from "@/lib/pluginName";
+import { pluginAbout, pluginName } from "@/lib/pluginName";
 
 // Not with every page of a host.
 const loadInstallErrors = withTexts(() => import("./plugins/installErrors"), "plugins");
@@ -189,7 +189,7 @@ export function InstallGuide({
                         id={id}
                         name={entry ? pluginName(entry) : id}
                         version={entry?.version}
-                        description={entry?.description}
+                        description={entry ? pluginAbout(entry) : undefined}
                         capabilities={entry?.capabilities}
                         actions={
                             <Button

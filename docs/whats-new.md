@@ -1,9 +1,10 @@
-# What is new in 2.9.0
+# What is new in 2.10.0
 
-What v2.9.0 has for you, if you come from v2.8.0. Every change, with its routes and
+What v2.10.0 has for you, if you come from v2.9.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
-- **From v2.2.0**: read [what v2.8.0 brought](whats-new.md#before-you-upgrade-to-280) as well. The versions 2.3 to 2.7 were not released.
+- **From v2.8.0**: read [what v2.9.0 brought](whats-new.md#before-you-upgrade-to-290) as well.
+- **From v2.2.0**: read [what v2.8.0 brought](whats-new.md#before-you-upgrade-to-280) too. The versions 2.3 to 2.7 were not released.
 - **From v2.1.0 or older**: read
   [what v2.2.0 brought](https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/whats-new.md#before-you-upgrade)
   too.
@@ -12,11 +13,67 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ## Before you upgrade
 
+[Upgrading](upgrading.md#from-v290-to-v2100) has the steps, and how to go back.
+
+- **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
+- **Failed logins older than a month are summed** after the upgrade, one row per hour. Do you need them one by one? Then export them first: afterwards only the backup has them.
+- **Numbers of failed logins can differ from before**, and an alert for many of them can rise on a host for the first time. [Why](#failed-logins).
+- **Then upgrade the agents.** The ones you have go on working.
+- **The plugin directory is off** until an administrator turns it on. Before that, the server sends the website no request.
+
+## What is new since v2.9.0
+
+### The plugin directory
+
+- [The official directory](plugins/USERS.md#the-official-directory) lists plugins that do not come with the server, also by other people. A server admin turns it on under *Marketplace* with **Use the official directory**.
+- A person has looked at what each version may do, and Platypus signs the list. That is no promise that a plugin is harmless. Before the install you see every command, path and address that it asks for.
+- The server then asks the website for the list once a day, and for the files of a plugin when you install it. The website sees the server's address, the time and the plugin.
+- A version can be [withdrawn](plugins/USERS.md#withdrawn-versions). The hosts that have it are then marked, with the reason. Nothing is removed by itself.
+
+The first two are plugins for Linux that only read:
+
+| Plugin | Shows |
+|---|---|
+| [fail2ban](https://github.com/WangYihang/platypus-plugins/tree/main/fail2ban) | failed logins and bans of each jail, and the addresses banned now |
+| [NVIDIA GPU](https://github.com/WangYihang/platypus-plugins/tree/main/nvidia-gpu) | use, memory, temperature and power of each card, and its processes. **Not tried on a real card yet** |
+
+### Install a plugin with one command
+
+- [`platypus-cli plugin install fail2ban --host web-1`](command-line.md#install-a-plugin) installs a plugin of the marketplace, or one that comes with the server. With `--tag role=web` it does so on every host with that tag.
+- It shows what the plugin asks for and what becomes of each host, and installs only after `y`. `--yes` is for scripts.
+- `platypus-cli plugin search` lists the plugins there are.
+
+### Write a plugin
+
+- **[Publish it in the directory](plugins/PUBLISHING.md)** by pull request. Your source, your releases and your key stay with you.
+- **[Bring its texts in Chinese](plugins/AUTHORS.md#a-page-for-what-your-plugin-finds)**: the name and the description in `plugin.yaml`, and the headings and notes of its report. English is shown where a text is missing.
+- `platypus-cli plugin new` makes a plugin that has a page in the web UI, and shows how to call each host function.
+
+### Failed logins
+
+- [One attempt counts once](inventory/access.md#login-timeline) in the timeline and in *Logins*, however many lines the logs have for it. Alerts did so before.
+- Hosts that take only keys now also count a name without an account, and a connection that ends before the login.
+- [Failed logins older than a month](inventory/access.md#sums-of-old-failed-logins) are kept as one row per hour, address, user and kind, with the number of attempts. The database of a public host grows less. Logins that worked stay one by one.
+
+### Smaller repairs
+
+- A security scan also reads the SSH settings, what starts by itself and the network settings again, if a problem comes from them.
+- *Run all again* on the *Security* page no longer leaves a problem that has been solved.
+- The task of a scan names as many problems as the page of the host.
+- With several servers, a host whose agent has just gone is offline in a task, no longer a technical error.
+- Two servers can start at once on an empty PostgreSQL database.
+- A member whose tags match no host is told so.
+- The topology no longer calls a slow connection a change.
+- The retry of a deletion says how many items are left.
+- Some texts that were in English in the Chinese web UI are in Chinese, such as titles of changes and descriptions of roles.
+
+## Before you upgrade to 2.9.0
+
 [Upgrading](upgrading.md#from-v280-to-v290) has the steps, and how to go back.
 
 - **Back up first**, always: v2.8.0 cannot use the database afterwards, so the backup is the only way
   back. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
-- **With several replicas, stop them all first**, also before the dump. This release cannot run beside v2.8.0.
+- **With several replicas, stop them all first**, also before the dump. v2.9.0 cannot run beside v2.8.0.
 - **The first start can take a minute** with the data of 1,000 hosts, as [indexes are exchanged](upgrading.md#migrations-that-take-long).
 - **With PostgreSQL, look at the log once** after the upgrade. If it has `database.search_index_missing`, the user of the server may not create the extension
   `pg_trgm`. All works, but the search in the command history stays slow until you run in `psql`, one after the other, the commands that the log says.
@@ -25,7 +82,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 - **Do you use the API?** Some calls now answer before the work is done, such as a security scan, a host report and *Collect now*. [What to change](api.md#programs-from-before-v290).
 - **Then upgrade the agents**, all in one task. The ones you have go on working. New ones say how much better the way is that a host changed to, and get their plugins compressed.
 
-## What is new since v2.8.0
+## What is new in 2.9.0, since v2.8.0
 
 ### Tasks
 

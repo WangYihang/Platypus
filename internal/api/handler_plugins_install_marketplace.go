@@ -124,7 +124,7 @@ func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *in
 	return b, nil
 }
 
-// marketplaceBuildInfo is what a marketplace version asks for.
+// marketplaceBuildInfo is what a version of a plugin asks for.
 type marketplaceBuildInfo struct {
 	*pluginbundle.BundleInfo
 	// BuildSHA256 names the files read; an install that sends it back
@@ -134,8 +134,9 @@ type marketplaceBuildInfo struct {
 
 // InspectMarketplace handles GET /api/v1/marketplace/plugins/:id/versions/:version.
 //
-// @Summary     Read what a marketplace version asks for
-// @Description Fetches the version, checks its signature and returns its manifest: the
+// @Summary     Read what a version of a plugin asks for
+// @Description Fetches the version from the marketplace, or from the server for a plugin that
+// @Description comes with it, checks its signature and returns its manifest: the
 // @Description capabilities with every command, path and host. Send build_sha256 back with
 // @Description the install, so that only the files read here are installed.
 // @ID          inspect_marketplace_plugin
@@ -151,7 +152,7 @@ type marketplaceBuildInfo struct {
 // @Security    BearerAuth
 // @Router      /api/v1/marketplace/plugins/{id}/versions/{version} [get]
 func (h *AgentPluginsHandler) InspectMarketplace(c *gin.Context) {
-	b, err := h.marketplaceBuildFrom(c.Request.Context(), &installMarketplaceRequest{PluginID: c.Param("id"), Version: c.Param("version")})
+	b, err := h.upgradeResolver(c.Param("id"), c.Param("version"), "")(c.Request.Context())
 	if err != nil {
 		writeError(c, err)
 		return

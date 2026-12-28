@@ -1060,10 +1060,14 @@ type AuthEventView struct {
 	Service    string           `json:"service,omitzero"`
 	Session    *AuthSessionView `json:"session,omitzero"`
 	// Sources are the logs that have the event.
-	Sources     []string `json:"sources"`
-	Success     bool     `json:"success,omitzero"`
-	TargetGroup string   `json:"target_group,omitzero"`
-	TargetUser  string   `json:"target_user,omitzero"`
+	Sources []string `json:"sources"`
+	Success bool     `json:"success,omitzero"`
+	// SumFromUs is set on a sum: count failed logins with this user from this
+	// address in one hour, the first at sum_from_us and the last at ts_us.
+	// Those older than a month are kept so.
+	SumFromUs   int64  `json:"sum_from_us,omitzero"`
+	TargetGroup string `json:"target_group,omitzero"`
+	TargetUser  string `json:"target_user,omitzero"`
 	// Truncated: names or texts were cut for a bounded (MCP) caller.
 	Truncated bool `json:"truncated,omitzero"`
 	// TsInferred: the log has no year or zone and they were worked out.
@@ -1512,9 +1516,13 @@ type BulkInstallReply struct {
 	// Status is installed, failed, in_progress (the progress stream
 	// ended early: outcome unknown), incompatible, offline,
 	// needs_approval (the agent has the plugin and the build widens
-	// its scope; nothing was sent) or, for an upgrade, up_to_date.
-	// One of: installed, failed, in_progress, incompatible, offline, needs_approval, up_to_date
+	// its scope; nothing was sent), for an upgrade up_to_date, or in a
+	// dry run ready.
+	// One of: installed, failed, in_progress, incompatible, offline, needs_approval, up_to_date, ready
 	Status string `json:"status"`
+	// WithdrawnReason says, in a dry run, why the plugin index withdrew
+	// FromVersion, if it did.
+	WithdrawnReason string `json:"withdrawn_reason,omitzero"`
 }
 
 type BulkInstallRequest struct {
@@ -1526,7 +1534,10 @@ type BulkInstallRequest struct {
 	// marketplace now gives other files, the answer is 409 build_changed.
 	BuildSHA256 *string `json:"build_sha256,omitzero"`
 	// ConfirmScopeChange approves the change.
-	ConfirmScopeChange  *bool          `json:"confirm_scope_change,omitzero"`
+	ConfirmScopeChange *bool `json:"confirm_scope_change,omitzero"`
+	// DryRun answers 200 with what would become of each agent and sends
+	// nothing. An agent that would get the build is ready.
+	DryRun              *bool          `json:"dry_run,omitzero"`
 	GrantedCapabilities []CapabilityID `json:"granted_capabilities,omitzero"`
 	ManifestB64         *string        `json:"manifest_b64,omitzero"`
 	PluginID            string         `json:"plugin_id"`
@@ -1540,8 +1551,9 @@ type BulkInstallRequest struct {
 	// Recorded in the activity log only: the install goes to agent_ids.
 	Selector     *string `json:"selector,omitzero"`
 	SignatureB64 *string `json:"signature_b64,omitzero"`
-	// Source is inline or marketplace.
-	// One of: inline, marketplace
+	// Source is inline, marketplace, or system for a plugin that comes with the
+	// server.
+	// One of: inline, marketplace, system
 	Source  string  `json:"source"`
 	Version string  `json:"version"`
 	WasmB64 *string `json:"wasm_b64,omitzero"`
@@ -4338,16 +4350,20 @@ type InspectRequest struct {
 }
 
 type InspectResponse struct {
+	ArchTargets  []string          `json:"arch_targets,omitzero"`
 	Author       string            `json:"author"`
 	Capabilities []CapabilityScope `json:"capabilities"`
 	Description  string            `json:"description"`
 	Entry        string            `json:"entry"`
 	// Set when the manifest's key id does not name the public key.
-	KeyIDError     string `json:"key_id_error,omitzero"`
-	ManifestKeyID  string `json:"manifest_key_id"`
-	Name           string `json:"name"`
-	PluginID       string `json:"plugin_id"`
-	PublisherKeyID string `json:"publisher_key_id,omitzero"`
+	KeyIDError    string `json:"key_id_error,omitzero"`
+	ManifestKeyID string `json:"manifest_key_id"`
+	Name          string `json:"name"`
+	// OSTargets and ArchTargets are the systems it is for, as Go names them
+	// (linux, amd64). Absent: it does not say.
+	OSTargets      []string `json:"os_targets,omitzero"`
+	PluginID       string   `json:"plugin_id"`
+	PublisherKeyID string   `json:"publisher_key_id,omitzero"`
 	// PublisherStatus is how the server would classify the public key
 	// in an install of this plugin (#475): system, trusted,
 	// marketplace or unknown. Absent without a usable key.
@@ -4358,7 +4374,9 @@ type InspectResponse struct {
 	// project: the plugin can read the value of each that it is given.
 	SecretFields []string `json:"secret_fields,omitzero"`
 	SigFile      string   `json:"sig_file"`
-	Version      string   `json:"version"`
+	// Translations are by language code, such as zh.
+	Translations map[string]ManifestText `json:"translations,omitzero"`
+	Version      string                  `json:"version"`
 	// WithdrawnReason is set if the plugin index withdrew the version.
 	WithdrawnReason string `json:"withdrawn_reason,omitzero"`
 }
@@ -4705,11 +4723,14 @@ type InstalledPlugin struct {
 	// DeclaredScopes is the installed manifest's requested families
 	// with their declared scope; absent from agents built before #475,
 	// for which an upgrade's scope change is unknown.
-	DeclaredScopes      []CapabilityScope `json:"declared_scopes,omitzero"`
-	Enabled             bool              `json:"enabled"`
-	GrantedCapabilities []string          `json:"granted_capabilities"`
-	ID                  string            `json:"id"`
-	InstallUnix         int64             `json:"install_unix"`
+	DeclaredScopes []CapabilityScope `json:"declared_scopes,omitzero"`
+	// Description and Translations (by language code, such as zh) are only of
+	// plugins by others; absent from agents before 2.10.0.
+	Description         string   `json:"description,omitzero"`
+	Enabled             bool     `json:"enabled"`
+	GrantedCapabilities []string `json:"granted_capabilities"`
+	ID                  string   `json:"id"`
+	InstallUnix         int64    `json:"install_unix"`
 	// Methods are those of the manifest; absent from older agents.
 	Methods        []string `json:"methods,omitzero"`
 	Name           string   `json:"name"`
@@ -4723,8 +4744,9 @@ type InstalledPlugin struct {
 	SettingsNeed string `json:"settings_need,omitzero"`
 	SourceURL    string `json:"source_url,omitzero"`
 	// TakesSettings: the plugin has settings that can be saved for the host.
-	TakesSettings bool   `json:"takes_settings,omitzero"`
-	Version       string `json:"version"`
+	TakesSettings bool                    `json:"takes_settings,omitzero"`
+	Translations  map[string]ManifestText `json:"translations,omitzero"`
+	Version       string                  `json:"version"`
 	// WithdrawnReason is set if the plugin index withdrew the version.
 	WithdrawnReason string `json:"withdrawn_reason,omitzero"`
 }
@@ -5346,6 +5368,11 @@ type MachineHardware struct {
 	Virtual bool `json:"virtual,omitzero"`
 }
 
+type ManifestText struct {
+	Description string `json:"description,omitzero"`
+	Name        string `json:"name,omitzero"`
+}
+
 type MarkNetworkMachineRequest struct {
 	// Expected: it is known what the machine is, and it needs no agent.
 	Expected bool `json:"expected"`
@@ -5355,23 +5382,29 @@ type MarkNetworkMachineRequest struct {
 }
 
 type MarketplaceBuildInfo struct {
-	Author string `json:"author"`
+	ArchTargets []string `json:"arch_targets,omitzero"`
+	Author      string   `json:"author"`
 	// BuildSHA256 names the files read; an install that sends it back
 	// installs no others.
-	BuildSHA256      string            `json:"build_sha256"`
-	Capabilities     []CapabilityScope `json:"capabilities"`
-	Description      string            `json:"description"`
-	Entry            string            `json:"entry"`
-	ManifestKeyID    string            `json:"manifest_key_id"`
-	Name             string            `json:"name"`
-	PluginID         string            `json:"plugin_id"`
-	PublisherKeyID   string            `json:"publisher_key_id,omitzero"`
-	RequiresFeatures []string          `json:"requires_features,omitzero"`
+	BuildSHA256   string            `json:"build_sha256"`
+	Capabilities  []CapabilityScope `json:"capabilities"`
+	Description   string            `json:"description"`
+	Entry         string            `json:"entry"`
+	ManifestKeyID string            `json:"manifest_key_id"`
+	Name          string            `json:"name"`
+	// OSTargets and ArchTargets are the systems it is for, as Go names them
+	// (linux, amd64). Absent: it does not say.
+	OSTargets        []string `json:"os_targets,omitzero"`
+	PluginID         string   `json:"plugin_id"`
+	PublisherKeyID   string   `json:"publisher_key_id,omitzero"`
+	RequiresFeatures []string `json:"requires_features,omitzero"`
 	// SecretFields are JSON pointers of the settings that take a secret of the
 	// project: the plugin can read the value of each that it is given.
 	SecretFields []string `json:"secret_fields,omitzero"`
 	SigFile      string   `json:"sig_file"`
-	Version      string   `json:"version"`
+	// Translations are by language code, such as zh.
+	Translations map[string]ManifestText `json:"translations,omitzero"`
+	Version      string                  `json:"version"`
 }
 
 type MatchBlock struct {
@@ -6095,9 +6128,12 @@ type PluginRow struct {
 	PublisherKeyID    string   `json:"publisher_key_id"`
 	SignatureURL      string   `json:"signature_url"`
 	Tags              []string `json:"tags,omitzero"`
-	Version           string   `json:"version"`
-	WasmSHA256Hex     string   `json:"wasm_sha256_hex"`
-	WasmURL           string   `json:"wasm_url"`
+	// Translations of the name and the description are by language code, such
+	// as zh.
+	Translations  map[string]ManifestText `json:"translations,omitzero"`
+	Version       string                  `json:"version"`
+	WasmSHA256Hex string                  `json:"wasm_sha256_hex"`
+	WasmURL       string                  `json:"wasm_url"`
 }
 
 type PluginSettings struct {
@@ -6988,8 +7024,9 @@ const (
 )
 
 type ReportingPlugin struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID           string                  `json:"id"`
+	Name         string                  `json:"name"`
+	Translations map[string]ManifestText `json:"translations,omitzero"`
 }
 
 type RescanRequest struct {

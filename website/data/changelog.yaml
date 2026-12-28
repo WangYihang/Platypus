@@ -6,6 +6,28 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
+  - heading: v2.10.0
+    slug: v2.10.0
+    en:
+      new:
+        - "[The official plugin directory](docs/plugins/USERS.md#the-official-directory) lists plugins by other people. A person has looked at what each version may do, and the list is signed. An administrator turns it on under *Marketplace*."
+        - "[Publish a plugin](docs/plugins/PUBLISHING.md) of your own in the directory, by pull request."
+        - "[Install a plugin with one command](docs/command-line.md#install-a-plugin) on one host or many: `platypus-cli plugin install fail2ban --host web-1`. It lists every command, path and address that the plugin asks for, and asks first."
+        - "[Failed logins older than a month](docs/inventory/access.md#sums-of-old-failed-logins) are kept as one row per hour, address and user, so the database of a public host grows less."
+      upgrade:
+        - "The plugin directory is off. Until an administrator turns it on, the server sends the website no request."
+        - "Numbers of failed logins can differ from before: the timeline and *Logins* count attempts, not every line of a log, and hosts that take only keys also count names without an account and connections that end before the login."
+        - "The server sums old failed logins after the upgrade. If you need them one by one, export them first."
+    zh:
+      new:
+        - "[官方插件目录](docs/plugins/USERS.md#the-official-directory)列出其他人开发的插件。每个版本的权限均经过人工查看，列表带有签名。由管理员在“插件市场”页面开启。"
+        - "可以通过 pull request 将自己的插件[发布](docs/plugins/PUBLISHING.md)到该目录。"
+        - "[一条命令安装插件](docs/command-line.md#install-a-plugin)，可用于一台或多台主机：`platypus-cli plugin install fail2ban --host web-1`。命令会先列出插件要求的每一条命令、每一个路径和地址，并在安装前询问。"
+        - "[超过一个月的失败登录](docs/inventory/access.md#sums-of-old-failed-logins)按每小时、每个地址、每个用户合并为一条，对互联网开放的主机占用的数据库空间因此增长得更慢。"
+      upgrade:
+        - "插件目录默认关闭。管理员开启之前，服务端不会向网站发送任何请求。"
+        - "失败登录的次数可能与以前不同：时间线和*登录记录*现在统计尝试次数，不再统计日志的每一行；只接受密钥的主机也会统计使用不存在的用户名的尝试和在登录之前结束的连接。"
+        - "升级后，服务端会合并旧的失败登录。如果需要保留单条记录，请先导出。"
   - heading: v2.9.0
     slug: v2.9.0
     en:

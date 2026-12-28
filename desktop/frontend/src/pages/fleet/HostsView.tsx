@@ -17,6 +17,7 @@ import {
     listMatchingHosts,
     MAX_LOG_SEARCH_HOSTS,
 } from "@/lib/api";
+import { noneInLimit } from "@/lib/hostLimit";
 import { hostName } from "@/lib/hostName";
 import {
     DECIDED,
@@ -164,7 +165,9 @@ const sum = (facets: HostFacet[]) => facets.reduce((n, f) => n + f.count, 0);
 
 function NoHosts({ projectID, pending }: { projectID: string; pending: boolean }) {
     const t = useT();
-    const { can } = useAccess(projectID);
+    const access = useAccess(projectID);
+    const limited = noneInLimit(access);
+    if (limited) return <StateView state="empty" icon={<Monitor />} {...limited} />;
     if (pending) {
         return (
             <StateView
@@ -181,7 +184,7 @@ function NoHosts({ projectID, pending }: { projectID: string; pending: boolean }
             icon={<Monitor />}
             title={t("hosts:none.title")}
             description={t("hosts:none.hint")}
-            action={can("hosts:enroll") && <EnrollAgentButton />}
+            action={access.can("hosts:enroll") && <EnrollAgentButton />}
         />
     );
 }

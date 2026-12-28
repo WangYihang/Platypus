@@ -3,6 +3,57 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
+## v2.10.0 (2026-12-28)
+
+### Upgrading (v2.10.0)
+
+- The plugin directory is off after the upgrade, and a server that leaves it off sends the website no request. An index set with `PLATYPUS_PLUGIN_INDEX` stays in use.
+- Migration 000160 adds a column and takes no time. Migration 000161 adds a column and an index, about a second for a million login events. After it the server [sums old failed logins](docs/inventory/access.md#sums-of-old-failed-logins)
+  in small steps, up to 20 million rows an hour. The rows of single failed logins older than a month are gone then: export them first if you need them.
+- **Numbers of failed logins may be lower than before.** sshd and PAM write several lines for one attempt, and the timeline and *Logins* counted them all. Now they count attempts, as the alerts do. Alerts
+  no longer count a name without an account twice when a password follows.
+- They may also be higher on hosts that take only keys: a name without an account counts as a failed login, also where the host has no `btmp`, and so does a connection that ends before the login. An alert for many failed logins can rise there for the first time.
+
+### Added (v2.10.0)
+
+- (plugins, ui) **The official plugin directory is open** (#552): plugins by other people, each version looked at by a person and the list signed by Platypus. A server admin
+  turns it on with **Use the official directory** on the *Marketplace* page (`plugins.official_index`). The server then asks platypus.overflow.host for the list once a day and downloads the
+  plugins that are installed; the website sees the server's address, the time and the plugin. See [the guide](docs/plugins/USERS.md#the-official-directory).
+- (plugins, ui) A plugin by other people can bring its name and description in Chinese: the *Marketplace* page and the website show them. New field `translations` of the
+  plugins in `GET /api/v1/marketplace/plugins` and in the plugin index.
+- (plugins) Anyone can submit a plugin, by pull request: [how](docs/plugins/PUBLISHING.md). `scripts/task plugins:check -- <number>` checks one on the maintainer's computer.
+- (cli) **[Install a plugin by its name](docs/command-line.md#install-a-plugin)** on one host or many: `platypus-cli plugin install NAME --host HOST` or `--tag KEY=VALUE`. It lists every command, path and
+  address that the plugin asks for, and installs it only after `y`; `--yes` is for scripts. It takes the plugins of the marketplace, and those that come with the server but are not on every host.
+  `platypus-cli plugin search [WORD]` lists them. A plugin that you built is installed from its files as before, now also with `--host NAME` instead of `--agent ID`.
+  A host that runs a version which the index has withdrawn keeps it: the command says so, gives the command to replace it, and ends with exit code 5.
+- (api) `POST …/agents/bulk/install_plugin` takes the source `system` for a plugin that comes with the server, and `dry_run`, which says what would become of each host and sends nothing.
+  `GET /marketplace/plugins/{id}/versions/{version}` also reads a plugin that comes with the server, and has `os_targets` and `arch_targets`. `GET /marketplace/status` is in the SDKs.
+
+### Changed (v2.10.0)
+
+- (plugins) Only the plugins that come with Platypus can serve the streams of a host, such as terminals and files. Other plugins serve `STREAM_TYPE_PLUGIN_STREAM`; one that names
+  another type is refused, and one that is installed already is not loaded.
+- (plugins, ui) When the official directory cannot be reached or has no list yet, the *Marketplace* page says so without an error, and the server tries again every hour. New value `not_published`
+  of `status.last_status` in `GET /api/v1/marketplace/status`.
+- (cli) `--version` is only for `platypus-cli` itself. After a command it is an error, except after `plugin install`, where it chooses the version of the plugin.
+- (server) A security scan also reads the SSH settings, what starts by itself and the network settings again, if problems on the Security page come from them. It takes under a second longer.
+- (server, web) **Failed logins older than a month are kept as sums**: one row per hour, address, user and kind, with the number of attempts and the times of the first and the last (#684). Before, a public host added a row for each, for ever. Logins that worked stay one by one. The page, `sum_from_us` in the API and `sum_from` in
+  exports say when a row is a sum.
+
+### Fixed (v2.10.0)
+
+- (web) **A text file opened a second time on the *Files* page was shown empty**, and saving it then replaced the file on the host with what had been typed. Earlier versions have this too: reload the page before you edit a file again.
+- (cli) `platypus-cli plugin new` makes a plugin with a method `report`, which has a page in the web UI, and its hints show how to call each host function. They named functions that do not exist.
+- (web) A member whose tags match no host is told so, and no longer to install an agent.
+- (server) With several servers, a host whose agent has just gone is offline in a task, no longer a technical error.
+- (web) *Run all again* on the Security page left a problem that had been solved until the next collection.
+- (server) The task of a scan named fewer problems than the page of the host.
+- (web) In Chinese, titles of changes, descriptions of roles, the evidence of the SSH audit and reasons of transfers were in English.
+- (server) Two servers can start at once on an empty PostgreSQL database.
+- (server) What a client no longer waits for is not logged as an error.
+- (web) Search boxes have room for their placeholder. The retry of a deletion says how many items are left. The topology no longer calls a slow connection a change.
+- (web) In Chinese, the plugins that come with the server have their name and a short description in Chinese also when a host is added.
+
 ## v2.9.0 (2026-12-28)
 
 ### Upgrading (v2.9.0)

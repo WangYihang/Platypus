@@ -458,6 +458,18 @@ tasks:
     cmds:
       - '{{.GO}} run ./scripts/plugin_changes {{.CLI_ARGS}}'
 
+  plugins:check:
+    desc: 'Check the plugins that people submitted, or a pull request  [-- 123]'
+    summary: |
+      What the job "Plugin registry" does, on this computer. With the number of
+      a pull request it takes only the entries of the registry from it, and checks
+      them with the scripts that are here. It prints the report for the reviewer
+      (docs/plugins/PUBLISHING.md), and never runs a plugin.
+    cmds:
+      - cd website && pnpm install --frozen-lockfile --silent
+      - 'cd website && node scripts/check-registry.ts {{if .CLI_ARGS}}--pull {{shellQuote .CLI_ARGS}}{{end}}'
+      - '{{.GO}} run ./scripts/plugin_index -check'
+
   plugins:index:
     desc: 'Make and sign the index of the plugin directory  [-- -check]'
     summary: |

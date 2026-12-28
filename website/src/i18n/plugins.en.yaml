@@ -7,7 +7,7 @@ gap: " " # between two sentences
 colon: ": "
 comma: ", "
 categories: { Core: Core, Look: Look, Manage: Manage, Audit: Audit, Other: Other, Examples: Examples }
-kinds: { builtin: Built in, registry: By others, example: Example }
+kinds: { builtin: Built in, registry: Marketplace, example: Example }
 none: No permissions
 list:
   title: Plugins, Platypus
@@ -15,9 +15,9 @@ list:
   h1: Plugins
   lead: "Most of what an agent reads or does on a host is a plugin. The server brings the plugins for {functions} functions, often one per operating system: {packages} packages."
   examples: "{n} examples show what a package looks like."
-  others: "{n} by other people, reviewed."
-  nobody: Nobody else has published one yet.
-  how: How publishing will work
+  others: "{n} more can be installed where you need them; a person has reviewed each."
+  nobody: The marketplace has no plugins yet.
+  how: How to publish one
   search: Search plugins
   placeholder: Search by name or purpose
   system: Operating system
@@ -32,9 +32,13 @@ list:
     p: It is the highest risk of the permissions a plugin asks for, in the words the web interface uses when you grant them. It describes what a hostile plugin could do with such a permission. “See disk usage” is high because it runs commands, df on Linux and macOS and PowerShell on Windows. The page of each plugin names every command and path it may use.
   publish:
     h: Publish a plugin
-    p:
-      - 'Submissions are not open yet. This is how it will work: you build and sign your plugin, then open a pull request that names its files and your public key. A check compares the checksums, verifies the signature and lists what the plugin asks for, and a person reviews every version. <a href="{repository}/blob/main/docs/plugins/PUBLISHING.md">How to publish a plugin</a> has the steps. Until then you can write one with the <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for authors</a> and install it from its files.'
+    # Until the first release that has the directory: directoryIsOpen in src/lib/data.ts.
+    closed:
+      - 'Submissions are not open yet. This is how it will work: you build and sign your plugin, then open a pull request that names its files and your public key. A check compares the checksums, verifies the signature and lists what the plugin asks for, and a person reviews every version. Until then you can write one with the <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for authors</a> and install it from its files.'
       - There is no official marketplace yet, so a server’s marketplace is empty until its operator names an index.
+    open:
+      - 'You keep your source, your releases and your key. Write a plugin with the <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for authors</a>, sign it, and open a pull request that names its files and your public key. A check compares the checksums, verifies the signature and lists what the plugin asks for, and a person reviews every version. <a href="{repository}/blob/main/docs/plugins/PUBLISHING.md">How to publish a plugin</a> has the steps.'
+      - Servers from v2.10.0 on can offer the plugins listed here. An administrator turns that on once, on the Marketplace page. Until then a server asks this website for nothing.
 page:
   title: "{title}, a plugin for Platypus"
   all: All plugins
@@ -43,8 +47,12 @@ page:
   nothing_on: There is nothing to install on {systems}.
   brings: The server brings the plugin and puts it on every host it is meant for.
   optional: On {systems} the server has it, but does not install it by itself. Add it in the host’s Plugins view.
-  others: "<strong>{author} wrote this plugin, not the Platypus project.</strong> A person read what version {version} asks for before it was listed here; that is no promise about its code. Read its permissions below before you install it."
-  example: '<strong>This is an example.</strong> There is no official marketplace yet. The <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for authors</a> says how to build it, sign it with a key of your own and install it from its files.'
+  others:
+    who: "{author} wrote this plugin. It is not installed with Platypus."
+    reviewed: "A person read what version {version} asks for before it was listed here; that is no promise about its code. Read its permissions below before you install it."
+    how: "On a server from v2.10.0 on, an administrator turns on the official directory on the Marketplace page. Then choose Install from Marketplace in the Plugins view of a host."
+    command: 'Or <a href="/docs/command-line/#install-a-plugin">on the command line</a>, with the name of your host in place of web-01:'
+  example: '<strong>This is an example.</strong> The <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for authors</a> says how to build it, sign it with a key of your own and install it from its files.'
   may: What it may do
   may_nothing: "Nothing on the host: no files, no commands, no network. It can only answer calls."
   everything: "Everything the agent’s user can reach:"
@@ -56,6 +64,7 @@ page:
   source: Source
   on_github: On GitHub
   author: What the author says
+  author_english: What the author says
   from: The permissions are taken from the manifest in the package.
   granted: The server grants a built-in plugin all of them.
   asked: The server shows you this list again when you install, and the agent enforces what you grant.

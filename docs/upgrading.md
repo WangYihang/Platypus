@@ -183,6 +183,19 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again. The upgrade ends open terminals; their tabs
 stay, with a button for a new one.
 
+## From v2.9.0 to v2.10.0
+
+The [usual steps](#upgrading-the-server) are enough, also with several replicas. **Back up first**: it is the only way to get the single failed logins back.
+
+- **The database**: two migrations, 000160 and 000161. They add columns and an index, about a second for a million login events.
+- **Old failed logins are summed.** After the upgrade the server starts by itself to replace failed logins older than a month with
+  [one row per hour](inventory/access.md#sums-of-old-failed-logins). It works in small steps, which can take some hours on a large database. This cannot be undone: only
+  the backup has the single rows. If you need them, export them before the upgrade.
+- **Numbers of failed logins can differ from before.** They are lower where one attempt left several lines in the logs: the timeline and *Logins* now count it once, as the alerts do. They can be
+  higher on hosts that take only keys: a try with a name that has no account, and a connection that ends before the login, now count as failed logins. An alert for many failed logins can rise there for the first time.
+- **The plugin directory is off.** A server admin turns it on with **Use the official directory** on the *Marketplace* page: see
+  [what the server then sends](plugins/USERS.md#the-official-directory).
+
 ## From v2.8.0 to v2.9.0
 
 The [usual steps](#upgrading-the-server) are enough with one server, and [one command](#with-one-command) does them. The hosts stay enrolled, and the agents

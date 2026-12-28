@@ -148,7 +148,7 @@ type Options struct {
 
 	// --- Plugin marketplace -------------------------------------------
 
-	PluginIndex string `name:"plugin-index" env:"PLATYPUS_PLUGIN_INDEX" placeholder:"URL" help:"Plugin marketplace index URL (https://, http:// or file://). Empty = no marketplace; the Marketplace page says so. It may be on an internal host; what it lists has to be on the same host, at public addresses or at ones in --allow-internal-address, or, for a file:// index, in its directory."`
+	PluginIndex string `name:"plugin-index" env:"PLATYPUS_PLUGIN_INDEX" placeholder:"URL" help:"Plugin marketplace index URL (https://, http:// or file://). Empty = none; an admin can turn on the official directory on the Marketplace page. It may be on an internal host; what it lists has to be on the same host, at public addresses or at ones in --allow-internal-address, or, for a file:// index, in its directory."`
 
 	PluginIndexRefreshInterval time.Duration `name:"plugin-index-refresh-interval" env:"PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL" default:"15m" placeholder:"DURATION" help:"How often the marketplace index is re-fetched. 0 disables the periodic refresh (manual refresh keeps working)."`
 

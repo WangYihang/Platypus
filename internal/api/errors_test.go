@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -231,6 +232,21 @@ func TestInternalErrorsStayInside(t *testing.T) {
 		if path != "/panic" && !strings.Contains(logged(), "SELECT secret") {
 			t.Errorf("%s: the log lacks the cause: %s", path, logged())
 		}
+	}
+}
+
+// A client that left is no fault of the server.
+func TestErrorAfterTheClientLeft(t *testing.T) {
+	logged := captureLog(t)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	ctx, leave := context.WithCancel(t.Context())
+	c.Request = httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
+	err := &operations.Error{Kind: apierror.CodeInternal, Msg: "read the second factor", Err: errors.New("interrupted")}
+	writeError(c, err)
+	leave()
+	writeError(c, err)
+	if lines := strings.Split(logged(), "\n"); !strings.Contains(lines[0], "level=ERROR") || !strings.Contains(lines[1], "level=INFO") {
+		t.Errorf("logged %q", lines)
 	}
 }
 

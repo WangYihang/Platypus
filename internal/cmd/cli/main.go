@@ -6,6 +6,7 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"os/signal"
@@ -21,8 +22,6 @@ import (
 // commands are the commands of the program. A group has its leaves in a file
 // of its own.
 type commands struct {
-	Version kong.VersionFlag `help:"Print platypus-cli version and exit."`
-
 	Login    loginCmd    `cmd:"" help:"Sign in to a server with a code from the web UI."`
 	Logout   logoutCmd   `cmd:"" help:"Sign out: revoke the access token and forget it."`
 	Status   statusCmd   `cmd:"" help:"Show where you are signed in, and whether that still works."`
@@ -37,7 +36,7 @@ type commands struct {
 	SSH      sshCmd      `cmd:"" name:"ssh" help:"Work with hosts by your own ssh, scp, rsync and editors."`
 	Task     taskCmd     `cmd:"" help:"List, follow, cancel and repeat what runs on many hosts."`
 	Forward  forwardCmd  `cmd:"" help:"Forward ports, or a SOCKS proxy, through a host."`
-	Plugin   pluginCmd   `cmd:"" help:"Plugin author tooling: keygen, sign, verify, validate."`
+	Plugin   pluginCmd   `cmd:"" help:"Install plugins on hosts, search the marketplace, and build plugins of your own."`
 
 	Completion completionCmd `cmd:"" help:"Print the script that completes commands, flags and host names in a shell."`
 }
@@ -55,8 +54,8 @@ func Main() int {
 func run(rc *runContext, args []string) int {
 	parser, err := kong.New(&commands{},
 		kong.Name("platypus-cli"),
-		kong.Description("Platypus from your own machine."),
-		kong.Vars{"version": version.Version, "severity": severityHelp},
+		kong.Description("Platypus from your own machine. Print the version with platypus-cli --version."),
+		kong.Vars{"severity": severityHelp},
 		kong.Writers(rc.out, rc.errOut),
 		kong.Bind(rc),
 	)
@@ -65,6 +64,11 @@ func run(rc *runContext, args []string) int {
 	}
 	if len(args) > 0 && args[0] == completeCommand {
 		return rc.complete(parser.Model.Node, args[1:])
+	}
+	// No flag for kong: it would allow none of this name in a command.
+	if len(args) > 0 && args[0] == "--version" {
+		_, err := fmt.Fprintln(rc.out, version.Version)
+		return rc.report(err)
 	}
 	args = rc.takeCommand(args)
 	kctx, err := parser.Parse(args)

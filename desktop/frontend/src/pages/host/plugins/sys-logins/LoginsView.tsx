@@ -22,6 +22,7 @@ import {
     refreshHostAuthEvents,
 } from "@/lib/api";
 import { useCurrentProject } from "@/layout/ProjectShell";
+import { detailText } from "@/lib/detailText";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { dayToUnix, fromNow } from "@/lib/time";
@@ -108,7 +109,6 @@ export default function LoginsView({ projectID, hostID, active }: PluginUIProps)
 function Summary({ summary }: { summary: AuthEventsSummary }) {
     const t = useT();
     const c = summary.counts;
-    const failed = (["login_failed", "invalid_user", "login_denied"] as const).reduce((n, k) => n + (c[k] ?? 0), 0);
     return (
         <Section title={t("collected:logins.summary")} aside={t("collected:logins.sinceDay", { day: new Date(summary.since_unix * 1000).toLocaleDateString(locale()) })}>
             <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
@@ -116,7 +116,7 @@ function Summary({ summary }: { summary: AuthEventsSummary }) {
                     className="border-t border-border"
                     items={[
                         { label: t("collected:logins.logins"), value: c.login ?? 0 },
-                        { label: t("collected:logins.failed"), value: failed },
+                        { label: t("collected:logins.failed"), value: c.login_failed ?? 0 },
                         { label: t("collected:logins.kinds.sudo"), value: c.sudo ?? 0 },
                         { label: t("collected:logins.kinds.su"), value: c.su ?? 0 },
                         { label: t("collected:logins.boots"), value: c.boot ?? 0 },
@@ -227,7 +227,7 @@ function Coverage({ coverage }: { coverage: AuthCoverage }) {
                             {missing.map((s) => (
                                 <li key={`${s.source}-${s.path}`}>
                                     <span className="font-mono">{s.path || s.source}</span>
-                                    {s.reason && t("collected:logins.why", { reason: s.reason.replaceAll("_", " ") })}
+                                    {s.reason && t("collected:logins.why", { reason: detailText(s.reason.replaceAll("_", " ")) })}
                                 </li>
                             ))}
                         </ul>
@@ -242,7 +242,7 @@ function Coverage({ coverage }: { coverage: AuthCoverage }) {
                                         log: g.log,
                                         from: local(g.from_unix),
                                         to: local(g.to_unix),
-                                        reason: g.reason,
+                                        reason: detailText(g.reason),
                                     })}
                                 </li>
                             ))}

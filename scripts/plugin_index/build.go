@@ -104,7 +104,7 @@ func (d *directory) add(idx *pluginindex.Index, manifests map[string]*pluginbund
 			PublisherKeyID: keyID, PublisherPubkeyB64: base64.StdEncoding.EncodeToString(pub),
 			ManifestURL: at + "plugin.yaml", WasmURL: at + m.Runtime.Entry, SignatureURL: at + m.Signature.SigFile,
 			ManifestSHA256Hex: v.Manifest.SHA256, WasmSHA256Hex: v.Wasm.SHA256, SignatureSHA256Hex: v.Signature.SHA256,
-			Capabilities: families(m), Tags: []string{e.Category}, OSTargets: m.Runtime.OSTargets,
+			Capabilities: families(m), Tags: []string{e.Category}, OSTargets: m.Runtime.OSTargets, Translations: m.Translations,
 		})
 	}
 	return nil
@@ -132,7 +132,7 @@ func readPackage(dir string, pk minisign.PublicKey, v listed) (*pluginbundle.Man
 	if _, err := pluginbundle.VerifyPackage(pk, manifest, wasm, sig); err != nil {
 		return nil, err
 	}
-	return m, nil
+	return m, m.CheckTexts()
 }
 
 // families are the permissions of m by name, without the log every plugin

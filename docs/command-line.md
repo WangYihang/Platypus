@@ -74,7 +74,8 @@ could then read the token.
 | `alert list`, `show`, `ack`, `take` | [Alerts](alerts.md) |
 | `problem list` | What is broken on hosts now |
 | `forward` | [Forward ports](port-forwarding.md) |
-| `plugin` | [Make your own plugins](plugins/AUTHORS.md) |
+| `plugin install`, `plugin search` | [Install plugins](#install-a-plugin) by their name |
+| `plugin new`, `keygen`, `sign`, … | [Make your own plugins](plugins/AUTHORS.md) |
 
 `HOST` is the name of a host or its ID. If two hosts have the same name, the
 command says so and lists both IDs. `platypus-cli COMMAND --help` explains every
@@ -131,6 +132,47 @@ alphabets come out wrong in a variable or behind a `|`. This line before the com
 sets that right:
 `[Console]::OutputEncoding = [Text.UTF8Encoding]::new()`. And it passes a `"` within
 an argument on only as `\"`.
+
+## Install a plugin
+
+```console
+$ platypus-cli plugin install fail2ban --tag role=web
+io.github.wangyihang.fail2ban 1.1.0: Fail2ban
+  Shows the jails of fail2ban and who is banned.
+  By WangYihang, signed with key 7d0c25864907930f
+
+It asks to:
+  Write to its log
+  Run exactly these commands:
+    status, as user root, up to 5 s: /usr/bin/fail2ban-client status
+
+Hosts of shop (platypus.example.com):
+  2 new: web-1, web-2
+Install io.github.wangyihang.fail2ban 1.1.0 on 2 hosts of shop (platypus.example.com)? [y/N] y
+web-1 | installed
+web-2 | installed
+2 succeeded.
+```
+
+- **The name** is the ID of the plugin or its last part. If two plugins have the same last part, the command
+  installs neither and lists both IDs. `platypus-cli plugin search [WORD]` lists what there is:
+  the [marketplace](plugins/USERS.md#the-official-directory) of the server, and the plugins that
+  [come with the server](plugins/USERS.md#included-with-the-server) but are not on every host.
+- **The hosts** are named with `--host`, which can be repeated, or chosen with `--tag KEY=VALUE` or `--all`.
+- **It always asks first**, and shows every command, path and address that the plugin asks for. All of it is
+  granted. To grant less, install it in the web UI. The server installs only the files that were shown. If a
+  host has the plugin and the new version asks for more, that is listed under *New against*.
+- **In a script**, `--yes` approves all of this without a question, also what an update adds. To know what you
+  approve, name the version too. Without a terminal and without `--yes`, nothing is installed.
+- **The version** is the newest that all of these hosts can run, or the one after `--version`. A host with a
+  newer version keeps it, unless you name an older one. Hosts that have the version already are left alone, so the
+  command can be repeated.
+- A host that is offline or whose agent is too old gets nothing. The others get the plugin, and the exit code is 5.
+- **A withdrawn version** on a host stays, and the exit code is 5. The command says why the version was withdrawn, and
+  how to replace it with the newest one that is offered. If there is none, uninstall the plugin in the web UI.
+
+You need the permission `plugins:manage`. A file or directory with the name comes first: it is
+[a plugin that you built](plugins/USERS.md#cli).
 
 ## Copy files
 

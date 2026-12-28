@@ -160,7 +160,8 @@ export class Operations {
      * Installs one build on every agent_id, four at a time, and returns each
      * agent's outcome. The build is uploaded once (source inline: the fields
      * of the single-agent install) or fetched once from the marketplace
-     * (source marketplace: plugin_id and version). Per-agent outcomes never
+     * (source marketplace: plugin_id and version), or read from the server (source
+     * system: a plugin that comes with it). Per-agent outcomes never
      * fail the call: an agent that cannot run the build is "incompatible"
      * (code needs_agent_upgrade or unsupported_plugin), one not connected is
      * "offline". At most 500 agent_ids; every one must be in the project and
@@ -172,6 +173,8 @@ export class Operations {
      * The install is stored as a bulk task (kind plugin_install), see
      * /projects/{pid}/bulk_tasks, and goes on when the caller disconnects or
      * the server stops. With "async": true the call answers 202 with it at once.
+     * With "dry_run": true nothing is sent or stored: an agent that would get the
+     * build is "ready", with the scope_change if it has the plugin.
      */
     bulkInstallPlugin(pid: string, body: t.BulkInstallRequest): Promise<t.BulkInstallResponse | t.BulkTaskView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/bulk/install_plugin`, { body });
@@ -1716,8 +1719,9 @@ export class Operations {
     }
 
     /**
-     * Read what a marketplace version asks for
-     * Fetches the version, checks its signature and returns its manifest: the
+     * Read what a version of a plugin asks for
+     * Fetches the version from the marketplace, or from the server for a plugin that
+     * comes with it, checks its signature and returns its manifest: the
      * capabilities with every command, path and host. Send build_sha256 back with
      * the install, so that only the files read here are installed.
      */
@@ -2636,6 +2640,16 @@ export class Operations {
      */
     markNetworkMachine(pid: string, mac: string, body: t.MarkNetworkMachineRequest): Promise<void> {
         return this.#http.none("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/network-machines/${encodeURIComponent(mac)}`, { body });
+    }
+
+    /**
+     * Say when the marketplace was last refreshed
+     * status is the text never_synced before the first time. configured is false
+     * on a server without a marketplace address. official says that it is the official
+     * directory, official_available that the setting plugins.official_index can turn it on.
+     */
+    marketplaceStatus(): Promise<{ configured?: boolean; official?: boolean; official_available?: boolean; status?: unknown }> {
+        return this.#http.json("GET", `/api/v1/marketplace/status`);
     }
 
     /** List the versions of a marketplace plugin */

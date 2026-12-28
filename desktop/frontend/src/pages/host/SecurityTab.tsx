@@ -100,6 +100,10 @@ function useSecurityScan({ projectID, hostID, agentID, active }: Props, host?: H
         for (const queryKey of [
             qk.hostSecurityScan(projectID, hostID),
             qk.hostSecurityScans(projectID, hostID, 10),
+            // The scan reads the inventory again, and its problems are among the checks.
+            qk.hostSecurityChecks(projectID, hostID),
+            qk.hostSSHAudit(projectID, hostID),
+            qk.inventoryStatus(projectID, hostID),
             qk.hosts(projectID),
             qk.host(projectID, hostID),
             ["projectSecurityFindings", projectID],

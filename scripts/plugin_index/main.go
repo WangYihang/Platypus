@@ -102,7 +102,7 @@ func (d *directory) sign() error {
 	if err != nil {
 		return err
 	}
-	if err := keepsWithdrawn(old, idx); err != nil {
+	if err := errors.Join(keepsWithdrawn(old, idx), keepsFiles(old, idx)); err != nil {
 		return err
 	}
 	// The date is the serial number, so it goes up even if a clock is wrong.
@@ -140,6 +140,19 @@ func (d *directory) sign() error {
 		return err
 	}
 	fmt.Fprintf(d.out, "\nSigned. Commit and push both files:\n  %s\n  %s\n", d.index, d.index+pluginindex.SignatureSuffix)
+	return nil
+}
+
+// keepsFiles: a version that was signed keeps its files. Hosts that have it
+// would not get others, and nobody would see that they differ.
+func keepsFiles(old, idx *pluginindex.Index) error {
+	before := byVersion(old)
+	for _, e := range idx.Plugins {
+		was := before[e.PluginID+" "+e.Version]
+		if was != nil && (was.WasmSHA256Hex != e.WasmSHA256Hex || was.ManifestSHA256Hex != e.ManifestSHA256Hex || was.SignatureSHA256Hex != e.SignatureSHA256Hex) {
+			return fmt.Errorf("%s %s was signed with other files before: a change needs a new version", e.PluginID, e.Version)
+		}
+	}
 	return nil
 }
 

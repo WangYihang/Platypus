@@ -38,10 +38,10 @@ var ranger = "\x00asm\x01\x00\x00\x00" +
 
 func installRanger(t *testing.T, allowed string) *plugin.Registry {
 	t.Helper()
-	const id = "com.example.ranger"
+	const id = "com.platypus.ranger"
 	quoted, _ := json.Marshal(allowed)
 	return installInventoryPluginBytes(t, id, "1.0.0", "ranger.wasm", []byte(ranger), []byte(`api_version: 1
-id: com.example.ranger
+id: com.platypus.ranger
 name: Ranger
 version: 1.0.0
 author: {name: Test, email: test@example.com}

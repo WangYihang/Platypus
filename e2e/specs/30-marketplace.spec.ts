@@ -3,15 +3,13 @@ import { expect, test } from "../fixtures/test";
 import { loginAsAdmin } from "../fixtures/auth";
 
 // The e2e server has no plugin index, like a fresh deployment.
-test("an empty marketplace says that none is set up", async ({ page }) => {
+test("an empty marketplace says that none is set up, and offers the official directory", async ({ page }) => {
     await loginAsAdmin(page);
     await page.getByRole("link", { name: /^Marketplace$/ }).click();
     await expect(page).toHaveURL(/\/marketplace$/);
     await expect(page.getByRole("heading", { name: /^Marketplace$/ })).toBeVisible();
     await expect(page.getByText("No plugin marketplace is set up")).toBeVisible();
-    const opened = page.waitForEvent("popup");
-    await page.getByRole("link", { name: "How to set one up" }).click();
-    await expect((await opened).getByRole("heading", { name: "Setting up a marketplace" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Use the official directory" })).toBeVisible();
     // There is nothing to sync from, nor to search.
     await expect(page.getByRole("button", { name: "Sync index" })).toHaveCount(0);
     await expect(page.getByRole("textbox")).toHaveCount(0);
@@ -38,7 +36,7 @@ test("an index that cannot be fetched is reported, and can be fetched again", as
     await expect(page.getByText("No plugins yet")).toBeVisible();
 });
 
-// The directory is not open yet, so the server's answers are made up.
+// The answers are made up: the tests do not call the website.
 test("an admin turns the official directory on", async ({ page }) => {
     let on = false;
     await page.route("**/api/v1/marketplace/status", (route) =>

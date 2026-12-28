@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/cn";
@@ -17,6 +17,13 @@ interface Props {
     actions?: ReactNode;
 }
 
+/** Room for all of the placeholder, in the width of digits: a Latin letter takes
+ *  0.78 on average, a Chinese one 1.6. The icon and the clear button take 6rem. */
+function widthFor(placeholder: string) {
+    const chinese = placeholder.match(/[\u3000-\u9fff]/g)?.length ?? 0;
+    return `max(17.5rem, ${Math.ceil((placeholder.length - chinese) * 0.78 + chinese * 1.6)}ch + 6rem)`;
+}
+
 // Toolbar is the row above a list: search and filters on the left; count,
 // and actions on the right.
 export default function Toolbar({ leading, search, children, count, actions }: Props) {
@@ -27,7 +34,7 @@ export default function Toolbar({ leading, search, children, count, actions }: P
             <div className={cn("flex min-w-0 grow flex-wrap items-center gap-2", search && "max-md:basis-60")}>
                 {leading}
                 {search && (
-                    <div className="relative min-w-40 flex-1 md:w-70 md:flex-none">
+                    <div className="relative min-w-40 flex-1 text-sm md:w-(--search) md:max-w-full md:flex-none" style={{ "--search": widthFor(placeholder) } as CSSProperties}>
                         <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-text-muted" />
                         <Input
                             type="search"

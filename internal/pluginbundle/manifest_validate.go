@@ -20,6 +20,34 @@ var idRegexp = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9]
 // or build metadata). MVP keeps it tight; extensions can come later.
 var versionRegexp = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 
+// pluginStream is the type of a stream that names its plugin. The others, such
+// as terminals and files, belong to the host, and MaySignID says who can sign
+// an id that may serve them.
+const pluginStream = "STREAM_TYPE_PLUGIN_STREAM"
+
+func (m *Manifest) validateStreams() (errs []error) {
+	seen := map[string]bool{}
+	for i, s := range m.Streams {
+		if s.Name == "" {
+			errs = append(errs, fmt.Errorf("streams[%d].name is required", i))
+			continue
+		}
+		if seen[s.Name] {
+			errs = append(errs, fmt.Errorf("streams[%d].name=%q is duplicated", i, s.Name))
+		}
+		seen[s.Name] = true
+		if s.StreamType == "" {
+			errs = append(errs, fmt.Errorf("streams[%d].stream_type is required", i))
+		} else if s.StreamType != pluginStream && !strings.HasPrefix(m.ID, ReservedIDPrefix) {
+			errs = append(errs, fmt.Errorf("streams[%d].stream_type=%q is only for the plugins that come with Platypus; use %s", i, s.StreamType, pluginStream))
+		}
+		if s.HostHandler == "" {
+			errs = append(errs, fmt.Errorf("streams[%d].host_handler is required", i))
+		}
+	}
+	return errs
+}
+
 // ValidatePluginID checks a reverse-DNS id: lowercase segments of letters,
 // digits and hyphens. The form of the CLI uses the same rule as the server.
 func ValidatePluginID(id string) error {
@@ -104,27 +132,12 @@ func (m *Manifest) Validate() error {
 		}
 		seen[r.Name] = true
 	}
-	streamSeen := map[string]bool{}
-	for i, s := range m.Streams {
-		if s.Name == "" {
-			errs = append(errs, fmt.Errorf("streams[%d].name is required", i))
-			continue
-		}
-		if streamSeen[s.Name] {
-			errs = append(errs, fmt.Errorf("streams[%d].name=%q is duplicated", i, s.Name))
-		}
-		streamSeen[s.Name] = true
-		if s.StreamType == "" {
-			errs = append(errs, fmt.Errorf("streams[%d].stream_type is required", i))
-		}
-		if s.HostHandler == "" {
-			errs = append(errs, fmt.Errorf("streams[%d].host_handler is required", i))
-		}
-	}
+	errs = append(errs, m.validateStreams()...)
 	if err := errors.Join(m.Capabilities.validate(), m.validateCommands()); err != nil {
 		errs = append(errs, err)
 	}
 	errs = append(errs, m.Resources.validate()...)
+	errs = append(errs, checkTranslations(m.Translations)...)
 	if m.Signature.Algo != "minisign-ed25519" {
 		errs = append(errs, fmt.Errorf("signature.algo=%q, only \"minisign-ed25519\" is supported",
 			m.Signature.Algo))

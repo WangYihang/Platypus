@@ -59,6 +59,10 @@ func (l Language) Sentences(sent string, parts sentence.Text) string {
 			name = strings.Trim(name, "{}")
 			value, ok := p.Values[name]
 			whole = whole && ok
+			if p.Code == "item_new" {
+				value, _ = l.ChangeTitle(value)
+				return value
+			}
 			return l.valueWord(name, value)
 		}))
 	}

@@ -78,6 +78,7 @@ func TestParseManifest_RejectsInvalid(t *testing.T) {
 		{"relative exec command", strReplace("commands: [/usr/sbin/nginx]", "commands: [nginx]"), "must be an absolute path"},
 		{"oversize memory", strReplace("max_memory_mb: 32", "max_memory_mb: 4096"), "exceeds the 1024 MB ceiling"},
 		{"missing timeout", strReplace("max_invocation_ms: 5000", "max_invocation_ms: 0"), "max_invocation_ms is required"},
+		{"a stream of the host", strReplace("rpc:", "streams:\n  - {name: shell, stream_type: STREAM_TYPE_PROCESS_OPEN, host_handler: \"wasm:shell\"}\nrpc:"), "only for the plugins that come with Platypus"},
 		{"missing sig algo", strReplace("algo: minisign-ed25519", "algo: pgp"), "minisign-ed25519"},
 	}
 	for _, tc := range cases {
@@ -91,6 +92,15 @@ func TestParseManifest_RejectsInvalid(t *testing.T) {
 				t.Errorf("error = %v, want substring %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestParseManifest_Streams(t *testing.T) {
+	for id, stream := range map[string]string{"com.example.nginx-status": "PLUGIN_STREAM", "com.platypus.sys-shell": "PROCESS_OPEN"} {
+		in := strReplace("rpc:", "streams:\n  - {name: shell, stream_type: STREAM_TYPE_"+stream+", host_handler: \"wasm:shell\"}\nrpc:")(validManifest)
+		if _, err := ParseManifest([]byte(strings.Replace(in, "com.example.nginx-status", id, 1))); err != nil {
+			t.Errorf("%s: %v", id, err)
+		}
 	}
 }
 

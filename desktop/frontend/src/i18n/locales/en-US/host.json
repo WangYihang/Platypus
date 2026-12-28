@@ -461,6 +461,7 @@
             "reason": "Reason",
             "lasted": "Lasted",
             "times": "Times",
+            "sum": "Kept as",
             "log": "Log",
             "shell": "Shell",
             "file": "File",
@@ -646,13 +647,7 @@
         "before": "Before",
         "after": "After",
         "cut": "Only the start is kept.",
-        "otherMachine": "Different machine",
-        "title": {
-            "Kernel": "Kernel",
-            "Processor": "Processor",
-            "Memory": "Memory",
-            "Machine": "Machine"
-        }
+        "otherMachine": "Different machine"
     },
     "time": {
         "host": "{{at}}, by the host's clock",

@@ -12,7 +12,9 @@ import type { Traffic } from "@/components/topology/quality";
 import type { Told } from "@/components/topology/past/words";
 import { useT } from "@/i18n";
 import type { Project, TopologyLink, TopologySnapshot, TopologyTraffic } from "@/lib/api";
+import { noneInLimit } from "@/lib/hostLimit";
 import { counted } from "@/lib/nouns";
+import { useAccess } from "@/lib/useAccess";
 import { useTopology, useTopologyTraffic } from "@/pages/hooks/useTopology";
 
 interface Props {
@@ -65,8 +67,9 @@ function Graph({ project, pageScrolls, was, failed, left, below, whyOf, snapshot
         setOpenLink(keyOf(link));
     }, []);
 
+    const access = useAccess(project.id);
     if (tree.hosts.length === 0) {
-        return <StateView state="empty" title={t("topology:graph.none")} description={t("topology:graph.noneHint")} />;
+        return <StateView state="empty" {...(noneInLimit(access) ?? { title: t("topology:graph.none"), description: t("topology:graph.noneHint") })} />;
     }
     return (
         <>

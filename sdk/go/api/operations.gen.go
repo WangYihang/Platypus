@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
@@ -185,7 +186,8 @@ type BulkInstallPluginAnswer struct {
 // Installs one build on every agent_id, four at a time, and returns each
 // agent's outcome. The build is uploaded once (source inline: the fields
 // of the single-agent install) or fetched once from the marketplace
-// (source marketplace: plugin_id and version). Per-agent outcomes never
+// (source marketplace: plugin_id and version), or read from the server (source
+// system: a plugin that comes with it). Per-agent outcomes never
 // fail the call: an agent that cannot run the build is "incompatible"
 // (code needs_agent_upgrade or unsupported_plugin), one not connected is
 // "offline". At most 500 agent_ids; every one must be in the project and
@@ -197,6 +199,8 @@ type BulkInstallPluginAnswer struct {
 // The install is stored as a bulk task (kind plugin_install), see
 // /projects/{pid}/bulk_tasks, and goes on when the caller disconnects or
 // the server stops. With "async": true the call answers 202 with it at once.
+// With "dry_run": true nothing is sent or stored: an agent that would get the
+// build is "ready", with the scope_change if it has the plugin.
 func (c *Client) BulkInstallPlugin(ctx context.Context, pid string, body *BulkInstallRequest) (*BulkInstallPluginAnswer, error) {
 	answer := &BulkInstallPluginAnswer{}
 	err := c.read(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/bulk/install_plugin", body: body}, func(status int) any {
@@ -1943,8 +1947,9 @@ func (c *Client) InitProjectCA(ctx context.Context, pid string) (*CaResponse, er
 	return call[CaResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ca"})
 }
 
-// InspectMarketplacePlugin: Read what a marketplace version asks for
-// Fetches the version, checks its signature and returns its manifest: the
+// InspectMarketplacePlugin: Read what a version of a plugin asks for
+// Fetches the version from the marketplace, or from the server for a plugin that
+// comes with it, checks its signature and returns its manifest: the
 // capabilities with every command, path and host. Send build_sha256 back with
 // the install, so that only the files read here are installed.
 func (c *Client) InspectMarketplacePlugin(ctx context.Context, id string, version string) (*MarketplaceBuildInfo, error) {
@@ -3823,6 +3828,22 @@ func (c *Client) LookOnTerminal(ctx context.Context, pid string, id string, q *L
 // marked machine is not deleted by the retention. Needs hosts:annotate.
 func (c *Client) MarkNetworkMachine(ctx context.Context, pid string, mac string, body *MarkNetworkMachineRequest) error {
 	return c.none(ctx, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/network-machines/" + url.PathEscape(mac), body: body})
+}
+
+// MarketplaceStatusAnswer is the answer of MarketplaceStatus.
+type MarketplaceStatusAnswer struct {
+	Configured        bool            `json:"configured,omitzero"`
+	Official          bool            `json:"official,omitzero"`
+	OfficialAvailable bool            `json:"official_available,omitzero"`
+	Status            json.RawMessage `json:"status,omitzero"`
+}
+
+// MarketplaceStatus: Say when the marketplace was last refreshed
+// status is the text never_synced before the first time. configured is false
+// on a server without a marketplace address. official says that it is the official
+// directory, official_available that the setting plugins.official_index can turn it on.
+func (c *Client) MarketplaceStatus(ctx context.Context) (*MarketplaceStatusAnswer, error) {
+	return call[MarketplaceStatusAnswer](ctx, c, request{method: "GET", path: "/api/v1/marketplace/status"})
 }
 
 // MarketplaceVersionsAnswer is the answer of MarketplaceVersions.

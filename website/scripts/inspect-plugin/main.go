@@ -27,6 +27,10 @@ type answer struct {
 	Author       string                         `json:"author"`
 	OS           []string                       `json:"os"`
 	Capabilities []pluginbundle.CapabilityScope `json:"capabilities"`
+	// Secrets are the settings that can have a secret of the project.
+	Secrets []string `json:"secrets"`
+	// Translations of the name and the description, by language code.
+	Translations map[string]pluginbundle.ManifestText `json:"translations"`
 }
 
 func inspect(pubFile, dir string) (answer, error) {
@@ -39,7 +43,7 @@ func inspect(pubFile, dir string) (answer, error) {
 	if err != nil {
 		return a, err
 	}
-	a = answer{ID: m.ID, Version: m.Version, Name: m.Name, Author: m.Author.Name, OS: m.Runtime.OSTargets, Capabilities: m.CapabilityScopes()}
+	a = answer{ID: m.ID, Version: m.Version, Name: m.Name, Author: m.Author.Name, OS: m.Runtime.OSTargets, Capabilities: m.CapabilityScopes(), Secrets: m.Config.SecretFields, Translations: m.Translations}
 	pk, _, err := pluginbundle.LoadPublicKey(pubFile)
 	if err != nil {
 		return a, err
@@ -54,6 +58,9 @@ func inspect(pubFile, dir string) (answer, error) {
 		return a, err
 	}
 	if _, err := pluginbundle.VerifyPackage(pk, raw, wasm, sig); err != nil {
+		return a, err
+	}
+	if err := m.CheckTexts(); err != nil {
 		return a, err
 	}
 	imports, err := plugincompat.ParseImports(wasm)

@@ -3894,14 +3894,14 @@
         },
         "/api/v1/marketplace/plugins/{id}/versions/{version}": {
             "get": {
-                "description": "Fetches the version, checks its signature and returns its manifest: the\ncapabilities with every command, path and host. Send build_sha256 back with\nthe install, so that only the files read here are installed.",
+                "description": "Fetches the version from the marketplace, or from the server for a plugin that\ncomes with it, checks its signature and returns its manifest: the\ncapabilities with every command, path and host. Send build_sha256 back with\nthe install, so that only the files read here are installed.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "plugins"
                 ],
-                "summary": "Read what a marketplace version asks for",
+                "summary": "Read what a version of a plugin asks for",
                 "operationId": "inspect_marketplace_plugin",
                 "parameters": [
                     {
@@ -4054,8 +4054,7 @@
                     {
                         "BearerAuth": []
                     }
-                ],
-                "x-web-ui": true
+                ]
             }
         },
         "/api/v1/plugins/inspect": {
@@ -5230,7 +5229,7 @@
         },
         "/api/v1/projects/{pid}/agents/bulk/install_plugin": {
             "post": {
-                "description": "Installs one build on every agent_id, four at a time, and returns each\nagent's outcome. The build is uploaded once (source inline: the fields\nof the single-agent install) or fetched once from the marketplace\n(source marketplace: plugin_id and version). Per-agent outcomes never\nfail the call: an agent that cannot run the build is \"incompatible\"\n(code needs_agent_upgrade or unsupported_plugin), one not connected is\n\"offline\". At most 500 agent_ids; every one must be in the project and\nthe caller needs plugins:manage there. selector is recorded in the\nactivity log only. The publisher key is vetted once, before any agent\ngets the build. On an agent that already has the plugin the install is\nan upgrade: a build that widens its scope is \"needs_approval\" unless\nconfirm_scope_change and that agent's scope_digest are sent (#475).\nThe install is stored as a bulk task (kind plugin_install), see\n/projects/{pid}/bulk_tasks, and goes on when the caller disconnects or\nthe server stops. With \"async\": true the call answers 202 with it at once.",
+                "description": "Installs one build on every agent_id, four at a time, and returns each\nagent's outcome. The build is uploaded once (source inline: the fields\nof the single-agent install) or fetched once from the marketplace\n(source marketplace: plugin_id and version), or read from the server (source\nsystem: a plugin that comes with it). Per-agent outcomes never\nfail the call: an agent that cannot run the build is \"incompatible\"\n(code needs_agent_upgrade or unsupported_plugin), one not connected is\n\"offline\". At most 500 agent_ids; every one must be in the project and\nthe caller needs plugins:manage there. selector is recorded in the\nactivity log only. The publisher key is vetted once, before any agent\ngets the build. On an agent that already has the plugin the install is\nan upgrade: a build that widens its scope is \"needs_approval\" unless\nconfirm_scope_change and that agent's scope_digest are sent (#475).\nThe install is stored as a bulk task (kind plugin_install), see\n/projects/{pid}/bulk_tasks, and goes on when the caller disconnects or\nthe server stops. With \"async\": true the call answers 202 with it at once.\nWith \"dry_run\": true nothing is sent or stored: an agent that would get the\nbuild is \"ready\", with the scope_change if it has the plugin.",
                 "consumes": [
                     "application/json"
                 ],
@@ -32961,6 +32960,13 @@
                         "type": "string"
                     }
                 },
+                "translations": {
+                    "description": "Translations of the name and the description are by language code, such\nas zh.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText"
+                    }
+                },
                 "version": {
                     "type": "string"
                 },
@@ -37709,6 +37715,10 @@
                 "success": {
                     "type": "boolean"
                 },
+                "sum_from_us": {
+                    "description": "SumFromUs is set on a sum: count failed logins with this user from this\naddress in one hour, the first at sum_from_us and the last at ts_us.\nThose older than a month are kept so.",
+                    "type": "integer"
+                },
                 "target_group": {
                     "type": "string"
                 },
@@ -38264,7 +38274,7 @@
                     ]
                 },
                 "status": {
-                    "description": "Status is installed, failed, in_progress (the progress stream\nended early: outcome unknown), incompatible, offline,\nneeds_approval (the agent has the plugin and the build widens\nits scope; nothing was sent) or, for an upgrade, up_to_date.",
+                    "description": "Status is installed, failed, in_progress (the progress stream\nended early: outcome unknown), incompatible, offline,\nneeds_approval (the agent has the plugin and the build widens\nits scope; nothing was sent), for an upgrade up_to_date, or in a\ndry run ready.",
                     "type": "string",
                     "enum": [
                         "installed",
@@ -38273,8 +38283,13 @@
                         "incompatible",
                         "offline",
                         "needs_approval",
-                        "up_to_date"
+                        "up_to_date",
+                        "ready"
                     ]
+                },
+                "withdrawn_reason": {
+                    "description": "WithdrawnReason says, in a dry run, why the plugin index withdrew\nFromVersion, if it did.",
+                    "type": "string"
                 }
             }
         },
@@ -43342,6 +43357,10 @@
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope"
                     }
                 },
+                "description": {
+                    "description": "Description and Translations (by language code, such as zh) are only of\nplugins by others; absent from agents before 2.10.0.",
+                    "type": "string"
+                },
                 "enabled": {
                     "type": "boolean"
                 },
@@ -43394,6 +43413,12 @@
                 "takes_settings": {
                     "description": "TakesSettings: the plugin has settings that can be saved for the host.",
                     "type": "boolean"
+                },
+                "translations": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText"
+                    }
                 },
                 "version": {
                     "type": "string"
@@ -46503,6 +46528,12 @@
                 },
                 "name": {
                     "type": "string"
+                },
+                "translations": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText"
+                    }
                 }
             }
         },
@@ -48403,6 +48434,17 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText": {
+            "type": "object",
+            "properties": {
+                "description": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },
@@ -51727,6 +51769,10 @@
                     "description": "ConfirmScopeChange approves the change.",
                     "type": "boolean"
                 },
+                "dry_run": {
+                    "description": "DryRun answers 200 with what would become of each agent and sends\nnothing. An agent that would get the build is ready.",
+                    "type": "boolean"
+                },
                 "granted_capabilities": {
                     "type": "array",
                     "items": {
@@ -51756,11 +51802,12 @@
                     "type": "string"
                 },
                 "source": {
-                    "description": "Source is inline or marketplace.",
+                    "description": "Source is inline, marketplace, or system for a plugin that comes with the\nserver.",
                     "type": "string",
                     "enum": [
                         "inline",
-                        "marketplace"
+                        "marketplace",
+                        "system"
                     ],
                     "example": "marketplace"
                 },
@@ -53316,6 +53363,12 @@
                 "version"
             ],
             "properties": {
+                "arch_targets": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "author": {
                     "type": "string"
                 },
@@ -53340,6 +53393,13 @@
                 },
                 "name": {
                     "type": "string"
+                },
+                "os_targets": {
+                    "description": "OSTargets and ArchTargets are the systems it is for, as Go names them\n(linux, amd64). Absent: it does not say.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "plugin_id": {
                     "type": "string"
@@ -53372,6 +53432,13 @@
                 },
                 "sig_file": {
                     "type": "string"
+                },
+                "translations": {
+                    "description": "Translations are by language code, such as zh.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText"
+                    }
                 },
                 "version": {
                     "type": "string"
@@ -54648,6 +54715,12 @@
                 "version"
             ],
             "properties": {
+                "arch_targets": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "author": {
                     "type": "string"
                 },
@@ -54673,6 +54746,13 @@
                 "name": {
                     "type": "string"
                 },
+                "os_targets": {
+                    "description": "OSTargets and ArchTargets are the systems it is for, as Go names them\n(linux, amd64). Absent: it does not say.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "plugin_id": {
                     "type": "string"
                 },
@@ -54694,6 +54774,13 @@
                 },
                 "sig_file": {
                     "type": "string"
+                },
+                "translations": {
+                    "description": "Translations are by language code, such as zh.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.ManifestText"
+                    }
                 },
                 "version": {
                     "type": "string"

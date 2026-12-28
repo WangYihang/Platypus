@@ -99,7 +99,7 @@ plugin-index: https://plugins.example.com/index.json
 | `--log-file` | `PLATYPUS_LOG_FILE` |  | 把 JSON 日志也写到这个文件（权限 0600），按大小轮转。留空（默认）时只将 JSON 日志写到标准输出，供日志采集工具（Promtail、Alloy、Fluent Bit、Vector）读取。见 docs/observability.md。 |
 | `--log-file-max-size` | `PLATYPUS_LOG_FILE_MAX_SIZE` | `100` | --log-file 将要超过这个大小时轮转，单位是 MiB。 |
 | `--log-file-max-backups` | `PLATYPUS_LOG_FILE_MAX_BACKUPS` | `5` | --log-file 轮转后保留的旧文件数（&lt;file&gt;.1 为最新）。0 表示不保留。 |
-| `--plugin-index` | `PLATYPUS_PLUGIN_INDEX` |  | 插件市场索引的 URL（`https://`、`http://` 或 file://）。留空表示没有插件市场，“插件市场”页面会说明这一点。索引可以在内网主机上；它列出的文件必须在同一台主机上、在公网地址上，或者在 --allow-internal-address 中的地址上；如果索引是 file://，文件必须在它所在的目录中。 |
+| `--plugin-index` | `PLATYPUS_PLUGIN_INDEX` |  | 插件市场索引的 URL（`https://`、`http://` 或 file://）。留空表示不设置，管理员可以在“插件市场”页面开启官方目录。索引可以在内网主机上；它列出的文件必须在同一台主机上、在公网地址上，或者在 --allow-internal-address 中的地址上；如果索引是 file://，文件必须在它所在的目录中。 |
 | `--plugin-index-refresh-interval` | `PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL` | `15m` | 重新获取插件市场索引的间隔。0 表示关闭定期获取，仍可手动刷新。 |
 | `--release-url` | `PLATYPUS_RELEASE_URL` | `https://github.com` | 与服务端版本相同的正式发布文件的下载地址（&lt;url&gt;/&lt;repo&gt;/releases/download/&lt;version&gt;/）：安装链接和 agent 自己升级时用的 agent 程序，以及 ip2region 地理位置数据库。使用之前，每个文件都会与发布的校验和比对，并验证校验和的 Ed25519 签名；下载的文件缓存在 &lt;data-dir&gt; 下。目录结构相同的镜像站也可以用。&lt;data-dir&gt;/releases 下的 agent 程序，或者完整构建中内置的，优先于下载的。off 表示不下载。 |
 | `--llm-base-url` | `PLATYPUS_LLM_BASE_URL` | `https://api.openai.com/v1` | 用来生成终端录像摘要的 API 地址，要与 OpenAI 的 API 兼容。 |

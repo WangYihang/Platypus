@@ -1,8 +1,7 @@
 // Which films a page shows (data/films.yaml).
 import { type Film, readFilms, readRelease } from "./data.ts";
 import type { Lang } from "./i18n.ts";
-
-const upTo = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true }) <= 0;
+import { upTo } from "./util.ts";
 
 /** All films in this language, each with the guide it belongs to. `tag` is the release that the page is about, if it is about one. */
 export function allFilms(lang: Lang, tag?: string, films: Film[] = readFilms(), newest = readRelease().tag) {

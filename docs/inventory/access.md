@@ -131,6 +131,15 @@ days. Events are then **kept for good**, without a limit per host, unless an
 admin [sets one](../host-inventory.md#storage-lifecycle). A host with sshd open to the internet can
 add tens of thousands of failed logins a day.
 
+**One attempt counts once**, however many lines the logs have for it. A connection that ends before the login, such
+as with a key that the host does not know, counts as one failed login. If the log names no user for it, it is not
+counted.
+
+<a id="sums-of-old-failed-logins"></a>**Failed logins older than a month are summed**: one row per hour, address,
+user and kind, with the number of attempts and the times of the first and the last. The view says so
+("Sum of one hour"), and in the API and in exports such a row has `sum_from_us` or `sum_from`. The
+port, the process and the method of the single attempts are gone then. Logins that worked stay one by one.
+
 Times are those of the host's clock. The end of a session is shown when the
 logs have it.
 
