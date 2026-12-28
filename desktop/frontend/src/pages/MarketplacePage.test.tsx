@@ -71,7 +71,7 @@ it.each<[string, MarketplaceStatus, string, boolean]>([
 it.each([true, false])("offers the official directory to those who may turn it on: %s", async (may) => {
     held.settings = may;
     show({ configured: false, official: false, official_available: true, status: "never_synced" });
-    expect(await screen.findByText(/The official directory lists plugins by other people/)).toBeInTheDocument();
+    expect(await screen.findByText(/The official directory lists plugins to install where you need them/)).toBeInTheDocument();
     const button = screen.queryByRole("button", { name: "Use the official directory" });
     expect(button !== null).toBe(may);
     expect(screen.queryAllByText("A server admin can turn it on here.")).toHaveLength(may ? 0 : 1);

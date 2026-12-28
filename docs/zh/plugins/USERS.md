@@ -224,7 +224,7 @@ curl -X POST https://platypus.example/api/v1/projects/proj-abc/agents/agent-123/
 
 ### 官方目录
 
-官方目录列出其他人开发的插件。每个插件均经过[审查](../../plugins/PUBLISHING.md#for-the-reviewer)（英文），但不保证无害。
+官方目录列出未随服务端提供的插件，包括其他人开发的插件。每个插件均经过[审查](../../plugins/PUBLISHING.md#for-the-reviewer)（英文），但不保证无害。
 自 v2.10.0 起：
 
 - 默认关闭，直到服务端管理员在**插件市场**页面点击**使用官方目录**。对应的设置项是 `plugins.official_index`。

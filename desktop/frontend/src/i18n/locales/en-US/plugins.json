@@ -163,8 +163,8 @@
         "error": "error: {{error}}",
         "noAuthor": "unknown",
         "official": {
-            "subtitle": "Plugins by other people, from the official directory. Install them from a host's Plugins view.",
-            "what": "The official directory lists plugins by other people. Somebody has looked at what each of them may do, but nobody promises that they are harmless.",
+            "subtitle": "Plugins from the official directory, not installed with Platypus. Install them from a host's Plugins view.",
+            "what": "The official directory lists plugins to install where you need them. Somebody has looked at what each of them may do, but nobody promises that they are harmless.",
             "asks": "If you turn it on, the server asks the Platypus website for the list once a day, and for each plugin you install. The website sees the server's address and which plugin it is. You can turn this off again in the server settings.",
             "who": "A server admin can turn it on here.",
             "use": "Use the official directory",

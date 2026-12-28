@@ -301,7 +301,7 @@ it.
 
 ### The official directory
 
-It lists plugins by other people that somebody has reviewed
+It lists plugins, also by other people, that somebody has reviewed
 ([how](PUBLISHING.md#for-the-reviewer)), which is no promise that they are
 harmless. From v2.10.0 on:
 
