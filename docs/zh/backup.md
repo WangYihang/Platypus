@@ -133,6 +133,17 @@ find /var/backups -name 'platypus-*.tar.gz.age' -mtime +30 -delete
 
 还没有账号的新服务端也可以[在网页中恢复](#在网页界面中恢复)。
 
+**Docker**，用[安装](install.md#docker)中的 `docker run` 启动的。在新机器上不需要第二行：
+
+```bash
+read -rs PLATYPUS_BACKUP_PASSWORD && export PLATYPUS_BACKUP_PASSWORD
+docker stop platypus && docker rm platypus
+docker run --rm -i -v platypus_data:/app/data -e PLATYPUS_BACKUP_PASSWORD \
+  ghcr.io/wangyihang/platypus-server:<version> restore < platypus.tar.gz.age
+```
+
+然后用“安装”中的命令启动服务端。
+
 **Docker Compose，使用[单个文件](install.md#docker-compose)**，在新机器或原来的机器上都一样：
 
 ```bash

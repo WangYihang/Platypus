@@ -8,7 +8,7 @@
   "website/src/i18n/plugins.zh.yaml": "99bfe8aafaaad4a4",
   "website/src/i18n/pages.zh.yaml": "55802ccab7c1e24b",
   "website/src/i18n/compatibility.zh.yaml": "7b3862ba1afa86a5",
-  "docs/zh/install.md": "64f7cc17032706ba",
+  "docs/zh/install.md": "3c40f5b1ee60c843",
   "docs/zh/quickstart.md": "7fbfcd966a2328a0",
   "website/data/changelog.yaml#zh": "f7695b44b8530682",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
@@ -154,7 +154,7 @@
     "date": "2026-12-27"
   },
   "docs/zh/backup.md": {
-    "hash": "6949c10b2e41ba50",
+    "hash": "da1b53a9453ca5db",
     "date": "2026-12-28"
   },
   "docs/zh/big-screen.md": {

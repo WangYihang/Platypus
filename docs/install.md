@@ -31,11 +31,14 @@ set up a service. It starts with no data:
 
 ```bash
 sudo platypus-server install --external-addr platypus.example.com:9443
-sudo cat /var/lib/platypus/bootstrap.secret
 ```
 
-Open `https://platypus.example.com:9443` and paste the secret that the second
-command prints.
+Open `https://platypus.example.com:9443` and paste the secret that this prints,
+a few seconds later:
+
+```bash
+sudo cat /var/lib/platypus/bootstrap.secret
+```
 
 **Upgrade.** [Back up](backup.md) first. Run the `curl` command again, then
 start the server again; as a service with
@@ -120,8 +123,8 @@ Full guide, with Ingress and your own certificate:
 ## Add the first host
 
 In the web UI, open the project and choose **Enroll agent**. It gives you one
-command to run on the host. With one file or Helm, the server needs GitHub for
-this, to fetch the agent. The host then waits under *Hosts* until you
+command to run on the host. With one file, the server needs GitHub for this,
+to fetch the agent. The host then waits under *Hosts* until you
 **Approve** it.
 
 With no machine at hand, a container can be the host, on any machine with
@@ -179,7 +182,8 @@ docker compose down --volumes --rmi all
 
 ## Remove
 
-These commands delete the server with all data and its key. The agents stay on
+These commands delete the server with all data and its key. Downloaded images
+stay. The agents stay on
 the hosts: [remove the hosts](agent-link.md#stopping-an-agent-or-removing-a-host)
 in the web UI first, while they are online.
 

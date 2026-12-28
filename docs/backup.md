@@ -158,6 +158,18 @@ everything works.
 
 A new server without accounts can also restore [in the web UI](#restore-in-the-web-ui).
 
+**Docker**, with the `docker run` of [Install](install.md#docker). On a new machine leave out the
+second line:
+
+```bash
+read -rs PLATYPUS_BACKUP_PASSWORD && export PLATYPUS_BACKUP_PASSWORD
+docker stop platypus && docker rm platypus
+docker run --rm -i -v platypus_data:/app/data -e PLATYPUS_BACKUP_PASSWORD \
+  ghcr.io/wangyihang/platypus-server:<version> restore < platypus.tar.gz.age
+```
+
+Then start the server with the command of Install.
+
 **Docker Compose, with [the one file](install.md#docker-compose)**, on a new machine or on the old one:
 
 ```bash

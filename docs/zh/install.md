@@ -29,10 +29,13 @@ platypus-server
 
 ```bash
 sudo platypus-server install --external-addr platypus.example.com:9443
-sudo cat /var/lib/platypus/bootstrap.secret
 ```
 
-打开 `https://platypus.example.com:9443`，粘贴第二条命令显示的密钥。
+几秒后，打开 `https://platypus.example.com:9443`，粘贴下面命令显示的密钥：
+
+```bash
+sudo cat /var/lib/platypus/bootstrap.secret
+```
 
 **升级。** 先[备份](backup.md)。重新运行上面的 `curl` 命令，再重新启动服务端；
 如果是系统服务，运行 `sudo systemctl restart platypus-server`。
@@ -108,7 +111,7 @@ helm upgrade platypus oci://ghcr.io/wangyihang/charts/platypus --version <new ve
 
 ## 添加第一台主机
 
-在网页界面打开项目，点击**添加主机**，会得到一条要在主机上运行的命令。使用单个文件或 Helm 时，
+在网页界面打开项目，点击**添加主机**，会得到一条要在主机上运行的命令。使用单个文件时，
 服务端此时需要访问 GitHub，以下载 agent。执行后，主机会出现在*主机*列表中，等待**批准**。
 
 如果没有可用的机器，可以在任何一台安装了 Docker 的机器上用容器代替。以下命令会打开容器中的 shell，
@@ -162,7 +165,7 @@ docker compose down --volumes --rmi all
 
 ## 卸载
 
-以下命令会删除服务端及其全部数据和密钥。主机上的 agent 不会随之删除，请先在主机在线时，
+以下命令会删除服务端及其全部数据和密钥，但保留已下载的镜像。主机上的 agent 不会随之删除，请先在主机在线时，
 在网页界面中[移除主机](agent-link.md#停止-agent-或移除主机)。
 
 <details><summary>单个文件</summary>
