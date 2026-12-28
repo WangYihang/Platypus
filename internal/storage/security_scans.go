@@ -99,7 +99,7 @@ func (r *SecurityScansRepo) Save(ctx context.Context, scan *SecurityScan, findin
 	if scan == nil {
 		return fmt.Errorf("security_scans: Save with nil scan")
 	}
-	scan.SeverityCounts = countSeverities(findings)
+	scan.SeverityCounts = CountSeverities(findings)
 
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -456,7 +456,8 @@ func (r *SecurityScansRepo) findingsForScan(ctx context.Context, scanID string) 
 	return out, rows.Err()
 }
 
-func countSeverities(findings []*SecurityFinding) SeverityCounts {
+// CountSeverities counts findings by severity.
+func CountSeverities(findings []*SecurityFinding) SeverityCounts {
 	var c SeverityCounts
 	for _, f := range findings {
 		if n := c.of(f.Severity); n != nil {

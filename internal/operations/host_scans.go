@@ -101,9 +101,11 @@ func SecurityScanCompletionHook(db *storage.DB, links *core.AgentLinkService) re
 			return err
 		}
 		if !partial || len(req.GetCheckIds()) > 0 {
-			return collectSecurity(ctx, db, links, job, req.GetCheckIds())
+			if err := collectSecurity(ctx, db, links, job, req.GetCheckIds()); err != nil {
+				return err
+			}
 		}
-		return nil
+		return countFound(ctx, db, job, &resp, &req, partial)
 	}
 }
 
@@ -146,6 +148,31 @@ func collectSecurity(ctx context.Context, db *storage.DB, links *core.AgentLinkS
 		}
 		cancel()
 	}
+	return nil
+}
+
+// countFound sets job.Found to the problems that the Security page has now for
+// the checks that ran.
+func countFound(
+	ctx context.Context, db *storage.DB, job *storage.ResumableJob, resp *v2pb.SecurityScanResponse, req *v2pb.SecurityScanRequest, partial bool,
+) error {
+	_, findings, err := db.SecurityScans().LatestForHost(ctx, job.HostID)
+	if err != nil && !errors.Is(err, storage.ErrNotFound) {
+		return err
+	}
+	inv, err := db.SecurityScans().InventoryForHost(ctx, storage.AllHosts(), job.HostID)
+	if err != nil {
+		return err
+	}
+	found, counts := inv.Apply(findings)
+	if partial {
+		ran := slices.Clone(req.GetCheckIds())
+		for _, c := range resp.GetChecks() {
+			ran = append(ran, c.GetId())
+		}
+		counts = storage.CountSeverities(slices.DeleteFunc(found, func(f *storage.SecurityFinding) bool { return !slices.Contains(ran, f.CheckID) }))
+	}
+	job.Found = &counts
 	return nil
 }
 

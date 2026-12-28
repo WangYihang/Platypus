@@ -312,7 +312,7 @@ func TestSecurityLatest_MigrationBackfillMatchesLegacyQueries(t *testing.T) {
 // (no severity_rank, no pointer; retention is not needed here).
 func insertScanPre430(t *testing.T, db *Pool, scan *SecurityScan, findings []*SecurityFinding) {
 	t.Helper()
-	c := countSeverities(findings)
+	c := CountSeverities(findings)
 	if _, err := db.Exec(`INSERT INTO host_security_scans (id, project_id, host_id, started_at_unix, elapsed_ms,
 		finding_count_critical, finding_count_high, finding_count_medium, finding_count_low, finding_count_info)
 		VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,

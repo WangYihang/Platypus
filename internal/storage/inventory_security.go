@@ -98,5 +98,5 @@ func (a *InventorySecurity) Apply(findings []*SecurityFinding) ([]*SecurityFindi
 	slices.SortStableFunc(out, func(a, b *SecurityFinding) int {
 		return severityRank(a.Severity) - severityRank(b.Severity)
 	})
-	return out, countSeverities(out)
+	return out, CountSeverities(out)
 }

@@ -239,7 +239,8 @@ func TestConfigAuditMasksWhatItSaves(t *testing.T) {
 	}
 }
 
-// The checks that come from the SSH audit run again too.
+// The checks that come from the SSH audit run again too, and the task counts what
+// the page shows.
 func TestScanReadsTheInventoryAgain(t *testing.T) {
 	reads, broken := 0, ""
 	f := newScanFixture(t, func(agent string, req *v2pb.RpcRequest) *v2pb.RpcResponse {
@@ -263,7 +264,7 @@ func TestScanReadsTheInventoryAgain(t *testing.T) {
 		}
 		return got
 	}
-	run := func(wantReads int, checks ...string) {
+	run := func(wantReads int, want storage.SeverityCounts, checks ...string) {
 		t.Helper()
 		started, err := f.scan(ctx, "operator", checks...)
 		if err != nil {
@@ -272,20 +273,23 @@ func TestScanReadsTheInventoryAgain(t *testing.T) {
 		if job := f.run(t, started.Job.ID); job.State != storage.ResumableStateDone || job.Error != "" || reads != wantReads {
 			t.Fatalf("job: %s, %q, %d reads", job.State, job.Error, reads)
 		}
+		if h := hostOf(t, f.fixture, started.Job.ID); *h.Job.Found != want {
+			t.Errorf("the task found %+v, want %+v", h.Job.Found, want)
+		}
 	}
 
 	seedSSHAuditAt(t, f.fixture, f.dbA, 0, time.Now().Unix())
 	broken = "plugin timed out"
-	run(1) // the audit stands for ssh.config
+	run(1, storage.SeverityCounts{High: 1, Low: 1}) // the audit stands for ssh.config
 	got := page()
 	if len(got.Findings) != 2 || !strings.Contains(got.Scan.ChecksJSON, `"status":"error","error":"`) {
 		t.Errorf("it could not be read again: %+v, %s", got.Findings, got.Scan.ChecksJSON)
 	}
 	broken = ""
-	run(1, "suid")
-	run(2, "ssh_audit.permit_tunnel")
+	run(1, storage.SeverityCounts{High: 1}, "suid")
+	run(2, storage.SeverityCounts{}, "ssh_audit.permit_tunnel")
 	if got = page(); len(got.Findings) != 1 || got.Findings[0].CheckID != "suid" {
 		t.Errorf("after the repair: %+v", got.Findings)
 	}
-	run(3)
+	run(3, storage.SeverityCounts{High: 1})
 }
