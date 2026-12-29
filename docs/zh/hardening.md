@@ -61,7 +61,8 @@ platypus-server user set-password alice --password-file /run/secrets/alice
 ```
 
 - `make-admin` 将已有用户的角色设为 `admin`。用户不存在时会新建，密码从文件中读取，未指定文件时在终端中提示输入。
-- `set-password` 可以用于任何用户，会让他的会话和访问令牌全部失效。
+- `set-password` 可以用于任何用户，会让他的会话和访问令牌全部失效。加上 `--remove-passkeys` 时，
+  还会移除他的 [passkey](passkeys.md#账号被他人使用过)。
 - 两个命令都会以 `system:command-line` 记在活动日志中。无需停止服务端，30 秒内生效。用 `--password-file /dev/stdin` 时，
   密码不必写进文件。
 - 要移除其他用户的管理员角色，或删除管理员，请登录后在**管理 → 用户**中操作。

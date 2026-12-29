@@ -89,7 +89,8 @@ platypus-server user set-password alice --password-file /run/secrets/alice
 
 - `make-admin` gives a user that exists the role `admin`. For a new user it takes
   the password from the file, or asks for it on the terminal.
-- `set-password` works for every user. It ends their sessions and access tokens.
+- `set-password` works for every user. It ends their sessions and access tokens. With
+  `--remove-passkeys` it also removes their [passkeys](passkeys.md#somebody-else-had-the-account).
 - Both are in the activity log as `system:command-line`. The server can keep
   running; it notices within 30 seconds. With `--password-file /dev/stdin` the password
   need not be in a file.

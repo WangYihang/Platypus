@@ -596,7 +596,8 @@ func (c *Client) CreateJoinKey(ctx context.Context, pid string, body *CreateJoin
 // is used; then the user is signed out everywhere and their tokens are revoked. A
 // second factor stays. The rights needed are those of a new password by update_user;
 // for an administrator it takes a signed-in session, with account_password (and code).
-func (c *Client) CreatePasswordLink(ctx context.Context, id string, body *ProofBody) (*NewLinkJSON, error) {
+// So does remove_passkeys.
+func (c *Client) CreatePasswordLink(ctx context.Context, id string, body *PasswordLinkRequest) (*NewLinkJSON, error) {
 	return call[NewLinkJSON](ctx, c, request{method: "POST", path: "/api/v1/users/" + url.PathEscape(id) + "/password-link", body: body})
 }
 
@@ -5411,7 +5412,8 @@ func (c *Client) UpdateServerChannel(ctx context.Context, id string, body *Alert
 // caller must hold every permission of the roles involved. Needs
 // admin:users. A personal access token cannot change its owner. To make somebody
 // an administrator, or change the role or password of one, it takes a signed-in
-// session, with account_password (and code).
+// session, with account_password (and code). So does remove_passkeys, which
+// goes with a new password for somebody else.
 func (c *Client) UpdateUser(ctx context.Context, id string, body *UpdateUserRequest) (*UserBody, error) {
 	return call[UserBody](ctx, c, request{method: "PATCH", path: "/api/v1/users/" + url.PathEscape(id), body: body})
 }

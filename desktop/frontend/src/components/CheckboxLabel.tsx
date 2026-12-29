@@ -8,6 +8,7 @@ interface Props {
     disabled?: boolean;
     children: ReactNode;
     "data-testid"?: string;
+    "aria-describedby"?: string;
 }
 
 // CheckboxLabel is a checkbox with its text, one click target.

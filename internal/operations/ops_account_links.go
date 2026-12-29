@@ -39,10 +39,16 @@ func (r *CreateInvitationRequest) scope() Scope {
 // rights of setting it.
 type CreatePasswordLinkRequest struct {
 	UserID string
+	// RemovePasskeys removes those of the user when the link is used.
+	RemovePasskeys bool
 	Proof
 }
 
-func (r *CreatePasswordLinkRequest) scope() Scope { return newPasswordFor(r.UserID).scope() }
+func (r *CreatePasswordLinkRequest) scope() Scope {
+	set := newPasswordFor(r.UserID)
+	set.RemovePasskeys = r.RemovePasskeys
+	return set.scope()
+}
 
 func newPasswordFor(userID string) *UpdateUserRequest {
 	return &UpdateUserRequest{UserID: userID, Password: new(string)}
@@ -159,7 +165,7 @@ func (s *Service) createPasswordLink(ctx context.Context, c *Call, req *CreatePa
 		return nil, Errorf(apierror.CodeConflict, "change your own password on your account page")
 	}
 	var secret string
-	l := &storage.AccountLink{UserID: u.ID, Projects: []storage.LinkProject{}}
+	l := &storage.AccountLink{UserID: u.ID, RemovePasskeys: req.RemovePasskeys, Projects: []storage.LinkProject{}}
 	err = s.withConfirmation(ctx, c, req.Proof, insteadOfReset, func(confirmed bool) error {
 		l.Confirmed = confirmed
 		secret, err = s.storeLink(ctx, c, l, PasswordLinkTTL, roleCheck(confirmed))
@@ -169,6 +175,9 @@ func (s *Service) createPasswordLink(ctx context.Context, c *Call, req *CreatePa
 		return nil, err
 	}
 	c.setMeta("link", l.ID)
+	if l.RemovePasskeys {
+		c.setMeta("remove_passkeys", true)
+	}
 	return &NewAccountLink{Secret: secret, Link: l}, nil
 }
 

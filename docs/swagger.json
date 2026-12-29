@@ -32561,7 +32561,7 @@
                 ]
             },
             "patch": {
-                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users. A personal access token cannot change its owner. To make somebody\nan administrator, or change the role or password of one, it takes a signed-in\nsession, with account_password (and code).",
+                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users. A personal access token cannot change its owner. To make somebody\nan administrator, or change the role or password of one, it takes a signed-in\nsession, with account_password (and code). So does remove_passkeys, which\ngoes with a new password for somebody else.",
                 "consumes": [
                     "application/json"
                 ],
@@ -32713,7 +32713,7 @@
         },
         "/api/v1/users/{id}/password-link": {
             "post": {
-                "description": "It works once, for 24 hours, and replaces an earlier one. Nothing changes until it\nis used; then the user is signed out everywhere and their tokens are revoked. A\nsecond factor stays. The rights needed are those of a new password by update_user;\nfor an administrator it takes a signed-in session, with account_password (and code).",
+                "description": "It works once, for 24 hours, and replaces an earlier one. Nothing changes until it\nis used; then the user is signed out everywhere and their tokens are revoked. A\nsecond factor stays. The rights needed are those of a new password by update_user;\nfor an administrator it takes a signed-in session, with account_password (and code).\nSo does remove_passkeys.",
                 "consumes": [
                     "application/json"
                 ],
@@ -32735,11 +32735,11 @@
                         "required": true
                     },
                     {
-                        "description": "For an administrator",
+                        "description": "For an administrator, or to remove the passkeys",
                         "name": "body",
                         "in": "body",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.proofBody"
+                            "$ref": "#/definitions/internal_api.passwordLinkRequest"
                         }
                     }
                 ],
@@ -32748,6 +32748,12 @@
                         "description": "Created",
                         "schema": {
                             "$ref": "#/definitions/internal_api.newLinkJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
@@ -55878,6 +55884,10 @@
                         "changed"
                     ]
                 },
+                "remove_passkeys": {
+                    "description": "RemovePasskeys: using the link removes the passkeys of the user.",
+                    "type": "boolean"
+                },
                 "role": {
                     "type": "string"
                 },
@@ -55949,6 +55959,27 @@
                 "credential": {
                     "description": "Credential is what the browser answered (PublicKeyCredential.toJSON).",
                     "type": "object"
+                }
+            }
+        },
+        "internal_api.passwordLinkRequest": {
+            "type": "object",
+            "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                },
+                "passkey": {
+                    "description": "Passkey is what the browser answered to the options of\n/account/passkeys/confirm, in place of both.",
+                    "type": "object"
+                },
+                "remove_passkeys": {
+                    "description": "RemovePasskeys removes all passkeys of the user when the link is used.",
+                    "type": "boolean"
                 }
             }
         },
@@ -58114,6 +58145,10 @@
                 "password": {
                     "type": "string",
                     "minLength": 8
+                },
+                "remove_passkeys": {
+                    "description": "RemovePasskeys removes all passkeys of the user with the new password.",
+                    "type": "boolean"
                 },
                 "role": {
                     "type": "string",

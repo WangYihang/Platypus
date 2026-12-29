@@ -177,8 +177,20 @@ describe("<AdminUsers>", () => {
         await user.click(within(bob).getByRole("button", { name: "Reset password" }));
         await user.click(await screen.findByRole("button", { name: "Create link" }));
         expect(await screen.findByText(/\/link#pli_c\.d$/)).toBeInTheDocument();
-        expect(api.newPasswordLink).toHaveBeenCalledWith("bob");
+        expect(api.newPasswordLink).toHaveBeenCalledWith("bob", false);
         expect(api.updateUser).not.toHaveBeenCalled();
+    });
+
+    it("takes the passkeys away with the password, only if asked", async () => {
+        api.listUsers.mockResolvedValue([{ id: "bob", username: "bob", role: "viewer", projects: [], other_projects: 0, passkeys: 2 }]);
+        api.newPasswordLink.mockResolvedValue({ id: "l", secret: "pli_c.d", expires_at: "2030-01-02T03:04:00Z" });
+        const user = open();
+        await user.click(within(await screen.findByRole("row", { name: /bob/ })).getByRole("button", { name: "Reset password" }));
+        const box = await screen.findByRole("checkbox", { name: "Also remove the 2 passkeys" });
+        expect(box).not.toBeChecked();
+        await user.click(box);
+        await user.click(screen.getByRole("button", { name: "Create link" }));
+        await waitFor(() => expect(api.newPasswordLink).toHaveBeenCalledWith("bob", true));
     });
 
     it("lists open links, says why one does not work and takes one back", async () => {

@@ -152,12 +152,16 @@ func (s *Service) usePasswordLink(ctx context.Context, c *Call, req *UsePassword
 	if err != nil {
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
-	if err := linkUsed(s.db.AccountLinks().UseForPassword(s.checkRights(ctx, l.maker), l.AccountLink, s.now(), hashed, roleCheck(l.Confirmed)), "update password"); err != nil {
+	p := storage.PasswordReset{
+		UserID: u.ID, Hash: hashed, RemovePasskeys: l.RemovePasskeys, By: u.ID, Reason: "new password by a link", At: time.Now(),
+	}
+	done, err := s.db.AccountLinks().UseForPassword(s.checkRights(ctx, l.maker), l.AccountLink, s.now(), p, roleCheck(l.Confirmed))
+	if err := linkUsed(err, "update password"); err != nil {
 		return nil, err
 	}
 	c.setActorUser(u.ID)
 	c.setMeta("password_changed", true)
-	return &UserRow{User: u}, s.endAccess(ctx, c, u.ID, u.ID, "new password by a link")
+	return &UserRow{User: u}, s.accessEnded(ctx, c, p, done)
 }
 
 // linkUsed is the answer to err of the transaction that uses a link: another

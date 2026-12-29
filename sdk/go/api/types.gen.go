@@ -5757,7 +5757,9 @@ type OpenLinkJSON struct {
 	// give this any more; changed, a role, project or user in it is not what it was.
 	// One of: maker, changed
 	Refused string `json:"refused,omitzero"`
-	Role    string `json:"role,omitzero"`
+	// RemovePasskeys: using the link removes the passkeys of the user.
+	RemovePasskeys bool   `json:"remove_passkeys,omitzero"`
+	Role           string `json:"role,omitzero"`
 	// Username is the user who gets a new password.
 	Username string `json:"username,omitzero"`
 }
@@ -6001,6 +6003,18 @@ type PasskeyView struct {
 	Name       string `json:"name"`
 	// Usable: the server still has that name.
 	Usable bool `json:"usable"`
+}
+
+type PasswordLinkRequest struct {
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code *string `json:"code,omitzero"`
+	// Passkey is what the browser answered to the options of
+	// /account/passkeys/confirm, in place of both.
+	Passkey map[string]any `json:"passkey,omitzero"`
+	// RemovePasskeys removes all passkeys of the user when the link is used.
+	RemovePasskeys *bool `json:"remove_passkeys,omitzero"`
 }
 
 type PastBetter struct {
@@ -8613,7 +8627,9 @@ type UpdateUserRequest struct {
 	// /account/passkeys/confirm, in place of both.
 	Passkey  map[string]any `json:"passkey,omitzero"`
 	Password *string        `json:"password,omitzero"`
-	Role     *string        `json:"role,omitzero"`
+	// RemovePasskeys removes all passkeys of the user with the new password.
+	RemovePasskeys *bool   `json:"remove_passkeys,omitzero"`
+	Role           *string `json:"role,omitzero"`
 }
 
 type Updates struct {

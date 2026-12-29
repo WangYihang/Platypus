@@ -95,6 +95,8 @@ type userProject struct {
 type updateUserRequest struct {
 	Role     *string `json:"role,omitempty" example:"operator"`
 	Password *string `json:"password,omitempty" minLength:"8"`
+	// RemovePasskeys removes all passkeys of the user with the new password.
+	RemovePasskeys bool `json:"remove_passkeys,omitempty"`
 	proofBody
 }
 
@@ -199,7 +201,8 @@ func (h *UsersHandler) Get(c *gin.Context) {
 // @Description caller must hold every permission of the roles involved. Needs
 // @Description admin:users. A personal access token cannot change its owner. To make somebody
 // @Description an administrator, or change the role or password of one, it takes a signed-in
-// @Description session, with account_password (and code).
+// @Description session, with account_password (and code). So does remove_passkeys, which
+// @Description goes with a new password for somebody else.
 // @ID          update_user
 // @Tags        users
 // @Accept      json
@@ -220,7 +223,7 @@ func (h *UsersHandler) Update(c *gin.Context) {
 		return
 	}
 	res, err := h.ops.UpdateUser.Do(c.Request.Context(), restCaller(c), &operations.UpdateUserRequest{
-		UserID: c.Param("id"), Role: req.Role, Password: req.Password, Proof: req.proof(),
+		UserID: c.Param("id"), Role: req.Role, Password: req.Password, RemovePasskeys: req.RemovePasskeys, Proof: req.proof(),
 	})
 	if err != nil {
 		writeError(c, err)

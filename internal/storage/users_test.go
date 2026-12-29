@@ -190,11 +190,11 @@ func TestUserRepo_GetByUsername_NotFound(t *testing.T) {
 }
 
 // A role that the user got in the meantime counts.
-func TestUserRepo_UpdatePasswordHashIf(t *testing.T) {
+func TestUserRepo_ResetPassword_Refused(t *testing.T) {
 	db := newTestDB(t)
 	u := seedUser(t, db, "alice", user.RoleAdmin)
 	refused := errors.New("refused")
-	err := db.Users().UpdatePasswordHashIf(t.Context(), u.ID, "new-hash", func(r *storage.Role) error {
+	_, err := db.Users().ResetPassword(t.Context(), storage.PasswordReset{UserID: u.ID, Hash: "new-hash"}, func(r *storage.Role) error {
 		if r.Slug == "admin" && len(r.Permissions) > 0 {
 			return refused
 		}

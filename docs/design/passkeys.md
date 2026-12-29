@@ -20,6 +20,7 @@ The pictures are of the real web UI, with a simulated authenticator.
 | Password alone: [wide](passkeys/7-password-is-not-enough-1440.webp), [narrow](passkeys/7-password-is-not-enough-390.webp) | A second factor is required, and the user has a passkey but no app |
 | Removing the last: [wide](passkeys/8-remove-the-last-1440.webp), [narrow](passkeys/8-remove-the-last-390.webp) | What follows where a second factor is required |
 | Administrator: [wide](passkeys/9-administrator-1440.webp), [narrow](passkeys/9-administrator-390.webp) | Removing all passkeys of a user |
+| Resetting a password: [wide](passkeys/10-reset-password-1440.webp), [narrow](passkeys/10-reset-password-390.webp) | The passkeys of the user can go with it |
 
 A user has at most 20. One that was made for another name is in the list too, with that name.
 

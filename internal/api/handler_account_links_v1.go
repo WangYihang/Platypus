@@ -1,6 +1,8 @@
 package api
 
 import (
+	"errors"
+	"io"
 	"net/http"
 	"time"
 
@@ -48,6 +50,14 @@ type openLinkJSON struct {
 	// Refused says why the link would not work now: maker, who made it may not
 	// give this any more; changed, a role, project or user in it is not what it was.
 	Refused string `json:"refused,omitempty" enums:"maker,changed"`
+	// RemovePasskeys: using the link removes the passkeys of the user.
+	RemovePasskeys bool `json:"remove_passkeys,omitempty"`
+}
+
+type passwordLinkRequest struct {
+	// RemovePasskeys removes all passkeys of the user when the link is used.
+	RemovePasskeys bool `json:"remove_passkeys,omitempty"`
+	proofBody
 }
 
 type linkRequest struct {
@@ -113,7 +123,7 @@ func (h *UsersHandler) ListLinks(c *gin.Context) {
 	for _, v := range res.Links {
 		out = append(out, openLinkJSON{
 			linkPurpose: toLinkPurpose(v), ID: v.Link.ID, Recipient: v.Link.Recipient,
-			OtherProjects: v.OtherProjects, CreatedAt: v.Link.CreatedAt, Refused: v.Broken,
+			OtherProjects: v.OtherProjects, CreatedAt: v.Link.CreatedAt, Refused: v.Broken, RemovePasskeys: v.Link.RemovePasskeys,
 		})
 	}
 	c.JSON(http.StatusOK, gin.H{"links": out})
@@ -159,22 +169,29 @@ func (h *UsersHandler) Invite(c *gin.Context) {
 // @Description is used; then the user is signed out everywhere and their tokens are revoked. A
 // @Description second factor stays. The rights needed are those of a new password by update_user;
 // @Description for an administrator it takes a signed-in session, with account_password (and code).
+// @Description So does remove_passkeys.
 // @ID          create_password_link
 // @Tags        users
 // @Accept      json
 // @Produce     json
 // @Param       id path string true "User ID"
-// @Param       body body proofBody false "For an administrator"
+// @Param       body body passwordLinkRequest false "For an administrator, or to remove the passkeys"
 // @Success     201 {object} newLinkJSON
+// @Failure     400 {object} errorJSON "invalid body"
 // @Failure     403 {object} deniedJSON "confirmation_required, session_required, or missing admin:users"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "the caller, or too many open links"
 // @Security    BearerAuth
 // @Router      /api/v1/users/{id}/password-link [post]
 func (h *UsersHandler) PasswordLink(c *gin.Context) {
-	var body proofBody
-	_ = c.ShouldBindJSON(&body) // empty for most
-	res, err := h.ops.CreatePasswordLink.Do(c.Request.Context(), restCaller(c), &operations.CreatePasswordLinkRequest{UserID: c.Param("id"), Proof: body.proof()})
+	var body passwordLinkRequest
+	if err := c.ShouldBindJSON(&body); err != nil && !errors.Is(err, io.EOF) { // empty for most
+		writeUnparsed(c, h.ops.CreatePasswordLink.Check(c.Request.Context(), restCaller(c), &operations.CreatePasswordLinkRequest{UserID: c.Param("id")}), "%s", err)
+		return
+	}
+	res, err := h.ops.CreatePasswordLink.Do(c.Request.Context(), restCaller(c), &operations.CreatePasswordLinkRequest{
+		UserID: c.Param("id"), RemovePasskeys: body.RemovePasskeys, Proof: body.proof(),
+	})
 	if err != nil {
 		writeError(c, err)
 		return

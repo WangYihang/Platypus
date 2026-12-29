@@ -30,6 +30,7 @@ type userCmd struct {
 	SetPassword struct {
 		Name string `arg:"" help:"The user name."`
 		newPasswordFlag
+		RemovePasskeys bool `name:"remove-passkeys" help:"Also remove all passkeys of the user, if somebody else may have used the account."`
 	} `cmd:"" help:"Set the password of a user, also of an administrator, and end their sessions and tokens."`
 	RemoveSecondFactor struct {
 		Name string `arg:"" help:"The user name."`
@@ -75,7 +76,7 @@ func runUser(cfg *config.Options, cmd userCmd, command string, out io.Writer) in
 	case "make-admin":
 		err = makeAdmin(ctx, db, cmd.MakeAdmin.Name, cmd.MakeAdmin.newPasswordFlag, out)
 	case "set-password":
-		err = setPassword(ctx, db, cmd.SetPassword.Name, cmd.SetPassword.newPasswordFlag, out)
+		err = setPassword(ctx, db, cmd.SetPassword.Name, cmd.SetPassword.newPasswordFlag, cmd.SetPassword.RemovePasskeys, out)
 	case "remove-passkeys":
 		err = removePasskeys(ctx, db, cmd.RemovePasskeys.Name, out)
 	default:
@@ -134,7 +135,7 @@ func createAdmin(ctx context.Context, db *storage.DB, name string, password newP
 	return record(ctx, db, u, "user.create", map[string]any{"role": user.RoleAdmin})
 }
 
-func setPassword(ctx context.Context, db *storage.DB, name string, password newPasswordFlag, out io.Writer) error {
+func setPassword(ctx context.Context, db *storage.DB, name string, password newPasswordFlag, passkeys bool, out io.Writer) error {
 	u, err := findUser(ctx, db, name)
 	if err != nil {
 		return err
@@ -143,10 +144,13 @@ func setPassword(ctx context.Context, db *storage.DB, name string, password newP
 	if err != nil {
 		return err
 	}
-	if err := db.Users().UpdatePasswordHash(ctx, u.ID, hash); err != nil {
+	now := time.Now().UTC()
+	done, err := db.Users().ResetPassword(ctx, storage.PasswordReset{
+		UserID: u.ID, Hash: hash, RemovePasskeys: passkeys, Reason: "password set on the server", At: now,
+	}, nil)
+	if err != nil {
 		return fmt.Errorf("set the password: %w", err)
 	}
-	now := time.Now().UTC()
 	sessions, err := db.AuthTokens().RevokeAllSessionsForUser(ctx, u.ID, "", "password set on the server", now)
 	if err != nil {
 		return fmt.Errorf("the password is set, but the sessions go on: %w", err)
@@ -155,8 +159,15 @@ func setPassword(ctx context.Context, db *storage.DB, name string, password newP
 	if err != nil {
 		return fmt.Errorf("the password is set, but the access tokens go on: %w", err)
 	}
-	fmt.Fprintf(out, "%s has the new password. Ended %d session(s) and %d access token(s). A running server knows it within 30 seconds.\n", u.Username, sessions, len(tokens))
-	return record(ctx, db, u, "user.update", map[string]any{"password_changed": true, "sessions_revoked": sessions, "tokens_revoked": len(tokens)})
+	sessions += done.Sessions
+	about := map[string]any{"password_changed": true, "sessions_revoked": sessions, "tokens_revoked": len(tokens)}
+	removed := ""
+	if passkeys {
+		about["passkeys_removed"] = done.Passkeys
+		removed = fmt.Sprintf("Removed %d passkey(s). ", done.Passkeys)
+	}
+	fmt.Fprintf(out, "%s has the new password. %sEnded %d session(s) and %d access token(s). A running server knows it within 30 seconds.\n", u.Username, removed, sessions, len(tokens))
+	return record(ctx, db, u, "user.update", about)
 }
 
 func removeSecondFactor(ctx context.Context, db *storage.DB, name string, out io.Writer) error {

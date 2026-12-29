@@ -102,6 +102,8 @@ type UpdateUserRequest struct {
 	UserID   string  `json:"user_id"`
 	Role     *string `json:"role,omitempty"`
 	Password *string `json:"password,omitempty" minLength:"8"`
+	// RemovePasskeys goes with a new password.
+	RemovePasskeys bool `json:"remove_passkeys,omitempty"`
 	Proof
 }
 
@@ -113,7 +115,7 @@ func (r *UpdateUserRequest) scope() Scope {
 	if r.Password != nil {
 		g.UserProjects = r.UserID
 	}
-	return Scope{Server: true, Grants: g}
+	return Scope{Server: true, Session: r.RemovePasskeys, Grants: g} // as for RemovePasskeys
 }
 
 // DeleteUserRequest deletes a user.
@@ -379,7 +381,7 @@ func (s *Service) recordNewMember(c *Call, u *user.User, m storage.Membership) {
 // refused one changes nothing.
 func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserRequest) (*UserRow, error) {
 	c.setTarget("user", req.UserID, req.UserID)
-	role, hashed, err := s.parseUserChange(ctx, req)
+	role, hashed, err := s.parseUserChange(ctx, c, req)
 	if err != nil {
 		return nil, err
 	}
@@ -403,7 +405,9 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 		c.setMeta("role", string(role))
 	}
 	if req.Password != nil {
-		set := func(now bool) error { return s.resetPassword(ctx, c, u.ID, hashed, roleCheck(confirmed || now)) }
+		set := func(now bool) error {
+			return s.resetPassword(ctx, c, storage.PasswordReset{UserID: u.ID, Hash: hashed, RemovePasskeys: req.RemovePasskeys}, roleCheck(confirmed || now))
+		}
 		if err := s.withConfirmation(ctx, c, req.Proof, insteadOfReset, set); err != nil {
 			return nil, err
 		}
@@ -414,7 +418,13 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 
 // parseUserChange validates the role and hashes the password of req, as
 // far as it has them.
-func (s *Service) parseUserChange(ctx context.Context, req *UpdateUserRequest) (role user.Role, hashed string, err error) {
+func (s *Service) parseUserChange(ctx context.Context, c *Call, req *UpdateUserRequest) (role user.Role, hashed string, err error) {
+	if req.RemovePasskeys && req.Password == nil {
+		return "", "", Errorf(apierror.CodeInvalidArgument, "remove_passkeys goes with a new password")
+	}
+	if req.RemovePasskeys && req.UserID == c.Caller.UserID {
+		return "", "", errOwnPasskeys()
+	}
 	if req.Role != nil {
 		if role, err = s.assignableRole(ctx, *req.Role, false); err != nil {
 			return "", "", err
@@ -452,14 +462,28 @@ func (s *Service) setUserRole(ctx context.Context, id string, role user.Role, ch
 // user: the account may be in the wrong hands, and a token would outlive the
 // reset. The hook runs before the operation returns, so they are refused at
 // once.
-func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string, check storage.RoleCheck) error {
-	if err := s.db.Users().UpdatePasswordHashIf(ctx, id, hashed, check); err != nil {
+func (s *Service) resetPassword(ctx context.Context, c *Call, p storage.PasswordReset, check storage.RoleCheck) error {
+	p.By, p.Reason, p.At = c.Caller.UserID, "admin password reset", time.Now()
+	done, err := s.db.Users().ResetPassword(ctx, p, check)
+	if err != nil {
 		if errors.Is(err, errUnconfirmed) {
 			return err
 		}
 		return userLookup(err, "update password")
 	}
-	return s.endAccess(ctx, c, id, c.Caller.UserID, "admin password reset")
+	return s.accessEnded(ctx, c, p, done)
+}
+
+// accessEnded is endAccess after p, with what p itself took away.
+func (s *Service) accessEnded(ctx context.Context, c *Call, p storage.PasswordReset, done storage.ResetDone) error {
+	if p.RemovePasskeys {
+		c.setMeta("passkeys_removed", done.Passkeys)
+	}
+	err := s.endAccess(ctx, c, p.UserID, p.By, p.Reason)
+	if n, ok := c.Meta["sessions_revoked"].(int); ok {
+		c.setMeta("sessions_revoked", n+done.Sessions)
+	}
+	return err
 }
 
 // endAccess revokes all sessions and tokens of the user after a new password,

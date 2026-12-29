@@ -36,7 +36,7 @@ export async function createUser(user: {
 
 export async function updateUser(
     id: string,
-    patch: { role?: string; password?: string },
+    patch: { role?: string; password?: string; remove_passkeys?: boolean },
 ): Promise<void> {
     await withProof((proof) =>
         authJSON(`/api/v1/users/${id}`, {

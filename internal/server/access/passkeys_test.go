@@ -372,3 +372,78 @@ func TestRemovePasskeysOfOthers(t *testing.T) {
 		t.Errorf("a deleted user has %d", n)
 	}
 }
+
+// After a theft an administrator can take the passkeys away with the password,
+// typed or by a link. Otherwise they stay.
+func TestPasswordResetRemovesPasskeys(t *testing.T) {
+	s := newPasskeyServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	links := &linkScene{accessServer: s}
+	left := func() int {
+		list, err := s.db.Passkeys().OfUser(t.Context(), "u-lee")
+		must(t, err)
+		return len(list)
+	}
+	s.session(t, "lee", "viewer", "", "")
+	byLink := func(body string) {
+		secret := links.made(t, root, "/users/u-lee/password-link", body)
+		if left() != 1 {
+			t.Fatal("the link changed something before it was used")
+		}
+		if code, msg := links.use("/password", secret, `,"password":"`+accountPassword+`"`); code != http.StatusOK {
+			t.Fatalf("%d %s", code, msg)
+		}
+	}
+	typed := func(body string) {
+		if w := s.do(http.MethodPatch, "/api/v1/users/u-lee", root, body); w.Code != http.StatusOK {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+	}
+	for _, c := range []struct {
+		name  string
+		reset func(string)
+		body  string
+		left  int
+		meta  []string // of the reset
+	}{
+		{"link", byLink, `{}`, 1, nil},
+		{"link with the passkeys", byLink, `{"remove_passkeys":true}`, 0, []string{`"passkeys_removed":1`, `"sessions_revoked":1`}},
+		{"typed", typed, `{"password":"` + accountPassword + `"}`, 1, nil},
+		{"typed with the passkeys", typed, `{"password":"` + accountPassword + `","remove_passkeys":true}`, 0, []string{`"passkeys_removed":1`, `"sessions_revoked":1`}},
+	} {
+		lee := s.sessionOf(t, "u-lee")
+		if left() == 0 {
+			s.addPasskey(t, lee, newAuthenticator(t))
+		}
+		c.reset(c.body)
+		if n := left(); n != c.left {
+			t.Errorf("%s: %d left", c.name, n)
+		}
+		if w := s.do(http.MethodGet, "/api/v1/projects", lee, ""); w.Code != http.StatusUnauthorized {
+			t.Errorf("%s: the session goes on: %d", c.name, w.Code)
+		}
+		rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"user.update"}, Limit: 1})
+		must(t, err)
+		for _, m := range c.meta {
+			if len(rows) != 1 || !strings.Contains(rows[0].Meta, m) {
+				t.Errorf("%s: no %s in %+v", c.name, m, rows)
+			}
+		}
+	}
+
+	token := s.token(t, s.root.ID, "admin:users")
+	for name, c := range map[string]struct {
+		method, path, as, body string
+		want                   int
+	}{
+		"no new password": {http.MethodPatch, "/users/u-lee", root, `{"remove_passkeys":true}`, http.StatusBadRequest},
+		"oneself":         {http.MethodPatch, "/users/" + s.root.ID, root, `{"password":"` + accountPassword + `","remove_passkeys":true}`, http.StatusConflict},
+		"unreadable":      {http.MethodPost, "/users/u-lee/password-link", root, `{"remove_passkeys":"yes"}`, http.StatusBadRequest},
+		"typed, token":    {http.MethodPatch, "/users/u-lee", token, `{"password":"` + accountPassword + `","remove_passkeys":true}`, http.StatusForbidden},
+		"link, token":     {http.MethodPost, "/users/u-lee/password-link", token, `{"remove_passkeys":true}`, http.StatusForbidden},
+	} {
+		if w := s.do(c.method, "/api/v1"+c.path, c.as, c.body); w.Code != c.want {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+}

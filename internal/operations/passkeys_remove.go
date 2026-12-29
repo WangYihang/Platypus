@@ -55,6 +55,10 @@ func (s *Service) removePasskey(ctx context.Context, c *Call, req *RemovePasskey
 	return &Done{}, nil
 }
 
+func errOwnPasskeys() error {
+	return Errorf(apierror.CodeConflict, "remove your own passkeys on your account page")
+}
+
 // removePasskeys is removeSecondFactor for the passkeys of somebody else.
 func (s *Service) removePasskeys(ctx context.Context, c *Call, req *RemovePasskeysRequest) (*Done, error) {
 	c.setTarget("user", req.UserID, req.UserID)
@@ -64,7 +68,7 @@ func (s *Service) removePasskeys(ctx context.Context, c *Call, req *RemovePasske
 	}
 	c.setTarget("user", u.ID, u.Username)
 	if u.ID == c.Caller.UserID {
-		return nil, Errorf(apierror.CodeConflict, "remove your own passkeys on your account page")
+		return nil, errOwnPasskeys()
 	}
 	var removed int64
 	err = s.withConfirmation(ctx, c, req.Proof, insteadOfOthers, func(confirmed bool) (err error) {
