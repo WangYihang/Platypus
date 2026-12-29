@@ -21,6 +21,15 @@ func nameFits(what, name string) error {
 	return nil
 }
 
+// tokenNameFits is nameFits for a token or a code, whose name is also part of
+// what is kept about it: it is one line.
+func tokenNameFits(name string) error {
+	if strings.ContainsFunc(name, unicode.IsControl) || strings.ContainsAny(name, "\u2028\u2029") {
+		return Errorf(apierror.CodeInvalidArgument, "the name cannot have line breaks or control characters")
+	}
+	return nameFits("name", name)
+}
+
 func errUsernameTaken() error {
 	return Errorf(apierror.CodeAlreadyExists, "username already exists: upper and lower case make no difference")
 }

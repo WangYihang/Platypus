@@ -51,7 +51,7 @@ func (s *Service) issueTerminalCode(_ context.Context, c *Call, req *TerminalCod
 	if req.Name == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "name required")
 	}
-	if err := nameFits("name", req.Name); err != nil {
+	if err := tokenNameFits(req.Name); err != nil {
 		return nil, err
 	}
 	if err := s.confirmForTokens(c); err != nil {

@@ -167,7 +167,7 @@ func (s *Service) newPAT(ctx context.Context, c *Call, req *IssuePATRequest) (*s
 	if req.Name == "" {
 		return nil, 0, Errorf(apierror.CodeInvalidArgument, "name required")
 	}
-	if err := nameFits("name", req.Name); err != nil {
+	if err := tokenNameFits(req.Name); err != nil {
 		return nil, 0, err
 	}
 	held, err := s.authz.HeldPermissions(ctx, &c.Caller.Principal)

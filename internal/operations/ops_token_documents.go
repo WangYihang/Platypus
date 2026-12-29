@@ -159,7 +159,7 @@ func (s *Service) applyTokenDocument(ctx context.Context, caller *Caller, pat *s
 	}
 	// A longer one from before may stay.
 	if name := doc.Document.Name; name != pat.Name {
-		if err := nameFits("name", name); err != nil {
+		if err := tokenNameFits(name); err != nil {
 			doc.Add("/name", accessdoc.CodeRefused, err.Error())
 		}
 	}

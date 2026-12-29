@@ -219,6 +219,31 @@ func TestReceiptIsForTokensOnly(t *testing.T) {
 	}
 }
 
+// The name of a token or a code is one line, so what is kept behind the name of
+// a code cannot come from it.
+func TestTokenNamesAreOneLine(t *testing.T) {
+	s := newTokenScene(t)
+	id := s.limited(t)
+	for _, name := range []string{`x\npassword`, `x\rpassword`, `x\u0000`, `x\u001b[2J`, `x\u0085y`, `x\u2028y`} {
+		body := `{"name":"` + name + `","scopes":["hosts:read"]}`
+		document := `{"version":1,"kind":"token","name":"` + name + `","projects":["here"],"permissions":["hosts:read"]}`
+		for _, call := range [][2]string{
+			{"pat", body}, {"pat", document}, {"cli-codes", body}, {"terminal-codes", `{"name":"` + name + `"}`},
+		} {
+			path := "/api/v1/account/" + call[0]
+			if w := s.do(http.MethodPost, path, s.owner, call[1]); w.Code != http.StatusBadRequest && w.Code != http.StatusUnprocessableEntity {
+				t.Errorf("%s %s: %d %s", path, name, w.Code, w.Body)
+			}
+		}
+		if w := s.do(http.MethodPut, "/api/v1/account/pat/"+id, s.owner, document); w.Code < 400 {
+			t.Errorf("rename to %s: %d %s", name, w.Code, w.Body)
+		}
+	}
+	if w := s.do(http.MethodPost, "/api/v1/account/terminal-codes", s.owner, `{"name":"笔记本 café"}`); w.Code != http.StatusCreated {
+		t.Errorf("a good name: %d %s", w.Code, w.Body)
+	}
+}
+
 // Each way to confirm, and signing in, is in the activity log with what it was
 // for; what was typed is not.
 func TestConfirmedWithIsRecorded(t *testing.T) {
