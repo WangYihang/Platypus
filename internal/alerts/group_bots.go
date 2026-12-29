@@ -32,8 +32,8 @@ const (
 // noMention breaks "@all" and WeCom's "<@name>".
 var noMention = strings.NewReplacer("@", "@\u200b").Replace
 
-// wecomWord also keeps a name from being a link.
-var wecomWord = strings.NewReplacer("@", "@\u200b", "://", ":\u200b//").Replace
+// noLink also keeps a name from being a link.
+var noLink = strings.NewReplacer("@", "@\u200b", "://", ":\u200b//").Replace
 
 func sendWeCom(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
 	if len(m.hostsAbout) == 1 && m.hostsAbout[0].own == nil { // a card has no room for a text
@@ -44,9 +44,9 @@ func sendWeCom(ctx context.Context, w *Channels, settings storage.ChannelSetting
 
 func (m message) wecom() string {
 	href, _ := m.link()
-	head, tail := wecomWord(m.title())+"\n", "\n"+href
+	head, tail := noLink(m.title())+"\n", "\n"+href
 	const more = 60 // for "and 1 more, 1 in all"
-	return head + m.text(wecomBytes-len(head)-len(tail)-more, wecomWord) + tail
+	return head + m.text(wecomBytes-len(head)-len(tail)-more, noLink) + tail
 }
 
 func sendDingTalk(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
@@ -54,7 +54,7 @@ func sendDingTalk(ctx context.Context, w *Channels, settings storage.ChannelSett
 		return w.sendBot(ctx, ChannelDingTalk, dingtalkURL(settings, m.now), m.aboutDingTalk(), dingtalkError)
 	}
 	href, _ := m.link()
-	text := dingtalkKeyword + ": " + noMention(m.title()) + "\n" + m.text(dingtalkText, noMention) + "\n" + href
+	text := dingtalkKeyword + ": " + noLink(m.title()) + "\n" + m.text(dingtalkText, noLink) + "\n" + href
 	return w.sendBot(ctx, ChannelDingTalk, dingtalkURL(settings, m.now), textMessage(text), dingtalkError)
 }
 

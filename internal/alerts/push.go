@@ -174,7 +174,7 @@ func discordURL(raw string) string {
 }
 
 var (
-	discordTitle = strings.NewReplacer(`\`, `\\`, "*", `\*`, "_", `\_`, "~", `\~`, "`", "\\`", "|", `\|`, "[", `\[`, "<", `\<`, ">", `\>`, "#", `\#`, "@", "@\u200b").Replace
+	discordTitle = strings.NewReplacer(`\`, `\\`, "*", `\*`, "_", `\_`, "~", `\~`, "`", "\\`", "|", `\|`, "[", `\[`, "<", `\<`, ">", `\>`, "#", `\#`, "@", "@\u200b", "://", ":\u200b//").Replace
 	// discordCode keeps a name within its block of code.
 	discordCode = strings.NewReplacer("`", "`\u200b").Replace
 )

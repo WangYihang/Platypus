@@ -16,7 +16,7 @@ import (
 func (r *receiver) tell(ch *storage.AlertChannel, events ...string) {
 	r.Helper()
 	ch.Events = events
-	r.must(r.db.Alerts().UpdateChannel(r.Context(), ch, nil, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(r.Context(), ch, nil, "u-scale", r.now, nil))
 }
 
 // did writes an activity row of the user, about the first host unless it

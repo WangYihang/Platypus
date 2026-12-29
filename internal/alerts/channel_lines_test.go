@@ -70,7 +70,7 @@ func TestManyHostsGoOffline(t *testing.T) {
 	r, _, _ := hostWorld(t, n)
 	slack := r.ch(ChannelSlack, "")
 	slack.HostEvents = true
-	r.must(r.db.Alerts().UpdateChannel(t.Context(), slack, nil, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), slack, nil, "u-scale", r.now, nil))
 	r.mute(time.Hour, storage.AlertMute{})
 	r.wantTold("in the mute", r.after(2*time.Minute), "")
 	got := r.after(time.Hour)

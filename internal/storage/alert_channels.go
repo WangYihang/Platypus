@@ -285,8 +285,9 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 // LeastSeverity, HostEvents, Events, HostTemplate and Summary of w, and changes the settings that change has: "" removes one. Turning it,
 // HostEvents or an event off gives up what was not sent yet. The time of the
 // next summary stays unless Summary or Enabled changes: the leader may have
-// moved it since w was read.
-func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change ChannelSettings, by string, now time.Time) error {
+// moved it since w was read. how, unless it is nil, has the channel say goodbye
+// where it sent until now.
+func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change ChannelSettings, by string, now time.Time, how *Silence) error {
 	summary, err := w.Summary.column()
 	if err != nil {
 		return err
@@ -301,6 +302,12 @@ func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change 
 		}
 		ms := now.UnixMilli()
 		// First, so its row lock makes two changes take turns.
+		if _, err := tx.ExecContext(ctx, `UPDATE alert_channels SET updated_at = ? WHERE id = ?`, ms, w.ID); err != nil {
+			return err
+		}
+		if err := writeGoodbye(ctx, tx, w.ID, how, now); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `UPDATE alert_channels SET name = ?, target = ?,
 			summary_next_at = CASE WHEN summary = ? AND enabled = ? THEN summary_next_at ELSE CAST(? AS BIGINT) END, summary = ?,
 			enabled = ?, language = ?, time_zone = ?, least_severity = ?, host_events = ?, events = ?, host_template = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
@@ -366,16 +373,19 @@ func changeSettings(ctx context.Context, tx *sql.Tx, id string, change ChannelSe
 	return err
 }
 
-// DeleteChannel deletes a channel with its deliveries.
-func (r *AlertsRepo) DeleteChannel(ctx context.Context, id string) error {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM alert_channels WHERE id = ?`, id)
-	if err != nil {
-		return fmt.Errorf("alert_channels: delete: %w", err)
-	}
-	if n, err := res.RowsAffected(); err != nil || n == 0 {
-		return cmp.Or(err, ErrNotFound)
-	}
-	return nil
+// DeleteChannel deletes a channel with its deliveries. how is as for
+// UpdateChannel.
+func (r *AlertsRepo) DeleteChannel(ctx context.Context, id string, how *Silence, now time.Time) error {
+	return r.inTx(ctx, "delete channel", func(tx *sql.Tx) error {
+		if err := writeGoodbye(ctx, tx, id, how, now); err != nil {
+			return err
+		}
+		n, err := execCount(ctx, tx, `DELETE FROM alert_channels WHERE id = ?`, id)
+		if err != nil || n == 0 {
+			return cmp.Or(err, ErrNotFound) // and there is no goodbye
+		}
+		return nil
+	})
 }
 
 // FailingChannels counts the project's channels, for "" those of the server,

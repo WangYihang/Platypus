@@ -7,15 +7,17 @@ import (
 	"strings"
 )
 
-// telegramLinks are the places where Telegram would begin to see a link, a
-// mention, a command or a hashtag in a name.
-var telegramLinks = regexp.MustCompile(`[@#/]|:/|\.\pL`)
+// linkStarts are the places where an app, Telegram above all, would begin to see
+// a link, a mention, a command or a hashtag in a name.
+var linkStarts = regexp.MustCompile(`[@#/]|:/|\.\pL`)
 
-// telegramClean writes a text of a host as itself: it is no markup, and a
-// character that nobody sees keeps it from being a link.
-func telegramClean(s string) string {
-	return html.EscapeString(telegramLinks.ReplaceAllStringFunc(s, func(at string) string { return at[:1] + "\u2060" + at[1:] }))
+// unlinked has a character that nobody sees at these places.
+func unlinked(s string) string {
+	return linkStarts.ReplaceAllStringFunc(s, func(at string) string { return at[:1] + "\u2060" + at[1:] })
 }
+
+// telegramClean writes a text of a host as itself: it is no markup and no link.
+func telegramClean(s string) string { return html.EscapeString(unlinked(s)) }
 
 func telegramBold(s string) string { return "<b>" + telegramClean(s) + "</b>" }
 

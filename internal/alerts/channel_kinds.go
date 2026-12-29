@@ -240,7 +240,7 @@ func sendSlack(ctx context.Context, w *Channels, settings storage.ChannelSetting
 
 // slackClean keeps names that come from hosts from being read as markup
 // or, by receivers that look like Slack, as a mention of everyone.
-var slackClean = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "@", "@\u200b").Replace
+var slackClean = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "@", "@\u200b", "://", ":\u200b//").Replace
 
 func (m message) slack(host string) string {
 	limit := slackText
@@ -271,7 +271,7 @@ func sendFeishu(ctx context.Context, w *Channels, settings storage.ChannelSettin
 }
 
 func (m message) feishu() notify.FeishuCard {
-	card := notify.FeishuCard{Title: m.title(), Colour: "blue", Sections: []string{m.text(feishuText, plain)}, Plain: true}
+	card := notify.FeishuCard{Title: noLink(m.title()), Colour: "blue", Sections: []string{m.text(feishuText, noLink)}, Plain: true}
 	if href, label := m.link(); href != "" {
 		card.Buttons = []notify.FeishuLink{{Text: label, URL: href}}
 	}

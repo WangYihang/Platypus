@@ -32,7 +32,7 @@ func hostWorld(t *testing.T, n int) (*receiver, *storage.AlertChannel, []string)
 	r.must(r.e.Hosts(t.Context()))
 	ch := r.ch(ChannelJSON, "")
 	ch.HostEvents = true
-	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, nil, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, nil, "u-scale", r.now, nil))
 	return r, ch, ids
 }
 
@@ -98,7 +98,7 @@ func TestHostEvents(t *testing.T) {
 	r.now = r.now.Add(2 * time.Minute)
 	r.must(r.e.Hosts(t.Context()))
 	ch.HostEvents = false
-	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, nil, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, nil, "u-scale", r.now, nil))
 	r.wantTold("switched off", r.sent(time.Hour), "")
 }
 

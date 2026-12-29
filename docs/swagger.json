@@ -2170,7 +2170,7 @@
         },
         "/api/v1/admin/alert_channels/{id}": {
             "delete": {
-                "description": "Needs admin:settings. Its messages are deleted too, also those not sent yet.",
+                "description": "Needs admin:settings. Its messages are deleted too, also those not sent yet.\nOne that tells of accounts and rights takes a confirmation (see confirm_identity) in the\nheader X-Platypus-Confirmation to be deleted. An access token\ncannot do it. A last message goes to where the channel sent until now.",
                 "produces": [
                     "application/json"
                 ],
@@ -2197,7 +2197,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:settings",
+                        "description": "missing admin:settings, confirmation_required, or an access token (session_required)",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -2219,7 +2219,7 @@
                 ]
             },
             "patch": {
-                "description": "Needs admin:settings. Absent fields stay.",
+                "description": "Needs admin:settings. Absent fields stay.\nOne that tells of accounts and rights takes a confirmation (see confirm_identity) in the\nheader X-Platypus-Confirmation to be turned off, to lose one of these events or to get another address. An access token\ncannot do it. A last message goes to where the channel sent until now.",
                 "consumes": [
                     "application/json"
                 ],
@@ -2264,7 +2264,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:settings",
+                        "description": "missing admin:settings, confirmation_required, or an access token (session_required)",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -53014,7 +53014,8 @@
                         "new_secret",
                         "wider_token",
                         "cli_code",
-                        "terminal_code"
+                        "terminal_code",
+                        "channel"
                     ]
                 },
                 "passkey": {

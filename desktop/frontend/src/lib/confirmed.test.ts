@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { createToken, issueCLICode, issueTerminalCode, newSecret } from "./api";
+import { ALL_PROJECTS, createToken, deleteAlertChannel, issueCLICode, issueTerminalCode, newSecret, updateAlertChannel } from "./api";
 import { type NewSession, adoptSession, forgetServer, getSession } from "./auth";
 import { type Question, askWith } from "./proof";
 
@@ -71,4 +71,15 @@ it("does not send the receipt of one session with another", async () => {
     adoptSession("https://hub.example.com", session());
     await createToken("{}");
     expect(sent[0]).toBe("pat");
+});
+
+it("asks before a channel of the server stops telling, but not for one of a project", async () => {
+    adoptSession("https://hub.example.com", session());
+    await updateAlertChannel(ALL_PROJECTS, "c", { enabled: false });
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(asked.mock.calls[0]![0].about).toBe("channel");
+    await deleteAlertChannel(ALL_PROJECTS, "c");
+    expect(asked).toHaveBeenCalledTimes(1);
+    await expect(deleteAlertChannel("p", "c")).rejects.toThrow();
+    expect(sent.at(-1)).not.toContain("receipt");
 });

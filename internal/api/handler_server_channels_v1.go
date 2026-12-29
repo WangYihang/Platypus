@@ -81,6 +81,9 @@ func createServerChannel(ops *operations.Service) gin.HandlerFunc {
 //
 // @Summary     Change an alert channel of the server
 // @Description Needs admin:settings. Absent fields stay.
+// @Description One that tells of accounts and rights takes a confirmation (see confirm_identity) in the
+// @Description header X-Platypus-Confirmation to be turned off, to lose one of these events or to get another address. An access token
+// @Description cannot do it. A last message goes to where the channel sent until now.
 // @ID          update_server_channel
 // @Tags        alerts
 // @Accept      json
@@ -89,7 +92,7 @@ func createServerChannel(ops *operations.Service) gin.HandlerFunc {
 // @Param       body body operations.AlertChannelFields true "What to change"
 // @Success     200 {object} operations.AlertChannelView
 // @Failure     400 {object} errorJSON
-// @Failure     403 {object} deniedJSON "missing admin:settings"
+// @Failure     403 {object} deniedJSON "missing admin:settings, confirmation_required, or an access token (session_required)"
 // @Failure     404 {object} errorJSON "no such channel"
 // @Failure     409 {object} errorJSON "the stored settings cannot be read: send all of them"
 // @Failure     503 {object} errorJSON "no key to encrypt with"
@@ -112,12 +115,15 @@ func updateServerChannel(ops *operations.Service) gin.HandlerFunc {
 //
 // @Summary     Delete an alert channel of the server
 // @Description Needs admin:settings. Its messages are deleted too, also those not sent yet.
+// @Description One that tells of accounts and rights takes a confirmation (see confirm_identity) in the
+// @Description header X-Platypus-Confirmation to be deleted. An access token
+// @Description cannot do it. A last message goes to where the channel sent until now.
 // @ID          delete_server_channel
 // @Tags        alerts
 // @Produce     json
 // @Param       id  path string true "Channel ID"
 // @Success     200 {object} operations.DeletedAlertChannel
-// @Failure     403 {object} deniedJSON "missing admin:settings"
+// @Failure     403 {object} deniedJSON "missing admin:settings, confirmation_required, or an access token (session_required)"
 // @Failure     404 {object} errorJSON "no such channel"
 // @Security    BearerAuth
 // @Router      /api/v1/admin/alert_channels/{id} [delete]

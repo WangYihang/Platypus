@@ -72,7 +72,7 @@ func TestChannelAddressNeedsWhatItTells(t *testing.T) {
 		if err := change(c.needs...); err != nil {
 			t.Errorf("%s with %v: %v", what, c.needs, err)
 		}
-		if err := f.db.Alerts().DeleteChannel(t.Context(), ch.ID); err != nil {
+		if err := f.db.Alerts().DeleteChannel(t.Context(), ch.ID, nil, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}

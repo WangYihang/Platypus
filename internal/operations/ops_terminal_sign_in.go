@@ -54,7 +54,7 @@ func (s *Service) issueTerminalCode(ctx context.Context, c *Call, req *TerminalC
 	if err := tokenNameFits(req.Name); err != nil {
 		return nil, err
 	}
-	if err := s.confirmForTokens(ctx, c); err != nil {
+	if err := s.takeReceipt(ctx, c); err != nil {
 		return nil, err
 	}
 	// Behind the name, where an older replica takes it for a part of that.

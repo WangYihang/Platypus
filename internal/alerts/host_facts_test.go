@@ -40,11 +40,11 @@ func (r *receiver) knownHost(id string) {
 
 func TestHostMessageHasWhatIsKnown(t *testing.T) {
 	r, json, ids := hostWorld(t, 1)
-	r.must(r.db.Alerts().DeleteChannel(t.Context(), json.ID))
+	r.must(r.db.Alerts().DeleteChannel(t.Context(), json.ID, nil, r.now))
 	r.answer = `{"code":0}`
 	ch := r.ch(ChannelFeishu, "")
 	ch.HostEvents, ch.Language, ch.TimeZone = true, translate.Chinese, "Asia/Shanghai"
-	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, everySwitch, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, everySwitch, "u-scale", r.now, nil))
 	r.knownHost(ids[0])
 
 	want := func(what string, got []request, parts ...string) {
@@ -69,7 +69,7 @@ func TestHostMessageHasWhatIsKnown(t *testing.T) {
 func TestHostMessageFirstBootTime(t *testing.T) {
 	r, ch, ids := hostWorld(t, 1)
 	r.knownHost(ids[0])
-	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, storage.ChannelSettings{SettingHostDetails: "true"}, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, storage.ChannelSettings{SettingHostDetails: "true"}, "u-scale", r.now, nil))
 	r.exec(`UPDATE hosts SET boot_time_unix = NULL WHERE id = ?`, ids[0])
 	r.after(2 * time.Minute)
 	r.exec(`UPDATE hosts SET boot_time_unix = ? WHERE id = ?`, r.now.Unix(), ids[0])
@@ -186,7 +186,7 @@ func TestTelegramWithoutButtons(t *testing.T) {
 func TestHostFactsInJSON(t *testing.T) {
 	r, ch, ids := hostWorld(t, 1)
 	r.knownHost(ids[0])
-	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, storage.ChannelSettings{SettingHostDetails: "true"}, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, storage.ChannelSettings{SettingHostDetails: "true"}, "u-scale", r.now, nil))
 	got := r.after(2 * time.Minute)
 	if len(got) != 1 || got[0].body.Hosts[0].Details == nil {
 		t.Fatalf("%v", raws(got))
@@ -196,7 +196,7 @@ func TestHostFactsInJSON(t *testing.T) {
 		len(d.Before) != 1 || d.Before[0].Kind != storage.WorkTerminal || d.Before[0].User != "" || d.Note != "" {
 		t.Fatalf("offline: %s", got[0].raw)
 	}
-	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, everySwitchOfJSON, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, everySwitchOfJSON, "u-scale", r.now, nil))
 	r.exec(`UPDATE hosts SET kernel_version = '6.8.0-51', boot_time_unix = ? WHERE id = ?`, r.now.Unix(), ids[0])
 	got = r.after(3*time.Minute, ids...)
 	d = got[0].body.Hosts[0].Details

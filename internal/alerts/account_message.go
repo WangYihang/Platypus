@@ -31,15 +31,43 @@ type accountMessage struct {
 func (m *message) aboutAccount(settings storage.ChannelSettings) {
 	m.events = slices.Clone(m.events)
 	for i := range m.events {
-		if a := m.events[i].Account; a != nil && a.Network != nil && settings[SettingAddresses] == "" {
-			account, network := *a, *a.Network
-			network.Address = ""
-			account.Network, m.events[i].Account = &network, &account
+		if e := &m.events[i]; e.Account != nil {
+			e.Account, e.Actor.Name = cleanAccount(*e.Account, settings), oneLine(e.Actor.Name, maxField)
 		}
 	}
 	if m.count() == 1 && len(m.events) == 1 && m.events[0].Account != nil {
 		m.account = m.accountWords(m.events[0])
 	}
+}
+
+// maxField is how much of a name a JSON message has.
+const maxField = 500
+
+// cleanAccount is a without what the channel is not to tell. Its names are one
+// line, as a user or a token from an older server may have any character.
+func cleanAccount(a storage.EventAccount, settings storage.ChannelSettings) *storage.EventAccount {
+	for _, name := range []*string{&a.User, &a.Role, &a.TokenName, &a.Channel} {
+		*name = oneLine(*name, maxField)
+	}
+	a.Users = slices.Clone(a.Users)
+	for i, name := range a.Users {
+		a.Users[i] = oneLine(name, maxField)
+	}
+	if a.Network != nil && settings[SettingAddresses] == "" {
+		network := *a.Network
+		network.Address = ""
+		a.Network = &network
+	}
+	return &a
+}
+
+// name is a name as the message shows it. In a message for people no app makes a
+// link or a mention of it: somebody may have chosen it for that.
+func (m message) name(s string) string {
+	if s = value(s); m.forPrograms {
+		return s
+	}
+	return unlinked(s)
 }
 
 // accounts counts such events.
@@ -57,7 +85,7 @@ func (m message) accounts() int {
 func (m message) onlyAccounts() bool { return m.accounts() > 0 && m.accounts() == m.count() }
 
 func urgentAccount(e storage.ChannelEvent) bool {
-	return e.Event == storage.EventNewAdmin || e.Account != nil && e.Account.RightPassword
+	return e.Event == storage.EventNewAdmin || e.Event == storage.EventMessagesOff || e.Account != nil && e.Account.RightPassword
 }
 
 func (m message) urgentAccount() bool { return slices.ContainsFunc(m.events, urgentAccount) }
@@ -67,6 +95,9 @@ func (m message) activityURL() string {
 }
 
 func (m message) entryURL(a *storage.EventAccount) string {
+	if a.ActivityID == 0 {
+		return m.activityURL()
+	}
 	return m.activityURL() + "?entry=" + strconv.FormatInt(a.ActivityID, 10)
 }
 
@@ -83,13 +114,15 @@ func (m message) accountWords(e storage.ChannelEvent) *accountMessage {
 		m.newNetwork(out, e)
 	case storage.EventFailedSignIns:
 		m.failedSignIns(out, e)
+	case storage.EventMessagesOff:
+		m.messagesOff(out, e)
 	}
 	return out
 }
 
 func (m message) newAdmin(out *accountMessage, e storage.ChannelEvent) {
-	l, a, by := m.language, e.Account, actorName(e)
-	who, role := value(a.User), value(a.Role)
+	l, a, by := m.language, e.Account, m.actorName(e)
+	who, role := m.name(a.User), m.name(a.Role)
 	out.line = m.byWhom(e)
 	out.title, out.means, out.toDo = nowAdmin.In(l, who), managesAll.In(l, who), takeRoleAwayBy.In(l, by)
 	switch {
@@ -106,7 +139,7 @@ func (m message) newAdmin(out *accountMessage, e storage.ChannelEvent) {
 func (m message) usersOfRole(a *storage.EventAccount) string {
 	names := make([]string, len(a.Users))
 	for i, name := range a.Users {
-		names[i] = value(name)
+		names[i] = m.name(name)
 	}
 	list := strings.Join(names, betweens.In(m.language))
 	if more := a.Count - len(names); more > 0 {
@@ -116,7 +149,7 @@ func (m message) usersOfRole(a *storage.EventAccount) string {
 }
 
 func (m message) protectionRemoved(out *accountMessage, e storage.ChannelEvent) {
-	l, who := m.language, value(e.Account.User)
+	l, who := m.language, m.name(e.Account.User)
 	title := factorGone
 	if slices.Contains(e.Account.Removed, storage.RemovedPasskeys) {
 		title = passkeysGone
@@ -128,13 +161,13 @@ func (m message) protectionRemoved(out *accountMessage, e storage.ChannelEvent) 
 }
 
 func (m message) wideToken(out *accountMessage, e storage.ChannelEvent) {
-	l, a, who := m.language, e.Account, value(e.Account.User)
+	l, a, who := m.language, e.Account, m.name(e.Account.User)
 	title := tokenMade
 	if a.Changed {
 		title = tokenWidened
 	}
 	out.title = title.In(l, who)
-	out.line = tokenUntil.In(l, value(a.TokenName), a.TokenEnds) + dot + m.today(e)
+	out.line = tokenUntil.In(l, m.name(a.TokenName), a.TokenEnds) + dot + m.today(e)
 	var can []string
 	if slices.Contains(a.Can, storage.CanManage) {
 		can = append(can, tokenManages.In(l))
@@ -146,7 +179,7 @@ func (m message) wideToken(out *accountMessage, e storage.ChannelEvent) {
 }
 
 func (m message) newNetwork(out *accountMessage, e storage.ChannelEvent) {
-	l, a, who := m.language, e.Account, value(e.Account.User)
+	l, a, who := m.language, e.Account, m.name(e.Account.User)
 	out.title, out.line = newNetworkOf.In(l, who), strings.TrimPrefix(m.networkName(a.Network)+dot+m.today(e), dot)
 	out.means, out.toDo = notSeenFor.in(l, a.Days, who), resetUnlessThem.In(l, who)
 	if by, ok := signedInWith[a.Method]; ok {
@@ -155,7 +188,7 @@ func (m message) newNetwork(out *accountMessage, e storage.ChannelEvent) {
 }
 
 func (m message) failedSignIns(out *accountMessage, e storage.ChannelEvent) {
-	l, a, who := m.language, e.Account, value(e.Account.User)
+	l, a, who := m.language, e.Account, m.name(e.Account.User)
 	out.line = lastAt.In(l, m.today(e))
 	if from := m.networkName(a.Network); from != "" {
 		out.line = lastFrom.In(l, from) + dot + m.today(e)
@@ -170,26 +203,46 @@ func (m message) failedSignIns(out *accountMessage, e storage.ChannelEvent) {
 	}
 }
 
+func (m message) messagesOff(out *accountMessage, e storage.ChannelEvent) {
+	l, a, by := m.language, e.Account, m.actorName(e)
+	out.title, out.line = messagesOffBy[a.Change].In(l, by, m.name(a.Channel)), m.byWhom(e)
+	out.means, out.toDo = lastMessage.In(l), checkChannels.In(l, by)
+	switch a.Change {
+	case storage.ChannelTellsLess:
+		out.means = noLongerTold.In(l, strings.Join(m.labels(a.Removed), betweens.In(l)))
+	case storage.ChannelNewAddress:
+		out.means = lastMessageHere.In(l)
+	}
+}
+
+func (m message) labels(events []string) []string {
+	out := make([]string, len(events))
+	for i, event := range events {
+		out[i] = eventWords[event].label.In(m.language)
+	}
+	return out
+}
+
 // networkName is such as "Zhejiang, China Telecom", or "" when nothing is known
 // that the channel may tell.
 func (m message) networkName(n *storage.EventNetwork) string {
 	if n == nil {
 		return ""
 	}
-	parts := []string{value(cmp.Or(n.Province, n.Country)), value(n.Provider), value(n.Address)}
+	parts := []string{m.name(cmp.Or(n.Province, n.Country)), m.name(n.Provider), m.name(n.Address)}
 	return strings.Join(slices.DeleteFunc(parts, func(s string) bool { return s == "" }), comma.In(m.language))
 }
 
 // actorName is who did it, "" for a command on the server.
-func actorName(e storage.ChannelEvent) string {
+func (m message) actorName(e storage.ChannelEvent) string {
 	if e.Actor.Type != "user" {
 		return ""
 	}
-	return value(cmp.Or(e.Actor.Name, e.Actor.ID))
+	return m.name(cmp.Or(e.Actor.Name, e.Actor.ID))
 }
 
 func (m message) byWhom(e storage.ChannelEvent) string {
-	if by := actorName(e); by != "" {
+	if by := m.actorName(e); by != "" {
 		return doneBy.In(m.language, by, m.today(e))
 	}
 	return doneByCommand.In(m.language, m.today(e))
@@ -227,13 +280,13 @@ func (a *accountMessage) feishu(label string) notify.FeishuCard {
 // accountLine is what a line of a message about several says of e, without its
 // time.
 func (m message) accountLine(e storage.ChannelEvent) (label string, about []string) {
-	l, a, by := m.language, e.Account, actorName(e)
+	l, a, by := m.language, e.Account, m.actorName(e)
 	label = eventWords[e.Event].label.In(l)
-	about = []string{value(a.User)}
+	about = []string{m.name(a.User)}
 	switch e.Event {
 	case storage.EventNewAdmin:
 		if a.User == "" {
-			about = []string{roleShort.In(l, value(a.Role)), usersHave.in(l, a.Count)}
+			about = []string{roleShort.In(l, m.name(a.Role)), usersHave.in(l, a.Count)}
 		}
 		if by == "" {
 			about = append(about, commandShort.In(l))
@@ -246,7 +299,9 @@ func (m message) accountLine(e storage.ChannelEvent) (label string, about []stri
 			about = append(about, commandShort.In(l))
 		}
 	case storage.EventWideToken:
-		return label, []string{tokenOf.In(l, value(a.TokenName), value(a.User))}
+		return label, []string{tokenOf.In(l, m.name(a.TokenName), m.name(a.User))}
+	case storage.EventMessagesOff:
+		return messagesOffShort.In(l), []string{messagesOffBy[a.Change].In(l, by, m.name(a.Channel))}
 	case storage.EventNewNetwork:
 		return label, append(about, m.networkName(a.Network))
 	case storage.EventFailedSignIns:

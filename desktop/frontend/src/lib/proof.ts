@@ -34,8 +34,8 @@ export interface Question {
     answer: (proof: Proof) => Promise<void>;
     /** Ends the request, by default because the user did not want to. */
     giveUp: (why?: unknown) => void;
-    /** "token": the answer counts for a few minutes (lib/confirmed.ts). */
-    about?: "token";
+    /** "token", "channel": the answer counts for a few minutes (lib/confirmed.ts). */
+    about?: "token" | "channel";
 }
 
 let ask: ((q: Question) => void) | undefined;

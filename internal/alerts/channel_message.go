@@ -42,6 +42,8 @@ type message struct {
 	hostsAbout []hostMessage
 	account    *accountMessage // when the message is about one event of an account and nothing else
 	template   *hostTemplate   // of the channel, nil for the built-in words
+	// forPrograms: no person reads it, so names stay as they are.
+	forPrograms bool
 }
 
 // alerts counts the alerts of the message, listed or not.

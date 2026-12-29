@@ -20,7 +20,7 @@ func (r *receiver) weekly(ch *storage.AlertChannel) time.Duration {
 	next, err := schedule.Next(ch.Summary, r.now)
 	r.must(err)
 	ch.SummaryNextAt = next.UnixMilli()
-	r.must(r.db.Alerts().UpdateChannel(r.Context(), ch, nil, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(r.Context(), ch, nil, "u-scale", r.now, nil))
 	return next.Sub(r.now)
 }
 
@@ -124,12 +124,12 @@ func TestWeeklySummaryLate(t *testing.T) {
 	// A change of something else does not move it, turning the channel off ends it.
 	stale := *ch
 	stale.Name = "renamed"
-	r.must(r.db.Alerts().UpdateChannel(t.Context(), &stale, nil, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), &stale, nil, "u-scale", r.now, nil))
 	if got := r.sent(time.Minute); len(got) != 0 {
 		t.Fatalf("a change sent it again: %s", got[0].raw)
 	}
 	ch.Enabled, ch.SummaryNextAt = false, 0
-	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, nil, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, nil, "u-scale", r.now, nil))
 	if got := r.sent(week); len(got) != 0 {
 		t.Errorf("sent while off: %s", got[0].raw)
 	}

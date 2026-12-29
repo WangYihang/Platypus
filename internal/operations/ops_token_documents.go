@@ -85,7 +85,7 @@ func (s *Service) updatePAT(ctx context.Context, c *Call, req *UpdatePATRequest)
 	}
 	// It holds for the change, which is only made to a token that is as now.
 	if widens(now, &next) {
-		if err := s.confirmForTokens(ctx, c); err != nil {
+		if err := s.takeReceipt(ctx, c); err != nil {
 			return nil, err
 		}
 	}

@@ -1,5 +1,6 @@
 import { WAIT } from "../answer";
 import { authJSON } from "../auth";
+import { confirmed } from "../confirmed";
 import { postJSON } from "./bulk";
 import { type Page, fetchRest, MAX_PAGE_LIMIT, pagePath } from "./paging";
 import type { Severity } from "./hosts";
@@ -202,12 +203,18 @@ export function createAlertChannel(pid: string, channel: AlertChannelFields & { 
     return postJSON(`${channelBase(pid)}/alert_channels`, channel);
 }
 
+/** Only channels of the server tell of accounts and rights, and stopping that takes a confirmation. */
+const silencing = <T>(pid: string, send: (receipt: Record<string, string>) => Promise<T>): Promise<T> =>
+    pid === ALL_PROJECTS ? confirmed("channel", send) : send({});
+
 export function updateAlertChannel(pid: string, id: string, change: AlertChannelFields): Promise<AlertChannel> {
-    return authJSON(channelPath(pid, id), {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(change),
-    });
+    return silencing(pid, (receipt) =>
+        authJSON(channelPath(pid, id), {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json", ...receipt },
+            body: JSON.stringify(change),
+        }),
+    );
 }
 
 /** Answers ask_account_events: whether all channels of the server are told of accounts and rights. */
@@ -216,7 +223,7 @@ export function answerAccountEvents(on: boolean): Promise<api.AnsweredAccountEve
 }
 
 export function deleteAlertChannel(pid: string, id: string): Promise<{ deleted: boolean }> {
-    return authJSON(channelPath(pid, id), { method: "DELETE" });
+    return silencing(pid, (receipt) => authJSON(channelPath(pid, id), { method: "DELETE", headers: receipt }));
 }
 
 /** Sends a message without alerts and waits for the answer. */

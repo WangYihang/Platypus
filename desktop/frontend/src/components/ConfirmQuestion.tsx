@@ -18,6 +18,12 @@ import { qk } from "@/lib/queryKeys";
 
 const ProveWithPasskey = withoutSpinner(lazyPart(withTexts(() => import("@/components/ProveWithPasskey"), "account")));
 
+const DESCRIPTIONS = {
+    account: "account:confirmIdentity.description",
+    token: "account:confirmIdentity.forToken",
+    channel: "account:confirmIdentity.forChannel",
+} as const;
+
 interface AskProps {
     question: Question;
     onDone: () => void;
@@ -61,7 +67,7 @@ function Ask({ question, onDone, hasPasskey }: AskProps & { hasPasskey: boolean 
                 onDone();
             }}
             title={t("account:confirmIdentity.title")}
-            description={t(question.about === "token" ? "account:confirmIdentity.forToken" : "account:confirmIdentity.description")}
+            description={t(DESCRIPTIONS[question.about ?? "account"])}
             submitLabel={t("account:confirmIdentity.submit")}
             submitDisabled={!(password || proof) || !step.ready}
             onSubmit={byPasskey ? undefined : confirm}

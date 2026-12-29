@@ -15201,6 +15201,7 @@ definitions:
         - wider_token
         - cli_code
         - terminal_code
+        - channel
         type: string
       passkey:
         description: |-
@@ -21430,8 +21431,11 @@ paths:
       - admin:settings
   /api/v1/admin/alert_channels/{id}:
     delete:
-      description: Needs admin:settings. Its messages are deleted too, also those
-        not sent yet.
+      description: |-
+        Needs admin:settings. Its messages are deleted too, also those not sent yet.
+        One that tells of accounts and rights takes a confirmation (see confirm_identity) in the
+        header X-Platypus-Confirmation to be deleted. An access token
+        cannot do it. A last message goes to where the channel sent until now.
       operationId: delete_server_channel
       parameters:
       - description: Channel ID
@@ -21448,7 +21452,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedAlertChannel'
         "403":
-          description: missing admin:settings
+          description: missing admin:settings, confirmation_required, or an access
+            token (session_required)
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -21465,7 +21470,11 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Needs admin:settings. Absent fields stay.
+      description: |-
+        Needs admin:settings. Absent fields stay.
+        One that tells of accounts and rights takes a confirmation (see confirm_identity) in the
+        header X-Platypus-Confirmation to be turned off, to lose one of these events or to get another address. An access token
+        cannot do it. A last message goes to where the channel sent until now.
       operationId: update_server_channel
       parameters:
       - description: Channel ID
@@ -21492,7 +21501,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: missing admin:settings
+          description: missing admin:settings, confirmation_required, or an access
+            token (session_required)
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":

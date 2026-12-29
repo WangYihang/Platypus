@@ -85,7 +85,7 @@ type EventAccount struct {
 	// Users have Role, which got such a right. They are the first ones of Count.
 	Users []string `json:"users,omitempty"`
 	Count int      `json:"count,omitempty"`
-	// Removed is second_factor, passkeys or both.
+	// Removed is second_factor, passkeys or both, or as Channel says.
 	Removed []string `json:"removed,omitempty"`
 	// PasswordAlone: nothing else protects the account any more.
 	PasswordAlone bool `json:"password_alone,omitempty"`
@@ -109,6 +109,11 @@ type EventAccount struct {
 	LastToday bool `json:"last_today,omitempty"`
 
 	Network *EventNetwork `json:"network,omitempty"`
+
+	// Channel is the name of one that stops to tell, and Change how. Removed are
+	// its events then.
+	Channel string `json:"channel,omitempty"`
+	Change  string `json:"change,omitempty"`
 }
 
 // EventNetwork is where somebody signed in from, as far as it is known.
@@ -301,6 +306,11 @@ func (r *AlertsRepo) AnswerAccountEvents(ctx context.Context, on bool, by string
 		return nil
 	})
 	return changed, err
+}
+
+// OnlyAccountEvents returns those of events that are AccountEvents.
+func OnlyAccountEvents(events []string) []string {
+	return slices.DeleteFunc(slices.Clone(events), func(event string) bool { return !isAccountEvent(event) })
 }
 
 func isAccountEvent(event string) bool { return slices.Contains(AccountEvents, event) }

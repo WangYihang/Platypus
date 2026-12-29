@@ -611,20 +611,25 @@ func (s *Service) updateAlertChannel(ctx context.Context, c *Call, req *UpdateAl
 	if req.empty() {
 		return nil, Errorf(apierror.CodeInvalidArgument, "nothing to change")
 	}
-	before := w.Target
+	before := *w
 	if err := s.applyChannel(ctx, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
 	if err := s.applyTold(ctx, c, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
-	if err := s.mayMove(ctx, c, &req.AlertChannelFields, w); err != nil {
+	moved, err := s.mayMove(ctx, c, &req.AlertChannelFields, w)
+	if err != nil {
 		return nil, err
 	}
-	if err := s.db.Alerts().UpdateChannel(ctx, w, req.Settings, c.Caller.UserID, s.now()); err != nil {
+	how, err := s.maySilence(ctx, c, &before, w, moved)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.db.Alerts().UpdateChannel(ctx, w, req.Settings, c.Caller.UserID, s.now(), how); err != nil {
 		return nil, channelStoreError(err, "update channel")
 	}
-	auditChannel(c, w, before, &req.AlertChannelFields)
+	auditChannel(c, w, before.Target, &req.AlertChannelFields)
 	return s.changedAlertChannel(ctx, c, w.ID)
 }
 
@@ -632,7 +637,11 @@ func (s *Service) deleteAlertChannel(ctx context.Context, c *Call, _ *AlertChann
 	w := c.Object.(*storage.AlertChannel)
 	c.setTarget("alert_channel", w.ID, w.Name)
 	c.setMeta("target", w.Target)
-	if err := s.db.Alerts().DeleteChannel(ctx, w.ID); err != nil {
+	how, err := s.maySilence(ctx, c, w, nil, false)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.db.Alerts().DeleteChannel(ctx, w.ID, how, s.now()); err != nil {
 		return nil, lookupError(err, ObjectAlertChannel, "delete channel")
 	}
 	s.alertsChanged(c)

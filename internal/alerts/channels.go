@@ -101,16 +101,26 @@ func (w *Channels) Send(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	goodbyes, err := w.db.Alerts().DueGoodbyes(ctx, w.now())
+	if err != nil {
+		return err
+	}
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, sendAtOnce)
-	for _, id := range due {
+	send := func(what, name string, one func() error) {
 		slots <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slots }()
-			if err := w.sendNext(ctx, id); err != nil && ctx.Err() == nil {
-				w.logger.Warn("channel not sent", slog.String("channel_id", id), slog.String("error", err.Error()))
+			if err := one(); err != nil && ctx.Err() == nil {
+				w.logger.Warn(what+" not sent", slog.String(strings.ReplaceAll(what, " ", "_"), name), slog.String("error", err.Error()))
 			}
 		})
+	}
+	for _, g := range goodbyes {
+		send("last message of the channel", g.Name, func() error { return w.sayGoodbye(ctx, g) })
+	}
+	for _, id := range due {
+		send("channel", id, func() error { return w.sendNext(ctx, id) })
 	}
 	wg.Wait()
 	return nil
@@ -205,11 +215,16 @@ func (w *Channels) Test(ctx context.Context, ch *storage.AlertChannel, by Tester
 // post sends m. Its error may be shown: it holds neither the settings nor
 // what the receiver said.
 func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message) error {
+	settings, err := w.db.Alerts().ChannelSettings(ctx, ch.ID)
+	return w.postTo(ctx, ch, settings, err, m)
+}
+
+// postTo is post with the settings of ch, or why they cannot be read.
+func (w *Channels) postTo(ctx context.Context, ch *storage.AlertChannel, settings storage.ChannelSettings, err error, m message) error {
 	kind, ok := channelKinds[ch.Kind]
 	if !ok {
 		return &notify.SendError{Reason: "this server cannot send to channels of the kind " + ch.Kind}
 	}
-	settings, err := w.db.Alerts().ChannelSettings(ctx, ch.ID)
 	if err != nil {
 		w.logger.Warn("channel unreadable", slog.String("channel_id", ch.ID), slog.String("error", err.Error()))
 		return &notify.SendError{Reason: "the stored settings cannot be read with this server's key" + string(AdviceSettings)}
@@ -218,6 +233,7 @@ func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message
 		return &notify.SendError{Reason: "the project could not be read", Retry: true}
 	}
 	m.now, m.channel, m.language, m.zone = w.now(), ch.Name, ch.Language, zoneOf(ch)
+	m.forPrograms = ch.Kind == ChannelJSON
 	m.aboutAccount(settings)
 	if len(m.hosts) > 0 && ch.Kind != ChannelJSON {
 		w.aboutHosts(ctx, ch, settings, &m)

@@ -80,27 +80,59 @@ func (s *Service) mayTell(ctx context.Context, c *Call, what string, needs ...au
 }
 
 // mayMove refuses a new address for w, as it is after the change f, to a caller
-// who may not read all that would go there.
-func (s *Service) mayMove(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
+// who may not read all that would go there. moved: f has a new address, or a new
+// key for it.
+func (s *Service) mayMove(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) (moved bool, err error) {
 	if len(f.Settings) == 0 {
-		return nil
+		return false, nil
 	}
 	stored, err := s.db.Alerts().ChannelSettings(ctx, w.ID)
 	if err != nil && !errors.Is(err, storage.ErrChannelSettings) {
-		return &Error{Kind: apierror.CodeInternal, Msg: "read the settings of a channel", Err: err}
+		return false, &Error{Kind: apierror.CodeInternal, Msg: "read the settings of a channel", Err: err}
 	}
 	if !alerts.AddressChanged(stored, f.Settings) {
-		return nil
+		return false, nil
 	}
 	unsent, err := s.db.Alerts().Unsent(ctx, w.ID)
 	if err != nil {
-		return &Error{Kind: apierror.CodeInternal, Msg: "read the messages of a channel", Err: err}
+		return true, &Error{Kind: apierror.CodeInternal, Msg: "read the messages of a channel", Err: err}
 	}
 	missing, err := s.missing(ctx, c, needsOf(f, w, unsent))
 	if err == nil && len(missing) > 0 {
 		err = Errorf(apierror.CodeForbidden, "the address of the channel cannot be changed: it tells, or has messages that did not arrive, of what you may not read (missing %s)", strings.Join(missing, ", "))
 	}
-	return err
+	return true, err
+}
+
+// maySilence has the caller confirm who they are for a change that stops what a
+// channel tells of accounts and rights, or sends it somewhere else: the thief of
+// a session would do that first. after is nil for a channel to delete. It is nil
+// for any other change, else what the channel is to say where it sent until now.
+func (s *Service) maySilence(ctx context.Context, c *Call, before, after *storage.AlertChannel, moved bool) (*storage.Silence, error) {
+	if !before.TellsOfAccounts() {
+		return nil, nil
+	}
+	how := &storage.Silence{By: c.Caller.UserID}
+	if after != nil {
+		how.Removed = storage.OnlyAccountEvents(without(before.Events, after.Events))
+	}
+	switch {
+	case after == nil:
+		how.Change = storage.ChannelDeleted
+	case !after.Enabled:
+		how.Change = storage.ChannelTurnedOff
+	case moved:
+		how.Change = storage.ChannelNewAddress
+	case len(how.Removed) > 0:
+		how.Change = storage.ChannelTellsLess
+	default:
+		return nil, nil
+	}
+	if c.Caller.Token || c.Caller.Grant != nil {
+		return nil, Errorf(apierror.CodeSessionRequired,
+			"the channel tells of accounts and rights: an access token cannot stop that or change its address, so sign in and use Admin → Server channels")
+	}
+	return how, s.takeReceipt(ctx, c)
 }
 
 // needsOf is what the caller needs to read all that w tells, on or off, and

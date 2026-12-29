@@ -321,7 +321,9 @@ func TestChannelSettingsWithAnotherKey(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	ch := r.ch(ChannelJSON, "key")
 	repo := r.db.Alerts()
-	change := func(s storage.ChannelSettings) error { return repo.UpdateChannel(t.Context(), ch, s, "u-scale", r.now) }
+	change := func(s storage.ChannelSettings) error {
+		return repo.UpdateChannel(t.Context(), ch, s, "u-scale", r.now, nil)
+	}
 	r.must(change(storage.ChannelSettings{settingURL: "https://new.example"}))
 	if s, err := repo.ChannelSettings(t.Context(), ch.ID); err != nil || s[settingURL] != "https://new.example" || s[settingSigningKey] != "key" {
 		t.Fatalf("settings %v, %v", s, err)
@@ -459,10 +461,10 @@ func TestChannelTurnedOff(t *testing.T) {
 	r.sent(time.Second)
 	r.raise(rule, "b")
 	ch.Enabled = false
-	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, nil, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, nil, "u-scale", r.now, nil))
 	r.raise(rule, "c")
 	ch.Enabled = true
-	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, nil, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, nil, "u-scale", r.now, nil))
 	r.status = http.StatusOK
 	if got := r.sent(24 * time.Hour); len(got) != 0 {
 		t.Fatalf("sent after it was off: %s", got[0].raw)
@@ -471,7 +473,7 @@ func TestChannelTurnedOff(t *testing.T) {
 	if got := r.sent(time.Minute); len(got) != 1 || got[0].body.Total != 1 {
 		t.Fatalf("after it was turned on again: %+v", got)
 	}
-	r.must(r.db.Alerts().DeleteChannel(t.Context(), ch.ID))
+	r.must(r.db.Alerts().DeleteChannel(t.Context(), ch.ID, nil, r.now))
 	r.raise(rule, "e")
 	r.sent(time.Minute)
 }

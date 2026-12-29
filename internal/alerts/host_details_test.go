@@ -24,7 +24,7 @@ func TestHostDetails(t *testing.T) {
 		t.Fatalf("a channel that did not ask: %v", raws(got))
 	}
 
-	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, storage.ChannelSettings{SettingHostDetails: "true"}, "u-scale", r.now))
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, storage.ChannelSettings{SettingHostDetails: "true"}, "u-scale", r.now, nil))
 	r.tell(ch, storage.EventHostPending, storage.EventHostApproved, storage.EventTerminalOpened)
 	_, err := r.db.Hosts().Upsert(t.Context(), &storage.HostIdentity{
 		ProjectID: r.host.ProjectID, MachineID: "m-new", Fingerprint: "f-new", Hostname: "new", AgentID: "a-new", SeenAt: r.now, NumCPU: 4,

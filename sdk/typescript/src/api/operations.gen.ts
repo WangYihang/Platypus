@@ -722,6 +722,9 @@ export class Operations {
     /**
      * Delete an alert channel of the server
      * Needs admin:settings. Its messages are deleted too, also those not sent yet.
+     * One that tells of accounts and rights takes a confirmation (see confirm_identity) in the
+     * header X-Platypus-Confirmation to be deleted. An access token
+     * cannot do it. A last message goes to where the channel sent until now.
      */
     deleteServerChannel(id: string): Promise<t.DeletedAlertChannel> {
         return this.#http.json("DELETE", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}`);
@@ -3914,6 +3917,9 @@ export class Operations {
     /**
      * Change an alert channel of the server
      * Needs admin:settings. Absent fields stay.
+     * One that tells of accounts and rights takes a confirmation (see confirm_identity) in the
+     * header X-Platypus-Confirmation to be turned off, to lose one of these events or to get another address. An access token
+     * cannot do it. A last message goes to where the channel sent until now.
      */
     updateServerChannel(id: string, body: t.AlertChannelFields): Promise<t.AlertChannelView> {
         return this.#http.json("PATCH", `/api/v1/admin/alert_channels/${encodeURIComponent(id)}`, { body });

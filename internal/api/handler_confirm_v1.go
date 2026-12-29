@@ -12,7 +12,7 @@ import (
 type confirmBody struct {
 	proofBody
 	// For is what you want to do then. It is only for the activity log, where a refused try has it.
-	For string `json:"for,omitempty" enums:"new_token,new_secret,wider_token,cli_code,terminal_code"`
+	For string `json:"for,omitempty" enums:"new_token,new_secret,wider_token,cli_code,terminal_code,channel"`
 }
 
 type confirmResponse struct {

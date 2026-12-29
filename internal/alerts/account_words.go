@@ -1,6 +1,9 @@
 package alerts
 
-import "github.com/WangYihang/Platypus/internal/translate"
+import (
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
+)
 
 // The words of messages about accounts and rights.
 var (
@@ -63,4 +66,17 @@ var (
 	wrongCodes         = translate.Both("The password was right, but %d codes in a row were wrong.", "有人输入了正确的密码，但连续 %d 次输入了错误的验证码。")
 	askThem            = translate.Both("Ask %[1]s. If it was somebody else, reset the password of %[1]s.", "请联系 %[1]s 确认。如果不是本人的操作，请重置 %[1]s 的密码。")
 	noMoreToday        = translate.Both("There are no more messages about failed sign-ins today; see the activity log.", "今天不再发送此类登录失败的消息，后续记录请查看活动。")
+
+	messagesOffBy = map[string]translate.Text{ // by storage.EventAccount.Change
+		storage.ChannelDeleted:    translate.Both("%s deleted the channel “%s”", "%s 删除了渠道“%s”"),
+		storage.ChannelTurnedOff:  translate.Both("%s turned off the channel “%s”", "%s 停用了渠道“%s”"),
+		storage.ChannelTellsLess:  translate.Both("%s turned off messages about accounts and rights in the channel “%s”", "%s 在渠道“%s”中关闭了账号和权限消息"),
+		storage.ChannelNewAddress: translate.Both("%s changed the address or key of the channel “%s”", "%s 更改了渠道“%s”的地址或密钥"),
+	}
+	messagesOffShort = translate.Both("channel changed", "渠道变更")
+	lastMessage      = translate.Both("This is the last message of this channel.", "这是此渠道的最后一条消息。")
+	lastMessageHere  = translate.Both("This is the last message here. The next ones go to the new address.", "这是此处的最后一条消息，之后的消息将发送到新的地址。")
+	noLongerTold     = translate.Both("No longer told: %s.", "不再通知：%s。")
+	checkChannels    = translate.Both("If this was not expected, check Admin → Server channels and make sure that %[1]s is the one using the account of %[1]s.",
+		"如果这不是预期的操作，请检查“管理 → 服务端渠道”，并确认 %[1]s 的账号是否由本人使用。")
 )

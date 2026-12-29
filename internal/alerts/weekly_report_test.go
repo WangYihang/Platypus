@@ -54,7 +54,7 @@ func TestWeeklyReport(t *testing.T) {
 	r := newReceiver(newWorld(t, 3))
 	ch, srv := r.email("ops@example.com")
 	set := func(value string) {
-		r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, storage.ChannelSettings{SettingWeeklyReport: value}, "u-scale", r.now))
+		r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, storage.ChannelSettings{SettingWeeklyReport: value}, "u-scale", r.now, nil))
 	}
 	set("true")
 	ch.Language = translate.Chinese

@@ -13,8 +13,9 @@ import (
 )
 
 // An access token outlives the session that made it, so making one, or giving
-// one more rights, asks who is there. One answer counts for a few minutes: the
-// page gets a receipt for it and sends that along. Nothing else takes a receipt.
+// one more rights, asks who is there. So does silencing a channel that tells of
+// accounts and rights. One answer counts for a few minutes: the page gets a
+// receipt for it and sends that along. Nothing else takes a receipt.
 // See docs/design/confirm-identity.md.
 
 // ConfirmRequest says once more who calls.
@@ -26,7 +27,7 @@ type ConfirmRequest struct {
 }
 
 // ConfirmFor lists what a client may say that it confirms for.
-var ConfirmFor = []string{"new_token", "new_secret", "wider_token", "cli_code", "terminal_code"}
+var ConfirmFor = []string{"new_token", "new_secret", "wider_token", "cli_code", "terminal_code", "channel"}
 
 func (*ConfirmRequest) scope() Scope { return Scope{} }
 
@@ -89,9 +90,9 @@ func (s *Service) justConfirmed(ctx context.Context, in *NewSession, with string
 	return err
 }
 
-// confirmForTokens refuses a call that does not come with the receipt of its
+// takeReceipt refuses a call that does not come with the receipt of its
 // session. The answer itself goes to confirm.
-func (s *Service) confirmForTokens(ctx context.Context, c *Call) error {
+func (s *Service) takeReceipt(ctx context.Context, c *Call) error {
 	of, err := s.receiptOf(ctx, c.Caller.TokenID, c.Caller.UserID)
 	if err != nil {
 		return err

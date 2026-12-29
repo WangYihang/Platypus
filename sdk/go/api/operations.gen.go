@@ -755,6 +755,9 @@ func (c *Client) DeleteRole(ctx context.Context, slug string) error {
 
 // DeleteServerChannel: Delete an alert channel of the server
 // Needs admin:settings. Its messages are deleted too, also those not sent yet.
+// One that tells of accounts and rights takes a confirmation (see confirm_identity) in the
+// header X-Platypus-Confirmation to be deleted. An access token
+// cannot do it. A last message goes to where the channel sent until now.
 func (c *Client) DeleteServerChannel(ctx context.Context, id string) (*DeletedAlertChannel, error) {
 	return call[DeletedAlertChannel](ctx, c, request{method: "DELETE", path: "/api/v1/admin/alert_channels/" + url.PathEscape(id)})
 }
@@ -5439,6 +5442,9 @@ func (c *Client) UpdateRole(ctx context.Context, slug string, body *UpdateRoleRe
 
 // UpdateServerChannel: Change an alert channel of the server
 // Needs admin:settings. Absent fields stay.
+// One that tells of accounts and rights takes a confirmation (see confirm_identity) in the
+// header X-Platypus-Confirmation to be turned off, to lose one of these events or to get another address. An access token
+// cannot do it. A last message goes to where the channel sent until now.
 func (c *Client) UpdateServerChannel(ctx context.Context, id string, body *AlertChannelFields) (*AlertChannelView, error) {
 	return call[AlertChannelView](ctx, c, request{method: "PATCH", path: "/api/v1/admin/alert_channels/" + url.PathEscape(id), body: body})
 }

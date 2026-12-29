@@ -42,7 +42,7 @@ type Caller struct {
 	// this edition knows such proofs (signin.Hooks.Confirm).
 	SignInProof string
 	// Confirmation is the receipt of an answer a few minutes ago
-	// (internal/confirmation), for what takes one: see confirmForTokens.
+	// (internal/confirmation), for what takes one: see takeReceipt.
 	Confirmation string
 	// MaskInventoryValues hides every environment variable value from
 	// this caller, whatever its inventory:secrets permission. The MCP
