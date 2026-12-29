@@ -13,7 +13,7 @@ agent talks only to that server. Every token works once.
 - **Do not use "skip TLS verification" on a network that you do not trust.**
   Anyone on the way can then replace the script and the program. It counts for
   the download only and is not kept.
-  [The certificate decides](#when-the-certificate-is-not-checked) whether it is on.
+  It starts off; [the certificate status](#when-the-certificate-is-not-checked) says when to turn it on.
 - While the command runs, administrators of the host can see the token in the
   list of processes, on Linux other users too. Windows writes it to the
   security log if it logs command lines.
@@ -28,21 +28,24 @@ agent talks only to that server. Every token works once.
 ### When the certificate is not checked
 
 When you make an install command, the server connects to the address in it, as a new host would, and looks
-at the certificate there. It remembers the answer for a minute. The switch *Skip TLS verification*
-starts accordingly, and the page says why. You can always change it.
+at the certificate there. It remembers the answer for a minute. The command checks the server either way,
+so the switch *Skip TLS verification* starts off; the page says what the certificate is and when you would
+turn it on. You can always change it.
 
-| Certificate at the address | Switch |
+| Certificate at the address | What the command does |
 | --- | --- |
-| From an authority that the server's system trusts, valid, names the address | off |
-| Self-signed or from another authority, expired, or for another name | on |
-| The server does not reach the address itself, or it is not one of [its addresses](#the-server-gets-a-new-address) | off, but on if the server's own certificate is not from a public authority |
+| The server's own | Carries the server's CA, so a new host trusts the server through it |
+| From a public authority, valid, names the address | Checks it with the system's roots |
+| Expired, for another name, or one the server cannot hand over here | The check would fail — turn the switch on, or fix the certificate |
+| The server does not reach the address itself, or it is not one of [its addresses](#the-server-gets-a-new-address) | The page says so; turn the switch on if the command reports a certificate error |
 
-- A private CA that only the server's system knows counts as trusted. A host without it then
-  reports a certificate error: install the CA there, or turn the switch on.
+- The command carries the server's CA only when the certificate at the address is the server's own.
+  Behind a public-certificate proxy, or a plaintext listener, it carries nothing and checks the server
+  with the system's roots — it does not promise a CA that a new host would not be given.
 - In the API, `certificate` and `skip_tls_verify` of a new install link have the answer, and
   `install_command` follows it.
 - Commands that go [through another host](hosts-behind-hosts.md#add-a-new-host) always check
-  the certificate: they have the server's CA with them.
+  the certificate: they carry the server's CA when it has one.
 
 ### One agent per data directory
 

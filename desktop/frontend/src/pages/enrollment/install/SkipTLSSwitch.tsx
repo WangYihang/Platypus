@@ -24,7 +24,10 @@ export default function SkipTLSSwitch({ result, checked, onChange }: Props) {
                 <summary className="cursor-pointer text-xs text-text-muted" data-testid="skip-tls-details">
                     {t("enrollment:issued.trustDetails")}
                 </summary>
-                <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-text-muted" title={t("enrollment:issued.skipTlsWhy")}>
+                <p className="mt-2 text-xs text-text-muted" data-testid="skip-tls-why">
+                    {t("enrollment:issued.skipTlsWhy")}
+                </p>
+                <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-text-muted">
                     <Switch checked={checked} onCheckedChange={onChange} data-testid="skip-tls-toggle" />
                     {t("enrollment:issued.skipTls")}
                 </label>

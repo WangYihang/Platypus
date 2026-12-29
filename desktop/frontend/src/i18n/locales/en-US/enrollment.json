@@ -128,7 +128,8 @@
     },
     "certificate": {
         "trusted": "The server's certificate is from a public authority, so the command checks it with the system's roots.",
-        "untrusted": "The server's certificate is not from a public authority, for example self-signed. The command carries the server's CA, so a new host checks it with that.",
+        "carried_ca": "The certificate at the address is the server's own, so the command carries the server's CA and a new host trusts the server through it.",
+        "untrusted": "The server's certificate is not from a public authority and is not one the server can hand over here, for example self-signed, a private CA the server does not have, or an incomplete chain. The check would fail: if a proxy with a trusted certificate is in front, turn this on.",
         "wrong_name": "The server's certificate does not name the address in the command, so the check would fail.",
         "expired": "The server's certificate has expired or is not valid yet, so the check would fail.",
         "unknown": "The server cannot check the certificate at the address in the command. If the command reports a certificate error, turn this on.",

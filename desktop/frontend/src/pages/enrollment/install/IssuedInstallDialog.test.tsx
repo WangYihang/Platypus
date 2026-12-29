@@ -21,6 +21,7 @@ const dialog = (result: IssueInstallResponse) => (
 
 it.each([
     ["trusted", false, "strict", /system's roots/],
+    ["carried_ca", false, "strict", /carries the server's CA/],
     ["untrusted", true, "loose", /not from a public authority/],
     ["wrong_name", true, "loose", /does not name the address/],
     ["expired", true, "loose", /has expired/],

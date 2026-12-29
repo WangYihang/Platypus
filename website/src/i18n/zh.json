@@ -138,7 +138,7 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "website/src/i18n/directory.zh.yaml#plugins/sys-web-servers-linux": "ffea4360c6c42c18",
   "docs/zh/agent-link.md": {
-    "hash": "5f48ff4a48baa56d",
+    "hash": "79db315234f55e3b",
     "date": "2026-12-29"
   },
   "docs/zh/alert-webhook.md": {
