@@ -1,6 +1,10 @@
 package agent
 
 import (
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/lookonly"
@@ -73,5 +77,44 @@ func TestLookOnlyMain_OnOffRoundTrip(t *testing.T) {
 func TestLookOnlyMain_RejectsBadArgs(t *testing.T) {
 	if rc := lookOnlyMain([]string{"maybe"}); rc == 0 {
 		t.Fatal("an unknown action should be refused with a non-zero code")
+	}
+}
+
+// When the environment asks for look-only but the mark cannot be written
+// (a read-only data directory, say), the session still runs look-only — the
+// host must not be left unprotected because the mark did not persist.
+func TestResolveLookOnly_EnvFailClosed(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory permissions")
+	}
+	t.Cleanup(func() { lookonly.SetActive(false) })
+	parent := t.TempDir()
+	if err := os.Chmod(parent, 0o500); err != nil { // no write: Enable cannot create the dir
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(parent, 0o700) })
+	dir := filepath.Join(parent, "data")
+
+	t.Setenv(options.EnvLookOnly, "1")
+	resolveLookOnly(slog.New(slog.NewTextHandler(io.Discard, nil)), dir)
+	if !lookonly.Active() {
+		t.Fatal("env asked for look-only but the session is not look-only after a failed write")
+	}
+	if lookonly.Read(dir).Set {
+		t.Fatal("the mark should not have persisted to a read-only directory")
+	}
+}
+
+// With a writable directory the env request both activates and persists.
+func TestResolveLookOnly_EnvPersists(t *testing.T) {
+	t.Cleanup(func() { lookonly.SetActive(false) })
+	dir := t.TempDir()
+	t.Setenv(options.EnvLookOnly, "1")
+	resolveLookOnly(slog.New(slog.NewTextHandler(io.Discard, nil)), dir)
+	if !lookonly.Active() {
+		t.Fatal("env asked for look-only but the session is not look-only")
+	}
+	if !lookonly.Read(dir).Set {
+		t.Fatal("the mark did not persist")
 	}
 }

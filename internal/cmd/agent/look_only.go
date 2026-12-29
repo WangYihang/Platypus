@@ -23,17 +23,22 @@ const lookOnlyCommand = "look-only"
 // lifted here — only `platypus-agent look-only off` removes it.
 func resolveLookOnly(logger *slog.Logger, identityDir string) {
 	state := lookonly.Read(identityDir)
+	active := state.Set
 	if !state.Set && lookOnlyEnvRequested() {
+		// The operator asked for look-only through the environment: run this
+		// session look-only whether or not the mark can be written, so a
+		// read-only data directory or a failed write does not leave the host
+		// unprotected now. A failed write only means a restart might not keep it.
+		active = true
 		if err := lookonly.Enable(identityDir, time.Now()); err != nil {
-			logger.Warn("look-only: could not write the mark asked for by "+options.EnvLookOnly,
+			logger.Warn("look-only: running look-only, but could not persist the mark asked for by "+options.EnvLookOnly+"; a restart may not keep it",
 				slog.String("error", err.Error()))
 		} else {
 			logger.Info("look-only: set from " + options.EnvLookOnly + " on first start")
-			state.Set = true
 		}
 	}
-	lookonly.SetActive(state.Set)
-	if state.Set {
+	lookonly.SetActive(active)
+	if active {
 		logger.Info("look-only: this host answers what looks and refuses all that runs, writes, connects or installs")
 	}
 }

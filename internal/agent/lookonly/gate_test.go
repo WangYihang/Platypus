@@ -108,6 +108,8 @@ func TestPluginCallAllowed_KeyRows(t *testing.T) {
 		{"com.platypus.sys-command-history-linux", "collect_history"},
 		{"com.platypus.sys-file-caps-linux", "list_file_caps"},
 		{"com.platypus.sys-systemd-linux", "unit_action"},
+		// show_unit runs `systemctl show`, whose Environment= carries secrets.
+		{"com.platypus.sys-systemd-linux", "show_unit"},
 		{"com.platypus.sys-home-proof", "write_proof"},
 		{"com.platypus.sys-cron-reboot-linux", "install_reboot"},
 		// A plugin of somebody else is refused whole.

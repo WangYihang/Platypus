@@ -161,7 +161,7 @@ var allowedPluginMethods = map[string]map[string]bool{
 	"com.platypus.sys-procs-windows": {"process_list": true},
 
 	// Services and units: lists only.
-	"com.platypus.sys-systemd-linux":    {"list_units": true, "show_unit": true, "collect_services": true},
+	"com.platypus.sys-systemd-linux":    {"list_units": true, "collect_services": true},
 	"com.platypus.sys-services-darwin":  {"list_units": true},
 	"com.platypus.sys-services-windows": {"list_units": true},
 
@@ -244,7 +244,7 @@ var refusedPluginMethods = map[string]map[string]string{
 	"com.platypus.sys-files-read":              {"file_contents": "contents of files", "hash_files": "reads file bytes", "newest_files": "walks the filesystem reading contents"},
 	"com.platypus.sys-home-proof":              {"write_proof": "writes"},
 	"com.platypus.sys-cron-reboot-linux":       {"install_reboot": "writes a boot job; the command on the host does this"},
-	"com.platypus.sys-systemd-linux":           {"unit_action": "runs or changes a unit"},
+	"com.platypus.sys-systemd-linux":           {"unit_action": "runs or changes a unit", "show_unit": "systemctl show returns Environment= with secrets"},
 	"com.platypus.sys-services-darwin":         {"unit_action": "runs or changes a unit"},
 	"com.platypus.sys-services-windows":        {"unit_action": "runs or changes a unit"},
 	"com.platypus.sys-env-linux":               {"collect_env": "environment variables", "collect_env_files": "environment variables"},
@@ -353,4 +353,76 @@ func MgmtVerdict(op string) Verdict {
 		return v
 	}
 	return Refuse
+}
+
+// hostFuncVerdicts is the second barrier: the host functions a wasm plugin
+// calls to touch the real host (internal/agent/plugin/host_funcs.go). Even a
+// plugin and method the request gate allowed cannot, while look-only, run a
+// command, write a file, open a socket or make an HTTP request through them.
+// Reading is what looking is: reads, stats, directory lists and the plugin's
+// own key-value store stay, so the methods that compute a verdict from a
+// config file keep working; the method list and the answer audit (the methods
+// whose answer could carry file contents, environment variables or secrets are
+// off the list) keep those answers from leaking. Stream host functions act on
+// a stream the request gate already judged, so they are not gated again here.
+var hostFuncVerdicts = map[string]Verdict{
+	// Looks and the plugin's own scratch: allowed.
+	"host_log":             Allow,
+	"host_kv_get":          Allow,
+	"host_kv_put":          Allow, // the plugin's own store under the agent data dir, not a host file
+	"host_fs_read":         Allow, // a looking method reads a file to judge it; its answer is the verdict, not the bytes
+	"host_fs_read_range":   Allow,
+	"host_fs_listdir":      Allow,
+	"host_fs_listdir_page": Allow,
+	"host_fs_stat":         Allow,
+	"host_fs_readlink":     Allow, // a link's target is a name, like stat
+	"host_uname":           Allow,
+	"host_home_dir":        Allow,
+	"host_http":            Refuse, // connects out
+	"host_stream_read":     Allow,  // the stream was judged by StreamVerdict already
+	"host_stream_write":    Allow,
+	"host_stream_close":    Allow,
+
+	// Writes to the host.
+	"host_fs_write":       Refuse,
+	"host_fs_write_range": Refuse,
+	"host_fs_mkdir":       Refuse,
+	"host_fs_chmod":       Refuse,
+	"host_fs_delete":      Refuse,
+	"host_fs_rename":      Refuse,
+
+	// Runs.
+	"host_exec":          Refuse,
+	"host_command":       Refuse,
+	"host_process_spawn": Refuse,
+	"host_process_relay": Refuse,
+	"host_process_kill":  Refuse,
+
+	// Connects or listens.
+	"host_net_dial":   Refuse,
+	"host_net_relay":  Refuse,
+	"host_net_close":  Refuse,
+	"host_net_listen": Refuse,
+	"host_net_accept": Refuse,
+}
+
+// HostFuncVerdict is what a look-only agent does with a host function, and
+// whether the function is one it knows. An unknown host function reads as
+// Refuse, so a later-added one is refused under look-only until it is
+// classified here (HostFuncNames and the plugin-side test keep the two in step).
+func HostFuncVerdict(name string) (v Verdict, known bool) {
+	if v, ok := hostFuncVerdicts[name]; ok {
+		return v, true
+	}
+	return Refuse, false
+}
+
+// HostFuncNames returns every classified host function name, for the test that
+// proves the built host functions and this table are in step.
+func HostFuncNames() []string {
+	out := make([]string, 0, len(hostFuncVerdicts))
+	for k := range hostFuncVerdicts {
+		out = append(out, k)
+	}
+	return out
 }
