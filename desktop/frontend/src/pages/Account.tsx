@@ -14,13 +14,13 @@ import StateView from "@/components/StateView";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { translated, useT, withTexts } from "@/i18n";
 
-import CommandLineTab from "./account/CommandLineTab";
 import PasswordCard from "./account/signIn/PasswordCard";
 import SecondFactorCard from "./account/signIn/SecondFactorCard";
 
 // The tabs with tables, which the page does not open with.
 const AccountTokensTab = lazyPart(withTexts(() => import("./account/AccountTokensTab"), "account"));
 const AIAgentsTab = lazyPart(withTexts(() => import("./account/agents/AIAgentsTab"), "account"));
+const CommandLineTab = lazyPart(withTexts(() => import("./account/CommandLineTab"), "account"));
 
 // Account has what the server keeps about the user: identity, sign-in, tokens (pat_…), those
 // of AI agents, and the sign-in of platypus-cli. The tab is in the address. What the browser keeps is in /preferences.
@@ -74,7 +74,9 @@ export default function Account() {
                     </TabsContent>
 
                     <TabsContent value="cli" className="space-y-4">
-                        <CommandLineTab />
+                        <Suspense fallback={<StateView state="loading" />}>
+                            <CommandLineTab />
+                        </Suspense>
                     </TabsContent>
 
                     <TabsContent value="ai-agents" className="space-y-4">

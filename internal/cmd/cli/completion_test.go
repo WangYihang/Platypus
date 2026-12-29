@@ -34,6 +34,8 @@ func TestCompletion(t *testing.T) {
 		"a host":         {[]string{"host", "show", "--json", ""}, []string{"web-1", "db", "数据库"}},
 		"in a flag":      {[]string{"forward", "-L", "1:a:1", "--host", "w"}, []string{"web-1"}},
 		"for a plugin":   {[]string{"plugin", "install", "fail2ban", "--host", "d"}, []string{"db"}},
+		"terminals too":  {[]string{"terminal", ""}, []string{"list", "attach", "end", "web-1", "db", "数据库"}},
+		"flags of one":   {[]string{"terminal", "--shell", "sh", "--k"}, []string{"--keep"}},
 		"after two dash": {[]string{"host", "show", "--", ""}, nil},
 		"not signed in":  {[]string{"host", "show", "--profile", "other", ""}, nil},
 	} {

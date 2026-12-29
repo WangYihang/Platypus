@@ -355,6 +355,6 @@ func parseResizeFrame(data []byte) (cols, rows uint32, err error) {
 func RegisterV2TerminalRoute(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC, recMgr *recording.Manager, hub *share.Hub, opts ...TerminalOption) {
 	ops := newRESTOperations(rbac, svc, nil)
 	grp := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
-	grp.Use(rbac.RequireAuthWS())
+	grp.Use(ForTerminals, rbac.RequireAuthWS())
 	grp.GET("/terminal/ws", NewV2TerminalHandler(ops, recMgr, hub, terminalTransfers(ops, opts)))
 }

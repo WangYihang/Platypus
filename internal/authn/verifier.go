@@ -62,6 +62,19 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw, client string) (*Princi
 	if !ok {
 		return nil, "unrecognized", nil
 	}
+	return v.verify(ctx, raw, kind, prefix, client)
+}
+
+// VerifyForTerminals is Verify where a sign-in for terminals is good too. That
+// is a session in all but what it opens.
+func (v *TokenVerifier) VerifyForTerminals(ctx context.Context, raw, client string) (*Principal, string, error) {
+	if optoken.ForTerminals(raw) {
+		return v.verify(ctx, raw, optoken.KindUserSession, optoken.TerminalsPrefix, client)
+	}
+	return v.Verify(ctx, raw, client)
+}
+
+func (v *TokenVerifier) verify(ctx context.Context, raw string, kind optoken.Kind, prefix, client string) (*Principal, string, error) {
 	id, secret, err := optoken.Parse(raw, prefix)
 	if err != nil {
 		return nil, "malformed", nil

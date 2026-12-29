@@ -2,6 +2,7 @@ package profile
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"time"
 
@@ -67,6 +68,36 @@ func (s *Store) TokenFile() string { return filepath.Join(s.dir, tokensFile) }
 func (s *Store) tokens() (map[string]string, error) {
 	tokens := map[string]string{}
 	return tokens, readJSON(s.TokenFile(), &tokens)
+}
+
+// set keeps a token. The result says why it is in the file, if it is.
+func (s *Store) set(name, token string) (noKeyStore, err error) {
+	if noKeyStore = s.keys.set(name, token); noKeyStore != nil {
+		return noKeyStore, s.setInFile(name, token)
+	}
+	return nil, s.removeFromFile(name) // of an earlier sign-in
+}
+
+func (s *Store) get(name string, inFile bool) (string, error) {
+	if !inFile {
+		token, err := s.keys.get(name)
+		if err != nil {
+			return "", fmt.Errorf("it cannot be read from the key store: %w", err)
+		}
+		return token, nil
+	}
+	tokens, err := s.tokens()
+	if err == nil && tokens[name] == "" {
+		err = fmt.Errorf("it is not in %s any more", s.TokenFile())
+	}
+	return tokens[name], err
+}
+
+func (s *Store) remove(name string, inFile bool) error {
+	if inFile {
+		return s.removeFromFile(name)
+	}
+	return s.keys.remove(name)
 }
 
 func (s *Store) setInFile(name, token string) error {

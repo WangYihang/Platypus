@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"runtime/debug"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"charm.land/cvt"
@@ -29,6 +30,8 @@ const (
 	// maxRun is how much is read at once of what may be one character: a host
 	// can put any number of accents on a letter.
 	maxRun = 512
+	// maxTitle is the longest title of the window, in characters.
+	maxTitle = 200
 	// MaxCols and MaxRows are more than the largest display has in small letters.
 	MaxCols, MaxRows = 640, 240
 )
@@ -54,6 +57,7 @@ type Screen struct {
 	top, bottom int // of what scrolls, from 1; 0 for all
 	pen         uv.Style
 	modes       map[int]bool
+	title       string
 	// begun is a sequence or character of which the rest is still to come.
 	begun []byte
 }
@@ -83,8 +87,24 @@ func (s *Screen) start() {
 	s.vt.SetCallbacks(cvt.Callbacks{
 		EnableMode: mode(true), DisableMode: mode(false),
 		AltScreen: func(bool) { s.top, s.bottom = 0, 0 },
+		Title:     func(title string) { s.title = plain(title) },
 	})
 	s.listen()
+}
+
+// Title is what a program called the window: one line of at most maxTitle
+// characters.
+func (s *Screen) Title() string { return s.title }
+
+// plain is a title that a host chose, without what a terminal would act on.
+func plain(title string) string {
+	out := []rune(strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.In(r, unicode.C) || r == unicode.ReplacementChar {
+			return -1
+		}
+		return r
+	}, title)))
+	return string(out[:min(len(out), maxTitle)])
 }
 
 // restart is for a panic of the emulator: what a host prints must not end its

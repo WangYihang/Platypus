@@ -48,7 +48,13 @@ func testCtx() context.Context {
 // way Login does in production.
 func mintSessionForTest(t *testing.T, db *storage.DB, u *user.User) string {
 	t.Helper()
-	id, _, hash, plaintext, err := optoken.Generate(optoken.UserSessionPrefix)
+	return mintSessionOf(t, db, u, optoken.UserSessionPrefix)
+}
+
+// mintSessionOf is mintSessionForTest for a session with this prefix.
+func mintSessionOf(t *testing.T, db *storage.DB, u *user.User, prefix string) string {
+	t.Helper()
+	id, _, hash, plaintext, err := optoken.Generate(prefix)
 	if err != nil {
 		t.Fatalf("optoken.Generate: %v", err)
 	}

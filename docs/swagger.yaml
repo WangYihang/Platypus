@@ -8843,12 +8843,18 @@ definitions:
         description: DetachedAtMs is since when no browser has it; absent while one
           does.
         type: integer
+      host:
+        type: string
       host_id:
         type: string
       host_user:
         type: string
       id:
         type: string
+      mine:
+        description: 'Mine: this sign-in had it last, so the terminal ends when that
+          does.'
+        type: boolean
       project_id:
         type: string
       shell:
@@ -8856,9 +8862,14 @@ definitions:
         type: string
       started_at_ms:
         type: integer
+      title:
+        description: Title is what a program gave the window; absent without one.
+        type: string
     required:
+    - host
     - host_id
     - id
+    - mine
     - project_id
     - shell
     - started_at_ms
@@ -14658,11 +14669,18 @@ definitions:
         type: boolean
       expires_at:
         type: string
+      for_terminals:
+        type: boolean
       idle_expires_at:
         type: string
       last_used_at:
         type: string
       last_used_ip:
+        type: string
+      name:
+        description: |-
+          Name is that of a command line which is signed in for terminals only
+          (exchange_terminal_code). A browser has none.
         type: string
       token_id:
         type: string
@@ -14672,6 +14690,7 @@ definitions:
     - created_at
     - current
     - expires_at
+    - for_terminals
     - idle_expires_at
     - token_id
     type: object
@@ -16698,6 +16717,15 @@ definitions:
     - skip_tls_verify
     - uses
     type: object
+  internal_api.issueTerminalCodeRequest:
+    properties:
+      name:
+        description: Name is that of the command line, for example "platypus-cli on
+          laptop".
+        type: string
+    required:
+    - name
+    type: object
   internal_api.issuedCertItem:
     properties:
       active:
@@ -18499,6 +18527,26 @@ definitions:
     - code
     - error
     - target
+    type: object
+  internal_api.terminalSignInResponse:
+    properties:
+      expires_at:
+        description: ExpiresAt is the latest end. It ends sooner when it is not used
+          for a day.
+        type: string
+      token:
+        description: Token is for the operations on terminals only, and is shown only
+          here.
+        type: string
+      token_id:
+        type: string
+      username:
+        type: string
+    required:
+    - expires_at
+    - token
+    - token_id
+    - username
     type: object
   internal_api.topologyHistory:
     properties:
@@ -20421,6 +20469,44 @@ paths:
         account_password: correct-horse-battery-staple
         code: "123456"
       x-session-only: true
+  /api/v1/account/terminal-codes:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Whoever sends the code to exchange_terminal_code within a minute gets a sign-in that
+        opens, lists, attaches and ends the terminals of the caller which go on without a
+        browser, and can do nothing else. It takes a signed-in person: an access token gets none.
+      operationId: issue_terminal_code
+      parameters:
+      - description: What the command line is called
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.issueTerminalCodeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.issueCLICodeResponse'
+        "400":
+          description: no name
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: Get a code that signs a command line in for your terminals
+      tags:
+      - account
+      x-session-only: true
+      x-web-ui: true
   /api/v1/activities:
     get:
       description: |-
@@ -22125,6 +22211,48 @@ paths:
       - auth
       x-session-only: true
       x-web-ui: true
+  /api/v1/auth/terminal-codes/exchange:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs no token. The code comes from issue_terminal_code and works once. The token of
+        the answer ends as a session does: 24 hours after its last use, 30 days after now, or
+        with logout. It is good for list_terminals, attach_terminal, close_terminal, for
+        open_terminal with keep=true, and for logout.
+      operationId: exchange_terminal_code
+      parameters:
+      - description: The code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.exchangeCLICodeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.terminalSignInResponse'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "401":
+          description: the code is wrong, too old or was used, or the user signed
+            out
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong codes; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Sign a command line in for terminals with a code
+      tags:
+      - auth
+      x-example:
+        code: the-code-from-the-web-ui
   /api/v1/display:
     get:
       description: |-
@@ -40858,7 +40986,8 @@ paths:
     delete:
       description: |-
         Ends a terminal that you opened with keep=true, on whatever device.
-        Needs a sign-in, not an access token, and hosts:exec.
+        Needs a sign-in, not an access token, and hosts:exec. A command line has the one of
+        exchange_terminal_code.
       operationId: close_terminal
       parameters:
       - description: Project ID
@@ -40901,7 +41030,8 @@ paths:
         It closes with code 4005 when another page has the terminal now, or had it since
         this one, unless take is true. When the terminal ended within the last hour it
         closes with the code and reason of that.
-        Needs a sign-in, not an access token, and hosts:exec.
+        Needs a sign-in, not an access token, and hosts:exec. A command line has the one of
+        exchange_terminal_code.
       operationId: attach_terminal
       parameters:
       - description: Project ID

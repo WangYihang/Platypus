@@ -24,6 +24,7 @@ const (
 	exitNotFound    = 4
 	exitNotAll      = 5 // not on every host
 	exitUnreachable = 6
+	exitTaken       = 7   // another device has the terminal now
 	exitInterrupted = 130 // as a shell has it for Ctrl+C
 )
 
@@ -110,6 +111,7 @@ func classify(err error) (exit int, code string) {
 		{platypus.ErrAmbiguous, exitUsage, "ambiguous"},
 		{platypus.ErrFilter, exitUsage, "usage"},
 		{errNotSignedIn, exitRefused, "unauthenticated"},
+		{errNoTerminalSignIn, exitRefused, "session_required"},
 		{errConnectionLost, exitUnreachable, "unreachable"},
 	} {
 		if errors.Is(err, c.is) {

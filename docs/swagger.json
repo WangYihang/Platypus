@@ -1152,6 +1152,60 @@
                 "x-session-only": true
             }
         },
+        "/api/v1/account/terminal-codes": {
+            "post": {
+                "description": "Whoever sends the code to exchange_terminal_code within a minute gets a sign-in that\nopens, lists, attaches and ends the terminals of the caller which go on without a\nbrowser, and can do nothing else. It takes a signed-in person: an access token gets none.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Get a code that signs a command line in for your terminals",
+                "operationId": "issue_terminal_code",
+                "parameters": [
+                    {
+                        "description": "What the command line is called",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueTerminalCodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueCLICodeResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "no name",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-session-only": true,
+                "x-web-ui": true
+            }
+        },
         "/api/v1/activities": {
             "get": {
                 "description": "Same filters as the project listing, plus scope. full_command needs\ninventory:history among the scopes of a token.",
@@ -3635,6 +3689,62 @@
                 ],
                 "x-session-only": true,
                 "x-web-ui": true
+            }
+        },
+        "/api/v1/auth/terminal-codes/exchange": {
+            "post": {
+                "description": "Needs no token. The code comes from issue_terminal_code and works once. The token of\nthe answer ends as a session does: 24 hours after its last use, 30 days after now, or\nwith logout. It is good for list_terminals, attach_terminal, close_terminal, for\nopen_terminal with keep=true, and for logout.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Sign a command line in for terminals with a code",
+                "operationId": "exchange_terminal_code",
+                "parameters": [
+                    {
+                        "description": "The code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.exchangeCLICodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.terminalSignInResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "401": {
+                        "description": "the code is wrong, too old or was used, or the user signed out",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong codes; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-example": {
+                    "code": "the-code-from-the-web-ui"
+                }
             }
         },
         "/api/v1/display": {
@@ -30175,7 +30285,7 @@
         },
         "/api/v1/projects/{pid}/terminals/{id}": {
             "delete": {
-                "description": "Ends a terminal that you opened with keep=true, on whatever device.\nNeeds a sign-in, not an access token, and hosts:exec.",
+                "description": "Ends a terminal that you opened with keep=true, on whatever device.\nNeeds a sign-in, not an access token, and hosts:exec. A command line has the one of\nexchange_terminal_code.",
                 "tags": [
                     "agents"
                 ],
@@ -30228,7 +30338,7 @@
         },
         "/api/v1/projects/{pid}/terminals/{id}/ws": {
             "get": {
-                "description": "A WebSocket to a terminal that you opened with keep=true, here or on another device.\nOne connection has it at a time. All is as for open_terminal, but after \"4\" to \"7\"\ncomes \"8\", the whole screen with the lines above it, in place of all that was shown\nbefore. \"9\" to the server comes back at once, to see whether the connection works.\nIt closes with code 4005 when another page has the terminal now, or had it since\nthis one, unless take is true. When the terminal ended within the last hour it\ncloses with the code and reason of that.\nNeeds a sign-in, not an access token, and hosts:exec.",
+                "description": "A WebSocket to a terminal that you opened with keep=true, here or on another device.\nOne connection has it at a time. All is as for open_terminal, but after \"4\" to \"7\"\ncomes \"8\", the whole screen with the lines above it, in place of all that was shown\nbefore. \"9\" to the server comes back at once, to see whether the connection works.\nIt closes with code 4005 when another page has the terminal now, or had it since\nthis one, unless take is true. When the terminal ended within the last hour it\ncloses with the code and reason of that.\nNeeds a sign-in, not an access token, and hosts:exec. A command line has the one of\nexchange_terminal_code.",
                 "tags": [
                     "agents"
                 ],
@@ -43901,8 +44011,10 @@
         "github_com_WangYihang_Platypus_internal_operations.KeptTerminal": {
             "type": "object",
             "required": [
+                "host",
                 "host_id",
                 "id",
+                "mine",
                 "project_id",
                 "shell",
                 "started_at_ms"
@@ -43919,6 +44031,9 @@
                     "description": "DetachedAtMs is since when no browser has it; absent while one does.",
                     "type": "integer"
                 },
+                "host": {
+                    "type": "string"
+                },
                 "host_id": {
                     "type": "string"
                 },
@@ -43927,6 +44042,10 @@
                 },
                 "id": {
                     "type": "string"
+                },
+                "mine": {
+                    "description": "Mine: this sign-in had it last, so the terminal ends when that does.",
+                    "type": "boolean"
                 },
                 "project_id": {
                     "type": "string"
@@ -43937,6 +44056,10 @@
                 },
                 "started_at_ms": {
                     "type": "integer"
+                },
+                "title": {
+                    "description": "Title is what a program gave the window; absent without one.",
+                    "type": "string"
                 }
             }
         },
@@ -51530,6 +51653,7 @@
                 "created_at",
                 "current",
                 "expires_at",
+                "for_terminals",
                 "idle_expires_at",
                 "token_id"
             ],
@@ -51543,6 +51667,9 @@
                 "expires_at": {
                     "type": "string"
                 },
+                "for_terminals": {
+                    "type": "boolean"
+                },
                 "idle_expires_at": {
                     "type": "string"
                 },
@@ -51550,6 +51677,10 @@
                     "type": "string"
                 },
                 "last_used_ip": {
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Name is that of a command line which is signed in for terminals only\n(exchange_terminal_code). A browser has none.",
                     "type": "string"
                 },
                 "token_id": {
@@ -54177,6 +54308,18 @@
                 }
             }
         },
+        "internal_api.issueTerminalCodeRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "description": "Name is that of the command line, for example \"platypus-cli on laptop\".",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.issuedCertItem": {
             "type": "object",
             "required": [
@@ -56569,6 +56712,31 @@
                 },
                 "target": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.UploadTarget"
+                }
+            }
+        },
+        "internal_api.terminalSignInResponse": {
+            "type": "object",
+            "required": [
+                "expires_at",
+                "token",
+                "token_id",
+                "username"
+            ],
+            "properties": {
+                "expires_at": {
+                    "description": "ExpiresAt is the latest end. It ends sooner when it is not used for a day.",
+                    "type": "string"
+                },
+                "token": {
+                    "description": "Token is for the operations on terminals only, and is shown only here.",
+                    "type": "string"
+                },
+                "token_id": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
                 }
             }
         },

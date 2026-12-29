@@ -133,6 +133,26 @@ func (r *RBAC) RequireAuthToSetUp() gin.HandlerFunc {
 
 const toSetUpKey = "platypus.auth.to_set_up"
 
+// ForTerminals goes before the authentication of the few routes that a command
+// line may use which is signed in for terminals only (docs/design/terminal-cli.md).
+// All others do not know that sign-in.
+func ForTerminals(c *gin.Context) { c.Set(forTerminalsKey, true) }
+
+const forTerminalsKey = "platypus.auth.for_terminals"
+
+// known says whether raw looks like a token for this route.
+func known(c *gin.Context, raw string) bool {
+	_, _, ok := optoken.DetectKind(raw)
+	return ok || c.GetBool(forTerminalsKey) && optoken.ForTerminals(raw)
+}
+
+func (r *RBAC) verify(c *gin.Context, raw string) (*Principal, string, error) {
+	if c.GetBool(forTerminalsKey) {
+		return r.verifier.VerifyForTerminals(c.Request.Context(), raw, c.ClientIP())
+	}
+	return r.verifier.Verify(c.Request.Context(), raw, c.ClientIP())
+}
+
 // admit is the last step of every authentication: it stores the principal, or
 // refuses one that must set up a second factor first. Operations refuse it too;
 // this also covers the routes without one.
@@ -165,11 +185,11 @@ func (r *RBAC) bearerCheck(c *gin.Context) bool {
 		writeCode(c, apierror.CodeInternal, "auth verifier not wired")
 		return false
 	}
-	if _, _, isOpaque := optoken.DetectKind(parts[1]); !isOpaque {
+	if !known(c, parts[1]) {
 		abortUnauthorized(c, "unrecognized token format")
 		return false
 	}
-	p, reason, err := r.verifier.Verify(c.Request.Context(), parts[1], c.ClientIP())
+	p, reason, err := r.verify(c, parts[1])
 	if err != nil {
 		writeError(c, &operations.Error{Kind: apierror.CodeInternal, Msg: "auth lookup", Err: err})
 		return false
@@ -232,10 +252,10 @@ func (r *RBAC) tryAuthenticateWS(c *gin.Context, bearer string) bool {
 	if r.verifier == nil {
 		return false
 	}
-	if _, _, isOpaque := optoken.DetectKind(bearer); !isOpaque {
+	if !known(c, bearer) {
 		return false
 	}
-	p, reason, err := r.verifier.Verify(c.Request.Context(), bearer, c.ClientIP())
+	p, reason, err := r.verify(c, bearer)
 	if reason == authn.WrongAddress {
 		refuseToken(c, reason)
 		return true

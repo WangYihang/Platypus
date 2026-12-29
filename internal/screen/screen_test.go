@@ -120,3 +120,16 @@ func of(t *testing.T, out ...[]byte) *Screen {
 }
 
 func drawn(t *testing.T, out ...[]byte) string { return string(of(t, out...).Draw(false)) }
+
+func TestTitle(t *testing.T) {
+	s := New(80, 24, nil)
+	defer func() { _ = s.Close() }()
+	_, _ = s.Write([]byte("\x1b]0;~/src\a\x1b]1;icon\a\x1b]2; make\u202e \u0085release \x1b\\"))
+	if s.Title() != "make release" {
+		t.Errorf("title = %q", s.Title())
+	}
+	_, _ = s.Write([]byte("\x1b]2;" + strings.Repeat("é", maxTitle+1) + "\a"))
+	if s.Title() != strings.Repeat("é", maxTitle) {
+		t.Errorf("a long one = %q", s.Title())
+	}
+}

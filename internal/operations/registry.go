@@ -69,6 +69,9 @@ type Spec struct {
 	// Reach says what the operation does for a caller who sees only some of the
 	// hosts of a project. Required.
 	Reach ReachRule
+	// ForTerminals: a command line that is signed in for terminals only may call
+	// it (authz.Principal.ForTerminals). Any other operation refuses that one.
+	ForTerminals bool
 	// RateLimited draws one token from the caller's RPC budget.
 	RateLimited bool
 	// Audit, when set, records one activity row per call.

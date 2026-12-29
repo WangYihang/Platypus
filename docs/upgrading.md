@@ -183,6 +183,19 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again. The upgrade ends open terminals; their tabs
 stay, with a button for a new one.
 
+## From v2.11.0 to v2.12.0
+
+The [usual steps](#upgrading-the-server) are enough, also with several replicas.
+
+- **The database**: one migration, 000163. It adds two columns to a small table and takes no time.
+- **Recordings of terminals are packed**, also old ones, from a minute after the start. v2.11.0 cannot play a packed one.
+- **With several replicas**, upgrade all of them soon after each other. While both versions run, a packed recording does not
+  play when a replica with v2.11.0 answers, and `platypus-cli terminal list` may ask for a code again. Both are over after the last replica.
+- **To go back to v2.11.0, restore the [backup](backup.md)** from before the upgrade; what the server stored since then is
+  lost. Recordings are in a backup only with `--recordings`; without it, those that were packed meanwhile do not play in v2.11.0. They are not lost:
+  they play again after the next upgrade, and `zstd -d` [unpacks one by hand](object-storage.md#packed-recordings).
+- **The agents** can stay. `platypus-cli` needs the new version to [come back to a terminal](command-line.md#leave-a-terminal-and-come-back).
+
 ## From v2.10.0 to v2.11.0
 
 The [usual steps](#upgrading-the-server) are enough, also with several replicas.

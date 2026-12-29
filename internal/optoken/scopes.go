@@ -34,7 +34,14 @@ const (
 	// DisplayPrefix is that of the secret of a display on a wall. It is no Kind
 	// either: only the route of displays takes it.
 	DisplayPrefix = "pdl_"
+	// TerminalsPrefix is that of a sign-in of a command line for the terminals
+	// of its user (docs/design/terminal-cli.md). It is no Kind, so whoever asks
+	// DetectKind refuses it: only the routes that say so take it.
+	TerminalsPrefix = "ptm_"
 )
+
+// ForTerminals says whether id is that of a sign-in for terminals only.
+func ForTerminals(id string) bool { return strings.HasPrefix(id, TerminalsPrefix) }
 
 // kindByPrefix is the single source of truth for prefix↔kind mapping.
 // Adding a new kind = one entry here + one Kind constant + one prefix

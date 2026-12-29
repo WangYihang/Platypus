@@ -79,27 +79,6 @@ func (c *Client) ArchiveHost(ctx context.Context, pid string, hid string, body *
 	return call[ArchiveHostAnswer](ctx, c, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid), body: body})
 }
 
-// AttachTerminalQuery is what AttachTerminal can be asked for.
-type AttachTerminalQuery struct {
-	// The random name of this window
-	Page string `url:"page"`
-	// Take the terminal from another page
-	Take *bool `url:"take"`
-}
-
-// AttachTerminal: Come back to your terminal
-// A WebSocket to a terminal that you opened with keep=true, here or on another device.
-// One connection has it at a time. All is as for open_terminal, but after "4" to "7"
-// comes "8", the whole screen with the lines above it, in place of all that was shown
-// before. "9" to the server comes back at once, to see whether the connection works.
-// It closes with code 4005 when another page has the terminal now, or had it since
-// this one, unless take is true. When the terminal ended within the last hour it
-// closes with the code and reason of that.
-// Needs a sign-in, not an access token, and hosts:exec.
-func (c *Client) AttachTerminal(ctx context.Context, pid string, id string, q *AttachTerminalQuery) error {
-	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/terminals/" + url.PathEscape(id) + "/ws", query: query(q)})
-}
-
 // Bootstrap: Create the first administrator
 // Works once, on a server without users, with the secret from its data
 // directory. Signs the new administrator in.
@@ -456,7 +435,8 @@ func (c *Client) CheckHostPackageFiles(ctx context.Context, pid string, hid stri
 
 // CloseTerminal: End your terminal
 // Ends a terminal that you opened with keep=true, on whatever device.
-// Needs a sign-in, not an access token, and hosts:exec.
+// Needs a sign-in, not an access token, and hosts:exec. A command line has the one of
+// exchange_terminal_code.
 func (c *Client) CloseTerminal(ctx context.Context, pid string, id string) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/terminals/" + url.PathEscape(id)})
 }
@@ -834,6 +814,15 @@ func (c *Client) EndTunnel(ctx context.Context, pid string, id string) error {
 // has a personal access token, shown only this once.
 func (c *Client) ExchangeCliCode(ctx context.Context, body *ExchangeCLICodeRequest) (*ExchangeCLICodeResponse, error) {
 	return call[ExchangeCLICodeResponse](ctx, c, request{method: "POST", path: "/api/v1/auth/cli-codes/exchange", body: body})
+}
+
+// ExchangeTerminalCode: Sign a command line in for terminals with a code
+// Needs no token. The code comes from issue_terminal_code and works once. The token of
+// the answer ends as a session does: 24 hours after its last use, 30 days after now, or
+// with logout. It is good for list_terminals, attach_terminal, close_terminal, for
+// open_terminal with keep=true, and for logout.
+func (c *Client) ExchangeTerminalCode(ctx context.Context, body *ExchangeCLICodeRequest) (*TerminalSignInResponse, error) {
+	return call[TerminalSignInResponse](ctx, c, request{method: "POST", path: "/api/v1/auth/terminal-codes/exchange", body: body})
 }
 
 // Exec: Run a command on a host

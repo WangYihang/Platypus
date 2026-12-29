@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -305,7 +306,11 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 }
 
 type authSessionItem struct {
-	TokenID       string     `json:"token_id"`
+	TokenID string `json:"token_id"`
+	// Name is that of a command line which is signed in for terminals only
+	// (exchange_terminal_code). A browser has none.
+	Name          string     `json:"name,omitempty"`
+	ForTerminals  bool       `json:"for_terminals"`
 	UserAgent     string     `json:"user_agent,omitempty"`
 	CreatedAt     time.Time  `json:"created_at"`
 	ExpiresAt     time.Time  `json:"expires_at"`
@@ -336,7 +341,7 @@ func (h *AuthHandler) ListSessions(c *gin.Context) {
 	out := make([]authSessionItem, 0, len(res.Sessions))
 	for _, s := range res.Sessions {
 		out = append(out, authSessionItem{
-			TokenID: s.TokenID, UserAgent: s.UserAgent, CreatedAt: s.CreatedAt,
+			TokenID: s.TokenID, Name: s.Name, ForTerminals: optoken.ForTerminals(s.TokenID), UserAgent: s.UserAgent, CreatedAt: s.CreatedAt,
 			ExpiresAt: s.ExpiresAt, IdleExpiresAt: s.IdleExpiresAt,
 			LastUsedAt: s.LastUsedAt, LastUsedIP: s.LastUsedIP, Current: s.TokenID == res.Current,
 		})

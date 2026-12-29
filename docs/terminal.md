@@ -50,7 +50,8 @@ page comes back to it by itself with the screen as it is then.
   after 24 hours in which none of your devices had it.
 - You can have 16 terminals open, in all projects together.
 - A program that prints without end is slowed down to 1 MB/s once it has printed 256 MB with nobody there, and to 64 KB/s after 4 GB, because all of it is recorded.
-- Terminals of the command line and the SDKs end with their connection. An access token cannot open one that goes on (`keep=true`), nor see or end yours.
+- **From the command line** you come back to the same terminals with [`platypus-cli terminal attach`](command-line.md#leave-a-terminal-and-come-back).
+  A terminal that `platypus-cli` or an SDK opens ends with its connection, unless it is opened with `--keep`. An access token cannot keep one, nor see or end yours.
 
 Your sign-in ends 24 hours after you last used the web UI. A terminal that a browser shows or a
 [remote desktop](remote-desktop.md) counts as use. 30 days after you signed in it ends in

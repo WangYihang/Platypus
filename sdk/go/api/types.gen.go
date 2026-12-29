@@ -1147,11 +1147,15 @@ type AuthSessionItem struct {
 	CreatedAt     string `json:"created_at"`
 	Current       bool   `json:"current"`
 	ExpiresAt     string `json:"expires_at"`
+	ForTerminals  bool   `json:"for_terminals"`
 	IdleExpiresAt string `json:"idle_expires_at"`
 	LastUsedAt    string `json:"last_used_at,omitzero"`
 	LastUsedIP    string `json:"last_used_ip,omitzero"`
-	TokenID       string `json:"token_id"`
-	UserAgent     string `json:"user_agent,omitzero"`
+	// Name is that of a command line which is signed in for terminals only
+	// (exchange_terminal_code). A browser has none.
+	Name      string `json:"name,omitzero"`
+	TokenID   string `json:"token_id"`
+	UserAgent string `json:"user_agent,omitzero"`
 }
 
 type AuthSessionView struct {
@@ -5053,6 +5057,11 @@ type IssueInstallResponse struct {
 	Uses         int64                `json:"uses"`
 }
 
+type IssueTerminalCodeRequest struct {
+	// Name is that of the command line, for example "platypus-cli on laptop".
+	Name string `json:"name"`
+}
+
 type IssuedCertItem struct {
 	Active        bool   `json:"active"`
 	AgentID       string `json:"agent_id,omitzero"`
@@ -5119,13 +5128,18 @@ type KeptTerminal struct {
 	ContainerID string `json:"container_id,omitzero"`
 	// DetachedAtMs is since when no browser has it; absent while one does.
 	DetachedAtMs int64  `json:"detached_at_ms,omitzero"`
+	Host         string `json:"host"`
 	HostID       string `json:"host_id"`
 	HostUser     string `json:"host_user,omitzero"`
 	ID           string `json:"id"`
-	ProjectID    string `json:"project_id"`
+	// Mine: this sign-in had it last, so the terminal ends when that does.
+	Mine      bool   `json:"mine"`
+	ProjectID string `json:"project_id"`
 	// Shell is the one that started; empty for a moment before.
 	Shell       string `json:"shell"`
 	StartedAtMs int64  `json:"started_at_ms"`
+	// Title is what a program gave the window; absent without one.
+	Title string `json:"title,omitzero"`
 }
 
 type KeptTerminals struct {
@@ -8196,6 +8210,15 @@ type TemplateProblem struct {
 	// What is the field, what is not allowed, the most characters, or for syntax
 	// what the parser says, in English.
 	What string `json:"what"`
+}
+
+type TerminalSignInResponse struct {
+	// ExpiresAt is the latest end. It ends sooner when it is not used for a day.
+	ExpiresAt string `json:"expires_at"`
+	// Token is for the operations on terminals only, and is shown only here.
+	Token    string `json:"token"`
+	TokenID  string `json:"token_id"`
+	Username string `json:"username"`
 }
 
 type TimelineConnection struct {

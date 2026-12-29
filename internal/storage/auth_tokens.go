@@ -51,9 +51,13 @@ type PAT struct {
 // admin sees the change on the next request rather than at the next
 // logout.
 type UserSession struct {
-	TokenID       string
-	SecretHash    []byte
-	UserID        string
+	TokenID    string
+	SecretHash []byte
+	UserID     string
+	// Name and GivenBy are those of a sign-in for terminals
+	// (optoken.ForTerminals): what its command line is called, and the session
+	// that gave it.
+	Name, GivenBy string
 	UserAgent     string
 	CreatedAt     time.Time
 	ExpiresAt     time.Time
@@ -220,13 +224,13 @@ func insertSession(ctx context.Context, db execer, s *UserSession) error {
 	_, err := db.ExecContext(ctx, `
 		INSERT INTO auth_tokens (
 			token_id, kind, secret_hash, user_id,
-			user_agent,
+			name, description, user_agent,
 			created_at, expires_at, idle_expires_at
-		) VALUES (?, 'user_session', ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, 'user_session', ?, ?, ?, ?, ?, ?, ?, ?)`,
 		s.TokenID,
 		s.SecretHash,
 		s.UserID,
-		nullableString(s.UserAgent),
+		nullableString(s.Name), nullableString(s.GivenBy), nullableString(s.UserAgent),
 		s.CreatedAt.UTC(),
 		s.ExpiresAt.UTC(),
 		s.IdleExpiresAt.UTC(),
@@ -599,6 +603,8 @@ func rowToSession(r *authTokenRow) *UserSession {
 		TokenID:       r.tokenID,
 		SecretHash:    r.secretHash,
 		UserID:        r.userID,
+		Name:          r.name.String,
+		GivenBy:       r.description.String,
 		UserAgent:     r.userAgent.String,
 		CreatedAt:     r.createdAt,
 		ExpiresAt:     r.expiresAt,

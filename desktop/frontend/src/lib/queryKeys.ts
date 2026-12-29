@@ -166,6 +166,7 @@ export const qk = {
     bulkTaskHost: (projectId: string, taskId: string, seq: number, state: string) =>
         ["bulkTaskHost", projectId, taskId, seq, state] as const,
     cliPermissions: () => ["cliPermissions"] as const,
+    sessions: () => ["sessions"] as const,
     accountPATs: (includeRevoked: boolean) =>
         ["accountPATs", includeRevoked] as const,
     accountPAT: (id: string) => ["accountPAT", id] as const,

@@ -12,6 +12,7 @@ to the server only, and may do what your account may do.
 - [Run a command](#run-a-command)
 - [Copy files](#copy-files)
 - [Open a terminal](#open-a-terminal)
+- [Leave a terminal and come back](#leave-a-terminal-and-come-back)
 - [In scripts](#in-scripts)
 - [Several servers and projects](#several-servers-and-projects)
 - [Complete with the Tab key](#complete-with-the-tab-key)
@@ -69,6 +70,7 @@ could then read the token.
 | `exec` | [Run a command](#run-a-command) on one host or many |
 | `cp` | [Copy files](#copy-files) |
 | `terminal HOST` | [Open a terminal](#open-a-terminal) |
+| `terminal list`, `attach`, `end` | [Come back to a terminal](#leave-a-terminal-and-come-back) that goes on |
 | `ssh setup` | [Use your own `ssh`, `scp`, `rsync` and VS Code](ssh-tools.md) |
 | `task list`, `show`, `follow`, `cancel`, `retry` | What runs on many hosts |
 | `alert list`, `show`, `ack`, `take` | [Alerts](alerts.md) |
@@ -237,6 +239,40 @@ host, by its name or full ID: `bash`, or else `sh`.
 `sz` and `rz` do not work in it: use `cp`. To work with your own `ssh`, `scp` or VS Code
 instead, run [`platypus-cli ssh setup`](ssh-tools.md) once.
 
+## Leave a terminal and come back
+
+```console
+$ platypus-cli terminal web-1 --keep
+Terminal 8f3c21d0 on web-1. It goes on without you. To leave it, press Ctrl+] three times.
+```
+
+With `--keep` the shell goes on without your computer. **Close the window, lose the connection or let the
+computer sleep: nothing ends, and there is no key to press before.** To leave it and keep the window, press
+Ctrl+] three times within a second. Programs still get that key, too. Without `--keep` the shell ends with the connection.
+
+```console
+$ platypus-cli terminal list
+ID        HOST   CONTAINER  SHELL      TITLE         SINCE             ON A DEVICE
+b71e90aa  db-2              /bin/bash  psql          2026-12-28 17:40  no, since 2026-12-28 18:05
+8f3c21d0  web-1             /bin/bash  make release  2026-12-29 09:12  yes
+$ platypus-cli terminal attach 8f3c
+```
+
+- **The list** has those of the web UI too, and the web UI has yours. `TITLE` is what a program gave the window.
+- **`terminal attach`** shows the screen as it is now. The first characters of the ID are enough.
+- **One device has it at a time**, the last one. The other says so and stops: `platypus-cli` with exit code 7, the
+  browser with a button to take it back.
+- **`terminal end 8f3c`** ends one, as `exit` in it does.
+- The [limits](terminal.md#how-long-a-terminal-stays-open) are those of the web UI: 16 for each user, and an end after 24 hours without a device.
+
+**The first time**, `platypus-cli` asks for another code from the web UI. An access token, which `login` makes, cannot
+open these terminals, so they have a sign-in of their own. It can open, list and end terminals and do nothing else. It ends when you do not
+use it for a day, and 30 days after it began at the latest; then `platypus-cli` asks for a new code. You see it under *Account → Command
+line*, and can end it there. In a script and with `PLATYPUS_TOKEN` it does not work.
+
+**Signing out ends terminals.** `platypus-cli logout`, or *End* in the web UI, ends those that were last used with this
+sign-in. `logout` names them and asks first, unless you add `--yes`.
+
 ## In scripts
 
 With an [access token](api.md) nothing needs a sign-in:
@@ -280,6 +316,7 @@ error, with `--json` as `{"error": "…", "code": "…"}`.
 | 4 | It does not exist |
 | 5 | Not on every host: one failed or was offline |
 | 6 | The server was not reached, or its certificate is not trusted |
+| 7 | Another device has the terminal now; it goes on |
 | 130 | You pressed Ctrl+C |
 
 `exec` on one host that you name, and `terminal`, end with the code of the

@@ -35,7 +35,8 @@ func (h *shareHandler) keptShell(c *gin.Context) (*hostShell, *operations.KeptRe
 // @Description It closes with code 4005 when another page has the terminal now, or had it since
 // @Description this one, unless take is true. When the terminal ended within the last hour it
 // @Description closes with the code and reason of that.
-// @Description Needs a sign-in, not an access token, and hosts:exec.
+// @Description Needs a sign-in, not an access token, and hosts:exec. A command line has the one of
+// @Description exchange_terminal_code.
 // @ID          attach_terminal
 // @Tags        agents
 // @Param       pid  path  string true  "Project ID"
@@ -95,7 +96,8 @@ func (h *shareHandler) sayHowItEnded(c *gin.Context, caller *operations.Caller) 
 //
 // @Summary     End your terminal
 // @Description Ends a terminal that you opened with keep=true, on whatever device.
-// @Description Needs a sign-in, not an access token, and hosts:exec.
+// @Description Needs a sign-in, not an access token, and hosts:exec. A command line has the one of
+// @Description exchange_terminal_code.
 // @ID          close_terminal
 // @Tags        agents
 // @Param       pid path string true "Project ID"

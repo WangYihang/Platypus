@@ -156,7 +156,7 @@ func (s *Service) registerAuth() {
 		Name: "login", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Additive, Audit: authAudit("user.login"),
 	}, s.login)
 	s.Logout = define(s, Spec{
-		Name: "logout", Action: authz.SignOut, Reach: ReachNoHosts, SideEffect: Destructive, Audit: authAudit("user.logout"),
+		Name: "logout", ForTerminals: true, Action: authz.SignOut, Reach: ReachNoHosts, SideEffect: Destructive, Audit: authAudit("user.logout"),
 	}, s.logout)
 	s.ChangePassword = define(s, Spec{
 		Name: "change_password", Action: authz.ChangeAccount, Reach: ReachNoHosts, SideEffect: Destructive, Audit: authAudit("user.password_change"),
@@ -424,16 +424,19 @@ func (s *Service) issueSession(ctx context.Context, c *Call, u *user.User) (*New
 	if err := s.hasAccess(ctx, c, u.ID); err != nil {
 		return nil, err
 	}
-	id, _, hash, plaintext, err := optoken.Generate(optoken.UserSessionPrefix)
+	return s.storeSession(ctx, c, u, optoken.UserSessionPrefix, storage.UserSession{})
+}
+
+// storeSession stores a session of u whose id begins with prefix.
+func (s *Service) storeSession(ctx context.Context, c *Call, u *user.User, prefix string, sess storage.UserSession) (*NewSession, error) {
+	id, _, hash, plaintext, err := optoken.Generate(prefix)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "generate session", Err: err}
 	}
 	now := time.Now().UTC()
-	sess := &storage.UserSession{
-		TokenID: id, SecretHash: hash, UserID: u.ID, UserAgent: c.Caller.UserAgent,
-		CreatedAt: now, ExpiresAt: now.Add(SessionHardTTL), IdleExpiresAt: now.Add(authn.SessionIdleWindow),
-	}
-	err = s.db.AuthTokens().CreateSessionIf(ctx, sess, u.PasswordHash)
+	sess.TokenID, sess.SecretHash, sess.UserID, sess.UserAgent = id, hash, u.ID, c.Caller.UserAgent
+	sess.CreatedAt, sess.ExpiresAt, sess.IdleExpiresAt = now, now.Add(SessionHardTTL), now.Add(authn.SessionIdleWindow)
+	err = s.db.AuthTokens().CreateSessionIf(ctx, &sess, u.PasswordHash)
 	if errors.Is(err, storage.ErrPasswordChanged) {
 		loginFailed(c, "password_changed", "the password changed during the sign-in")
 		return nil, errInvalidCredentials()
@@ -441,7 +444,7 @@ func (s *Service) issueSession(ctx context.Context, c *Call, u *user.User) (*New
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "persist session", Err: err}
 	}
-	return &NewSession{Token: plaintext, Session: sess, User: u}, nil
+	return &NewSession{Token: plaintext, Session: &sess, User: u}, nil
 }
 
 // logout ends the session or the access token the call came with, and only

@@ -36,6 +36,7 @@ fmt.Print(result.Stdout)
 | `host.Upload`, `Download` | Copy a file; `OnProgress` says how far it is |
 | `host.Files`, `ReadFile` | A directory; the contents of a small file |
 | `host.Terminal` | A shell for a program that answers questions; `WithShell` chooses it, `InContainer("shop-web")` starts it in a container |
+| `client.AttachTerminal` | Comes back to a shell that was started with `Keep` or in the web UI; both take a client with the token of `ExchangeTerminalCode`, for which a person signs in |
 | `Alerts`, `Acknowledge`, `Problems` | What needs attention |
 | `API`, `ProjectID` | Every operation of the API, and the ID that most of them need |
 

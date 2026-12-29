@@ -90,10 +90,14 @@ func (c *profileRemoveCmd) Run(rc *runContext) error {
 	if err != nil {
 		return err
 	}
+	p, _ := store.Get(c.Name)
 	if err := store.Remove(c.Name); err != nil {
 		return err
 	}
 	rc.say("The access token was forgotten, not revoked. Revoke it in the web UI under Account → Tokens.")
+	if p.Terminals != "" {
+		rc.say("So was the sign-in for terminals, which ends by itself in a day. End it now under Account → Command line.")
+	}
 	return nil
 }
 

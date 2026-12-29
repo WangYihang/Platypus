@@ -6,6 +6,9 @@ import { renderWithQueryClient as render } from "@/testing/renderWithQueryClient
 
 const issueCLICode = vi.fn();
 const listMyPermissions = vi.fn();
+const issueTerminalCode = vi.fn();
+const listTerminalSignIns = vi.fn();
+const endSession = vi.fn();
 vi.mock("@/lib/api", () => ({
     getAccess: () =>
         Promise.resolve({
@@ -14,6 +17,9 @@ vi.mock("@/lib/api", () => ({
     getMCPInfo: () => Promise.resolve({ url: "https://platypus.example.com/", permissions: [], presets: [] }),
     listMyPermissions: () => listMyPermissions(),
     issueCLICode: (req: unknown) => issueCLICode(req),
+    issueTerminalCode: (name: string) => issueTerminalCode(name),
+    listTerminalSignIns: () => listTerminalSignIns(),
+    endSession: (id: string) => endSession(id),
 }));
 
 import CommandLineTab from "./CommandLineTab";
@@ -31,6 +37,7 @@ const getCode = () => fireEvent.click(screen.getByRole("button", { name: /Get a 
 beforeEach(() => {
     vi.clearAllMocks();
     listMyPermissions.mockResolvedValue(["hosts:read", "hosts:exec", "admin:users"]);
+    listTerminalSignIns.mockResolvedValue([]);
     issueCLICode.mockResolvedValue({ code: "CODE1", expires_at: "2026-12-24T00:01:00Z" });
 });
 afterEach(() => vi.useRealTimers());
@@ -78,4 +85,26 @@ it("says so when the role allows nothing, and shows a refusal", async () => {
     listMyPermissions.mockResolvedValue([]);
     await open();
     expect(await screen.findByText(/Your role allows nothing/)).toBeInTheDocument();
+});
+
+it("gives a code for the open terminals only, and ends such a sign-in", async () => {
+    const signIn = { token_id: "ptm_1", name: "platypus-cli on laptop", created_at: "2026-12-24T00:00:00Z", expires_at: "2027-01-23T00:00:00Z", idle_expires_at: "2026-12-25T00:00:00Z" };
+    listTerminalSignIns.mockResolvedValue([signIn]);
+    issueTerminalCode.mockResolvedValue({ code: "CODE2", expires_at: "2026-12-24T00:01:00Z" });
+    render(
+        <MemoryRouter initialEntries={["/account/cli?for=terminals&name=platypus-cli+on+laptop"]}>
+            <CommandLineTab />
+        </MemoryRouter>,
+    );
+    getCode();
+    expect(await screen.findByText(`${window.location.host}/CODE2`)).toBeInTheDocument();
+    expect(issueTerminalCode).toHaveBeenCalledWith("platypus-cli on laptop");
+    expect(issueCLICode).not.toHaveBeenCalled();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole("button", { name: "End platypus-cli on laptop" }));
+    listTerminalSignIns.mockResolvedValue([]);
+    fireEvent.click(await screen.findByRole("button", { name: "End sign-in" }));
+    await waitFor(() => expect(endSession).toHaveBeenCalledWith("ptm_1"));
+    await waitFor(() => expect(screen.queryByText("platypus-cli on laptop")).not.toBeInTheDocument());
 });

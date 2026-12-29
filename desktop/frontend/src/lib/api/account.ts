@@ -49,6 +49,28 @@ export async function issueCLICode(req: api.IssueCLICodeRequest): Promise<IssueC
     });
 }
 
+/** issueTerminalCode gets a code that platypus-cli exchanges for a sign-in to the
+ *  user's open terminals, and to nothing else. */
+export function issueTerminalCode(name: string): Promise<IssueCLICodeResponse> {
+    return authJSON<IssueCLICodeResponse>(`/api/v1/account/terminal-codes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name } satisfies api.IssueTerminalCodeRequest),
+    });
+}
+
+export type Session = api.AuthSessionItem;
+
+/** listTerminalSignIns are the sign-ins made with such codes. */
+export async function listTerminalSignIns(): Promise<Session[]> {
+    const j = await authJSON<{ sessions: Session[] }>(`/api/v1/auth/sessions`);
+    return (j.sessions ?? []).filter((s) => s.for_terminals);
+}
+
+export async function endSession(id: string): Promise<void> {
+    await authFetch(`/api/v1/auth/sessions/${id}`, { method: "DELETE" });
+}
+
 /** newSecret gives a token another secret. The one of now works for oldSeconds
  *  more; one from before that ends. The token ends in so many days, or as
  *  before with null. */

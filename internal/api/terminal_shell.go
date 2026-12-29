@@ -33,6 +33,9 @@ var (
 	unattendedRates = []paceStep{{after: 256 << 20, rate: 1 << 20}, {after: 4 << 30, rate: 64 << 10}}
 )
 
+// titleEvery is how often the title of a window may be written.
+const titleEvery = 5 * time.Second
+
 type paceStep struct{ after, rate int64 }
 
 // errClosedByUser ends a shell whose user closed its tab.
@@ -54,6 +57,11 @@ type hostShell struct {
 	how      terminalEnd    // once it is over
 	screen   *screen.Screen // under showing; nil unless kept
 	toAnswer chan []byte
+	title    struct { // under showing; of the window
+		noted   string
+		at      time.Time
+		waiting bool
+	}
 
 	attaching sync.Mutex // one browser at a time comes
 	noting    sync.Mutex
@@ -167,7 +175,24 @@ func (s *hostShell) show(p []byte) {
 	if s.screen != nil {
 		s.fitScreen()
 		_, _ = s.screen.Write(p)
+		s.noteTitle()
 	}
+}
+
+// noteTitle writes a new title of the window for the list, at most one every
+// titleEvery: some programs count in it. The caller holds showing.
+func (s *hostShell) noteTitle() {
+	if s.title.waiting || s.screen.Title() == s.title.noted {
+		return
+	}
+	s.title.waiting = true
+	time.AfterFunc(titleEvery-time.Since(s.title.at), func() {
+		s.showing.Lock()
+		s.title.noted, s.title.at, s.title.waiting = s.screen.Title(), time.Now(), false
+		title := s.title.noted
+		s.showing.Unlock()
+		s.term.NoteTitle(title)
+	})
 }
 
 func (s *hostShell) fitScreen() {

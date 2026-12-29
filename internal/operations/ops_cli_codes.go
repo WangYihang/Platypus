@@ -45,6 +45,7 @@ func (s *Service) registerCLICodes() {
 	s.ExchangeCLICode = define(s, Spec{
 		Name: "exchange_cli_code", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Additive, Audit: patAudit("pat.issue"),
 	}, s.exchangeCLICode)
+	s.registerTerminalSignIn()
 }
 
 func (s *Service) issueCLICode(ctx context.Context, c *Call, req *IssuePATRequest) (*NewCLICode, error) {
@@ -61,9 +62,14 @@ func (s *Service) issueCLICode(ctx context.Context, c *Call, req *IssuePATReques
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "encode the token", Err: err}
 	}
+	return s.newCode(c, string(wanted))
+}
+
+// newCode is a code of the session of c, for what data says.
+func (s *Service) newCode(c *Call, data string) (*NewCLICode, error) {
 	session := &authn.Principal{Kind: authn.PrincipalUser, UserID: c.Caller.UserID, TokenID: c.Caller.TokenID}
 	expires := time.Now().UTC().Add(authn.TicketTTL)
-	code, err := s.codes.IssueCode(session, string(wanted))
+	code, err := s.codes.IssueCode(session, data)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store the code", Err: err}
 	}
@@ -71,6 +77,23 @@ func (s *Service) issueCLICode(ctx context.Context, c *Call, req *IssuePATReques
 }
 
 func (s *Service) exchangeCLICode(ctx context.Context, c *Call, req *ExchangeCLICodeRequest) (*CLISignIn, error) {
+	var wanted IssuePATRequest
+	owner, err := s.redeemCode(ctx, c, req.Code, func(data string) bool { return json.Unmarshal([]byte(data), &wanted) == nil })
+	if err != nil {
+		return nil, err
+	}
+	c.setMeta("with", "code")
+	pat, err := s.issuePAT(ctx, c, &wanted)
+	if err != nil {
+		return nil, err
+	}
+	return &CLISignIn{NewPAT: *pat, Username: owner.Username}, nil
+}
+
+// redeemCode has c go on as the session that asked for the code, if that may
+// still change the account. wanted reads what the code is for, and is false for
+// a code of another kind.
+func (s *Service) redeemCode(ctx context.Context, c *Call, code string, wanted func(data string) bool) (*authz.Principal, error) {
 	if s.codes == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "signing in with a code is not configured")
 	}
@@ -81,9 +104,8 @@ func (s *Service) exchangeCLICode(ctx context.Context, c *Call, req *ExchangeCLI
 		return nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many wrong codes — wait a moment and try again", RetryAfter: retryAfter}
 	}
 	defer end(LoginUnchecked)
-	session, data, ok := s.codes.ConsumeCode(req.Code)
-	var wanted IssuePATRequest
-	if !ok || session == nil || json.Unmarshal([]byte(data), &wanted) != nil {
+	session, data, ok := s.codes.ConsumeCode(code)
+	if !ok || session == nil || !wanted(data) {
 		end(LoginFailed)
 		c.setOutcome(storage.OutcomeDenied, "wrong code")
 		return nil, Errorf(apierror.CodeUnauthenticated, "the code is wrong, too old or was used before")
@@ -100,10 +122,5 @@ func (s *Service) exchangeCLICode(ctx context.Context, c *Call, req *ExchangeCLI
 	if _, err := s.authz.Authorize(ctx, owner, authz.ChangeAccount, authz.Resource{}); err != nil {
 		return nil, fromAuthz(err)
 	}
-	c.setMeta("with", "code")
-	pat, err := s.issuePAT(ctx, c, &wanted)
-	if err != nil {
-		return nil, err
-	}
-	return &CLISignIn{NewPAT: *pat, Username: owner.Username}, nil
+	return owner, nil
 }

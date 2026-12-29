@@ -7,12 +7,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Upgrading (next)
 
-- A version before this one cannot play recordings of terminals that this one has packed. Upgrade all replicas soon after each other.
+- A version before this one cannot play recordings of terminals that this one has packed. Upgrade all replicas soon after each other, and go back only with the backup.
+- Migration 000163 adds two columns to a small table and takes no time.
+
+### Added (next)
+
+- (cli, server) **[Come back to a terminal from the command line](docs/command-line.md#leave-a-terminal-and-come-back)** (#701): `platypus-cli terminal list`, `attach` and `end` for your open terminals, also those of the web UI, and `terminal HOST --keep` for a shell that goes on without the command line.
+- (web) *Account → Command line* lists where `platypus-cli` is signed in for these terminals, and ends it.
+- (api) `POST /account/terminal-codes` and `POST /auth/terminal-codes/exchange` make that sign-in, which opens terminals and nothing else. `GET /terminals` has the name of the host, the title of the window, and whether this sign-in had it last.
+- (sdk) Go: `Keep` and `AttachTerminal`.
 
 ### Changed (next)
 
 - (server) **[Recordings of terminals are packed](docs/object-storage.md#packed-recordings)** (#702), on the disk and in S3, about 5 to 9 times smaller. Old ones are packed over time. Playing and both downloads give the same as before; the size on the *Recordings* page is that of the packed file.
 - (api) `download_url` of a recording answers 404 to a client whose `Accept-Encoding` has no `zstd`, once the recording is packed. `cast_with_input` works for all.
+- (cli) `logout` asks first if terminals end with it. `--yes` answers.
 
 ## v2.11.0 (2026-12-29)
 

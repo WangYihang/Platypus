@@ -11,6 +11,7 @@
 - [执行命令](#执行命令)
 - [复制文件](#复制文件)
 - [打开终端](#打开终端)
+- [离开终端后继续使用](#离开终端后继续使用)
 - [在脚本中使用](#在脚本中使用)
 - [多个服务端和项目](#多个服务端和项目)
 - [用 Tab 键补全](#用-tab-键补全)
@@ -62,6 +63,7 @@ Secret Service（GNOME Keyring、KWallet）。如果没有密钥库，例如没�
 | `exec` | 在一台或多台主机上[执行命令](#执行命令) |
 | `cp` | [复制文件](#复制文件) |
 | `terminal HOST` | [打开终端](#打开终端) |
+| `terminal list`、`attach`、`end` | [继续使用](#离开终端后继续使用)仍在运行的终端 |
 | `ssh setup` | [使用自己的 `ssh`、`scp`、`rsync` 和 VS Code](ssh-tools.md) |
 | `task list`、`show`、`follow`、`cancel`、`retry` | 在多台主机上运行的任务 |
 | `alert list`、`show`、`ack`、`take` | [告警](alerts.md) |
@@ -201,6 +203,37 @@ shell 退出时它也结束，退出码相同。如果开启了录制，服务�
 
 这里不能使用 `sz` 和 `rz`：请用 `cp`。要使用自己的 `ssh`、`scp` 或 VS Code，请运行一次 [`platypus-cli ssh setup`](ssh-tools.md)。
 
+## 离开终端后继续使用
+
+```console
+$ platypus-cli terminal web-1 --keep
+Terminal 8f3c21d0 on web-1. It goes on without you. To leave it, press Ctrl+] three times.
+```
+
+使用 `--keep` 打开的 shell 不依赖你的电脑。**关闭窗口、断线或电脑休眠后，shell 继续运行，不需要事先按任何键。**
+如果要离开终端但保留窗口，请在一秒内连按三次 Ctrl+]，程序仍然可以收到这个按键。不使用 `--keep` 时，shell 随连接一起结束。
+
+```console
+$ platypus-cli terminal list
+ID        HOST   CONTAINER  SHELL      TITLE         SINCE             ON A DEVICE
+b71e90aa  db-2              /bin/bash  psql          2026-12-28 17:40  no, since 2026-12-28 18:05
+8f3c21d0  web-1             /bin/bash  make release  2026-12-29 09:12  yes
+$ platypus-cli terminal attach 8f3c
+```
+
+- **列表**中也有在网页界面中打开的终端，网页界面也会显示用命令行打开的终端。`TITLE` 是程序设置的窗口标题。
+- **`terminal attach`** 接回终端，并显示当前的屏幕。只需输入 ID 的前几个字符。
+- **同一时间只有一台设备使用终端**，以最后打开的为准。原设备会显示提示并停止：`platypus-cli` 的退出码为 7，浏览器中则有按钮可以转回。
+- **`terminal end 8f3c`** 结束终端，与在其中执行 `exit` 相同。
+- [限制](terminal.md#终端的打开时长)与网页界面相同：每个用户最多 16 个，连续 24 小时没有设备连接时结束。
+
+**首次使用时**，`platypus-cli` 会要求输入网页界面中的另一个代码。`login` 创建的访问令牌不能打开这些终端，因此需要单独登录。
+这个登录只能打开、列出和结束终端，不能执行其他操作。一天未使用就会失效，最长 30 天；之后 `platypus-cli` 会要求输入新的代码。
+可以在*账号 → 命令行*中查看和结束它。脚本和 `PLATYPUS_TOKEN` 不能使用这项功能。
+
+**退出登录会结束终端。** 执行 `platypus-cli logout`，或者在网页界面中结束登录，会结束最近一次用这个登录使用的终端。
+`logout` 会先列出这些终端并请求确认，加上 `--yes` 则不询问。
+
 ## 在脚本中使用
 
 使用[访问令牌](api.md)时不需要登录：
@@ -243,6 +276,7 @@ platypus-cli alert list --json | jq -r '.[] | select(.severity == "critical").ti
 | 4 | 不存在 |
 | 5 | 不是每台主机都成功：有的失败或离线 |
 | 6 | 无法连接服务端，或服务端证书不受信任 |
+| 7 | 终端已转到其他设备，仍在运行 |
 | 130 | 你按了 Ctrl+C |
 
 `exec` 用于指定的一台主机时，以及 `terminal`，退出码是命令或 shell 的退出码，也可能正好是 3。

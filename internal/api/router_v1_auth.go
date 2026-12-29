@@ -13,6 +13,7 @@ func RegisterV1AuthRoutes(engine *gin.Engine, auth *AuthHandler, users *UsersHan
 	pub.POST("/bootstrap", auth.Bootstrap)
 	pub.POST("/login", auth.Login)
 	pub.POST("/cli-codes/exchange", auth.ExchangeCLICode)
+	pub.POST("/terminal-codes/exchange", auth.ExchangeTerminalCode)
 	pub.POST("/link", auth.LookAtLink)
 	pub.POST("/link/account", auth.UseInvitation)
 	pub.POST("/link/password", auth.UsePasswordLink)
@@ -20,12 +21,13 @@ func RegisterV1AuthRoutes(engine *gin.Engine, auth *AuthHandler, users *UsersHan
 
 	authed := engine.Group("/api/v1/auth")
 	authed.Use(rbac.RequireAuth())
-	engine.POST("/api/v1/auth/logout", rbac.RequireAuthToSetUp(), auth.Logout)
+	engine.POST("/api/v1/auth/logout", ForTerminals, rbac.RequireAuthToSetUp(), auth.Logout)
 	authed.PATCH("/password", auth.ChangePassword)
 	authed.GET("/sessions", auth.ListSessions)
 	authed.DELETE("/sessions/:sid", auth.RevokeSession)
 
 	engine.POST("/api/v1/account/cli-codes", rbac.RequireAuth(), auth.IssueCLICode)
+	engine.POST("/api/v1/account/terminal-codes", rbac.RequireAuth(), auth.IssueTerminalCode)
 	account := engine.Group("/api/v1/account/second-factor")
 	account.Use(rbac.RequireAuthToSetUp())
 	account.GET("", auth.GetSecondFactor)

@@ -49,10 +49,9 @@ func useServer(t *testing.T) *realServer {
 	return s
 }
 
-// signIn signs the CLI in, as a user does with the page of the web UI.
-func (s *realServer) signIn(t *testing.T, args ...string) result {
+// code gets a code from the page of the web UI for the command line.
+func (s *realServer) code(t *testing.T, kind, wanted string) string {
 	t.Helper()
-	const wanted = `{"name":"platypus-cli in a test","scopes":["hosts:read","alerts:ack","inventory:read","hosts:exec","files:read","files:write","tunnels:open","plugins:manage"]}`
 	ca, err := os.ReadFile(s.ca)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +60,7 @@ func (s *realServer) signIn(t *testing.T, args ...string) result {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, s.address+"/api/v1/account/cli-codes", strings.NewReader(wanted))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, s.address+"/api/v1/account/"+kind, strings.NewReader(wanted))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +74,14 @@ func (s *realServer) signIn(t *testing.T, args ...string) result {
 	if err := json.NewDecoder(res.Body).Decode(&code); err != nil || code.Code == "" {
 		t.Fatalf("no code: %d, %v", res.StatusCode, err)
 	}
-	r := cli(t, hostOf(s.address)+"/"+code.Code+"\n", append([]string{"login", s.address, "--ca", s.ca}, args...)...)
+	return hostOf(s.address) + "/" + code.Code
+}
+
+// signIn signs the CLI in, as a user does with the page of the web UI.
+func (s *realServer) signIn(t *testing.T, args ...string) result {
+	t.Helper()
+	code := s.code(t, "cli-codes", `{"name":"platypus-cli in a test","scopes":["hosts:read","alerts:ack","inventory:read","hosts:exec","files:read","files:write","tunnels:open","plugins:manage"]}`)
+	r := cli(t, code+"\n", append([]string{"login", s.address, "--ca", s.ca}, args...)...)
 	if r.code != 0 {
 		t.Fatalf("login: %+v", r)
 	}

@@ -62,9 +62,9 @@ func RegisterV1ShareRoutes(engine *gin.Engine, rbac *RBAC, hub *share.Hub, node 
 		g.POST("/drop", rbac.RequireAuth(), h.elsewhere, h.dropPlace)
 	}
 	own := engine.Group("/api/v1/projects/:pid/terminals/:id")
-	own.GET("/ws", rbac.RequireAuthWS(), h.elsewhere, h.attach)
-	own.DELETE("", rbac.RequireAuth(), h.elsewhere, h.closeKept)
-	engine.GET("/api/v1/terminals", rbac.RequireAuth(), h.listKept)
+	own.GET("/ws", ForTerminals, rbac.RequireAuthWS(), h.elsewhere, h.attach)
+	own.DELETE("", ForTerminals, rbac.RequireAuth(), h.elsewhere, h.closeKept)
+	engine.GET("/api/v1/terminals", ForTerminals, rbac.RequireAuth(), h.listKept)
 	engine.GET("/api/v1/shared/:id/owner/ws", rbac.RequireAuthWS(), h.elsewhere, h.own)
 }
 

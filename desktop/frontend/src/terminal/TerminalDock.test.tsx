@@ -417,7 +417,7 @@ describe("<TerminalDock>", () => {
 });
 
 describe("a terminal that goes on without the page (#695)", () => {
-    const kept = (id: string, more: Partial<KeptTerminal> = {}): KeptTerminal => ({ id, project_id: "p1", host_id: "h1", shell: "/bin/bash", started_at_ms: 1, ...more });
+    const kept = (id: string, more: Partial<KeptTerminal> = {}): KeptTerminal => ({ id, project_id: "p1", host_id: "h1", host: "web-1", mine: false, shell: "/bin/bash", started_at_ms: 1, ...more });
     const tab = (name: RegExp) => screen.findByRole("tab", { name });
 
     it("is a tab, and is attached to when somebody opens it", async () => {

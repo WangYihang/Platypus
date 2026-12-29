@@ -3,6 +3,7 @@ package authz
 import (
 	"slices"
 
+	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -59,6 +60,10 @@ func (p *Principal) SetToken(id string, scopes []string, projects storage.TokenP
 	p.Scopes = slices.Clone(scopes)
 	p.Limits = &projects
 }
+
+// ForTerminals says that p is a command line that somebody signed in for their
+// terminals only: it may do nothing else.
+func (p *Principal) ForTerminals() bool { return optoken.ForTerminals(p.TokenID) }
 
 // Limited says that p is a token for chosen projects only.
 func (p *Principal) Limited() bool { return p.Token && (p.Limits == nil || !p.Limits.All) }

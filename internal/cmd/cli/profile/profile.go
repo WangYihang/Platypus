@@ -37,7 +37,17 @@ type Profile struct {
 	Made bool `json:"made,omitzero"`
 	// InFile: the token is in a file, as there is no key store.
 	InFile bool `json:"in_file,omitzero"`
+	// Terminals says where the sign-in for terminals is, if there is one.
+	Terminals Place `json:"terminals,omitzero"`
 }
+
+// Place is where a token is kept.
+type Place string
+
+const (
+	InKeyStore Place = "key_store"
+	InFile     Place = "file"
+)
 
 type settings struct {
 	Current  string             `json:"current,omitzero"`
@@ -99,7 +109,7 @@ func (s *Store) Update(name string, p Profile) error {
 	if err != nil {
 		return err
 	}
-	p.InFile = old.InFile
+	p.InFile, p.Terminals = old.InFile, old.Terminals
 	s.data.Profiles[name] = p
 	return s.save()
 }
@@ -107,16 +117,10 @@ func (s *Store) Update(name string, p Profile) error {
 // SignIn stores a profile with its token and makes it the one in use. The
 // result says why the token is in a file, if it is.
 func (s *Store) SignIn(name string, p Profile, token string) (noKeyStore, err error) {
-	noKeyStore = s.keys.set(name, token)
-	p.InFile = noKeyStore != nil
-	if p.InFile {
-		err = s.setInFile(name, token)
-	} else {
-		err = s.removeFromFile(name) // of an earlier sign-in
-	}
-	if err != nil {
+	if noKeyStore, err = s.set(name, token); err != nil {
 		return noKeyStore, err
 	}
+	p.InFile = noKeyStore != nil
 	s.data.Profiles[name], s.data.Current = p, name
 	return noKeyStore, s.save()
 }
@@ -127,35 +131,64 @@ func (s *Store) Token(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !p.InFile {
-		token, err := s.keys.get(name)
-		if err != nil {
-			return "", fmt.Errorf("the token of the profile %q cannot be read from the key store: %w", name, err)
-		}
-		return token, nil
-	}
-	tokens, err := s.tokens()
+	token, err := s.get(name, p.InFile)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("the token of the profile %q: %w", name, err)
 	}
-	if tokens[name] == "" {
-		return "", fmt.Errorf("the token of the profile %q is not in %s any more", name, s.TokenFile())
-	}
-	return tokens[name], nil
+	return token, nil
 }
 
-// Remove deletes the profile called name and its token.
+// ofTerminals is the name under which the sign-in for terminals of a profile is.
+func ofTerminals(name string) string { return "terminals of " + name }
+
+// SetTerminals keeps the sign-in for terminals of a profile, or none for "". The
+// result is as that of SignIn.
+func (s *Store) SetTerminals(name, token string) (noKeyStore, err error) {
+	p, err := s.Get(name)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case token != "":
+		if noKeyStore, err = s.set(ofTerminals(name), token); noKeyStore == nil {
+			p.Terminals = InKeyStore
+		} else {
+			p.Terminals = InFile
+		}
+	case p.Terminals != "":
+		err = s.remove(ofTerminals(name), p.Terminals == InFile)
+		p.Terminals = ""
+	}
+	if err != nil {
+		return noKeyStore, err
+	}
+	s.data.Profiles[name] = p
+	return noKeyStore, s.save()
+}
+
+// TerminalsToken is the sign-in for terminals of a profile, or "".
+func (s *Store) TerminalsToken(name string) (string, error) {
+	p, err := s.Get(name)
+	if err != nil || p.Terminals == "" {
+		return "", err
+	}
+	token, err := s.get(ofTerminals(name), p.Terminals == InFile)
+	if err != nil {
+		return "", fmt.Errorf("the sign-in for terminals of the profile %q: %w", name, err)
+	}
+	return token, nil
+}
+
+// Remove deletes the profile called name and its tokens.
 func (s *Store) Remove(name string) error {
 	p, err := s.Get(name)
 	if err != nil {
 		return err
 	}
-	if p.InFile {
-		err = s.removeFromFile(name)
-	} else {
-		err = s.keys.remove(name)
+	if _, err := s.SetTerminals(name, ""); err != nil {
+		return err
 	}
-	if err != nil {
+	if err := s.remove(name, p.InFile); err != nil {
 		return err
 	}
 	delete(s.data.Profiles, name)

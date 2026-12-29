@@ -26,6 +26,7 @@ OUT = HERE / "platypus_client" / "_generated"
 # leaves out the same (scripts/api_types).
 LEFT_OUT = {
     "open_terminal": "a WebSocket",
+    "attach_terminal": "a WebSocket",
     "connect_tunnel": "a WebSocket",
     "dispatch": "bulk_exec does more",
     "list_hosts_by_tag": "list_hosts does more",

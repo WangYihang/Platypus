@@ -1,9 +1,10 @@
-# What is new in 2.11.0
+# What is new in 2.12.0
 
-What v2.11.0 has for you, if you come from v2.10.0. Every change, with its routes and
+What the next release has for you, if you come from v2.11.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
-- **From v2.9.0**: read [what v2.10.0 brought](whats-new.md#before-you-upgrade-to-2100) as well.
+- **From v2.10.0**: read [what v2.11.0 brought](whats-new.md#before-you-upgrade-to-2110) as well.
+- **From v2.9.0**: read [what v2.10.0 brought](whats-new.md#before-you-upgrade-to-2100) too.
 - **From v2.8.0**: read [what v2.9.0 brought](whats-new.md#before-you-upgrade-to-290) too.
 - **From v2.2.0**: read [what v2.8.0 brought](whats-new.md#before-you-upgrade-to-280) too. The versions 2.3 to 2.7 were not released.
 - **From v2.1.0 or older**: read
@@ -14,6 +15,26 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ## Before you upgrade
 
+[Upgrading](upgrading.md#from-v2110-to-v2120) has the steps, and how to go back.
+
+- **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
+- **Recordings of terminals are packed**, and v2.11.0 cannot play those. So go back only with the backup, and upgrade several replicas soon after each other.
+- **Upgrade `platypus-cli` too**, to come back to a terminal with it. The agents that you have go on working.
+
+## What is new since v2.11.0
+
+### Terminals
+
+- [Come back to a terminal from the command line](command-line.md#leave-a-terminal-and-come-back). `platypus-cli terminal list` shows your open terminals, also those of the web UI, and `terminal attach` opens one with the screen as it is then.
+- `platypus-cli terminal web-1 --keep` opens a shell that goes on when you close the window, lose the connection, or leave with Ctrl+] three times.
+- The browser can take that terminal, and give it back. The recording is one, from start to end.
+
+### Recordings
+
+- [Recordings of terminals take much less space](object-storage.md#packed-recordings), about a fifth to a ninth. Old ones are packed over time. Playing and downloads stay as they were.
+
+## Before you upgrade to 2.11.0
+
 [Upgrading](upgrading.md#from-v2100-to-v2110) has the steps, and how to go back.
 
 - **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
@@ -21,7 +42,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 - **Closing the browser no longer ends a shell.** The x, `exit`, signing out and 24 hours without a device do.
 - **Then upgrade the agents.** The ones you have go on working.
 
-## What is new since v2.10.0
+## What is new in 2.11.0, since v2.10.0
 
 ### Terminals
 

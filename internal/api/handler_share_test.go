@@ -22,6 +22,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/share"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -278,11 +279,16 @@ func TestSharedTerminal_Permissions(t *testing.T) {
 // again returns another session of the owner.
 func (s *shared) again(t *testing.T) string {
 	t.Helper()
+	return s.signIn(t, optoken.UserSessionPrefix)
+}
+
+func (s *shared) signIn(t *testing.T, prefix string) string {
+	t.Helper()
 	u, err := s.DB.Users().GetByID(t.Context(), "u-agent-route-admin")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return mintSessionForTest(t, s.DB, u)
+	return mintSessionOf(t, s.DB, u, prefix)
 }
 
 // An admin looks on uninvited only while the owner's page shows it, and ends

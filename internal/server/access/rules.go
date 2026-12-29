@@ -32,6 +32,7 @@ nothing
 	POST /api/v1/auth/bootstrap
 	GET /api/v1/auth/info
 	POST /api/v1/auth/cli-codes/exchange
+	POST /api/v1/auth/terminal-codes/exchange
 	POST /api/v1/auth/link
 	POST /api/v1/auth/link/account
 	POST /api/v1/auth/link/password
@@ -89,6 +90,7 @@ signed in
 	GET /notify
 a person
 	POST /api/v1/account/cli-codes
+	POST /api/v1/account/terminal-codes
 	POST /api/v1/account/pat
 	DELETE /api/v1/account/pat/:tid
 	PUT /api/v1/account/pat/:tid

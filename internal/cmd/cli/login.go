@@ -64,6 +64,9 @@ func (c *loginCmd) keep(rc *runContext, store *profile.Store, a *account, p *pro
 	}
 	name := cmp.Or(c.Profile, hostOf(a.server))
 	former := formerToken(store, name, a)
+	if err := keepTerminals(rc, store, name, p); err != nil {
+		return err
+	}
 	keepProject(store, name, p, res.Projects)
 	noKeyStore, err := store.SignIn(name, *p, a.token)
 	if err != nil {
@@ -121,13 +124,7 @@ func hostOf(server string) string {
 
 // exchangeCode signs in with a code of the web UI.
 func (a *account) exchangeCode(rc *runContext, p *profile.Profile) error {
-	page := a.server + "/account/cli?" + url.Values{"name": {tokenName()}}.Encode()
-	if rc.terminal && openBrowser(page) {
-		rc.say("Opening %s", page)
-	} else {
-		rc.say("Open this page and get a code: %s", page)
-	}
-	code, err := askCode(rc, a.server)
+	code, err := a.codeFromPage(rc, url.Values{"name": {tokenName()}})
 	if err != nil {
 		return err
 	}
@@ -137,15 +134,32 @@ func (a *account) exchangeCode(rc *runContext, p *profile.Profile) error {
 	}
 	res, err := client.ExchangeCliCode(rc, &api.ExchangeCLICodeRequest{Code: code})
 	if err != nil {
-		if e, ok := errors.AsType[*api.Error](err); ok && e.Code != "" {
-			return &explained{e.Message, err} // about the code, not about a token
-		}
-		return err
+		return aboutTheCode(err)
 	}
 	a.token = res.Token
 	p.User, p.Made = res.Username, true
 	p.Expires, _ = time.Parse(time.RFC3339, res.ExpiresAt)
 	return nil
+}
+
+// codeFromPage has the user get a code from the page for the command line.
+func (a *account) codeFromPage(rc *runContext, wanted url.Values) (string, error) {
+	page := a.server + "/account/cli?" + wanted.Encode()
+	if rc.terminal && openBrowser(page) {
+		rc.say("Opening %s", page)
+	} else {
+		rc.say("Open this page and get a code: %s", page)
+	}
+	return askCode(rc, a.server)
+}
+
+// aboutTheCode is err of a code that was sent, in the words of the server: it is
+// not about a token.
+func aboutTheCode(err error) error {
+	if e, ok := errors.AsType[*api.Error](err); ok && e.Code != "" {
+		return &explained{e.Message, err}
+	}
+	return err
 }
 
 // tokenName is how the list of tokens in the web UI shows the sign-in.
@@ -201,6 +215,63 @@ func formerToken(store *profile.Store, name string, a *account) *platypus.Client
 	return client
 }
 
+// keepTerminals leaves the sign-in for terminals to a profile that is of the same
+// user again. Another one gets none: that of the last user ends.
+func keepTerminals(rc *runContext, store *profile.Store, name string, p *profile.Profile) error {
+	old, err := store.Get(name)
+	if err != nil || old.Terminals == "" {
+		return nil
+	}
+	if p.User != "" && p.User == old.User && sameServer(p.Server, old.Server) {
+		p.Terminals = old.Terminals
+		return nil
+	}
+	a, err := (&connection{Profile: given(name)}).account()
+	if err != nil {
+		return err
+	}
+	if err := a.endTerminals(rc, true); err != nil {
+		rc.say("The sign-in for terminals of %s could not be ended: %s. End it in the web UI under Account → Command line.", old.User, explain(err))
+	}
+	_, err = store.SetTerminals(name, "")
+	return err
+}
+
+// endTerminals ends the sign-in for terminals of the profile. The terminals that
+// it had last end with it, so it asks first, unless yes.
+func (a *account) endTerminals(rc *runContext, yes bool) error {
+	m, err := a.signInForTerminals()
+	if err != nil || m == nil {
+		return err
+	}
+	open, err := m.list(rc)
+	if api.IsCode(err, api.CodeUnauthenticated) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var ending []string
+	for i := range open {
+		if open[i].Mine {
+			ending = append(ending, shortID(open[i].ID)+" on "+open[i].Host)
+		}
+	}
+	if len(ending) > 0 && !yes && rc.terminal {
+		if err := rc.confirm(fmt.Sprintf("%s still open, used here last, and signing out ends %s: %s. Sign out?", stillOpen(len(ending)), map[bool]string{true: "it", false: "them"}[len(ending) == 1], strings.Join(ending, ", "))); err != nil {
+			return err
+		}
+	}
+	return m.end(rc)
+}
+
+func stillOpen(terminals int) string {
+	if terminals == 1 {
+		return "1 terminal is"
+	}
+	return fmt.Sprintf("%d terminals are", terminals)
+}
+
 // keepProject sets the project: the only one, or that of the last sign-in.
 func keepProject(store *profile.Store, name string, p *profile.Profile, all []api.ProjectResponse) {
 	old, _ := store.Get(name)
@@ -238,6 +309,7 @@ func projectChoice(p *profile.Profile, all []api.ProjectResponse) string {
 
 type logoutCmd struct {
 	Profile string `env:"PLATYPUS_PROFILE" complete:"profile" placeholder:"NAME" help:"The sign-in to end; without it the one in use."`
+	Yes     bool   `short:"y" help:"Do not ask about terminals that end with it."`
 }
 
 func (c *logoutCmd) Run(rc *runContext) error {
@@ -251,6 +323,13 @@ func (c *logoutCmd) Run(rc *runContext) error {
 	}
 	p, err := store.Get(name)
 	if err != nil {
+		return err
+	}
+	a, err := (&connection{Profile: given(name)}).account()
+	if err != nil {
+		return err
+	}
+	if err := a.endTerminals(rc, c.Yes); err != nil {
 		return err
 	}
 	if p.Made {

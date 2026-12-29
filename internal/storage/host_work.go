@@ -50,6 +50,10 @@ type HostWork struct {
 	// Of a kept terminal, for who opened it. ContainerID and Container are
 	// where the shell runs, if not on the host itself.
 	Shell, ContainerID, Container string
+	// Title is that of its window. SignIn is the session that had it last.
+	Title, SignIn string
+	// Host is the name of the host. Of Kept only.
+	Host string
 
 	// ReplicaID is the replica that holds it. Of Get only.
 	ReplicaID string
@@ -160,22 +164,28 @@ func (r *HostWorkRepo) Get(ctx context.Context, reach HostReach, id string) (*Ho
 	return w, err
 }
 
-// SetKept writes which shell of a kept terminal started, and since when no
-// browser has it.
-func (r *HostWorkRepo) SetKept(ctx context.Context, id, shell string, detachedAtMs int64) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE host_work SET shell = ?, detached_at = ? WHERE id = ?`, shell, detachedAtMs, id)
+// SetKept writes which shell of a kept terminal started, the session that had it
+// last, and since when no browser has it.
+func (r *HostWorkRepo) SetKept(ctx context.Context, id, shell, signIn string, detachedAtMs int64) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE host_work SET shell = ?, sign_in = ?, detached_at = ? WHERE id = ?`, shell, signIn, detachedAtMs, id)
+	return err
+}
+
+// SetTitle writes the title of the window of a kept terminal.
+func (r *HostWorkRepo) SetTitle(ctx context.Context, id, title string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE host_work SET title = ? WHERE id = ?`, title, id)
 	return err
 }
 
 // Kept returns the kept terminals of a user, the oldest first.
 func (r *HostWorkRepo) Kept(ctx context.Context, reach HostReach, userID string) ([]*HostWork, error) {
-	reached, args := reach.ofRows("host_work")
+	reached, args := reach.ofRows("w")
 	return r.list(ctx, `
-		SELECT id, project_id, host_id, host_user, started_at, detached_at, shell, container_id, container
-		  FROM host_work WHERE kept = 1 AND user_id = ?`+reached+` ORDER BY started_at, id`,
+		SELECT w.id, w.project_id, w.host_id, h.hostname, w.host_user, w.started_at, w.detached_at, w.shell, w.title, w.sign_in, w.container_id, w.container
+		  FROM host_work w JOIN hosts h ON h.id = w.host_id WHERE w.kept = 1 AND w.user_id = ?`+reached+` ORDER BY w.started_at, w.id`,
 		func(rows *sql.Rows, w *HostWork) error {
 			w.Kind, w.UserID, w.Kept = WorkTerminal, userID, true
-			return rows.Scan(&w.ID, &w.ProjectID, &w.HostID, &w.HostUser, &w.StartedAtMs, &w.DetachedAtMs, &w.Shell, &w.ContainerID, &w.Container)
+			return rows.Scan(&w.ID, &w.ProjectID, &w.HostID, &w.Host, &w.HostUser, &w.StartedAtMs, &w.DetachedAtMs, &w.Shell, &w.Title, &w.SignIn, &w.ContainerID, &w.Container)
 		}, append([]any{userID}, args...)...)
 }
 

@@ -47,6 +47,13 @@ func TestStore(t *testing.T) {
 			if err != nil || tokenErr != nil || p.Project != "p1" || token != "pat_b" || s.Current() != "b" {
 				t.Errorf("profile = %+v, %q, %v, %v", p, token, err, tokenErr)
 			}
+			if why, err := s.SetTerminals("b", "ptm_b"); err != nil || (why != nil) != inFile {
+				t.Fatalf("SetTerminals: %v, %v", why, err)
+			}
+			s = reopen(t, dir, keys)
+			if token, err := s.TerminalsToken("b"); token != "ptm_b" || err != nil {
+				t.Errorf("terminals: %q, %v", token, err)
+			}
 			checkFiles(t, dir, inFile)
 			if err := s.Remove("b"); err != nil {
 				t.Fatal(err)
@@ -82,7 +89,7 @@ func checkFiles(t *testing.T, dir string, inFile bool) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if has := strings.Contains(string(raw), "pat_"); has != (inFile && f.Name() == tokensFile) {
+		if has := strings.Contains(string(raw), "pat_") || strings.Contains(string(raw), "ptm_"); has != (inFile && f.Name() == tokensFile) {
 			t.Errorf("%s has a token: %v", f.Name(), has)
 		}
 		if info, err := f.Info(); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {

@@ -2,6 +2,7 @@ package platypus
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,6 +22,8 @@ const (
 	terminalSize     = '1'
 	terminalTransfer = '2' // both ways
 	terminalShell    = '4'
+	terminalID       = '7'
+	terminalScreen   = '8'
 )
 
 const (
@@ -47,6 +50,7 @@ type terminalOptions struct {
 	shell      string
 	container  string
 	onTransfer func()
+	keep       *Client
 }
 
 // WithShell starts this shell, such as /usr/bin/fish. Without it the host's
@@ -59,6 +63,12 @@ func InContainer(container string) TerminalOption {
 	return func(o *terminalOptions) { o.container = container }
 }
 
+// Keep lets the shell go on without the connection, until it exits, somebody
+// ends it or nobody had it for 24 hours. AttachTerminal comes back to it. as is
+// a client with the token of ExchangeTerminalCode for the same server, which a
+// person has to sign in for: an access token keeps no terminal.
+func Keep(as *Client) TerminalOption { return func(o *terminalOptions) { o.keep = as } }
+
 // OnTransfer is called by Read when somebody starts sz or rz on the host. The
 // terminal cancels both: use Upload and Download.
 func OnTransfer(f func()) TerminalOption { return func(o *terminalOptions) { o.onTransfer = f } }
@@ -66,6 +76,8 @@ func OnTransfer(f func()) TerminalOption { return func(o *terminalOptions) { o.o
 // Terminal is a shell on a host with a terminal. One goroutine may read while
 // another writes and resizes.
 type Terminal struct {
+	// ID is that of a terminal with Keep, for AttachTerminal.
+	ID string
 	// Shell is the program that started, such as /bin/bash.
 	Shell string
 	// ExitCode is that of the shell, once Read returned io.EOF; -1 if a signal
@@ -80,7 +92,7 @@ type Terminal struct {
 }
 
 // Terminal starts a shell on the host in a terminal of this size. It ends with
-// ctx or Close.
+// ctx or Close, or with Keep goes on.
 func (h *Host) Terminal(ctx context.Context, columns, rows int, opts ...TerminalOption) (*Terminal, error) {
 	var o terminalOptions
 	for _, opt := range opts {
@@ -90,7 +102,28 @@ func (h *Host) Terminal(ctx context.Context, columns, rows int, opts ...Terminal
 	if err != nil {
 		return nil, err
 	}
+	if o.keep != nil {
+		ws, err := o.keep.api.OpenKeptTerminal(ctx, project, h.AgentID, o.container, o.shell, rand.Text())
+		return o.start(ctx, ws, err, columns, rows, terminalID)
+	}
 	ws, err := h.client.api.OpenContainerTerminal(ctx, project, h.AgentID, o.container, o.shell)
+	return o.start(ctx, ws, err, columns, rows, terminalShell)
+}
+
+// AttachTerminal comes back to a terminal of ListTerminals, and takes it from
+// who has it. The first that Read gives is the whole screen, after ESC c, which
+// clears the one before. c is as for Keep.
+func (c *Client) AttachTerminal(ctx context.Context, project, id string, columns, rows int, opts ...TerminalOption) (*Terminal, error) {
+	var o terminalOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
+	ws, err := c.api.AttachTerminal(ctx, project, id, rand.Text(), true)
+	return o.start(ctx, ws, err, columns, rows, terminalID)
+}
+
+// start begins what is in ws, if err is nil, up to the message last.
+func (o *terminalOptions) start(ctx context.Context, ws *websocket.Conn, err error, columns, rows int, last byte) (*Terminal, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +131,7 @@ func (h *Host) Terminal(ctx context.Context, columns, rows int, opts ...Terminal
 	t := &Terminal{ctx: ctx, ws: ws, onTransfer: o.onTransfer}
 	err = t.Resize(columns, rows) // the server waits for it
 	if err == nil {
-		err = t.awaitShell()
+		err = t.await(last)
 	}
 	if err != nil {
 		_ = ws.CloseNow()
@@ -107,14 +140,24 @@ func (h *Host) Terminal(ctx context.Context, columns, rows int, opts ...Terminal
 	return t, nil
 }
 
-func (t *Terminal) awaitShell() error {
+// await reads what the server says about the terminal, up to the message last.
+func (t *Terminal) await(last byte) error {
 	for {
 		kind, data, err := t.message()
 		if err != nil {
 			return err
 		}
-		if kind == terminalShell {
+		switch kind {
+		case terminalShell:
 			t.Shell = string(data)
+		case terminalID:
+			var about struct{ ID string }
+			if err := json.Unmarshal(data, &about); err != nil {
+				return fmt.Errorf("%w: %w", api.ErrNotPlatypus, err)
+			}
+			t.ID = about.ID
+		}
+		if kind == last {
 			return nil
 		}
 	}
@@ -153,7 +196,7 @@ func (t *Terminal) Read(p []byte) (int, error) {
 			return 0, err
 		}
 		switch kind {
-		case terminalData:
+		case terminalData, terminalScreen:
 			t.rest = data
 		case terminalTransfer:
 			if err := t.cancelTransfer(data); err != nil {
@@ -210,7 +253,7 @@ func (t *Terminal) send(kind byte, data []byte) error {
 	return t.ws.Write(t.ctx, websocket.MessageBinary, append([]byte{kind}, data...))
 }
 
-// Close ends the shell if it still runs.
+// Close ends the shell if it still runs, unless it has Keep.
 func (t *Terminal) Close() error {
 	_ = t.ws.CloseNow() // it may have ended already
 	return nil

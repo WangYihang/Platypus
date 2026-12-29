@@ -24,7 +24,6 @@ type inTerminal struct {
 	*running
 	screen *os.File // what the user sees and types on
 	user   *os.File // the end of the command
-	errOut *bytes.Buffer
 	code   chan int
 }
 
@@ -38,7 +37,7 @@ func startInTerminal(t *testing.T, args ...string) *inTerminal {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
-	it := &inTerminal{running: &running{stop: cancel}, screen: screen, user: user, errOut: &bytes.Buffer{}, code: make(chan int, 1)}
+	it := &inTerminal{running: &running{stop: cancel}, screen: screen, user: user, code: make(chan int, 1)}
 	go func() {
 		buf := make([]byte, 4096)
 		for {
@@ -49,7 +48,9 @@ func startInTerminal(t *testing.T, args ...string) *inTerminal {
 			}
 		}
 	}()
-	go func() { it.code <- run(&runContext{Context: ctx, in: user, out: user, errOut: it.errOut}, args) }()
+	go func() {
+		it.code <- run(&runContext{Context: ctx, in: user, out: user, errOut: &it.errOut, terminal: true}, args)
+	}()
 	t.Cleanup(func() {
 		cancel()
 		_ = screen.Close()
@@ -106,7 +107,7 @@ func TestServerTerminal(t *testing.T) {
 	}
 	it.typeLine(t, "exit 7")
 	if code := it.exit(t); code != 7 || !strings.Contains(it.errOut.String(), hint) {
-		t.Errorf("exit code %d, %s", code, it.errOut)
+		t.Errorf("exit code %d, %s", code, it.errOut.String())
 	}
 	after, err := term.GetState(int(it.user.Fd()))
 	if err != nil || *after != *before {
@@ -119,7 +120,7 @@ func TestServerTerminalEnds(t *testing.T) {
 	s.signIn(t)
 	it := startInTerminal(t, "terminal", s.host.Name, "--shell", "/no/such/shell")
 	if code := it.exit(t); code != exitFailed || !strings.Contains(it.errOut.String(), "the shell could not start") {
-		t.Errorf("no shell: exit code %d, %s", code, it.errOut)
+		t.Errorf("no shell: exit code %d, %s", code, it.errOut.String())
 	}
 	if r := cli(t, "", "terminal", "x"); r.code != exitUsage || !strings.Contains(r.errOut, "exec") {
 		t.Errorf("without a terminal: %+v", r)
@@ -145,6 +146,7 @@ func TestTerminalEnd(t *testing.T) {
 		"the host left": {alive, alive, 0, &platypus.TerminalError{Code: 4003, Reason: "link_lost"}, exitNotAll},
 		"broken":        {alive, alive, 0, errors.New("EOF"), exitUnreachable},
 		"no answer":     {alive, lost, 0, context.Canceled, exitUnreachable},
+		"taken":         {alive, alive, 0, &platypus.TerminalError{Code: 4005, Reason: "taken_elsewhere"}, exitTaken},
 		"killed":        {stopped, stopped, 0, context.Canceled, exitInterrupted},
 	} {
 		var errOut bytes.Buffer

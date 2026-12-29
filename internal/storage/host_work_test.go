@@ -158,14 +158,17 @@ func TestHostWork_Kept(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := db.HostWork().SetKept(ctx, "a", "/bin/bash", 7); err != nil {
+	if err := db.HostWork().SetKept(ctx, "a", "/bin/bash", "pst_1", 7); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.HostWork().SetTitle(ctx, "a", "top"); err != nil {
 		t.Fatal(err)
 	}
 	kept, err := db.HostWork().Kept(ctx, storage.AllHosts(), u.ID)
 	if err != nil || len(kept) != 2 || kept[1].ID != "b" || kept[1].ProjectID != q.ID {
 		t.Fatalf("%v, %+v", err, kept)
 	}
-	if a := kept[0]; a.ID != "a" || a.Shell != "/bin/bash" || a.DetachedAtMs != 7 || a.ContainerID != "c1" || a.Container != "redis" {
+	if a := kept[0]; a.ID != "a" || a.Host != "host-web" || a.Shell != "/bin/bash" || a.Title != "top" || a.SignIn != "pst_1" || a.DetachedAtMs != 7 || a.ContainerID != "c1" || a.Container != "redis" {
 		t.Errorf("%+v", a)
 	}
 	list, err := db.HostWork().List(ctx, storage.AllHosts(), p.ID, web.ID, time.Now(), 10)

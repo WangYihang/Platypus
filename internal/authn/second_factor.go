@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/secondfactor"
 	"github.com/WangYihang/Platypus/internal/signin"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -42,6 +43,14 @@ func (v *TokenVerifier) mustSetUp(ctx context.Context, u *user.User, sessionID s
 	}
 	_, err = v.db.SecondFactors().Get(ctx, u.ID)
 	if errors.Is(err, storage.ErrNotFound) {
+		if optoken.ForTerminals(sessionID) {
+			// It was asked for in the session that gave it.
+			signIn, err := v.db.AuthTokens().GetSession(ctx, sessionID)
+			if err != nil {
+				return true, err
+			}
+			sessionID = signIn.GivenBy
+		}
 		done, err := signin.FactorDone(ctx, v.db, sessionID)
 		return !done || err != nil, err
 	}

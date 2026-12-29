@@ -61,7 +61,8 @@ type Terminal struct {
 	away atomic.Bool
 	// note writes the shell, and since when nobody has it, for the lists. Nil
 	// if the terminal is not kept.
-	note func(shell string, detachedAt time.Time)
+	note      func(shell string, detachedAt time.Time)
+	noteTitle func(title string) // as note
 	// as is as whom the shell runs, for as long as the terminal is open.
 	as     authz.HostUser
 	opened time.Time
@@ -222,7 +223,7 @@ func (t *Terminal) Closed(why string, runErr error) {
 
 func (s *Service) registerTerminal() {
 	s.OpenTerminal = define(s, Spec{
-		Name: "open_terminal", Action: authz.HostsExec, Reach: ReachHost, HostUser: HostUserRuns, SideEffect: Destructive,
+		Name: "open_terminal", ForTerminals: true, Action: authz.HostsExec, Reach: ReachHost, HostUser: HostUserRuns, SideEffect: Destructive,
 		Audit: &AuditSpec{Category: storage.CategorySession, Action: "shell.open"},
 	}, s.openTerminal)
 }
@@ -252,10 +253,8 @@ func (s *Service) openTerminal(ctx context.Context, c *Call, req *TerminalReques
 			shells = []string{"bash", "sh"}
 		}
 	}
-	if req.Keep {
-		if err := s.mayKeepOneMore(ctx, c); err != nil {
-			return nil, err
-		}
+	if err := s.mayOpen(ctx, c, req.Keep); err != nil {
+		return nil, err
 	}
 	if err := s.mayAct(ctx); err != nil {
 		return nil, err

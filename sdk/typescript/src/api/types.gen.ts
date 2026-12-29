@@ -1297,9 +1297,15 @@ export interface AuthSessionItem {
     created_at: string;
     current: boolean;
     expires_at: string;
+    for_terminals: boolean;
     idle_expires_at: string;
     last_used_at?: string;
     last_used_ip?: string;
+    /**
+     * Name is that of a command line which is signed in for terminals only
+     * (exchange_terminal_code). A browser has none.
+     */
+    name?: string;
     token_id: string;
     user_agent?: string;
 }
@@ -5394,6 +5400,11 @@ export interface IssueInstallResponse {
     uses: number;
 }
 
+export interface IssueTerminalCodeRequest {
+    /** Name is that of the command line, for example "platypus-cli on laptop". */
+    name: string;
+}
+
 export interface IssuedCertItem {
     active: boolean;
     agent_id?: string;
@@ -5461,13 +5472,18 @@ export interface KeptTerminal {
     container_id?: string;
     /** DetachedAtMs is since when no browser has it; absent while one does. */
     detached_at_ms?: number;
+    host: string;
     host_id: string;
     host_user?: string;
     id: string;
+    /** Mine: this sign-in had it last, so the terminal ends when that does. */
+    mine: boolean;
     project_id: string;
     /** Shell is the one that started; empty for a moment before. */
     shell: string;
     started_at_ms: number;
+    /** Title is what a program gave the window; absent without one. */
+    title?: string;
 }
 
 export interface KeptTerminals {
@@ -8701,6 +8717,15 @@ export interface TemplateProblem {
      * what the parser says, in English.
      */
     what: string;
+}
+
+export interface TerminalSignInResponse {
+    /** ExpiresAt is the latest end. It ends sooner when it is not used for a day. */
+    expires_at: string;
+    /** Token is for the operations on terminals only, and is shown only here. */
+    token: string;
+    token_id: string;
+    username: string;
 }
 
 export interface TimelineConnection {

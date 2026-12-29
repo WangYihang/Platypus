@@ -12,6 +12,7 @@ const (
 	endReconnected = 4002
 	endLinkLost    = 4003
 	endAccess      = 4004
+	endTaken       = 4005
 )
 
 // ends says what the reasons of the server mean (operations.Tunnel…,
@@ -45,6 +46,8 @@ func terminalExit(code int) (exit int, name string) {
 	switch code {
 	case endAccess:
 		return exitRefused, "forbidden"
+	case endTaken:
+		return exitTaken, "taken"
 	case endReconnected, endLinkLost:
 		return exitNotAll, "offline"
 	case endMoved:
