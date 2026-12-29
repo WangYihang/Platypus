@@ -9,8 +9,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"testing/iotest"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/objstore/objstoretest"
@@ -223,4 +225,51 @@ func filesIn(t *testing.T, dir string) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// The shutdown also waits for a desktop that is just closing, before its handler
+// says that the recording ends.
+func TestWaitForADesktopThatIsClosing(t *testing.T) {
+	ctx := t.Context()
+	db := seedProject(t)
+	m := New(db, t.TempDir(), true)
+	s, err := m.BeginDesktop(ctx, BeginInput{ProjectID: "p1", HostID: "h1", UserID: "u1", Shell: "vnc:5900", Cols: 8, Rows: 6})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waited := make(chan struct{})
+	go func() {
+		m.Wait(ctx)
+		close(waited)
+	}()
+	select {
+	case <-waited:
+		t.Fatal("not waited for")
+	case <-time.After(50 * time.Millisecond):
+	}
+	s.Finish("")
+	<-waited
+	if rec, err := db.TerminalRecordings().Get(ctx, s.ID); err != nil || rec.Status != storage.RecordingStatusCompleted {
+		t.Errorf("%+v, %v", rec, err)
+	}
+	if left, err := os.ReadDir(m.spool); err != nil || len(left) > 0 {
+		t.Errorf("left in the spool: %v, %v", left, err)
+	}
+}
+
+// Work may begin while the shutdown begins to wait, and one that failed to begin
+// is not waited for.
+func TestPendingWhileWaiting(t *testing.T) {
+	var p pending
+	for range 200 {
+		var all sync.WaitGroup
+		all.Go(func() { p.run(func() {}) })
+		all.Go(func() { _ = p.wait(t.Context()) })
+		all.Wait()
+	}
+	m := New(seedProject(t), t.TempDir(), true)
+	if _, err := m.BeginDesktop(t.Context(), BeginInput{ProjectID: "no such project", Cols: 8, Rows: 6}); err == nil {
+		t.Fatal("began")
+	}
+	m.Wait(t.Context())
 }

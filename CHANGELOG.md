@@ -22,6 +22,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web) Whoever has a passkey for this address is asked for it first, wherever the password was asked for again. The password is one click away.
 - (web) *Change password* lists the access tokens that go with the old password, with their last use.
 
+### Fixed (next)
+
+- (server) A server that stops waits for the recording of a desktop that is just closing. It was completed only after the next start.
+
 ### Messages about accounts (next)
 
 - (web, server) **[Channels of the server tell of accounts and rights](docs/alerts.md#accounts-and-rights)** (#707): a new administrator, a second factor or passkeys removed by somebody else, an access token with wide rights, an administrator who signs in from a new network, and many failed sign-ins. They are on in new channels. An upgrade turns nothing on; the page asks once.

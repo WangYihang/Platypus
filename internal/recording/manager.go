@@ -63,10 +63,11 @@ type Manager struct {
 	// returns nil) but Available() is false unless an API key is
 	// configured, which is the default — see summarise.go.
 	llm *llm.Client
-	// sem caps concurrent LLM calls; wg lets Wait drain them at
-	// shutdown.
+	// sem caps concurrent LLM calls.
 	sem chan struct{}
-	wg  sync.WaitGroup
+	// pending has these, the uploads, and the desktops that are recorded: Wait
+	// drains them at shutdown.
+	pending pending
 
 	// toPack has the recordings that ended here, and packing is held by the
 	// one that is packed: see pack.go.
@@ -382,7 +383,7 @@ func (m *Manager) upload(id, spoolPath string) error {
 // cast stays in the spool until it succeeds; RecoverSpool picks up
 // whatever is left at the next start.
 func (m *Manager) retryUpload(id, spoolPath string, summarise bool) {
-	m.wg.Go(func() {
+	m.pending.run(func() {
 		delay := uploadRetryDelay
 		for range uploadRetries {
 			time.Sleep(delay)

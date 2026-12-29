@@ -29,6 +29,7 @@ type DesktopSession struct {
 	ID string
 
 	manager *Manager
+	done    func() // Manager.Wait waits for it, from the beginning
 	dir     string // in the spool
 	parts   sync.WaitGroup
 
@@ -39,12 +40,18 @@ type DesktopSession struct {
 
 // BeginDesktop begins to record a desktop, also if recording was turned off
 // just now: the user was told that it is on.
-func (m *Manager) BeginDesktop(ctx context.Context, in BeginInput) (*DesktopSession, error) {
+func (m *Manager) BeginDesktop(ctx context.Context, in BeginInput) (s *DesktopSession, err error) {
 	id, err := newID()
 	if err != nil {
 		return nil, err
 	}
-	s := &DesktopSession{ID: id, manager: m, dir: filepath.Join(m.spool, id)}
+	done := m.pending.begin()
+	defer func() {
+		if err != nil {
+			done()
+		}
+	}()
+	s = &DesktopSession{ID: id, manager: m, done: done, dir: filepath.Join(m.spool, id)}
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -95,7 +102,10 @@ func (s *DesktopSession) upload() bool {
 // Finish ends the files, uploads them and completes the row, while the caller
 // goes on: Manager.Wait waits for it. failure is why the desktop ended, or "".
 func (s *DesktopSession) Finish(failure string) {
-	s.manager.wg.Go(func() { s.finish(failure) })
+	go func() {
+		defer s.done()
+		s.finish(failure)
+	}()
 }
 
 func (s *DesktopSession) finish(failure string) {

@@ -28,7 +28,7 @@ func (m *Manager) summarise(recID string) {
 	if m.llm == nil || !m.llm.Available() {
 		return
 	}
-	m.wg.Go(func() {
+	m.pending.run(func() {
 
 		// Deliberately not derived from Finish's context. That one is
 		// request-scoped and is cancelled the moment the terminal
@@ -110,21 +110,14 @@ func (m *Manager) summariseOne(ctx context.Context, recID string) error {
 	return nil
 }
 
-// Wait is for the shutdown: it returns when no summary or upload is under
-// way, or when ctx ends. What did not finish loses its summary only: a cast
+// Wait is for the shutdown: it returns when no summary, upload or desktop is
+// under way, or when ctx ends. What did not finish loses its summary only: a cast
 // stays in the spool until the next start.
 func (m *Manager) Wait(ctx context.Context) {
 	if m == nil {
 		return
 	}
-	done := make(chan struct{})
-	go func() {
-		m.wg.Wait()
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-ctx.Done():
+	if m.pending.wait(ctx) != nil {
 		log.Warn("recording: the server stops before all summaries and uploads are done")
 	}
 }

@@ -165,7 +165,7 @@ func TestWaitEndsWithTheContext(t *testing.T) {
 	m := &Manager{}
 	hold := make(chan struct{})
 	defer close(hold)
-	m.wg.Go(func() { <-hold })
+	m.pending.run(func() { <-hold })
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	m.Wait(ctx)
