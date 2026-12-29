@@ -468,7 +468,7 @@ webhook 用 `POST` 发送每条消息：
 | `role`、`users`、`count` | `account.new_admin`。`role` 是 `admin` 以外的角色。如果变更的是角色本身，`users` 是使用该角色的用户，最多十个，`count` 是用户总数 |
 | `removed`、`password_alone` | `account.protection_removed`。`removed` 包含 `second_factor`、`passkeys`、`password`（管理员的密码被更改）和 `second_factor_requirement` 中的一项或多项；`password_alone` 为 `true` 表示仅剩密码保护 |
 | `required_of` | 包含 `second_factor_requirement` 的 `account.protection_removed`，此时没有 `user`。仍需使用第二步验证的用户：`administrators` 或 `nobody` |
-| `token_name`、`token_ends`、`can`、`in_projects`、`changed` | `account.wide_token`。`can` 包含 `manage_server`、`run_commands`、`change_hosts` 和 `read_secrets` 中的一项或多项；`in_projects` 包含其中未覆盖所有项目的各项所涉及的项目数量，例如 `{"run_commands": 3}`；`changed` 为 `true` 表示令牌原已存在 |
+| `token_name`、`token_ends`、`can`、`in_projects`、`changed`、`new_secret` | `account.wide_token`。`can` 包含 `manage_server`、`run_commands`、`change_hosts` 和 `read_secrets` 中的一项或多项；`in_projects` 包含其中未覆盖所有项目的各项所涉及的项目数量，例如 `{"run_commands": 3}`；`changed` 为 `true` 表示令牌原已存在；如果只更换了密钥，`new_secret` 也为 `true` |
 | `method`、`days` | `account.new_network`。登录方式，以及此前多少天内未出现过该网络 |
 | `network`（`country`、`province`、`provider`、`address`） | `account.new_network`、`account.failed_sign_ins`。只包含服务端能够识别的内容；`address` 仅在开启*附带 IP 地址*后提供 |
 | `failures`、`right_password`、`no_code`、`last_today` | `account.failed_sign_ins`。`failures` 是连续失败的次数；`right_password` 为 `true` 表示密码正确、验证码错误；`no_code` 同时为 `true` 表示没有输入验证码；`last_today` 为 `true` 表示当天不再发送 |

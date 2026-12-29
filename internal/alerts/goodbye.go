@@ -18,7 +18,7 @@ func (w *Channels) sayGoodbye(ctx context.Context, g *storage.Goodbye) error {
 	}
 	ch := &storage.AlertChannel{ID: "goodbye", Name: g.Name, Kind: g.Kind, Target: g.Target, Language: g.Language, TimeZone: g.TimeZone}
 	if mails := w.mails(ch); mails != nil {
-		err := repo.ReserveMails(ctx, *mails, w.now())
+		err := repo.ReserveAccountMails(ctx, "goodbye:"+g.Channel, *mails, w.now())
 		if limit, ok := errors.AsType[*storage.MailLimitError](err); ok && !last {
 			return repo.PostponeGoodbye(ctx, g, limit.Until)
 		}

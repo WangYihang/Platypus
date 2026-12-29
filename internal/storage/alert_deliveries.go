@@ -173,12 +173,26 @@ func (r *AlertsRepo) ClaimDelivery(ctx context.Context, channelID string, spacin
 		if _, err = tx.ExecContext(ctx, `UPDATE alert_deliveries SET attempts = attempts + 1, next_attempt_at = ? WHERE id = ?`, next.UnixMilli(), claimed); err != nil || mails == nil {
 			return err
 		}
-		return reserveMails(ctx, tx, *mails, now)
+		return reserveFor(ctx, tx, channelID, claimed, *mails, now)
 	})
 	if err != nil {
 		return "", err
 	}
 	return claimed, nil
+}
+
+// reserveFor counts the mails of a delivery. One about accounts and rights has a
+// share of its own.
+func reserveFor(ctx context.Context, tx *sql.Tx, channelID, deliveryID string, mails Mails, now time.Time) error {
+	var accounts bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM event_notices WHERE delivery_id = ? AND event LIKE 'account.%')`, deliveryID).Scan(&accounts)
+	if err != nil {
+		return err
+	}
+	if accounts {
+		return reserveAccountMails(ctx, tx, channelID, mails, now)
+	}
+	return reserveMails(ctx, tx, mails, now)
 }
 
 // noticeTables have what waits to join a message.
@@ -213,7 +227,7 @@ func bundleNotices(ctx context.Context, tx *sql.Tx, channelID, deliveryID string
 	where, args := of("event_notices")
 	//nolint:gosec // G202: constant fragments, values bound
 	_, err = tx.ExecContext(ctx, `UPDATE event_notices SET delivery_id = ? WHERE channel_id = ? AND id IN (
-		SELECT id FROM event_notices`+where+` ORDER BY at, id LIMIT ?)`, append(append([]any{deliveryID, channelID}, args...), maxMessageEvents)...)
+		SELECT id FROM event_notices`+where+` ORDER BY CASE WHEN event LIKE 'account.%' THEN 0 ELSE 1 END, at, id LIMIT ?)`, append(append([]any{deliveryID, channelID}, args...), maxMessageEvents)...)
 	return err
 }
 

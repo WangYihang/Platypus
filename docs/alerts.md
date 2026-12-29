@@ -373,7 +373,7 @@ A channel of the server can tell of what somebody would do who got hold of an ac
 |---|---|
 | `account.new_admin` | Somebody becomes an administrator or gets a role with an `admin:` permission, or a role that people have gets one |
 | `account.protection_removed` | An administrator, or a command on the server, removes the second factor or the passkeys of a user, or changes the password of an administrator. Also when fewer users must have a second factor (*Require a second factor*) |
-| `account.wide_token` | An access token is made, or gets more rights, that can manage the server, or in two or more projects run commands, change hosts or get secrets ([the permissions](#wide-rights)). This includes `platypus-cli login` of an administrator |
+| `account.wide_token` | An access token is made, or gets more rights or a new secret, that can manage the server, or in two or more projects run commands, change hosts, or read files or secrets ([the permissions](#wide-rights)). This includes `platypus-cli login` of an administrator |
 | `account.new_network` | An administrator signs in from a network that they have not used in the last 90 days |
 | `account.failed_sign_ins` | 10 wrong passwords in a row for a user, 5 wrong codes after the right password, or 10 sign-ins with the right password where nobody entered a code |
 
@@ -390,6 +390,7 @@ A channel of the server can tell of what somebody would do who got hold of an ac
 **Stopping these messages asks who you are**, as [a new access token](hardening.md#a-second-factor) does: when you turn such a channel off, delete it, take one
 of the events away or change its address or key. An access token cannot do that. A last message then goes to where the channel sent until now, with who did it
 and what was still waiting. An address that does not answer holds nothing up.
+One channel leaves at most five such messages an hour, to the first addresses.
 
 #### Wide rights
 
@@ -398,7 +399,7 @@ projects, or that it is all of them:
 
 - `hosts:exec`: run commands
 - `files:write`, `files:delete`, `rpc:invoke`, `plugins:manage`, `desktops:open`, `tunnels:open`: change or control the hosts
-- `projects:secrets`, `projects:pki`, `hosts:enroll`, `inventory:secrets`: get secrets, or enroll hosts
+- `projects:secrets`, `projects:pki`, `hosts:enroll`, `inventory:secrets`, `files:read`, `recordings:read-input`: read files or secrets, or enroll hosts
 
 An `admin:` permission in a token for all projects always counts. Where only one project has hosts, a token for that one counts too: it reaches every host.
 
@@ -491,6 +492,8 @@ always checked, and a server without STARTTLS gets no mail with `starttls`.
 - The logo comes with the mail. Nothing is fetched when somebody opens it, so nobody learns of it.
 - Each recipient counts as one mail, and tests count too. At the limit the channel shows until when it waits;
   the alerts come in the next mail.
+- The channels of the server have one limit together. Their tests have one of their own, 30 mails an hour, and when the limit is reached each channel can still send one message
+  [about accounts and rights](#accounts-and-rights) an hour, all of them together as many mails again as the limit.
 - Recipients see each other and are not asked before.
 - **The addresses do not follow the members of the project.** Somebody who leaves it keeps getting the mails, with the PDF of the
   weekly summary, until an admin removes the address from the channel.

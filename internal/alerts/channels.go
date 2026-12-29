@@ -92,6 +92,10 @@ func (w *Channels) Run(ctx context.Context) {
 	}
 }
 
+// goodbyesAtOnce is how many last messages go out with the others. More wait for
+// the next time, as their addresses may be ones that never answer.
+const goodbyesAtOnce = 4
+
 // Send sends at most one message to every channel that has something due.
 func (w *Channels) Send(ctx context.Context) error {
 	if err := w.addSummaries(ctx); err != nil {
@@ -116,11 +120,11 @@ func (w *Channels) Send(ctx context.Context) error {
 			}
 		})
 	}
-	for _, g := range goodbyes {
-		send("last message of the channel", g.Name, func() error { return w.sayGoodbye(ctx, g) })
-	}
 	for _, id := range due {
 		send("channel", id, func() error { return w.sendNext(ctx, id) })
+	}
+	for _, g := range goodbyes[:min(len(goodbyes), goodbyesAtOnce)] {
+		send("last message of the channel", g.Name, func() error { return w.sayGoodbye(ctx, g) })
 	}
 	wg.Wait()
 	return nil
@@ -138,7 +142,7 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	delivery, err := repo.ClaimDelivery(ctx, channelID, channelKinds[ch.Kind].spacing, w.mails(ch), w.now())
 	if limit, ok := errors.AsType[*storage.MailLimitError](err); ok {
 		defer w.changed(ch.ProjectID)
-		return w.holdMails(ctx, ch, limit.Until)
+		return w.holdMails(ctx, ch, limit)
 	}
 	if err != nil || delivery == "" {
 		return err
@@ -193,9 +197,9 @@ func (w *Channels) Test(ctx context.Context, ch *storage.AlertChannel, by Tester
 		return err
 	}
 	if mails := w.mails(ch); mails != nil {
-		err := w.db.Alerts().ReserveMails(ctx, *mails, w.now())
+		err := w.db.Alerts().ReserveTestMails(ctx, *mails, w.now())
 		if limit, ok := errors.AsType[*storage.MailLimitError](err); ok {
-			return &notify.SendError{Reason: w.mailLimitReached(limit.Until)}
+			return &notify.SendError{Reason: w.mailLimitReached(limit)}
 		}
 		if err != nil {
 			return err

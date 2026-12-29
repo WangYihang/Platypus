@@ -28,7 +28,7 @@ The group is called **Accounts and rights** (账号和权限). It exists only fo
 |---|---|---|
 | `account.new_admin` | A new administrator · 出现新的管理员 | Somebody gets the role `admin` or a global role with an `admin:` permission, also by an invitation or the command on the server, or a role in use gets such a permission |
 | `account.protection_removed` | Second factor, passkeys or an administrator's password changed by somebody else · 他人移除第二步验证或 passkey，或更改管理员密码 | An administrator or the command did it, also by a link. Not when users do it themselves. Also when *Require a second factor* asks fewer users |
-| `account.wide_token` | An access token with wide rights · 创建权限较大的访问令牌 | A new or widened token has an `admin:` permission, or one of the [wide rights](#wide-rights) in two or more projects. Also from `platypus-cli login`. Not for a new secret: programs change them on a schedule |
+| `account.wide_token` | An access token with wide rights · 创建权限较大的访问令牌 | A new or widened token has an `admin:` permission, or one of the [wide rights](#wide-rights) in two or more projects. Also from `platypus-cli login`. Also for a new secret: whoever has a session could take the token over with it |
 | `account.new_network` | An administrator signs in from a new network · 管理员从新的网络登录 | See [below](#a-new-network) |
 | `account.failed_sign_ins` | Many failed sign-ins · 多次登录失败 | 10 wrong passwords in a row for a user, which is when the server starts to slow them down; 5 wrong codes after the right password; or 10 sign-ins in a row that end where the code is asked for |
 
@@ -73,6 +73,7 @@ and the meaning `3 users have it: bob, lina, wanglei.` (3 个用户拥有该角�
 |---|---|---|
 | Title | alice created an access token with wide rights | alice 创建了权限较大的访问令牌 |
 | Title, changed | alice gave an access token wide rights | alice 为访问令牌授予了较大的权限 |
+| Title, new secret | alice gave an access token with wide rights a new secret | alice 更换了权限较大的访问令牌的密钥 |
 | Line | Token "deploy", valid until 2027-03-29 · today 14:30 (UTC+8) | 令牌“deploy”，有效期至 2027-03-29 · 今天 14:30 (UTC+8) |
 | Means, commands | It can run commands on the hosts of all projects. | 该令牌可在所有项目的主机上执行命令。 |
 | Means, several projects | It can run commands on the hosts of 3 projects. | 该令牌可在 3 个项目的主机上执行命令。 |
@@ -155,11 +156,11 @@ asking for one would tell of everyday tokens. A project without hosts, as each s
 | `manage_server` | `admin:*`, only in a token for all projects; others have no right over the server | |
 | `run_commands` | `hosts:exec` | |
 | `change_hosts` | `files:write`, `files:delete`, `rpc:invoke`, `plugins:manage`, `desktops:open`, `tunnels:open` | A written file or a plugin runs sooner or later; a desktop and a tunnel reach what runs there |
-| `read_secrets` | `projects:secrets`, `projects:pki`, `hosts:enroll`, `inventory:secrets` | Keys and tokens, and a host of one's own in the project |
+| `read_secrets` | `projects:secrets`, `projects:pki`, `hosts:enroll`, `inventory:secrets`, `files:read`, `recordings:read-input` | Keys and tokens, a host of one's own in the project, the keys and settings in the files of hosts, and the passwords that somebody typed |
 
 Left out on purpose:
 
-- `files:read`, `inventory:history`, `recordings:read` and `recordings:read-input`. They can show secrets, but every token that only looks would be told of, as the role viewer has the first one. Such messages would be ignored, and the others with them.
+- `inventory:history` and `recordings:read`. They can show a secret by accident, but tokens that only look have them. Such messages would be ignored, and the others with them.
 - `projects:settings` can add members, but gives only rights that the token has itself.
 - `hosts:manage`, `hosts:upgrade`, `hosts:scan`, `inventory:refresh`, `inventory:policy`: they archive, update and look with what the server has. None runs what the caller brings.
 
@@ -171,7 +172,17 @@ It can still change the name, the language and all else, and a channel without t
 
 - A last message goes to where the channel sent until now: who did it, how, and the events that had not arrived. With a new address, these go there too.
 - It is written in the transaction of the change into `server_state` (key `goodbye:…`), with the sealed settings of before. So it outlives the channel and needs no migration.
-- It is sent as any other, with the same attempts and within the limit for mails, and forgotten after the last. The change does not wait for it.
+- It is sent as any other, with the same attempts, and forgotten after the last. The change does not wait for it.
+- Changing the address many times with one answer must not hold up others. A channel leaves at most 5 an hour: the first ones, as the first address is that of the administrators. Each round sends
+  to the channels first, then at most 4 last messages, those tried least first.
+
+## The limit for mails
+
+All channels of the server share `--smtp-hourly-limit`. Whoever has only `admin:settings` could use it up, without a confirmation, and nobody would get a mail about accounts for the hour. So two counts are apart (in `server_state`):
+
+- Tests of the server's channels: 30 mails an hour, and never from the count of all.
+- When the count of all is used up, each channel may send one more message an hour if it is about accounts, and leave one last message. Together these have as many mails as the limit once more, so the
+  server's channels send at most twice the limit and the tests. What does not fit waits for the next hour. A channel that already waits for the limit is woken by such an event.
 
 ## Right password, no code
 

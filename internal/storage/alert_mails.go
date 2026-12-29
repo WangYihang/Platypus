@@ -16,7 +16,10 @@ type Mails struct {
 }
 
 // MailLimitError says that a project may send no more mails before Until.
-type MailLimitError struct{ Until time.Time }
+type MailLimitError struct {
+	Until time.Time
+	Limit int
+}
 
 func (e *MailLimitError) Error() string {
 	return "alert_mails: limit reached until " + e.Until.UTC().Format(time.RFC3339)
@@ -37,7 +40,7 @@ func reserveMails(ctx context.Context, tx *sql.Tx, m Mails, now time.Time) error
 			mails = CASE WHEN alert_mails.hour = excluded.hour THEN alert_mails.mails ELSE 0 END + excluded.mails
 		WHERE alert_mails.hour <> excluded.hour OR alert_mails.mails + excluded.mails <= ?`, m.ProjectID, hour, m.N, m.Limit)
 	if err == nil && n == 0 {
-		return &MailLimitError{Until: time.Unix((hour+1)*3600, 0)}
+		return &MailLimitError{Until: time.Unix((hour+1)*3600, 0), Limit: m.Limit}
 	}
 	return err
 }
@@ -49,6 +52,18 @@ func (r *AlertsRepo) HoldChannel(ctx context.Context, id, reason string, until, 
 		return err
 	}
 	return r.NoteChannelResult(ctx, id, reason, since)
+}
+
+// mailSpacing is longer than a channel for mails waits between two of them. One
+// that waits longer has reached the limit.
+const mailSpacing = 6 * time.Minute
+
+// endMailHold has a channel that waits for the limit of mails try again: what is
+// new is about accounts, which have a share of their own.
+func endMailHold(ctx context.Context, tx *sql.Tx, channelID string, now time.Time) error {
+	_, err := tx.ExecContext(ctx, `UPDATE alert_channels SET next_send_at = ? WHERE id = ? AND kind = 'email' AND next_send_at > ?`,
+		now.UnixMilli(), channelID, now.Add(mailSpacing).UnixMilli())
+	return err
 }
 
 // DueSince returns when the oldest of what a message tells was due.

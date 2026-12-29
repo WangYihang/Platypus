@@ -291,16 +291,16 @@ func (w *Channels) mails(ch *storage.AlertChannel) *storage.Mails {
 
 const mailLimit = "the hourly limit of mails is reached"
 
-func (w *Channels) mailLimitReached(until time.Time) string {
-	return fmt.Sprintf("%s (%d, one per recipient); more are sent from %s on", mailLimit, w.MailsPerHour, utc(until))
+func (w *Channels) mailLimitReached(limit *storage.MailLimitError) string {
+	return fmt.Sprintf("%s (%d, one per recipient); more are sent from %s on", mailLimit, limit.Limit, utc(limit.Until))
 }
 
 // holdMails lets ch wait until its project may send mails again. Its
 // alerts are collected until then.
-func (w *Channels) holdMails(ctx context.Context, ch *storage.AlertChannel, until time.Time) error {
+func (w *Channels) holdMails(ctx context.Context, ch *storage.AlertChannel, limit *storage.MailLimitError) error {
 	since := w.now()
 	if strings.HasPrefix(ch.LastError, mailLimit) {
 		since = time.UnixMilli(ch.LastErrorAt)
 	}
-	return w.db.Alerts().HoldChannel(ctx, ch.ID, w.mailLimitReached(until), until, since)
+	return w.db.Alerts().HoldChannel(ctx, ch.ID, w.mailLimitReached(limit), limit.Until, since)
 }

@@ -296,6 +296,11 @@ func noteEvent(ctx context.Context, tx *sql.Tx, projectID, event string, at time
 			id.String(), ch, projectID, event, at.UnixMilli(), string(raw), at.UnixMilli()); err != nil {
 			return err
 		}
+		if isAccountEvent(event) {
+			if err := endMailHold(ctx, tx, ch, at); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

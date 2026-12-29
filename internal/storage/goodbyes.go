@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -30,6 +31,7 @@ const (
 // Goodbye is a last message, with what a channel needs to send it. It outlives
 // the channel.
 type Goodbye struct {
+	Channel  string             `json:"channel"` // its id
 	Name     string             `json:"name"`
 	Kind     string             `json:"kind"`
 	Target   string             `json:"target"`
@@ -66,6 +68,11 @@ const (
 	goodbyeKey = "goodbye:"
 	// maxWaiting is how many events that wait go into a goodbye.
 	maxWaiting = 200
+	// goodbyesAnHour are for one channel. After many changes of the address the
+	// first ones count: later ones are of whoever makes the changes.
+	goodbyesAnHour = 5
+	// goodbyesLeft is the key of when each channel left one, within an hour.
+	goodbyesLeft = "goodbyes_left"
 )
 
 // TellsOfAccounts reports whether w tells of any of AccountEvents.
@@ -79,13 +86,16 @@ func writeGoodbye(ctx context.Context, tx *sql.Tx, channelID string, how *Silenc
 	if how == nil {
 		return nil
 	}
-	g := Goodbye{NextAt: now.UnixMilli()}
+	g := Goodbye{Channel: channelID, NextAt: now.UnixMilli()}
 	err := tx.QueryRowContext(ctx, `SELECT name, kind, target, language, time_zone, settings FROM alert_channels WHERE id = ?`, channelID).
 		Scan(&g.Name, &g.Kind, &g.Target, &g.Language, &g.TimeZone, &g.Sealed)
 	if errors.Is(err, sql.ErrNoRows) { // deleted meanwhile, with a goodbye
 		return nil
 	}
 	if err != nil {
+		return err
+	}
+	if may, err := mayLeaveGoodbye(ctx, tx, channelID, now); err != nil || !may {
 		return err
 	}
 	id, err := uuid.NewV7()
@@ -109,6 +119,24 @@ func writeGoodbye(ctx context.Context, tx *sql.Tx, channelID string, how *Silenc
 	return setState(ctx, tx, goodbyeKey+id.String(), g)
 }
 
+// mayLeaveGoodbye counts one, and reports false when there were enough.
+func mayLeaveGoodbye(ctx context.Context, tx *sql.Tx, channelID string, now time.Time) (bool, error) {
+	left := map[string][]int64{}
+	if err := readState(ctx, tx, goodbyesLeft, &left); err != nil {
+		return false, err
+	}
+	for id, at := range left {
+		if left[id] = slices.DeleteFunc(at, func(ms int64) bool { return ms <= now.Add(-time.Hour).UnixMilli() }); len(left[id]) == 0 {
+			delete(left, id)
+		}
+	}
+	if len(left[channelID]) >= goodbyesAnHour {
+		return false, nil
+	}
+	left[channelID] = append(left[channelID], now.UnixMilli())
+	return true, setState(ctx, tx, goodbyesLeft, left)
+}
+
 // waitingAccountEvents are those that did not arrive yet and will not.
 func waitingAccountEvents(ctx context.Context, tx *sql.Tx, channelID string, how *Silence) ([]GoodbyeEvent, error) {
 	of, unsent := AccountEvents, `(n.delivery_id IS NULL OR d.state = '`+DeliveryPending+`')`
@@ -128,7 +156,8 @@ func waitingAccountEvents(ctx context.Context, tx *sql.Tx, channelID string, how
 		})
 }
 
-// DueGoodbyes are those to send now.
+// DueGoodbyes are those to send now, the least tried first: one to an address that
+// does not answer holds up no new one.
 func (r *AlertsRepo) DueGoodbyes(ctx context.Context, now time.Time) ([]*Goodbye, error) {
 	all, err := queryRows(ctx, r.db, `SELECT key, value FROM server_state WHERE key LIKE '`+goodbyeKey+`%' ORDER BY key`, nil, 0,
 		func(s rowScanner) (*Goodbye, error) {
@@ -141,7 +170,11 @@ func (r *AlertsRepo) DueGoodbyes(ctx context.Context, now time.Time) ([]*Goodbye
 			}
 			return g, nil
 		})
-	return slices.DeleteFunc(all, func(g *Goodbye) bool { return g.NextAt > now.UnixMilli() }), err
+	due := slices.DeleteFunc(all, func(g *Goodbye) bool { return g.NextAt > now.UnixMilli() })
+	slices.SortStableFunc(due, func(a, b *Goodbye) int {
+		return cmp.Or(cmp.Compare(a.Attempts, b.Attempts), cmp.Compare(a.NextAt, b.NextAt))
+	})
+	return due, err
 }
 
 // ClaimGoodbye counts an attempt to send g, and reports false when somebody else
