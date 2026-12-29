@@ -155,6 +155,21 @@ func CheckEndpoint(endpoint string) error {
 	if err != nil || host == "" {
 		return fmt.Errorf("%q is not HOST:PORT", endpoint)
 	}
+	// A hostname, an IPv4 or an IPv6 address (brackets already stripped, so it
+	// may carry ":" and a "%zone"). Nothing else: the endpoint is pasted into
+	// install commands, and a quote or a space there would break out of them.
+	if i := strings.IndexFunc(host, func(r rune) bool {
+		switch {
+		case r >= '0' && r <= '9', r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
+			return false
+		case r == '.' || r == ':' || r == '-' || r == '_' || r == '%':
+			return false
+		default:
+			return true
+		}
+	}); i >= 0 {
+		return fmt.Errorf("host %q is not a hostname or IP address", host)
+	}
 	return CheckPort(port)
 }
 
