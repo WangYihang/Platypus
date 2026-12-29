@@ -286,7 +286,7 @@ host. If a preset still has one, the server makes no install link with it.
 **Did the address of the server change**, such as the name of a Cloudflare quick tunnel, and are all hosts offline? Upgrade the server first, then
 [give the hosts the new address](agent-link.md#the-server-gets-a-new-address): one install command on each host replaces an agent of v2.2.0 or older that such a
 command started on Linux. One that a service or container starts needs the new address in `PLATYPUS_SERVER` once, by hand; the command says so. With v2.8.0 agents this
-is not needed again if the server has a second address.
+is not needed again if the server has a second address. A server address with non-ASCII letters (an umlaut, say) must be given in its `xn--` (punycode) form: the install command and the handshake take ASCII host names only.
 
 ### Several replicas to v2.8.0
 

@@ -433,6 +433,9 @@ func TestCheckEndpoint(t *testing.T) {
 		"srv.example.com:$(x)": false, "srv.example.com:443\n": false, "srv.example.com:\u0664\u0664\u0663": false,
 		// A dangerous character in the HOST half, which goes into the commands.
 		`a"b:443`: false, "a b:443": false, "a$b:443": false, "a`b:443": false, "a/b:443": false,
+		// "%" belongs only to an IPv6 zone, once, with a zone after it.
+		"example.com%eth0:443": false, "[fe80::1%]:443": false, "[fe80::1%a%b]:443": false,
+		"host%2fx:443": false, "[fe80::1%zone1]:443": true,
 	} {
 		if err := CheckEndpoint(in); (err == nil) != ok {
 			t.Errorf("CheckEndpoint(%q) = %v, want ok %v", in, err, ok)

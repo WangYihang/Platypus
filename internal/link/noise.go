@@ -156,13 +156,23 @@ func CheckEndpoint(endpoint string) error {
 		return fmt.Errorf("%q is not HOST:PORT", endpoint)
 	}
 	// A hostname, an IPv4 or an IPv6 address (brackets already stripped, so it
-	// may carry ":" and a "%zone"). Nothing else: the endpoint is pasted into
-	// install commands, and a quote or a space there would break out of them.
-	if i := strings.IndexFunc(host, func(r rune) bool {
+	// may carry ":"). Nothing else: the endpoint is pasted into install
+	// commands, and a quote or a space there would break out of them. A "%zone"
+	// is allowed only on an IPv6 address (which has ":"), and only once with a
+	// non-empty zone, so "%" cannot appear in an ordinary hostname. An
+	// internationalised name must be given in its xn-- (punycode) form.
+	name := host
+	if before, zone, found := strings.Cut(host, "%"); found {
+		if !strings.Contains(before, ":") || zone == "" || strings.ContainsRune(zone, '%') {
+			return fmt.Errorf("host %q is not a hostname or IP address", host)
+		}
+		name = before + zone // the rest is checked below, with the "%" removed
+	}
+	if i := strings.IndexFunc(name, func(r rune) bool {
 		switch {
 		case r >= '0' && r <= '9', r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
 			return false
-		case r == '.' || r == ':' || r == '-' || r == '_' || r == '%':
+		case r == '.' || r == ':' || r == '-' || r == '_':
 			return false
 		default:
 			return true
