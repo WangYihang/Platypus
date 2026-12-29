@@ -15,7 +15,7 @@ import (
 // needs admin:settings.
 
 // MaxServerChannels is how many channels the server may have.
-const MaxServerChannels = 20
+const MaxServerChannels = storage.MostServerChannels
 
 // ServerWide is a request for the channels of a project that is about those of
 // the server instead. Its Project stays empty.

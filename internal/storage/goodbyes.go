@@ -68,8 +68,7 @@ const (
 	goodbyeKey = "goodbye:"
 	// maxWaiting is how many events that wait go into a goodbye.
 	maxWaiting = 200
-	// goodbyesAnHour are for one channel. After many changes of the address the
-	// first ones count: later ones are of whoever makes the changes.
+	// goodbyesAnHour are for the changes of one channel. More changes are refused.
 	goodbyesAnHour = 5
 	// goodbyesLeft is the key of when each channel left one, within an hour.
 	goodbyesLeft = "goodbyes_left"
@@ -95,8 +94,10 @@ func writeGoodbye(ctx context.Context, tx *sql.Tx, channelID string, how *Silenc
 	if err != nil {
 		return err
 	}
-	if may, err := mayLeaveGoodbye(ctx, tx, channelID, now); err != nil || !may {
-		return err
+	if how.Change != ChannelDeleted { // that happens once, and is the way out for an administrator
+		if err := countGoodbye(ctx, tx, channelID, now); err != nil {
+			return err
+		}
 	}
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -119,22 +120,30 @@ func writeGoodbye(ctx context.Context, tx *sql.Tx, channelID string, how *Silenc
 	return setState(ctx, tx, goodbyeKey+id.String(), g)
 }
 
-// mayLeaveGoodbye counts one, and reports false when there were enough.
-func mayLeaveGoodbye(ctx context.Context, tx *sql.Tx, channelID string, now time.Time) (bool, error) {
+// GoodbyeLimitError refuses a change of a channel that would leave one last
+// message too many before Until.
+type GoodbyeLimitError struct{ Until time.Time }
+
+func (e *GoodbyeLimitError) Error() string {
+	return "alert_channels: too many last messages until " + e.Until.UTC().Format(time.RFC3339)
+}
+
+// countGoodbye returns a GoodbyeLimitError when there were enough.
+func countGoodbye(ctx context.Context, tx *sql.Tx, channelID string, now time.Time) error {
 	left := map[string][]int64{}
 	if err := readState(ctx, tx, goodbyesLeft, &left); err != nil {
-		return false, err
+		return err
 	}
 	for id, at := range left {
 		if left[id] = slices.DeleteFunc(at, func(ms int64) bool { return ms <= now.Add(-time.Hour).UnixMilli() }); len(left[id]) == 0 {
 			delete(left, id)
 		}
 	}
-	if len(left[channelID]) >= goodbyesAnHour {
-		return false, nil
+	if at := left[channelID]; len(at) >= goodbyesAnHour {
+		return &GoodbyeLimitError{Until: time.UnixMilli(at[0]).Add(time.Hour)}
 	}
 	left[channelID] = append(left[channelID], now.UnixMilli())
-	return true, setState(ctx, tx, goodbyesLeft, left)
+	return setState(ctx, tx, goodbyesLeft, left)
 }
 
 // waitingAccountEvents are those that did not arrive yet and will not.
@@ -157,7 +166,8 @@ func waitingAccountEvents(ctx context.Context, tx *sql.Tx, channelID string, how
 }
 
 // DueGoodbyes are those to send now, the least tried first: one to an address that
-// does not answer holds up no new one.
+// does not answer holds up no new one. Of each channel it is the oldest, so that
+// the first address is the first to be told.
 func (r *AlertsRepo) DueGoodbyes(ctx context.Context, now time.Time) ([]*Goodbye, error) {
 	all, err := queryRows(ctx, r.db, `SELECT key, value FROM server_state WHERE key LIKE '`+goodbyeKey+`%' ORDER BY key`, nil, 0,
 		func(s rowScanner) (*Goodbye, error) {
@@ -171,6 +181,12 @@ func (r *AlertsRepo) DueGoodbyes(ctx context.Context, now time.Time) ([]*Goodbye
 			return g, nil
 		})
 	due := slices.DeleteFunc(all, func(g *Goodbye) bool { return g.NextAt > now.UnixMilli() })
+	seen := map[string]bool{}
+	due = slices.DeleteFunc(due, func(g *Goodbye) bool { // in the order of their keys, which begin with the time
+		later := seen[g.Channel]
+		seen[g.Channel] = true
+		return later
+	})
 	slices.SortStableFunc(due, func(a, b *Goodbye) int {
 		return cmp.Or(cmp.Compare(a.Attempts, b.Attempts), cmp.Compare(a.NextAt, b.NextAt))
 	})

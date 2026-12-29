@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -560,6 +561,9 @@ func (s *Service) applyTold(ctx context.Context, c *Call, f *AlertChannelFields,
 }
 
 func channelStoreError(err error, msg string) error {
+	if limit, ok := errors.AsType[*storage.GoodbyeLimitError](err); ok {
+		return &Error{Kind: apierror.CodeRateLimited, RetryAfter: time.Until(limit.Until), Msg: "this channel tells of accounts and rights, and that was stopped or sent elsewhere too often within an hour: wait, or delete the channel"}
+	}
 	switch {
 	case errors.Is(err, storage.ErrTooManyAlertChannels):
 		return Errorf(apierror.CodeConflict, "there are %d channels, which is the most there may be: delete one first", MaxAlertChannels)

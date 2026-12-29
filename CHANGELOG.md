@@ -29,7 +29,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Messages about accounts (next)
 
 - (web, server) **[Channels of the server tell of accounts and rights](docs/alerts.md#accounts-and-rights)** (#707): a new administrator, a second factor or passkeys removed by somebody else, an access token with wide rights, an administrator who signs in from a new network, and many failed sign-ins. They are on in new channels. An upgrade turns nothing on; the page asks once.
-- (web, server) Turning such a channel off, deleting it, taking one of these events away or changing its address asks who you are, and an access token cannot do it. A last message goes to where the channel sent until now.
+- (web, server) Turning such a channel off, deleting it, taking one of these events away or changing its address asks who you are, and an access token cannot do it. A last message goes to where the channel sent until now. After five such changes of a channel in an hour, more are refused; deleting it always works.
 - (server) Tests of the server's mail channels have a limit of their own, 30 mails an hour, and mails about accounts and rights still go out when others have used up `--smtp-hourly-limit`.
 - (web) *Admin → Activity* shows the activity log of the server: sign-ins, accounts, rights and settings.
 - (api) `GET /activities?id=` finds one entry. `POST /admin/alert_channels/account_events` turns these messages on or off in all channels of the server. JSON messages have `account`, and their channels take the setting `addresses`.

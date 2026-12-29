@@ -1,14 +1,32 @@
 package access
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/WangYihang/Platypus/internal/confirmation"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
+
+// goodbyes are the last messages that wait, the oldest first.
+func (s *toldScene) goodbyes(t *testing.T) (all []*storage.Goodbye) {
+	t.Helper()
+	rows, err := s.db.QueryContext(t.Context(), `SELECT value FROM server_state WHERE key LIKE 'goodbye:%' ORDER BY key`)
+	must(t, err)
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var raw string
+		g := &storage.Goodbye{}
+		must(t, rows.Scan(&raw))
+		must(t, json.Unmarshal([]byte(raw), g))
+		all = append(all, g)
+	}
+	must(t, rows.Err())
+	return all
+}
 
 // Who has a stolen session or a token cannot first turn the messages off that
 // would tell of them.
@@ -25,9 +43,7 @@ func TestSilencingAChannelTakesProof(t *testing.T) {
 		return w.Code, w.Body.String()
 	}
 	goodbyes := func() []*storage.Goodbye {
-		all, err := s.db.Alerts().DueGoodbyes(t.Context(), time.Now().Add(time.Hour))
-		must(t, err)
-		return all
+		return s.goodbyes(t)
 	}
 	for what, c := range map[string]struct{ method, body string }{
 		"off":            {http.MethodPatch, `{"enabled":false}`},
@@ -84,5 +100,32 @@ func TestSilencingAChannelTakesProof(t *testing.T) {
 	}
 	if code, body := call(http.MethodPatch, s.owner, `{"events":[],"enabled":false}`, ""); code != http.StatusOK || len(goodbyes()) != 3 {
 		t.Errorf("%d %s", code, body)
+	}
+}
+
+// One answer is not enough to use up the last messages of an hour: a change that
+// would leave none is refused. An administrator can still delete the channel.
+func TestTooManyChangesOfAChannel(t *testing.T) {
+	s := newToldScene(t)
+	channels, _, err := s.db.Alerts().ChannelsPage(t.Context(), "", storage.PageOpts{Limit: 5})
+	must(t, err)
+	path, receipt := "/api/v1/admin/alert_channels/"+channels[0].ID, s.justConfirmed(s.owner)
+	key := func(i int) string { return fmt.Sprintf(`{"settings":{"signing_key":"key number %d"}}`, i) }
+	for i := range 5 {
+		if w := s.doWith(http.MethodPatch, path, s.owner, key(i), receipt); w.Code != http.StatusOK {
+			t.Fatalf("%d: %d %s", i, w.Code, w.Body)
+		}
+	}
+	for _, body := range []string{key(5), `{"enabled":false}`} {
+		w := s.doWith(http.MethodPatch, path, s.owner, body, receipt)
+		if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" || !strings.Contains(w.Body.String(), "wait, or delete the channel") {
+			t.Errorf("%s: %d %v %s", body, w.Code, w.Header(), w.Body)
+		}
+	}
+	if w := s.doWith(http.MethodPatch, path, s.owner, `{"name":"Other"}`, nil); w.Code != http.StatusOK {
+		t.Errorf("a name: %d %s", w.Code, w.Body)
+	}
+	if w := s.doWith(http.MethodDelete, path, s.owner, "", receipt); w.Code != http.StatusOK || len(s.goodbyes(t)) != 6 {
+		t.Errorf("delete: %d %s, %d last messages", w.Code, w.Body, len(s.goodbyes(t)))
 	}
 }

@@ -390,7 +390,7 @@ A channel of the server can tell of what somebody would do who got hold of an ac
 **Stopping these messages asks who you are**, as [a new access token](hardening.md#a-second-factor) does: when you turn such a channel off, delete it, take one
 of the events away or change its address or key. An access token cannot do that. A last message then goes to where the channel sent until now, with who did it
 and what was still waiting. An address that does not answer holds nothing up.
-One channel leaves at most five such messages an hour, to the first addresses.
+After five such changes of one channel within an hour, more are refused with 429 until the hour is over. Deleting the channel always works, and sends its last message.
 
 #### Wide rights
 
@@ -493,7 +493,7 @@ always checked, and a server without STARTTLS gets no mail with `starttls`.
 - Each recipient counts as one mail, and tests count too. At the limit the channel shows until when it waits;
   the alerts come in the next mail.
 - The channels of the server have one limit together. Their tests have one of their own, 30 mails an hour, and when the limit is reached each channel can still send one message
-  [about accounts and rights](#accounts-and-rights) an hour, all of them together as many mails again as the limit.
+  [about accounts and rights](#accounts-and-rights) an hour, all of them together as many mails again as the limit, or 200 if the limit is lower.
 - Recipients see each other and are not asked before.
 - **The addresses do not follow the members of the project.** Somebody who leaves it keeps getting the mails, with the PDF of the
   weekly summary, until an admin removes the address from the channel.

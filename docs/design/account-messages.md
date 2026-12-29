@@ -173,16 +173,19 @@ It can still change the name, the language and all else, and a channel without t
 - A last message goes to where the channel sent until now: who did it, how, and the events that had not arrived. With a new address, these go there too.
 - It is written in the transaction of the change into `server_state` (key `goodbye:…`), with the sealed settings of before. So it outlives the channel and needs no migration.
 - It is sent as any other, with the same attempts, and forgotten after the last. The change does not wait for it.
-- Changing the address many times with one answer must not hold up others. A channel leaves at most 5 an hour: the first ones, as the first address is that of the administrators. Each round sends
-  to the channels first, then at most 4 last messages, those tried least first.
+- Changing the address many times with one answer must not hold up others. A channel leaves at most 5 an hour, and a sixth change is refused (429 `rate_limited`, with
+  `Retry-After`): made without a last message, it would hide what was waiting. Deleting is not refused and does not count. It happens once to a channel, always leaves a last message, and an
+  administrator needs it when somebody else has moved the channel five times.
+- Each round sends to the channels first, then at most 4 last messages, those tried least first. Of one channel it is only the oldest that is due, so the first address, that of the
+  administrators, is told first and has the mail beside the limit.
 
 ## The limit for mails
 
 All channels of the server share `--smtp-hourly-limit`. Whoever has only `admin:settings` could use it up, without a confirmation, and nobody would get a mail about accounts for the hour. So two counts are apart (in `server_state`):
 
 - Tests of the server's channels: 30 mails an hour, and never from the count of all.
-- When the count of all is used up, each channel may send one more message an hour if it is about accounts, and leave one last message. Together these have as many mails as the limit once more, so the
-  server's channels send at most twice the limit and the tests. What does not fit waits for the next hour. A channel that already waits for the limit is woken by such an event.
+- When the count of all is used up, each channel may send one more message an hour if it is about accounts, and leave one last message. Together these have as many mails as the limit once more, and at least 200: the
+  20 channels that there may be with 10 recipients each. With less, somebody could make 19 channels that use it up. So the server's channels send at most twice the limit, or the limit and 200, and the tests. What does not fit waits for the next hour. A channel that already waits for the limit is woken by such an event.
 
 ## Right password, no code
 

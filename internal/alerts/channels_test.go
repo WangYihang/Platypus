@@ -40,6 +40,7 @@ type receiver struct {
 	// retryAfter is the header of that name, "" for none.
 	retryAfter string
 	got        []request
+	arrives    func(path string) // before anything else, for several at once
 }
 
 // failOnLog fails the test when the sender logs, which it does for errors
@@ -62,6 +63,9 @@ type request struct {
 func newReceiver(w *world) *receiver {
 	r := &receiver{world: w, status: http.StatusOK}
 	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		if r.arrives != nil {
+			r.arrives(req.URL.Path)
+		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		got := request{path: req.URL.Path, query: req.URL.Query(), header: req.Header}

@@ -1,12 +1,14 @@
 package alerts
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -81,6 +83,9 @@ func TestMailsAboutAccountsAreNotHeldUp(t *testing.T) {
 	if to("admin@") != 2 {
 		t.Errorf("%d mails: no limit", to("admin@"))
 	}
+	if ch, err := r.db.Alerts().Channel(t.Context(), victim.ID); err != nil || !strings.Contains(ch.LastError, "(40, ") {
+		t.Errorf("it names another limit: %+v, %v", ch, err)
+	}
 	r.must(r.db.Alerts().DeleteChannel(t.Context(), victim.ID, &storage.Silence{Change: storage.ChannelDeleted, By: "u-scale"}, r.now))
 	r.sent(time.Second)
 	mails := srv.Mails()
@@ -93,9 +98,9 @@ func TestMailsAboutAccountsAreNotHeldUp(t *testing.T) {
 func TestShareOfAccountMails(t *testing.T) {
 	db := storagetest.OpenDB(t)
 	repo, now := db.Alerts(), time.Unix(1_800_000_000, 0).Truncate(time.Hour)
-	mails := storage.Mails{N: 10, Limit: 40}
+	mails := storage.Mails{N: 10, Limit: 300}
 	reserve := func(who string) bool { return repo.ReserveAccountMails(t.Context(), who, mails, now) == nil }
-	for i := range 8 { // four of them from the count of all
+	for i := range 60 { // half of them from the count of all
 		if !reserve(fmt.Sprint("channel ", i)) {
 			t.Errorf("channel %d has none", i)
 		}
@@ -108,42 +113,138 @@ func TestShareOfAccountMails(t *testing.T) {
 	}
 }
 
-// Addresses that never answer hold up neither the channels nor a new last
-// message, and many changes of the address leave the first ones.
+// With a low limit too, whoever makes all the other channels, before or after the
+// one of the administrators, cannot use up what that one needs.
+func TestManyMailChannelsLeaveEnough(t *testing.T) {
+	for _, first := range []bool{true, false} {
+		r := newReceiver(newWorldOf(t, 1, 1))
+		r.now = r.now.Truncate(time.Hour).Add(time.Hour)
+		_, srv := r.email("project@example.com") // for its mail server
+		r.sender.MailsPerHour = 40
+		if first {
+			r.serverMail("admin@example.com", storage.EventNewAdmin)
+		}
+		for range storage.MostServerChannels - 1 {
+			r.serverMail(tenAddresses(), storage.EventNewAdmin)
+		}
+		if !first {
+			r.serverMail("admin@example.com", storage.EventNewAdmin)
+		}
+		for hour := range 4 {
+			r.newAdmin(fmt.Sprint("mallory", hour))
+			r.sent(time.Second)
+			told := 0
+			for _, m := range srv.Mails() {
+				if strings.Contains(strings.Join(m.To, " "), "admin@") {
+					told++
+				}
+			}
+			if told != hour+1 {
+				t.Errorf("made first: %v, hour %d: %d mails", first, hour, told)
+			}
+			r.now = r.now.Add(time.Hour)
+		}
+	}
+}
+
+// goodbyes makes a channel that sends to path, and moves it so many times.
+func (r *receiver) goodbyes(path string, times int) {
+	r.Helper()
+	ch := &storage.AlertChannel{Name: "Ops", Kind: ChannelJSON, Target: "h", Enabled: true, Language: translate.English, TimeZone: "UTC", Events: []string{storage.EventNewAdmin}}
+	r.must(r.db.Alerts().CreateChannel(r.Context(), ch, storage.ChannelSettings{settingURL: r.url + path}, 20, "u-scale", r.now))
+	for i := range times {
+		r.must(r.db.Alerts().UpdateChannel(r.Context(), ch, storage.ChannelSettings{settingURL: fmt.Sprintf("%s%s-%d", r.url, path, i+1)}, "u-scale", r.now,
+			&storage.Silence{Change: storage.ChannelNewAddress, By: "u-scale"}))
+	}
+}
+
+func pathsOf(sent []request) (out []string) {
+	for _, m := range sent {
+		out = append(out, m.path)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Addresses that never answer hold up no new last message, and of each channel
+// the first address is told first.
 func TestManyGoodbyes(t *testing.T) {
 	r := newReceiver(newWorldOf(t, 1, 1))
 	r.sender.logger = slog.New(slog.NewTextHandler(io.Discard, nil))
 	r.status = http.StatusBadGateway
-	bye := func(path string, times int) {
-		ch := &storage.AlertChannel{Name: "Ops", Kind: ChannelJSON, Target: "h", Enabled: true, Language: translate.English, TimeZone: "UTC", Events: []string{storage.EventNewAdmin}}
-		r.must(r.db.Alerts().CreateChannel(t.Context(), ch, storage.ChannelSettings{settingURL: r.url + path}, 20, "u-scale", r.now))
-		for i := range times {
-			r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, storage.ChannelSettings{settingURL: fmt.Sprintf("%s%s-%d", r.url, path, i+1)}, "u-scale", r.now,
-				&storage.Silence{Change: storage.ChannelNewAddress, By: "u-scale"}))
-		}
+	for i := range 6 {
+		r.goodbyes(fmt.Sprintf("/evil%d", i), 3)
 	}
-	for i := range 3 {
-		bye(fmt.Sprintf("/evil%d", i), 8)
-	}
-	if n := r.count(`SELECT COUNT(*) FROM server_state WHERE key LIKE 'goodbye:%'`); n != 15 {
-		t.Errorf("%d last messages of 24 changes", n)
-	}
-	paths := func(sent []request) (out []string) {
-		for _, m := range sent {
-			out = append(out, m.path)
-		}
-		slices.Sort(out)
-		return out
-	}
-	if got := paths(r.sent(time.Second)); !slices.Equal(got, []string{"/ch/evil0", "/ch/evil0-1", "/ch/evil0-2", "/ch/evil0-3"}) {
+	if got := pathsOf(r.sent(time.Second)); !slices.Equal(got, []string{"/ch/evil0", "/ch/evil1", "/ch/evil2", "/ch/evil3"}) {
 		t.Errorf("first %v", got)
 	}
-	for range 3 {
+	for range 5 {
 		r.sent(time.Second)
 	}
 	r.now = r.now.Add(time.Hour) // all are due again
-	bye("/victim", 1)
-	if got := paths(r.sent(0)); len(got) != 4 || !slices.Contains(got, "/ch/victim") {
+	r.goodbyes("/victim", 1)
+	if got := pathsOf(r.sent(0)); len(got) != goodbyesAtOnce || !slices.Contains(got, "/ch/victim") {
 		t.Errorf("then %v", got)
+	}
+}
+
+// Last messages to addresses that do not answer never take the place of the
+// channels: those are sent to first.
+func TestChannelsGoBeforeGoodbyes(t *testing.T) {
+	r := newReceiver(newWorldOf(t, 1, 1))
+	for i := range 6 {
+		r.goodbyes(fmt.Sprintf("/evil%d", i), 1)
+	}
+	for range sendAtOnce - 6 { // the six that moved are channels too
+		r.tell(r.serverChannel(ChannelJSON, ""), storage.EventNewAdmin)
+	}
+	r.newAdmin("mallory")
+	var mu sync.Mutex
+	var first []string
+	all := make(chan struct{})
+	r.arrives = func(path string) { // none is answered before all that go at once are here
+		mu.Lock()
+		if first = append(first, path); len(first) == sendAtOnce {
+			close(all)
+		}
+		mu.Unlock()
+		<-all
+	}
+	if n := len(r.sent(time.Second)); n != sendAtOnce+goodbyesAtOnce {
+		t.Errorf("%d messages", n)
+	}
+	for _, path := range first[:sendAtOnce] {
+		if strings.Contains(path, "evil") && !strings.HasSuffix(path, "-1") {
+			t.Fatalf("a last message was among the first: %v", first)
+		}
+	}
+}
+
+// More changes than last messages are refused. A channel can still be deleted,
+// and says so.
+func TestGoodbyesOfAnHour(t *testing.T) {
+	r := newReceiver(newWorldOf(t, 1, 1))
+	r.goodbyes("/ops", 5)
+	page, _, err := r.db.Alerts().ChannelsPage(t.Context(), "", storage.PageOpts{Limit: 5})
+	r.must(err)
+	ch := page[0]
+	left := func() int { return r.count(`SELECT COUNT(*) FROM server_state WHERE key LIKE 'goodbye:%'`) }
+	move := func() error {
+		return r.db.Alerts().UpdateChannel(t.Context(), ch, storage.ChannelSettings{settingURL: r.url + "/next"}, "u-scale", r.now, &storage.Silence{Change: storage.ChannelNewAddress, By: "u-scale"})
+	}
+	if limit, ok := errors.AsType[*storage.GoodbyeLimitError](move()); !ok || !limit.Until.After(r.now) || left() != 5 {
+		t.Fatalf("the sixth: %v, %d last messages", limit, left())
+	}
+	if settings, err := r.db.Alerts().ChannelSettings(t.Context(), ch.ID); err != nil || settings[settingURL] != r.url+"/ops-5" {
+		t.Errorf("it was changed: %v, %v", settings, err)
+	}
+	r.now = r.now.Add(time.Hour)
+	r.must(move())
+	for range 4 {
+		r.must(move())
+	}
+	r.must(r.db.Alerts().DeleteChannel(t.Context(), ch.ID, &storage.Silence{Change: storage.ChannelDeleted, By: "u-scale"}, r.now))
+	if left() != 11 {
+		t.Errorf("%d last messages after it was deleted", left())
 	}
 }

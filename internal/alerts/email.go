@@ -25,7 +25,7 @@ import (
 
 const (
 	settingRecipients = "recipients"
-	maxRecipients     = 10
+	maxRecipients     = storage.MostRecipients
 	emailText         = 14_000
 	// maxReferences limits the mails a mail refers to.
 	maxReferences = 20

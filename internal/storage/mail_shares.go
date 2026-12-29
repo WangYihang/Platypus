@@ -18,6 +18,14 @@ const (
 	accountShare = "mails:accounts"
 )
 
+// What the server's channels can be. Their product is what one message of each
+// takes, so the share of messages about accounts is not below it: whoever makes
+// all channels but one for themselves leaves enough for that one.
+const (
+	MostServerChannels = 20
+	MostRecipients     = 10
+)
+
 // testMailsPerHour are for the tests of all channels of the server.
 const testMailsPerHour = 30
 
@@ -41,7 +49,7 @@ func (r *AlertsRepo) ReserveTestMails(ctx context.Context, mails Mails, now time
 
 // ReserveAccountMails is ReserveMails for a message about accounts and rights.
 // When the count of all is used up, each of who has one message an hour more,
-// up to as many mails again as the limit.
+// up to as many mails again as the limit, or what all channels can take.
 func (r *AlertsRepo) ReserveAccountMails(ctx context.Context, who string, mails Mails, now time.Time) error {
 	return r.inTx(ctx, "reserve account mails", func(tx *sql.Tx) error { return reserveAccountMails(ctx, tx, who, mails, now) })
 }
@@ -49,9 +57,13 @@ func (r *AlertsRepo) ReserveAccountMails(ctx context.Context, who string, mails 
 func reserveAccountMails(ctx context.Context, tx *sql.Tx, who string, mails Mails, now time.Time) error {
 	err := reserveMails(ctx, tx, mails, now)
 	if _, full := errors.AsType[*MailLimitError](err); full {
-		return reserveShare(ctx, tx, accountShare, who, mails, now)
+		mails.Limit = max(mails.Limit, MostServerChannels*MostRecipients)
+		more := reserveShare(ctx, tx, accountShare, who, mails, now)
+		if _, full := errors.AsType[*MailLimitError](more); !full {
+			return more
+		}
 	}
-	return err
+	return err // with the limit that somebody set
 }
 
 func reserveShare(ctx context.Context, tx *sql.Tx, key, who string, m Mails, now time.Time) error {
