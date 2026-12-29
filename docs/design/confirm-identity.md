@@ -1,6 +1,6 @@
 # Confirm who you are before a new access token (#706)
 
-**Status: proposed, for v2.13.0.** Nothing is built. It continues [the second factor](second-factor.md) and [passkeys](passkeys.md).
+**Status: accepted, for v2.13.0.** Not built yet. What was decided is in [Decisions](#decisions). It continues [the second factor](second-factor.md) and [passkeys](passkeys.md).
 
 **In short.** Making an access token, or giving one more rights, asks for a passkey, or for the password and the code. It is
 the check that backups and administrators have today. After an answer the page does not ask again for 5 minutes. A new
@@ -134,9 +134,7 @@ No migration, no new dependency. Lines with tests and texts, estimated from the 
 | Web UI: dialog, receipt, tokens, command line, password | 450 |
 | Our scripts and tests; guides in two languages | 350 |
 
-## Questions
+## Decisions
 
-| | Recommended |
-|---|---|
-| 1. Is "just confirmed" 5 minutes? | Yes. Enough for a few tokens in a row |
-| 2. Does the API keep tokens when a script changes the password and does not say? | Yes, as today. Only the page has the new default |
+1. **"Just confirmed" is 5 minutes.**
+2. **The API keeps the tokens** when a script changes the password and does not say, as today. Only the page has the new default.

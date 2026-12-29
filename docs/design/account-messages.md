@@ -1,10 +1,10 @@
 # Messages about accounts and rights (#707)
 
-**Status: proposed, for v2.13.0.** Nothing is built. It uses the [channels of the server](unified-messages.md) and their test message (#704).
+**Status: accepted, for v2.13.0, without the [user's own mail](#later-the-users-own-mail).** Not built yet. What was decided is in [Decisions](#decisions). It uses the [channels of the server](unified-messages.md) and their test message (#704).
 
 **In short.** The channels of the server tell of five things: a new administrator, a second factor or passkeys that somebody
 else removed, a token with wide rights, an administrator who signs in from a new network, and many failed sign-ins. New
-channels have them on; for existing ones a hint asks once. As a second part, users can give a mail address and are told about their own account.
+channels have them on; for existing ones a hint asks once. Later, users may give a mail address and be told about their own account.
 
 ## What a person sees
 
@@ -17,8 +17,8 @@ The pages are the real web UI with a throwaway change, the mails the real templa
 | Messages: [wide](account-messages/3-messages-1440.webp), [narrow](account-messages/3-messages-390.webp) | All of them, and several in one |
 | Mail: [wide](account-messages/4-mail-1440.webp), [narrow](account-messages/4-mail-390.webp) | The first one in a mail channel |
 | Activity: [wide](account-messages/5-activity-1440.webp), [narrow](account-messages/5-activity-390.webp) | The new page that a message leads to |
-| Own address: [wide](account-messages/6-own-address-1440.webp), [narrow](account-messages/6-own-address-390.webp) | *Account → Sign-in*, second part |
-| Own mail: [wide](account-messages/7-own-mail-1440.webp), [narrow](account-messages/7-own-mail-390.webp) | A mail to the user, second part |
+| Own address: [wide](account-messages/6-own-address-1440.webp), [narrow](account-messages/6-own-address-390.webp) | *Account → Sign-in*. Later, not in v2.13.0 |
+| Own mail: [wide](account-messages/7-own-mail-1440.webp), [narrow](account-messages/7-own-mail-390.webp) | A mail to the user. Later, not in v2.13.0 |
 
 ## The five events
 
@@ -146,9 +146,9 @@ Today no page shows the activity of the server itself; the API does (`GET /api/v
 link to, so *Admin* gets the tab **Activity** (活动): the table of the projects, for sign-ins, accounts, rights and server
 settings. `/admin/activity?entry=4182` opens the entry. It takes `activity:read` for the whole server.
 
-## The user's own mail (second part)
+## Later: the user's own mail
 
-Users have no mail address today. *Account → Sign-in* gets **Messages about your account** (账号变更通知) with one optional address,
+**Not in v2.13.0.** Users have no mail address today. *Account → Sign-in* gets **Messages about your account** (账号变更通知) with one optional address,
 only where the server can send mail (`--smtp-*`).
 
 - The server sends a code to the address, and uses it only after the code was typed in. Setting, changing or removing it asks who one is ([#706](confirm-identity.md)). The old address is told of a change.
@@ -189,16 +189,14 @@ Lines with tests and texts, estimated from the code that is there.
 | 1 | Five events, texts, limits | 1100 | maybe, for the count of a day |
 | 2 | Group in the dialog, defaults, hint | 350 | no |
 | 3 | *Admin → Activity* | 250 | no |
-| 4 | The user's own mail | 900 | yes, the address |
 | | Guides in two languages | 200 | |
+| Later | The user's own mail | 900 | yes, the address |
 
-1 to 3 go together. 4 can be released alone.
+1 to 3 go together, after [#706](confirm-identity.md).
 
-## Questions
+## Decisions
 
-| | Recommended |
-|---|---|
-| 1. Are channels told of new networks for administrators only, or for everybody? | Administrators. For everybody it is noise; users get their own mail |
-| 2. Do users get their own mail in 2.13.0? | Yes, as the last part. If time is short, it can wait for 2.14.0 |
-| 3. Is the new page *Admin → Activity* right? | Yes. Without it a message has nothing to link to |
-| 4. Does each `platypus-cli login` of an administrator count as a token with wide rights? | Yes. It can do as much as the others, and comes about every 90 days for each computer |
+1. **Channels are told of new networks for administrators only.** For everybody it would be noise.
+2. **No mail addresses for users in v2.13.0.** That part stays here for later.
+3. **The page *Admin → Activity* is built**, so that a message has something to link to.
+4. **Each `platypus-cli login` of an administrator counts** as a token with wide rights. It can do as much as the others, and comes about every 90 days for each computer.
