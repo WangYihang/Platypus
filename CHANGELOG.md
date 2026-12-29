@@ -11,6 +11,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - Migration 000163 adds two columns to a small table and takes no time.
 - Migration 000164 adds three empty tables and 000165 a column; they take no time. Passkeys can be added when all replicas are new. Nothing changes for who has no passkey.
 - Migration 000166 adds three columns to `host_vulnerable_packages` and takes no time. It clears the boot time of Linux hosts, which was wrong; the right one comes when a host connects.
+- Install commands now check the server's certificate by default and carry the server's own CA. Commands you handed out before keep working, and nothing needs to change.
 
 ### Added (next)
 
@@ -33,6 +34,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (api) `download_url` of a recording answers 404 to a client whose `Accept-Encoding` has no `zstd`, once the recording is packed. `cast_with_input` works for all.
 - (cli) `logout` asks first if terminals end with it. `--yes` answers.
 - (server) [The test message of a channel](docs/alerts.md#channels) (#704) names the channel and who sent it, says what the channel receives, and links to the list of channels. In a JSON webhook, `text` and `url` of a test change with it; the fields stay.
+- (web, server) **The install command checks the server** (#709): the command a new host runs carries the server's own CA, so a wrong certificate downloads and runs nothing, and a certificate renewed under the same CA keeps working. The fetched script goes to a file and runs only once it is whole. *Skip TLS verification* starts off and is folded away; turn it on for a certificate that is expired or for another name, or a proxy whose CA the server cannot get.
 
 ### Fixed (next)
 

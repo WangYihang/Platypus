@@ -17,6 +17,7 @@ versions:
         - "`platypus-cli terminal HOST --keep` opens a shell that goes on when you close the window or lose the connection."
         - "[Recordings of terminals](docs/object-storage.md#packed-recordings) take about a fifth to a ninth of the space. Old ones are packed over time."
         - "[The test message of a notification channel](docs/alerts.md#channels) says who sent it and what the channel receives."
+        - "The install command now carries the server's own CA and checks the server with it, so a host with the wrong address or certificate downloads and runs nothing. *Skip TLS verification* starts off, folded away."
       upgrade:
         - "v2.11.0 cannot play packed recordings, so go back only with the backup, and upgrade several replicas soon after each other."
         - "Upgrade `platypus-cli` too. The agents that you have go on working."
@@ -32,6 +33,7 @@ versions:
         - "用 `platypus-cli terminal HOST --keep` 打开的 shell，在关闭窗口或断线后继续运行。"
         - "[终端录像](docs/object-storage.md#packed-recordings)占用的空间约为原来的五分之一到九分之一。已有的录像会逐步压缩。"
         - "[通知渠道的测试消息](docs/alerts.md#channels)会写明由谁发送，以及这个渠道会接收哪些内容。"
+        - "安装命令现在带上服务器自己的 CA 并用它校验服务器，因此地址或证书不对的主机不会下载、也不会运行任何内容。“跳过 TLS 校验”默认关闭，并折叠收起。"
       upgrade:
         - "v2.11.0 不能播放压缩后的录像。因此退回旧版本时必须使用备份；有多个副本时，请尽快升级全部副本。"
         - "同时升级 `platypus-cli`。已有的 agent 可以继续使用。"
