@@ -81,7 +81,8 @@ says once more who they are, so that nobody can do it with a stolen session:
 2. Send it as the header `X-Platypus-Confirmation` with `POST /api/v1/account/pat`.
 
 Without it the answer is 403 `confirmation_required`. The same holds for a new secret
-of a token, for more rights (a permission, project or address more) and for the codes below.
+of a token, for more rights (a permission, project or address more), for the codes below, and for [stopping messages
+about accounts and rights](alerts.md#accounts-and-rights).
 
 A program on the user's computer gets a token without seeing the password or the
 session: the user opens **Account → Command line** in the web UI, chooses what

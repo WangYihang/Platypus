@@ -39,8 +39,10 @@ const (
 	// WrongCodes in a row is when codes are locked (secondfactor.LockFor).
 	WrongCodes = 5
 	// toldADay is how many users a day the channels are told of for wrong
-	// passwords, and as many for wrong codes.
-	toldADay = 5
+	// passwords, and as many for wrong codes. Administrators have a limit of
+	// their own, or guessing at the names of others would hide them.
+	toldADay       = 5
+	adminsToldADay = 20
 	// failuresFor is how long a failed sign-in counts.
 	failuresFor = 24 * time.Hour
 	// maxNetworks is how many addresses of a user are compared.
@@ -51,12 +53,18 @@ const (
 const (
 	RemovedSecondFactor = "second_factor"
 	RemovedPasskeys     = "passkeys"
+	// RemovedPassword: an administrator has a new password.
+	RemovedPassword = "password"
+	// RemovedRequirement: fewer users must have a second factor. No user is named.
+	RemovedRequirement = "second_factor_requirement"
 )
 
 // Rights of a token, as in EventAccount.Can.
 const (
 	CanManage = "manage_server"
 	CanExec   = "run_commands"
+	CanChange = "change_hosts"
+	CanSecret = "read_secrets"
 )
 
 // AccountEvent is what an activity row tells the channels of the server.
@@ -71,6 +79,8 @@ type AccountEvent struct {
 	KnownFor int
 	// First: the user has never signed in before.
 	First bool
+	// Administrator: the failed sign-ins are of one.
+	Administrator bool
 }
 
 // EventAccount is the user or the role that an event is about. It never holds a
@@ -85,8 +95,10 @@ type EventAccount struct {
 	// Users have Role, which got such a right. They are the first ones of Count.
 	Users []string `json:"users,omitempty"`
 	Count int      `json:"count,omitempty"`
-	// Removed is second_factor, passkeys or both, or as Channel says.
+	// Removed has what is gone, as in RemovedSecondFactor, or is as Channel says.
 	Removed []string `json:"removed,omitempty"`
+	// RequiredOf is who must still have a second factor, for RemovedRequirement.
+	RequiredOf string `json:"required_of,omitempty"`
 	// PasswordAlone: nothing else protects the account any more.
 	PasswordAlone bool `json:"password_alone,omitempty"`
 
@@ -94,7 +106,7 @@ type EventAccount struct {
 	TokenEnds string `json:"token_ends,omitempty"` // YYYY-MM-DD
 	// Changed: the token was there before.
 	Changed bool `json:"changed,omitempty"`
-	// Can has CanManage, CanExec or both.
+	// Can has what it can do, as in CanManage.
 	Can []string `json:"can,omitempty"`
 
 	// Method is how the user signed in.
@@ -105,6 +117,8 @@ type EventAccount struct {
 	Failures int `json:"failures,omitempty"`
 	// RightPassword: the codes were wrong, but the password was right.
 	RightPassword bool `json:"right_password,omitempty"`
+	// NoCode: with RightPassword, no code was given at all.
+	NoCode bool `json:"no_code,omitempty"`
 	// LastToday: no more such messages until the next day in UTC.
 	LastToday bool `json:"last_today,omitempty"`
 
@@ -150,7 +164,7 @@ func noteAccountEvent(ctx context.Context, tx *sql.Tx, a *Activity, e AccountEve
 			tell, err = newNetwork(ctx, tx, a, e)
 			account.Days = e.KnownFor
 		case EventFailedSignIns:
-			tell, err = manyFailures(ctx, tx, a, &account)
+			tell, err = manyFailures(ctx, tx, a, &account, e.Administrator)
 		}
 		if err == nil && !tell {
 			err = errNotTold
@@ -206,7 +220,10 @@ func newNetwork(ctx context.Context, tx *sql.Tx, a *Activity, e AccountEvent) (b
 
 // manyFailures counts the failed sign-ins of the user since the last one that
 // worked, a being the last of them, and reports whether to tell of them.
-func manyFailures(ctx context.Context, tx *sql.Tx, a *Activity, account *EventAccount) (bool, error) {
+func manyFailures(ctx context.Context, tx *sql.Tx, a *Activity, account *EventAccount, administrator bool) (bool, error) {
+	if account.NoCode { // counted already: each is a usual first step, with no row
+		return toldToday(ctx, tx, a, account, administrator)
+	}
 	since := a.At.UTC().Add(-failuresFor)
 	var worked sql.NullInt64
 	if err := tx.QueryRowContext(ctx, `SELECT MAX(id) FROM activities WHERE actor_user = ? AND action = 'user.login' AND outcome = 'success' AND at >= ?`,
@@ -222,7 +239,7 @@ func manyFailures(ctx context.Context, tx *sql.Tx, a *Activity, account *EventAc
 	if err != nil || account.Failures < enough {
 		return false, err
 	}
-	return toldToday(ctx, tx, a, account)
+	return toldToday(ctx, tx, a, account, administrator)
 }
 
 // failuresTold is the value of StateFailuresTold: the users, by id, that the
@@ -231,12 +248,28 @@ type failuresTold struct {
 	Day       string   `json:"day"`
 	Passwords []string `json:"passwords"`
 	Codes     []string `json:"codes"`
+	// The same of administrators.
+	AdminPasswords []string `json:"admin_passwords,omitempty"`
+	AdminCodes     []string `json:"admin_codes,omitempty"`
+}
+
+// of is the list for such a failure, and how many it can have.
+func (t *failuresTold) of(administrator, code bool) (*[]string, int) {
+	switch {
+	case administrator && code:
+		return &t.AdminCodes, adminsToldADay
+	case administrator:
+		return &t.AdminPasswords, adminsToldADay
+	case code:
+		return &t.Codes, toldADay
+	}
+	return &t.Passwords, toldADay
 }
 
 // toldToday counts one more message about the user of a, or reports false when
 // there was one today, or enough of others. Wrong codes count apart, so that
 // guessing at many names cannot hide them.
-func toldToday(ctx context.Context, tx *sql.Tx, a *Activity, account *EventAccount) (bool, error) {
+func toldToday(ctx context.Context, tx *sql.Tx, a *Activity, account *EventAccount, administrator bool) (bool, error) {
 	var told failuresTold
 	var raw string
 	err := tx.QueryRowContext(ctx, `SELECT value FROM server_state WHERE key = ?`, StateFailuresTold).Scan(&raw)
@@ -249,15 +282,12 @@ func toldToday(ctx context.Context, tx *sql.Tx, a *Activity, account *EventAccou
 	if today := a.At.UTC().Format(time.DateOnly); told.Day < today {
 		told = failuresTold{Day: today}
 	}
-	users := &told.Passwords
-	if account.RightPassword {
-		users = &told.Codes
-	}
-	if len(*users) >= toldADay || slices.Contains(*users, a.TargetID) {
+	users, most := told.of(administrator, account.RightPassword)
+	if len(*users) >= most || slices.Contains(*users, a.TargetID) {
 		return false, nil
 	}
 	*users = append(*users, a.TargetID)
-	account.LastToday = len(*users) == toldADay
+	account.LastToday = len(*users) == most
 	return true, setState(ctx, tx, StateFailuresTold, told)
 }
 

@@ -142,15 +142,15 @@
     "date": "2026-12-29"
   },
   "docs/zh/alert-webhook.md": {
-    "hash": "17f07644e806d453",
+    "hash": "717c9459111c5d45",
     "date": "2026-12-29"
   },
   "docs/zh/alerts.md": {
-    "hash": "179b76cbb5845f20",
+    "hash": "e22ebb563abd454b",
     "date": "2026-12-29"
   },
   "docs/zh/api.md": {
-    "hash": "582415f15218a105",
+    "hash": "dc4a0aa09ffaa285",
     "date": "2026-12-29"
   },
   "docs/zh/backup.md": {
@@ -186,7 +186,7 @@
     "date": "2026-12-29"
   },
   "docs/zh/hardening.md": {
-    "hash": "019cfea23def985e",
+    "hash": "04ae7a59754703fd",
     "date": "2026-12-29"
   },
   "docs/zh/host-inventory.md": {
@@ -318,7 +318,7 @@
     "date": "2026-12-27"
   },
   "docs/zh/upgrading.md": {
-    "hash": "ba2ed0a2928b7ecc",
+    "hash": "ca92c67d8241a5c0",
     "date": "2026-12-29"
   },
   "docs/zh/whats-new.md": {

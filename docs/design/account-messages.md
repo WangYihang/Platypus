@@ -27,10 +27,12 @@ The group is called **Accounts and rights** (账号和权限). It exists only fo
 | Event | In the dialog | Told when |
 |---|---|---|
 | `account.new_admin` | A new administrator · 出现新的管理员 | Somebody gets the role `admin` or a global role with an `admin:` permission, also by an invitation or the command on the server, or a role in use gets such a permission |
-| `account.protection_removed` | Second factor or passkeys removed by somebody else · 他人移除第二步验证或 passkey | An administrator or the command did it, also with a password reset. Not when users do it themselves |
-| `account.wide_token` | An access token with wide rights · 创建权限较大的访问令牌 | A new or widened token has an `admin:` permission, or can run commands on the hosts of all projects. Also from `platypus-cli login`. Not for a new secret: programs change them on a schedule |
+| `account.protection_removed` | Second factor, passkeys or an administrator's password changed by somebody else · 他人移除第二步验证或 passkey，或更改管理员密码 | An administrator or the command did it, also by a link. Not when users do it themselves. Also when *Require a second factor* asks fewer users |
+| `account.wide_token` | An access token with wide rights · 创建权限较大的访问令牌 | A new or widened token has an `admin:` permission, or one of the [wide rights](#wide-rights) in all projects. Also from `platypus-cli login`. Not for a new secret: programs change them on a schedule |
 | `account.new_network` | An administrator signs in from a new network · 管理员从新的网络登录 | See [below](#a-new-network) |
-| `account.failed_sign_ins` | Many failed sign-ins · 多次登录失败 | 10 wrong passwords in a row for a user, which is when the server starts to slow them down; or 5 wrong codes after the right password |
+| `account.failed_sign_ins` | Many failed sign-ins · 多次登录失败 | 10 wrong passwords in a row for a user, which is when the server starts to slow them down; 5 wrong codes after the right password; or 10 sign-ins in a row that end where the code is asked for |
+
+A sixth, `account.messages_off`, cannot be chosen or left out: it is [the last message](#turning-the-messages-off) of a channel.
 
 Not told: ordinary users and roles, single failures, names that do not exist, and one try each at many names. The activity log has them.
 
@@ -61,6 +63,9 @@ and the meaning `3 users have it: bob, lina, wanglei.` (3 个用户拥有该角�
 | Line | as in 1 | |
 | Means, if neither is left | bob now signs in with the password alone. | bob 现在仅凭密码即可登录。 |
 | To do | If bob did not ask for this, reset the password of bob. | 如果 bob 没有提出此请求，请重置 bob 的密码。 |
+| Title, password | The password of the administrator bob was changed | 管理员 bob 的密码已被更改 |
+| To do, password | If bob did not ask for this, make sure that alice is the one using the account of alice, and set another password. | 如果 bob 没有提出此请求，请确认 alice 的账号是否由本人使用，并重新设置密码。 |
+| Title, fewer must | The server no longer requires a second factor | 服务端不再要求第二步验证 |
 
 **3. Token with wide rights** (orange)
 
@@ -93,6 +98,16 @@ and the meaning `3 users have it: bob, lina, wanglei.` (3 个用户拥有该角�
 | Title, right password | Somebody may know the password of bob | bob 的密码可能已泄露 |
 | Means, right password | The password was right, but 5 codes in a row were wrong. | 有人输入了正确的密码，但连续 5 次输入了错误的验证码。 |
 | To do, right password | Ask bob. If it was somebody else, reset the password of bob. | 请联系 bob 确认。如果不是本人的操作，请重置 bob 的密码。 |
+| Means, no code | The password was right in 10 sign-ins in a row, but nobody entered a code or used a passkey. | 连续 10 次登录输入了正确的密码，但没有输入验证码或使用 passkey。 |
+
+**The last message** (red)
+
+| | English | Chinese |
+|---|---|---|
+| Title | alice deleted the channel "ops" | alice 删除了渠道“ops” |
+| Title, others | alice turned off the channel "ops" · alice turned off messages about accounts and rights in the channel "ops" · alice changed the address or key of the channel "ops" | alice 停用了渠道“ops” · alice 在渠道“ops”中关闭了账号和权限消息 · alice 更改了渠道“ops”的地址或密钥 |
+| Means | This is the last message of this channel. | 这是此渠道的最后一条消息。 |
+| To do | If this was not expected, check *Admin → Server channels* and make sure that alice is the one using the account of alice. | 如果这不是预期的操作，请检查“管理 → 服务端渠道”，并确认 alice 的账号是否由本人使用。 |
 
 **Several in one**
 
@@ -106,6 +121,7 @@ Whole server: 3 events about accounts and rights     整个服务端：3 个账�
 ## What is in a message
 
 - User names, always: they are what it is about. Of a name that is a mail address only the start: `al***@example.com`.
+- Names in messages for people are no links or mentions in any kind of channel, and all names are one line without direction characters.
 - Names of tokens and roles. **Never a token, code or password**, not even a part.
 - IP addresses only where the channel has *Include IP addresses* on, which is off by default. Without it, province and provider if the server knows them, else "a new network".
 - The JSON webhook gets the same under `events[]`: `type`, `user`, `by`, `token_name`, `network`, `activity_id`.
@@ -114,9 +130,9 @@ Whole server: 3 events about accounts and rights     整个服务端：3 个账�
 ## No flood
 
 - A channel sends at most one message in 30 seconds, mail one in 5 minutes. What comes in between goes into one message of at most 50 lines. This exists.
-- Failed sign-ins: one message a day for a user, and five a day for the server. The fifth says that there are no more today and links to the activity log. A right password with wrong codes counts apart, so guessing at many names cannot hide it.
+- Failed sign-ins: one message a day for a user, and five a day for the server. The fifth says that there are no more today and links to the activity log. Administrators have a limit of their own, 20 a day, so guessing at five ordinary names cannot hide them and guessing at all cannot flood. A right password with wrong codes counts apart, so guessing at many names cannot hide it.
 - A new network: once for each user and network, as from then on it is known.
-- The other three need somebody with the rights to do them. They are never held back, because the one that is left out could be the one that matters.
+- The other three, and the last message, need somebody with the rights to do them. They are never held back, because the one that is left out could be the one that matters.
 
 An event is written in the transaction of the change, as events of projects are. So none is lost when the server stops, and several replicas send one.
 
@@ -127,6 +143,39 @@ An event is written in the transaction of the change, as events of projects are.
 - The first sign-in of a user tells nothing. Neither does one from the server itself.
 - Behind a reverse proxy that the server does not trust, everybody has the address of the proxy, so nothing is ever new. The help next to the box says so.
 - A phone changes networks often. That is why channels hear only of administrators, and why a province is one network and not each address.
+
+## Wide rights
+
+Counted for all projects: a token for all of them, or one that names every project with hosts. A project without hosts, as each server has at first, does not count:
+leaving it out would hide the token. The owner needs the right in each of them, as a global administrator or as a member.
+
+| `can` | Permissions | Why |
+|---|---|---|
+| `manage_server` | `admin:*`, only in a token for all projects; others have no right over the server | |
+| `run_commands` | `hosts:exec` | |
+| `change_hosts` | `files:write`, `files:delete`, `rpc:invoke`, `plugins:manage`, `desktops:open`, `tunnels:open` | A written file or a plugin runs sooner or later; a desktop and a tunnel reach what runs there |
+| `read_secrets` | `projects:secrets`, `projects:pki`, `hosts:enroll`, `inventory:secrets` | Keys and tokens, and a host of one's own in the project |
+
+Left out on purpose:
+
+- `files:read`, `inventory:history`, `recordings:read` and `recordings:read-input`. They can show secrets, but every token that only looks would be told of, as the role viewer has the first one. Such messages would be ignored, and the others with them.
+- `projects:settings` can add members, but gives only rights that the token has itself.
+- `hosts:manage`, `hosts:upgrade`, `hosts:scan`, `inventory:refresh`, `inventory:policy`: they archive, update and look with what the server has. None runs what the caller brings.
+
+## Turning the messages off
+
+Whoever steals a session would do this first. So for a channel of the server with any of these events, turning it off, deleting it, taking one of them away, and
+changing its address or key take the confirmation of [#706](confirm-identity.md), as a new token does: one answer counts 5 minutes. **An access token cannot do it** (403 `session_required`), since it cannot confirm.
+It can still change the name, the language and all else, and a channel without these events.
+
+- A last message goes to where the channel sent until now: who did it, how, and the events that had not arrived. With a new address, these go there too.
+- It is written in the transaction of the change into `server_state` (key `goodbye:…`), with the sealed settings of before. So it outlives the channel and needs no migration.
+- It is sent as any other, with the same attempts and within the limit for mails, and forgotten after the last. The change does not wait for it.
+
+## Right password, no code
+
+The web page signs in twice: without the code first, and the answer asks for it. So one sign-in that ends there says nothing and has no row in the activity log.
+The server counts them for each user in memory, per replica, and a sign-in that works starts again at 0. The tenth in a row within 24 hours gets a row (`user.login_failed`, `no_code`) and counts as wrong codes do.
 
 ## Existing servers
 
@@ -167,7 +216,9 @@ The other mails have the same form: what changed, and "If not, change your passw
 
 ## What stays open
 
-- An administrator who means harm can turn off or delete the channels first. That is in the activity log. A message to the channel that is being turned off would be a sixth event; it can come later.
+- An administrator who means harm can turn the channels off with their own password. The last message tells of it.
+- A token that names all projects with hosts but one is told to nobody.
+- A viewer who becomes administrator of projects, and a session used from another network. Both can come later.
 - Whoever can write to the database can do all this unseen.
 - Slow guessing below ten in a row, and one password tried at many names, tell nobody.
 

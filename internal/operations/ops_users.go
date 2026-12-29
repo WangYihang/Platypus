@@ -483,9 +483,7 @@ func (s *Service) accessEnded(ctx context.Context, c *Call, u *user.User, p stor
 	if p.RemovePasskeys {
 		c.setMeta("passkeys_removed", done.Passkeys)
 	}
-	if done.Passkeys > 0 {
-		s.tellRemoved(ctx, c, u, by, storage.RemovedPasskeys)
-	}
+	s.tellNewPassword(ctx, c, u, by, done.Passkeys)
 	err := s.endAccess(ctx, c, p.UserID, p.By, p.Reason)
 	if n, ok := c.Meta["sessions_revoked"].(int); ok {
 		c.setMeta("sessions_revoked", n+done.Sessions)

@@ -26,6 +26,7 @@ used today. Its text:
 | Where | English | Chinese |
 |---|---|---|
 | Tokens | So that nobody else can use your signed-in browser to create an access token. After this, the page does not ask again for 5 minutes. | 以防他人使用你已登录的浏览器创建访问令牌。确认后，在此页面中 5 分钟内不再询问。 |
+| A channel | So that nobody else can use your signed-in browser to stop messages about accounts and rights. After this, the page does not ask again for 5 minutes. | 以防他人使用你已登录的浏览器关闭账号和权限消息。确认后，在此页面中 5 分钟内不再询问。 |
 | Everything else | So that nobody else can use your signed-in browser for this. | 以防他人使用你已登录的浏览器执行此操作。 |
 
 ## What asks
@@ -37,6 +38,7 @@ used today. Its text:
 | The code for `platypus-cli login` | Name and description |
 | The code for its [terminals](terminal-cli.md) | Fewer rights |
 | Wider rights: a permission or project more, "all projects", an address more, or no limit of addresses any more | |
+| Stopping what a channel tells of [accounts and rights](account-messages.md#turning-the-messages-off) (#707) | Any other change of a channel |
 
 "Wider" compares the lists as they are written. A smaller network in place of a larger one is a new entry, so it asks too: a
 question too many, but a rule that is easy to check. The transaction of the change refuses a token that is not the one that was compared.

@@ -446,6 +446,60 @@ bob 的 passkey 已被移除
 如果 bob 没有提出此请求，请重置 bob 的密码。
 (查看活动)
 
+## one event, a new password of an administrator
+
+The password of the administrator bob was changed
+By alice, today 05:12 (UTC)
+The passkeys were removed too. bob now signs in with the password alone.
+If bob did not ask for this, make sure that alice is the one using the account of alice, and set another password.
+(View activity)
+
+管理员 bob 的密码已被更改
+由 alice 操作，今天 05:12（UTC）
+passkey 也已一并移除。bob 现在仅凭密码即可登录。
+如果 bob 没有提出此请求，请确认 alice 的账号是否由本人使用，并重新设置密码。
+(查看活动)
+
+## one event, a new password by the command
+
+The password of the administrator bob was changed
+By a command on the server, today 05:12 (UTC)
+If bob did not ask for this, reset the password of bob.
+(View activity)
+
+管理员 bob 的密码已被更改
+由服务端上的命令操作，今天 05:12（UTC）
+如果 bob 没有提出此请求，请重置 bob 的密码。
+(查看活动)
+
+## one event, second factor of administrators only
+
+The server now requires a second factor of administrators only
+By alice, today 05:12 (UTC)
+Other users can now turn theirs off and sign in with the password alone.
+If this was not expected, change “Require a second factor” back in Admin → Server settings and make sure that alice is the one using the account of alice.
+(View activity)
+
+服务端现在仅要求管理员使用第二步验证
+由 alice 操作，今天 05:12（UTC）
+其他用户现在可以停用第二步验证，仅凭密码登录。
+如果这不是预期的操作，请在“管理 → 服务端设置”中改回“要求第二步验证”，并确认 alice 的账号是否由本人使用。
+(查看活动)
+
+## one event, second factor of nobody
+
+The server no longer requires a second factor
+By alice, today 05:12 (UTC)
+All users can now turn theirs off and sign in with the password alone.
+If this was not expected, change “Require a second factor” back in Admin → Server settings and make sure that alice is the one using the account of alice.
+(View activity)
+
+服务端不再要求第二步验证
+由 alice 操作，今天 05:12（UTC）
+所有用户现在都可以停用第二步验证，仅凭密码登录。
+如果这不是预期的操作，请在“管理 → 服务端设置”中改回“要求第二步验证”，并确认 alice 的账号是否由本人使用。
+(查看活动)
+
 ## one event, token with wide rights
 
 alice created an access token with wide rights
@@ -542,6 +596,90 @@ bob 的密码可能已泄露
 最近一次来自 Zhejiang，China Telecom · 今天 05:12（UTC）
 有人输入了正确的密码，但连续 5 次输入了错误的验证码。
 请联系 bob 确认。如果不是本人的操作，请重置 bob 的密码。
+(查看活动)
+
+## one event, right password, no code
+
+Somebody may know the password of bob
+The last from Zhejiang, China Telecom · today 05:12 (UTC)
+The password was right in 10 sign-ins in a row, but nobody entered a code or used a passkey.
+Ask bob. If it was somebody else, reset the password of bob.
+(View activity)
+
+bob 的密码可能已泄露
+最近一次来自 Zhejiang，China Telecom · 今天 05:12（UTC）
+连续 10 次登录输入了正确的密码，但没有输入验证码或使用 passkey。
+请联系 bob 确认。如果不是本人的操作，请重置 bob 的密码。
+(查看活动)
+
+## one event, token that changes hosts
+
+alice created an access token with wide rights
+Token “deploy”, valid until 2027-03-29 · today 05:12 (UTC)
+It can change the hosts of all projects or control them. It can get secrets of all projects, or enroll hosts in them.
+If this was not alice, reset the password of alice. That also revokes the sessions and tokens of alice.
+(View activity)
+
+alice 创建了权限较大的访问令牌
+令牌“deploy”，有效期至 2027-03-29 · 今天 05:12（UTC）
+该令牌可更改或控制所有项目的主机。该令牌可获取所有项目的敏感信息，或在其中注册主机。
+如果这不是 alice 本人的操作，请重置 alice 的密码。该操作会同时吊销其会话和令牌。
+(查看活动)
+
+## one event, channel: deleted
+
+alice deleted the channel “ops”
+By alice, today 05:12 (UTC)
+This is the last message of this channel.
+If this was not expected, check Admin → Server channels and make sure that alice is the one using the account of alice.
+(View activity)
+
+alice 删除了渠道“ops”
+由 alice 操作，今天 05:12（UTC）
+这是此渠道的最后一条消息。
+如果这不是预期的操作，请检查“管理 → 服务端渠道”，并确认 alice 的账号是否由本人使用。
+(查看活动)
+
+## one event, channel: turned_off
+
+alice turned off the channel “ops”
+By alice, today 05:12 (UTC)
+This is the last message of this channel.
+If this was not expected, check Admin → Server channels and make sure that alice is the one using the account of alice.
+(View activity)
+
+alice 停用了渠道“ops”
+由 alice 操作，今天 05:12（UTC）
+这是此渠道的最后一条消息。
+如果这不是预期的操作，请检查“管理 → 服务端渠道”，并确认 alice 的账号是否由本人使用。
+(查看活动)
+
+## one event, channel: address_changed
+
+alice changed the address or key of the channel “ops”
+By alice, today 05:12 (UTC)
+This is the last message here. The next ones go to the new address.
+If this was not expected, check Admin → Server channels and make sure that alice is the one using the account of alice.
+(View activity)
+
+alice 更改了渠道“ops”的地址或密钥
+由 alice 操作，今天 05:12（UTC）
+这是此处的最后一条消息，之后的消息将发送到新的地址。
+如果这不是预期的操作，请检查“管理 → 服务端渠道”，并确认 alice 的账号是否由本人使用。
+(查看活动)
+
+## one event, channel: events_removed
+
+alice turned off messages about accounts and rights in the channel “ops”
+By alice, today 05:12 (UTC)
+No longer told: new administrator, token with wide rights.
+If this was not expected, check Admin → Server channels and make sure that alice is the one using the account of alice.
+(View activity)
+
+alice 在渠道“ops”中关闭了账号和权限消息
+由 alice 操作，今天 05:12（UTC）
+不再通知：新的管理员、权限较大的令牌。
+如果这不是预期的操作，请检查“管理 → 服务端渠道”，并确认 alice 的账号是否由本人使用。
 (查看活动)
 
 ## event host.pending
@@ -664,25 +802,35 @@ Production：4 个账号和权限事件
 
 ## event account.protection_removed
 
-2 events about accounts and rights in Production
+6 events about accounts and rights in Production
 [second factor removed] bob, by alice, 05:12 (UTC)
 [passkeys removed] bob, by a command on the server, 05:12
+[password of an administrator changed] bob, by alice, 05:12
+[password of an administrator changed] bob, by a command on the server, 05:12
+[second factor less required] by alice, 05:12
+[second factor less required] by alice, 05:12
 (View activity)
 
-Production：2 个账号和权限事件
+Production：6 个账号和权限事件
 [移除第二步验证] bob，操作人：alice，05:12（UTC）
 [移除 passkey] bob，由服务端上的命令操作，05:12
+[更改管理员密码] bob，操作人：alice，05:12
+[更改管理员密码] bob，由服务端上的命令操作，05:12
+[放宽第二步验证要求] 操作人：alice，05:12
+[放宽第二步验证要求] 操作人：alice，05:12
 (查看活动)
 
 ## event account.wide_token
 
-2 events about accounts and rights in Production
+3 events about accounts and rights in Production
 [token with wide rights] “deploy” of alice, 05:12 (UTC)
+[token with wide rights] “deploy” of alice, 05:12
 [token with wide rights] “deploy” of alice, 05:12
 (View activity)
 
-Production：2 个账号和权限事件
+Production：3 个账号和权限事件
 [权限较大的令牌] alice 的“deploy”，05:12（UTC）
+[权限较大的令牌] alice 的“deploy”，05:12
 [权限较大的令牌] alice 的“deploy”，05:12
 (查看活动)
 
@@ -700,16 +848,18 @@ Production：2 个账号和权限事件
 
 ## event account.failed_sign_ins
 
-3 events about accounts and rights in Production
+4 events about accounts and rights in Production
 [many failed sign-ins] bob, 10 in a row, Zhejiang, China Telecom, 05:12 (UTC)
 [many failed sign-ins] bob, 10 in a row, 05:12
 [many failed sign-ins] bob, right password, wrong codes, Zhejiang, China Telecom, 05:12
+[many failed sign-ins] bob, right password, no code, Zhejiang, China Telecom, 05:12
 (View activity)
 
-Production：3 个账号和权限事件
+Production：4 个账号和权限事件
 [多次登录失败] bob，连续 10 次，Zhejiang，China Telecom，05:12（UTC）
 [多次登录失败] bob，连续 10 次，05:12
 [多次登录失败] bob，密码正确，验证码错误，Zhejiang，China Telecom，05:12
+[多次登录失败] bob，密码正确，未输入验证码，Zhejiang，China Telecom，05:12
 (查看活动)
 
 ## weekly summary

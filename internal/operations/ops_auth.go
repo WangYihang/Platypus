@@ -335,7 +335,7 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	if !user.VerifyPassword(hash, req.Password) || !u.HasPassword() {
 		end(LoginFailed)
 		c.setTarget("user", u.ID, u.Username)
-		signInFailed(c, u, wrongPassword, "invalid password")
+		s.signInFailed(ctx, c, u, wrongPassword, "invalid password")
 		return nil, errInvalidCredentials()
 	}
 	c.setTarget("user", u.ID, u.Username)
@@ -345,8 +345,10 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	}
 	factor, mustSetUp, err := s.loginFactor(ctx, c, u, before, req.Code)
 	if err != nil {
+		s.codeMissed(ctx, c, u, err)
 		return nil, err // ends the attempt as LoginUnchecked: the password was right, the user is not in
 	}
+	s.missingCodes.signedIn(u.ID)
 	end(LoginSucceededHere)
 	// Behind the session, whose transaction would else wait for theirs.
 	defer s.noteSignIn(ctx, u.ID, ip, req.Username, time.Now())
@@ -414,6 +416,16 @@ func (s *Service) sameFactor(ctx context.Context, c *Call, userID string, before
 	return refuseCode(apierror.CodeSecondFactorRequired, CodeMissing, "the second factor has just changed: sign in again", now)
 }
 
+// codeMissed records err, if it asks for a code or a passkey, once that was the
+// end of many sign-ins with the right password.
+func (s *Service) codeMissed(ctx context.Context, c *Call, u *user.User, err error) {
+	refused, ok := errors.AsType[*SecondFactorRefused](err)
+	if ok && refused.Reason == CodeMissing && s.missingCodes.missed(u.ID, s.now()) {
+		c.noAudit = false // as loginFactor said
+		s.signInFailed(ctx, c, u, noCode, "the password was right, but nobody gave a code")
+	}
+}
+
 // loginFactor asks for the second factor f, if any, of a user whose password was right.
 // It returns nil for a user without one, and whether they must set one up. Where
 // one is required, a user with a passkey instead has to use that.
@@ -441,7 +453,7 @@ func (s *Service) loginFactor(ctx context.Context, c *Call, u *user.User, f *sto
 	used, err := s.useCode(ctx, u.ID, code, apierror.CodeSecondFactorRequired, nil)
 	if refused, ok := errors.AsType[*SecondFactorRefused](err); ok {
 		reason := map[string]string{CodeLocked: "code_locked"}[refused.Reason]
-		signInFailed(c, u, cmp.Or(reason, wrongCode), "the code of the second factor: "+refused.Reason)
+		s.signInFailed(ctx, c, u, cmp.Or(reason, wrongCode), "the code of the second factor: "+refused.Reason)
 	}
 	return used, false, err
 }

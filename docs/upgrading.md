@@ -205,6 +205,7 @@ The [usual steps](#upgrading-the-server) are enough, also with several replicas.
 - **A new password** on the account page now revokes the access tokens and links of the user, unless they choose to keep them. The API does it only with `"revoke_tokens": true`, as before.
 - **Channels of the server can tell of [accounts and rights](alerts.md#accounts-and-rights)**. The upgrade turns nothing on: *Admin → Server channels* asks once.
   With several replicas, answer when all are upgraded. A new channel has these messages on, also one made through the API without `events`.
+  Once a channel has them, an access token can no longer turn it off, delete it, take these events away or change its address: a script that does so gets 403 `session_required`.
 
 ## From v2.11.0 to v2.12.0
 

@@ -495,14 +495,19 @@ Only a [channel of the server](alerts.md#accounts-and-rights) is told of these. 
 
 | Field | In |
 |---|---|
-| `activity_id` | All. The entry in the activity log, also in `GET /api/v1/activities?id=…` |
-| `user` | All but a role that changed. Of an email address only the start |
+| `activity_id` | All but `account.messages_off`. The entry in the activity log, also in `GET /api/v1/activities?id=…` |
+| `user` | All but a role that changed, `required_of` and `account.messages_off`. Of an email address only the start |
 | `role`, `users`, `count` | `account.new_admin`. The role, if it is not `admin`. If the role changed, up to ten users who have it, and how many there are |
-| `removed`, `password_alone` | `account.protection_removed`. `second_factor`, `passkeys` or both; `true` when only the password is left |
-| `token_name`, `token_ends`, `can`, `changed` | `account.wide_token`. `can` has `manage_server`, `run_commands` or both; `changed` is `true` for a token that was there before |
+| `removed`, `password_alone` | `account.protection_removed`. One or more of `second_factor`, `passkeys`, `password` (an administrator got a new one) and `second_factor_requirement`; `true` when only the password is left |
+| `required_of` | `account.protection_removed` with `second_factor_requirement`, which names no `user`. Who must still have a second factor: `administrators` or `nobody` |
+| `token_name`, `token_ends`, `can`, `changed` | `account.wide_token`. `can` has one or more of `manage_server`, `run_commands`, `change_hosts` and `read_secrets`; `changed` is `true` for a token that was there before |
 | `method`, `days` | `account.new_network`. How the user signed in, and for how many days the network was not seen |
 | `network` (`country`, `province`, `provider`, `address`) | `account.new_network`, `account.failed_sign_ins`. What the server knows; `address` only with *Include IP addresses* |
-| `failures`, `right_password`, `last_today` | `account.failed_sign_ins`. How many in a row; `true` when only the codes were wrong; `true` when no more are sent on this day |
+| `failures`, `right_password`, `no_code`, `last_today` | `account.failed_sign_ins`. How many in a row; `true` when the password was right and the codes were wrong; `true` as well when no code was entered; `true` when no more are sent on this day |
+| `channel`, `change`, `removed` | `account.messages_off`. The name of the channel; `deleted`, `turned_off`, `events_removed` or `address_changed`; the events that it no longer tells |
+
+`account.messages_off` is the last message to an address, when a channel [stops telling](alerts.md#accounts-and-rights) of accounts and rights there. It cannot be turned
+off, and the events that were still waiting come with it. It has no `activity_id`.
 
 ### Weekly summary
 

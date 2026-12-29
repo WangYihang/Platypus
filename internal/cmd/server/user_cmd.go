@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/secondfactor"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 	"github.com/WangYihang/Platypus/internal/utils/config"
@@ -167,10 +168,17 @@ func setPassword(ctx context.Context, db *storage.DB, name string, password newP
 		gone = fmt.Sprintf("Removed %d passkey(s). ", done.Passkeys)
 	}
 	fmt.Fprintf(out, "%s has the new password. %sEnded %d session(s) and %d access token(s). A running server knows it within 30 seconds.\n", u.Username, gone, sessions, len(tokens))
-	if done.Passkeys > 0 {
-		return record(ctx, db, u, "user.update", about, removed(ctx, db, u, storage.RemovedPasskeys))
+	var lost []string
+	if role, err := db.Roles().Get(ctx, string(u.Role)); err != nil || secondfactor.Administrator(u.Role, role.Permissions) {
+		lost = append(lost, storage.RemovedPassword)
 	}
-	return record(ctx, db, u, "user.update", about)
+	if done.Passkeys > 0 {
+		lost = append(lost, storage.RemovedPasskeys)
+	}
+	if len(lost) == 0 {
+		return record(ctx, db, u, "user.update", about)
+	}
+	return record(ctx, db, u, "user.update", about, removed(ctx, db, u, lost...))
 }
 
 func removeSecondFactor(ctx context.Context, db *storage.DB, name string, out io.Writer) error {
@@ -228,8 +236,8 @@ func newAdmin(u *user.User) storage.AccountEvent {
 }
 
 // removed tells them what was taken away from u.
-func removed(ctx context.Context, db *storage.DB, u *user.User, what string) storage.AccountEvent {
-	e, err := operations.ProtectionRemoved(ctx, db, u, what)
+func removed(ctx context.Context, db *storage.DB, u *user.User, what ...string) storage.AccountEvent {
+	e, err := operations.ProtectionRemoved(ctx, db, u, what...)
 	if err != nil { // it is told without what is left
 		fmt.Fprintln(os.Stderr, "platypus-server: read what protects the account:", err)
 	}

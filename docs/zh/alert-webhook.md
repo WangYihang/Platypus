@@ -463,14 +463,18 @@ webhook 用 `POST` 发送每条消息：
 
 | 字段 | 出现在 |
 |---|---|
-| `activity_id` | 所有事件。活动日志中的记录，也可以用 `GET /api/v1/activities?id=…` 查询 |
-| `user` | 除角色变更以外的所有事件。用户名是邮箱地址时，只有开头部分 |
+| `activity_id` | 除 `account.messages_off` 以外的所有事件。活动日志中的记录，也可以用 `GET /api/v1/activities?id=…` 查询 |
+| `user` | 除角色变更、`required_of` 和 `account.messages_off` 以外的所有事件。用户名是邮箱地址时，只有开头部分 |
 | `role`、`users`、`count` | `account.new_admin`。`role` 是 `admin` 以外的角色。如果变更的是角色本身，`users` 是使用该角色的用户，最多十个，`count` 是用户总数 |
-| `removed`、`password_alone` | `account.protection_removed`。`removed` 包含 `second_factor`、`passkeys` 或两者；`password_alone` 为 `true` 表示仅剩密码保护 |
-| `token_name`、`token_ends`、`can`、`changed` | `account.wide_token`。`can` 包含 `manage_server`、`run_commands` 或两者；`changed` 为 `true` 表示令牌原已存在 |
+| `removed`、`password_alone` | `account.protection_removed`。`removed` 包含 `second_factor`、`passkeys`、`password`（管理员的密码被更改）和 `second_factor_requirement` 中的一项或多项；`password_alone` 为 `true` 表示仅剩密码保护 |
+| `required_of` | 包含 `second_factor_requirement` 的 `account.protection_removed`，此时没有 `user`。仍需使用第二步验证的用户：`administrators` 或 `nobody` |
+| `token_name`、`token_ends`、`can`、`changed` | `account.wide_token`。`can` 包含 `manage_server`、`run_commands`、`change_hosts` 和 `read_secrets` 中的一项或多项；`changed` 为 `true` 表示令牌原已存在 |
 | `method`、`days` | `account.new_network`。登录方式，以及此前多少天内未出现过该网络 |
 | `network`（`country`、`province`、`provider`、`address`） | `account.new_network`、`account.failed_sign_ins`。只包含服务端能够识别的内容；`address` 仅在开启*附带 IP 地址*后提供 |
-| `failures`、`right_password`、`last_today` | `account.failed_sign_ins`。`failures` 是连续失败的次数；`right_password` 为 `true` 表示密码正确、验证码错误；`last_today` 为 `true` 表示当天不再发送 |
+| `failures`、`right_password`、`no_code`、`last_today` | `account.failed_sign_ins`。`failures` 是连续失败的次数；`right_password` 为 `true` 表示密码正确、验证码错误；`no_code` 同时为 `true` 表示没有输入验证码；`last_today` 为 `true` 表示当天不再发送 |
+| `channel`、`change`、`removed` | `account.messages_off`。渠道的名称；`deleted`、`turned_off`、`events_removed` 或 `address_changed`；不再通知的事件 |
+
+`account.messages_off` 是渠道[不再通知](alerts.md#账号和权限)账号和权限变更时，向原地址发送的最后一条消息。它不能关闭，尚未发出的事件会一并发送，没有 `activity_id`。
 
 ### 每周摘要
 

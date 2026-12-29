@@ -33,6 +33,13 @@ func accountExamples() []accountExample {
 	add("second factor removed", storage.EventProtectionRemoved, alice,
 		storage.EventAccount{User: "bob", Removed: []string{storage.RemovedSecondFactor}, PasswordAlone: true})
 	add("passkeys removed", storage.EventProtectionRemoved, command, storage.EventAccount{User: "bob", Removed: []string{storage.RemovedPasskeys}})
+	add("a new password of an administrator", storage.EventProtectionRemoved, alice,
+		storage.EventAccount{User: "bob", Removed: []string{storage.RemovedPassword, storage.RemovedPasskeys}, PasswordAlone: true})
+	add("a new password by the command", storage.EventProtectionRemoved, command, storage.EventAccount{User: "bob", Removed: []string{storage.RemovedPassword}})
+	add("second factor of administrators only", storage.EventProtectionRemoved, alice,
+		storage.EventAccount{Removed: []string{storage.RemovedRequirement}, RequiredOf: "administrators"})
+	add("second factor of nobody", storage.EventProtectionRemoved, alice,
+		storage.EventAccount{Removed: []string{storage.RemovedRequirement}, RequiredOf: "nobody"})
 	add("token with wide rights", storage.EventWideToken, alice,
 		storage.EventAccount{User: "alice", TokenName: "deploy", TokenEnds: "2027-03-29", Can: []string{storage.CanManage, storage.CanExec}})
 	add("token widened", storage.EventWideToken, alice,
@@ -43,6 +50,14 @@ func accountExamples() []accountExample {
 	add("wrong passwords", storage.EventFailedSignIns, command, storage.EventAccount{User: "bob", Failures: 10, Network: from})
 	add("wrong passwords, the last message of the day", storage.EventFailedSignIns, command, storage.EventAccount{User: "bob", Failures: 10, LastToday: true})
 	add("wrong codes", storage.EventFailedSignIns, command, storage.EventAccount{User: "bob", Failures: 5, RightPassword: true, Network: from})
+	add("right password, no code", storage.EventFailedSignIns, command, storage.EventAccount{User: "bob", Failures: 10, RightPassword: true, NoCode: true, Network: from})
+	add("token that changes hosts", storage.EventWideToken, alice,
+		storage.EventAccount{User: "alice", TokenName: "deploy", TokenEnds: "2027-03-29", Can: []string{storage.CanChange, storage.CanSecret}})
+	for _, change := range []string{storage.ChannelDeleted, storage.ChannelTurnedOff, storage.ChannelNewAddress} {
+		add("channel: "+change, storage.EventMessagesOff, alice, storage.EventAccount{Channel: "ops", Change: change})
+	}
+	add("channel: "+storage.ChannelTellsLess, storage.EventMessagesOff, alice,
+		storage.EventAccount{Channel: "ops", Change: storage.ChannelTellsLess, Removed: []string{storage.EventNewAdmin, storage.EventWideToken}})
 	return out
 }
 
@@ -79,7 +94,7 @@ func TestAccountMessage(t *testing.T) {
 				if n != nil && n.Address == "" {
 					t.Fatalf("%s: the event itself was changed", e.name)
 				}
-				if card := m.account.feishu("x"); (card.Colour == "red") != (e.event.Event == storage.EventNewAdmin || e.event.Account.RightPassword) {
+				if card := m.account.feishu("x"); (card.Colour == "red") != (e.event.Event == storage.EventNewAdmin || e.event.Event == storage.EventMessagesOff || e.event.Account.RightPassword) {
 					t.Errorf("%s is %s", e.name, card.Colour)
 				}
 			}

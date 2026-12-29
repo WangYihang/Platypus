@@ -92,7 +92,7 @@
         },
         "account": {
             "new_admin": "A new administrator",
-            "protection_removed": "Second factor or passkeys removed by somebody else",
+            "protection_removed": "Second factor, passkeys or an administrator's password changed by somebody else",
             "wide_token": "An access token with wide rights",
             "new_network": "An administrator signs in from a new network",
             "failed_sign_ins": "Many failed sign-ins"

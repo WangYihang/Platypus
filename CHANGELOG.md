@@ -14,7 +14,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (web, server) **[A new access token asks who you are](docs/hardening.md#a-second-factor)** (#706), with a passkey, or the password and the code: also a new secret, more rights for a token, and the code for `platypus-cli login` and its terminals. So a stolen session is not enough to make a token that works on without it. An administrator's stolen session can still [create ordinary users or set their passwords](docs/hardening.md#a-second-factor). The page asks once in 5 minutes, and not right after signing in.
 - (api) `POST /account/confirm` takes `account_password` and `code`, or `passkey`, and answers with `confirmation`. `for` says what it is for, for the activity log. The calls that make a token or widen one take it in the header `X-Platypus-Confirmation`. Signing in answers with `confirmation` too.
-- (server) The names of new access tokens and codes cannot have line breaks or control characters.
+- (server) The names of new access tokens and codes cannot have line breaks, control characters or characters that change the direction of the text.
 - (server) The activity log has `confirmed_with` for a new token, a new secret, more rights, a sign-in for terminals, a backup and a change to an administrator.
 
 ### Changed (next)
@@ -25,6 +25,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Messages about accounts (next)
 
 - (web, server) **[Channels of the server tell of accounts and rights](docs/alerts.md#accounts-and-rights)** (#707): a new administrator, a second factor or passkeys removed by somebody else, an access token with wide rights, an administrator who signs in from a new network, and many failed sign-ins. They are on in new channels. An upgrade turns nothing on; the page asks once.
+- (web, server) Turning such a channel off, deleting it, taking one of these events away or changing its address asks who you are, and an access token cannot do it. A last message goes to where the channel sent until now.
 - (web) *Admin → Activity* shows the activity log of the server: sign-ins, accounts, rights and settings.
 - (api) `GET /activities?id=` finds one entry. `POST /admin/alert_channels/account_events` turns these messages on or off in all channels of the server. JSON messages have `account`, and their channels take the setting `addresses`.
 - (api) `GET /account/access` without a project says whether you may read the activity log of the server.

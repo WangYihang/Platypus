@@ -28,6 +28,8 @@ func newToldScene(t *testing.T) *toldScene {
 	s := newPasskeyServer(t)
 	s.role(t, "helpdesk", "admin:users", "hosts:read", "projects:read")
 	s.role(t, "ops", "hosts:read")
+	_, err := s.db.ExecContext(t.Context(), `UPDATE hosts SET approval_status = 'approved'`)
+	must(t, err)
 	ch := &storage.AlertChannel{Name: "Ops", Kind: "json", Enabled: true, Language: translate.English, TimeZone: "UTC", Events: storage.AccountEvents}
 	must(t, s.db.Alerts().CreateChannel(t.Context(), ch, storage.ChannelSettings{"url": "https://x.example"}, 20, s.root.ID, time.Now()))
 	return &toldScene{s, s.sessionOf(t, s.root.ID), map[string]bool{}}
@@ -65,9 +67,15 @@ func (s *toldScene) told(t *testing.T) []string {
 		}
 		words := []string{strings.TrimPrefix(event, "account."), data.Actor.Name + ":", a.User, a.Role, strings.Join(a.Users, "+"), strings.Join(a.Removed, "+"),
 			a.TokenName, strings.Join(a.Can, "+"), a.Method}
-		for word, is := range map[string]bool{"alone": a.PasswordAlone, "changed": a.Changed, "right": a.RightPassword, "last": a.LastToday} {
-			if is {
-				words = append(words, word)
+		if a.RequiredOf != "" {
+			words = append(words, "of "+a.RequiredOf)
+		}
+		for _, w := range []struct {
+			word string
+			is   bool
+		}{{"alone", a.PasswordAlone}, {"changed", a.Changed}, {"right", a.RightPassword}, {"without a code", a.NoCode}, {"last", a.LastToday}} {
+			if w.is {
+				words = append(words, w.word)
 			}
 		}
 		if a.Failures > 0 {
@@ -193,7 +201,7 @@ func TestToldOfWideTokens(t *testing.T) {
 		must(t, json.Unmarshal(s.ok(t, http.MethodPost, "/account/pat", as, tokenDoc(name, projects, perms, "")).Body.Bytes(), &out))
 		return out.TokenID
 	}
-	made("reads", s.owner, `"all"`, `["hosts:read","files:write"]`)
+	made("reads", s.owner, `"all"`, `["hosts:read","files:read","inventory:read"]`)
 	small := made("one project", s.owner, `["here"]`, `["hosts:read","hosts:exec"]`)
 	s.want(t, "few rights")
 	made("runs", s.owner, `"all"`, `["hosts:read","hosts:exec"]`)
@@ -207,10 +215,12 @@ func TestToldOfWideTokens(t *testing.T) {
 		s.ok(t, http.MethodPut, "/account/pat/"+small, s.owner, tokenDoc(name, projects, perms, ""))
 	}
 	put("renamed", `["here"]`, `["hosts:read","hosts:exec"]`)
+	put("renamed", `["there"]`, `["hosts:read","hosts:exec"]`)
+	s.want(t, "another one, but not wide")
 	put("renamed", `["here","there"]`, `["hosts:read","hosts:exec"]`)
-	s.want(t, "wider, but not wide")
+	s.want(t, "every project by its name", "wide_token root: root renamed run_commands changed")
 	put("renamed", `"all"`, `["hosts:read","hosts:exec"]`)
-	s.want(t, "wide now", "wide_token root: root renamed run_commands changed")
+	s.want(t, "all of them", "wide_token root: root renamed run_commands changed")
 	put("again", `"all"`, `["hosts:read","hosts:exec"]`)
 	put("again", `"all"`, `["hosts:exec"]`)
 	s.ok(t, http.MethodPost, "/account/pat/"+small+"/secret", s.owner, `{"old_secret_seconds":0}`)
@@ -220,7 +230,66 @@ func TestToldOfWideTokens(t *testing.T) {
 	must(t, json.Unmarshal(s.ok(t, http.MethodPost, "/account/cli-codes", s.owner, `{"name":"laptop"}`).Body.Bytes(), &code))
 	s.want(t, "a code that nobody used")
 	s.ok(t, http.MethodPost, "/auth/cli-codes/exchange", "", `{"code":"`+code.Code+`"}`)
-	s.want(t, "platypus-cli login", "wide_token root: root laptop manage_server+run_commands")
+	s.want(t, "platypus-cli login", "wide_token root: root laptop manage_server+run_commands+change_hosts+read_secrets")
+}
+
+// Each right that leads to the hosts or to secrets is wide in all projects, also
+// for somebody who has it as a member of each.
+func TestToldOfEachWideRight(t *testing.T) {
+	s := newToldScene(t)
+	s.role(t, "both", "hosts:read", "files:write")
+	lee := s.session(t, "lee", "viewer", s.here.id, "both")
+	must(t, s.db.Projects().AddMember(t.Context(), s.there.id, "u-lee", "both"))
+	for perm, can := range map[string]string{
+		"hosts:exec": "run_commands", "files:write": "change_hosts", "files:delete": "change_hosts", "rpc:invoke": "change_hosts", "plugins:manage": "change_hosts",
+		"desktops:open": "change_hosts", "tunnels:open": "change_hosts",
+		"projects:secrets": "read_secrets", "projects:pki": "read_secrets", "hosts:enroll": "read_secrets", "inventory:secrets": "read_secrets",
+	} {
+		s.ok(t, http.MethodPost, "/account/pat", s.owner, tokenDoc("x", `"all"`, `["`+perm+`"]`, ""))
+		s.want(t, perm, "wide_token root: root x "+can)
+		s.ok(t, http.MethodPost, "/account/pat", s.owner, tokenDoc("x", `["here"]`, `["`+perm+`"]`, ""))
+		s.want(t, perm+" in one project")
+	}
+	for _, projects := range []string{`"all"`, `["here","there"]`} {
+		s.ok(t, http.MethodPost, "/account/pat", lee, tokenDoc("x", projects, `["files:write"]`, ""))
+		s.want(t, "a member of each, for "+projects, "wide_token lee: lee x change_hosts")
+	}
+}
+
+// A new password of an administrator, unless it is their own doing, and a second
+// factor that fewer users must have.
+func TestToldOfNewPasswordAndRequirement(t *testing.T) {
+	s := newToldScene(t)
+	links := &linkScene{accessServer: s.accessServer}
+	s.session(t, "ada", "admin", "", "")
+	s.session(t, "desk", "helpdesk", "", "")
+	reset := with(`"password":"` + accountPassword + `"`)
+	s.ok(t, http.MethodPatch, "/users/u-ada", s.owner, reset)
+	s.ok(t, http.MethodPatch, "/users/u-desk", s.owner, reset)
+	s.want(t, "by root", "protection_removed root: ada password alone", "protection_removed root: desk password alone")
+	s.addPasskey(t, s.sessionOf(t, "u-ada"), newAuthenticator(t))
+	s.ok(t, http.MethodPatch, "/users/u-ada", s.owner, with(`"password":"`+accountPassword+`","remove_passkeys":true`))
+	s.want(t, "with the passkeys", "protection_removed root: ada password+passkeys alone")
+	if code, msg := links.use("/password", links.made(t, s.owner, "/users/u-ada/password-link", `{`+proof(accountPassword, "")+`}`), `,"password":"`+accountPassword+`"`); code != http.StatusOK {
+		t.Fatalf("%d %s", code, msg)
+	}
+	s.want(t, "by a link of root", "protection_removed root: ada password alone")
+	s.ok(t, http.MethodPatch, "/auth/password", s.sessionOf(t, "u-ada"), `{"old_password":"`+accountPassword+`","new_password":"another long password"}`)
+	s.want(t, "their own")
+
+	s.giveSecondFactor(t, s.root.ID)
+	require := func(who string) {
+		s.ok(t, http.MethodPut, "/admin/settings/auth.require_second_factor", s.owner, `{"value":"`+who+`"}`)
+	}
+	require("administrators")
+	require("everybody")
+	s.want(t, "more")
+	require("administrators")
+	s.want(t, "less", "protection_removed root: second_factor_requirement of administrators")
+	require("administrators")
+	s.want(t, "the same")
+	s.ok(t, http.MethodDelete, "/admin/settings/auth.require_second_factor", s.owner, "")
+	s.want(t, "back to the default", "protection_removed root: second_factor_requirement of nobody")
 }
 
 // from makes a request from an address.
@@ -372,6 +441,13 @@ func TestToldOfFailedSignIns(t *testing.T) {
 	wrong(replica, "lee", 1, accountPassword, "000000")
 	s.want(t, "five", "failed_sign_ins : lee right 5")
 
+	// Nor does it hide the guessing at an administrator.
+	wrong(s, "root", 10, "wrong", "")
+	s.want(t, "an administrator", "failed_sign_ins : root 10")
+	s.giveSecondFactor(t, s.root.ID)
+	wrong(s, "root", 5, accountPassword, "000000")
+	s.want(t, "and their codes", "failed_sign_ins : root right 5")
+
 	// After a restart, on the next day.
 	s.older(t, 1)
 	_, err := s.db.ExecContext(t.Context(), `UPDATE server_state SET value = REPLACE(value, ?, ?) WHERE key = ?`,
@@ -468,4 +544,60 @@ func TestNotToldOfInvitations(t *testing.T) {
 		t.Fatalf("%d %s", code, msg)
 	}
 	s.want(t, "an invitation")
+}
+
+// Administrators have a limit too, and it is not used up by others.
+func TestFailedSignInsOfAdministrators(t *testing.T) {
+	s := newToldScene(t)
+	fail := func(id string, administrator bool) {
+		for range storage.WrongPasswords {
+			must(t, s.db.Activities().Record(t.Context(), &storage.Activity{
+				At: time.Now().UTC(), ActorType: storage.ActorTypeSystem, Category: storage.CategoryAuth, Action: "user.login_failed", Outcome: storage.OutcomeDenied,
+				TargetType: "user", TargetID: id, Meta: `{"reason":"bad_password"}`,
+				Tells: []storage.AccountEvent{{Event: storage.EventFailedSignIns, Account: storage.EventAccount{User: id}, Administrator: administrator}},
+			}))
+		}
+	}
+	for i := range 25 {
+		fail(fmt.Sprintf("user-%d", i), false)
+		fail(fmt.Sprintf("admin-%d", i), true)
+	}
+	var users, admins, last int
+	for _, told := range s.told(t) {
+		if strings.Contains(told, "admin-") {
+			admins++
+		} else {
+			users++
+		}
+		if strings.Contains(told, " last ") {
+			last++
+		}
+	}
+	if users != 5 || admins != 20 || last != 2 {
+		t.Errorf("told of %d users and %d administrators, %d times that it is the last", users, admins, last)
+	}
+}
+
+// The web page asks for the code in a second step, so a sign-in without one is
+// told only when many in a row end there.
+func TestToldOfMissingCodes(t *testing.T) {
+	s := newToldScene(t)
+	s.session(t, "lee", "viewer", "", "")
+	key := s.giveSecondFactor(t, "u-lee")
+	n := 0
+	stop := func(times int) {
+		t.Helper()
+		for range times {
+			n++
+			s.login(t, "lee", fmt.Sprintf("198.51.100.%d:1", n), accountPassword, "", http.StatusUnauthorized)
+		}
+	}
+	stop(9)
+	s.login(t, "lee", "203.0.113.8:1", accountPassword, codeOf(t, key, 0), http.StatusOK)
+	stop(9)
+	s.want(t, "nine, and nine after a sign-in")
+	stop(1)
+	s.want(t, "ten", "failed_sign_ins : lee right without a code 10")
+	stop(20)
+	s.want(t, "again on the same day")
 }

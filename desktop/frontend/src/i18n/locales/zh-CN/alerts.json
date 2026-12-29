@@ -84,7 +84,7 @@
         },
         "account": {
             "new_admin": "出现新的管理员",
-            "protection_removed": "他人移除第二步验证或 passkey",
+            "protection_removed": "他人移除第二步验证或 passkey，或更改管理员密码",
             "wide_token": "创建权限较大的访问令牌",
             "new_network": "管理员从新的网络登录",
             "failed_sign_ins": "多次登录失败"

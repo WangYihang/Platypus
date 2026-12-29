@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/notify"
+	"github.com/WangYihang/Platypus/internal/secondfactor"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/translate"
 )
@@ -149,15 +150,46 @@ func (m message) usersOfRole(a *storage.EventAccount) string {
 }
 
 func (m message) protectionRemoved(out *accountMessage, e storage.ChannelEvent) {
-	l, who := m.language, m.name(e.Account.User)
-	title := factorGone
-	if slices.Contains(e.Account.Removed, storage.RemovedPasskeys) {
-		title = passkeysGone
+	l, a, who, by := m.language, e.Account, m.name(e.Account.User), m.actorName(e)
+	out.line, out.toDo = m.byWhom(e), resetUnlessAsked.In(l, who)
+	var means []string
+	switch {
+	case a.RequiredOf != "":
+		out.title, out.toDo = requirementLess[a.RequiredOf].In(l), checkRequirement.In(l, by)
+		means = []string{mayTurnOff.In(l)}
+		if a.RequiredOf == secondfactor.RequireNobody {
+			means = []string{allMayTurnOff.In(l)}
+		}
+	case slices.Contains(a.Removed, storage.RemovedPassword):
+		out.title = newPassword.In(l, who)
+		if by != "" {
+			out.toDo = changedUnasked.In(l, who, by)
+		}
+		if slices.Contains(a.Removed, storage.RemovedPasskeys) {
+			means = []string{passkeysGoneToo.In(l)}
+		}
+	case slices.Contains(a.Removed, storage.RemovedPasskeys):
+		out.title = passkeysGone.In(l, who)
+	default:
+		out.title = factorGone.In(l, who)
 	}
-	out.title, out.line, out.toDo = title.In(l, who), m.byWhom(e), resetUnlessAsked.In(l, who)
-	if e.Account.PasswordAlone {
-		out.means = passwordAlone.In(l, who)
+	if a.PasswordAlone {
+		means = append(means, passwordAlone.In(l, who))
 	}
+	out.means = strings.Join(means, between(l))
+}
+
+// protectionLabel is what kind of protection is gone, for a line among others.
+func (m message) protectionLabel(a *storage.EventAccount, label string) string {
+	switch {
+	case a.RequiredOf != "":
+		return requirementShort.In(m.language)
+	case slices.Contains(a.Removed, storage.RemovedPassword):
+		return newPasswordShort.In(m.language)
+	case slices.Contains(a.Removed, storage.RemovedPasskeys):
+		return passkeysGoneShort.In(m.language)
+	}
+	return label
 }
 
 func (m message) wideToken(out *accountMessage, e storage.ChannelEvent) {
@@ -169,11 +201,10 @@ func (m message) wideToken(out *accountMessage, e storage.ChannelEvent) {
 	out.title = title.In(l, who)
 	out.line = tokenUntil.In(l, m.name(a.TokenName), a.TokenEnds) + dot + m.today(e)
 	var can []string
-	if slices.Contains(a.Can, storage.CanManage) {
-		can = append(can, tokenManages.In(l))
-	}
-	if slices.Contains(a.Can, storage.CanExec) {
-		can = append(can, tokenExecutes.In(l))
+	for _, right := range []string{storage.CanManage, storage.CanExec, storage.CanChange, storage.CanSecret} {
+		if slices.Contains(a.Can, right) {
+			can = append(can, tokenCan[right].In(l))
+		}
 	}
 	out.means, out.toDo = strings.Join(can, between(l)), resetUnlessThem.In(l, who)
 }
@@ -193,9 +224,12 @@ func (m message) failedSignIns(out *accountMessage, e storage.ChannelEvent) {
 	if from := m.networkName(a.Network); from != "" {
 		out.line = lastFrom.In(l, from) + dot + m.today(e)
 	}
-	if a.RightPassword {
+	switch {
+	case a.NoCode:
+		out.title, out.means, out.toDo = passwordKnown.In(l, who), noCodes.In(l, a.Failures), askThem.In(l, who)
+	case a.RightPassword:
 		out.title, out.means, out.toDo = passwordKnown.In(l, who), wrongCodes.In(l, a.Failures), askThem.In(l, who)
-	} else {
+	default:
 		out.title, out.means, out.toDo = manyFailed.In(l, a.Failures, who), wrongPasswords.In(l), protectAccount.In(l, who)
 	}
 	if a.LastToday {
@@ -292,9 +326,7 @@ func (m message) accountLine(e storage.ChannelEvent) (label string, about []stri
 			about = append(about, commandShort.In(l))
 		}
 	case storage.EventProtectionRemoved:
-		if slices.Contains(a.Removed, storage.RemovedPasskeys) {
-			label = passkeysGoneShort.In(l)
-		}
+		label = m.protectionLabel(a, label)
 		if by == "" {
 			about = append(about, commandShort.In(l))
 		}
@@ -305,6 +337,9 @@ func (m message) accountLine(e storage.ChannelEvent) (label string, about []stri
 	case storage.EventNewNetwork:
 		return label, append(about, m.networkName(a.Network))
 	case storage.EventFailedSignIns:
+		if a.NoCode {
+			return label, append(about, noCodeShort.In(l), m.networkName(a.Network))
+		}
 		if a.RightPassword {
 			return label, append(about, rightPasswordShort.In(l), m.networkName(a.Network))
 		}

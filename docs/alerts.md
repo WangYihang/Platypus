@@ -372,10 +372,10 @@ A channel of the server can tell of what somebody would do who got hold of an ac
 | Event | When |
 |---|---|
 | `account.new_admin` | Somebody becomes an administrator or gets a role with an `admin:` permission, or a role that people have gets one |
-| `account.protection_removed` | An administrator, or a command on the server, removes the second factor or the passkeys of a user |
-| `account.wide_token` | An access token is made, or gets more rights, that can manage the server or run commands on the hosts of all projects. This includes `platypus-cli login` of an administrator |
+| `account.protection_removed` | An administrator, or a command on the server, removes the second factor or the passkeys of a user, or changes the password of an administrator. Also when fewer users must have a second factor (*Require a second factor*) |
+| `account.wide_token` | An access token is made, or gets more rights, that can manage the server, or in all projects run commands, change hosts or get secrets ([the permissions](#wide-rights)). This includes `platypus-cli login` of an administrator |
 | `account.new_network` | An administrator signs in from a network that they have not used in the last 90 days |
-| `account.failed_sign_ins` | 10 wrong passwords in a row for a user, or 5 wrong codes after the right password |
+| `account.failed_sign_ins` | 10 wrong passwords in a row for a user, 5 wrong codes after the right password, or 10 sign-ins with the right password where nobody entered a code |
 
 - **All five are on in a new channel.** After an upgrade they are off in the channels you have; the page asks once whether to turn them on.
 - A message says what it means and what to do if it was not expected. Its button opens the entry in *Admin → Activity*, the activity log of the server.
@@ -384,10 +384,29 @@ A channel of the server can tell of what somebody would do who got hold of an ac
 - A network is the country, province and provider of an address. Where the server does not know these, it is the first 16 bits of
   an IPv4 address or 32 of an IPv6 address. The first sign-in of a user tells nothing.
 - **Behind a reverse proxy, the server must trust it** ([`--trusted-proxy`](hardening.md#tls)). Otherwise all sign-ins seem to come from the proxy, and no network is ever new.
-- Failed sign-ins: at most one message a day for each user and five for the server; the last one says so. The day is one of UTC. All others are always told.
+- Failed sign-ins: at most one message a day for each user, five for the server, and twenty more for administrators; the last one says so. The day is one of UTC. All others are always told.
 - To choose one you also need `activity:read` in all projects, as global admins have it.
 
-They do not help against somebody who is an administrator already: they can turn a channel off. That is in the activity log.
+**Stopping these messages asks who you are**, as [a new access token](hardening.md#a-second-factor) does: when you turn such a channel off, delete it, take one
+of the events away or change its address or key. An access token cannot do that. A last message then goes to where the channel sent until now, with who did it
+and what was still waiting. An address that does not answer holds nothing up.
+
+#### Wide rights
+
+A token is told of when it holds one of these in every project that has hosts, whether it is for all projects or names each of them:
+
+- `hosts:exec`: run commands
+- `files:write`, `files:delete`, `rpc:invoke`, `plugins:manage`, `desktops:open`, `tunnels:open`: change or control the hosts
+- `projects:secrets`, `projects:pki`, `hosts:enroll`, `inventory:secrets`: get secrets, or enroll hosts
+
+An `admin:` permission in a token for all projects always counts.
+
+#### What is not told
+
+- A token that leaves out one project with hosts.
+- A user who becomes administrator of projects, but not of the server.
+- A session that is used from another network than the one it began in.
+- Everything that somebody does who can write to the database.
 
 ### Kinds
 

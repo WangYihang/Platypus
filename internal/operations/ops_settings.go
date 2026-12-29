@@ -98,7 +98,7 @@ func (s *Service) setSetting(ctx context.Context, c *Call, req *SetSettingReques
 	if err := s.mayRequireSecondFactor(ctx, c, req); err != nil {
 		return nil, err
 	}
-	if err := reg.Set(ctx, req.Key, req.Value, c.Caller.UserID); err != nil {
+	if err := s.changeSetting(ctx, c, reg, req.Key, func() error { return reg.Set(ctx, req.Key, req.Value, c.Caller.UserID) }); err != nil {
 		return nil, settingError(err, "set")
 	}
 	return &Done{}, nil
@@ -110,7 +110,7 @@ func (s *Service) resetSetting(ctx context.Context, c *Call, req *SetSettingRequ
 		return nil, err
 	}
 	c.setTarget("setting", req.Key, req.Key)
-	if err := reg.Reset(ctx, req.Key, c.Caller.UserID); err != nil {
+	if err := s.changeSetting(ctx, c, reg, req.Key, func() error { return reg.Reset(ctx, req.Key, c.Caller.UserID) }); err != nil {
 		return nil, settingError(err, "reset")
 	}
 	return &Done{}, nil

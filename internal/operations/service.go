@@ -248,6 +248,7 @@ type Service struct {
 	// The rest of Deps (batch 5b).
 	bootstrapSecret  string
 	loginThrottle    LoginThrottle
+	missingCodes     missingCodes
 	later            *Later
 	codes            authn.Codes
 	passwordThrottle LoginThrottle

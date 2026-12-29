@@ -217,7 +217,7 @@ func (s *Service) storePAT(ctx context.Context, c *Call, req *IssuePATRequest, p
 	if err := s.db.AuthTokens().CreatePAT(ctx, pat); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store pat", Err: err}
 	}
-	s.tellWideToken(c, nil, pat)
+	s.tellWideToken(ctx, c, nil, pat)
 	rows, err := s.patRows(ctx, pat)
 	if err != nil {
 		return nil, err

@@ -77,7 +77,7 @@ sign-in page.
 - **If somebody may know your password**, change it. That revokes your access tokens and links
   too, unless you tick *Keep these tokens and links*.
 - **Be told**: a channel under *Admin → Server channels* can tell of [new administrators, removed second factors, tokens with wide
-  rights and sign-ins from new networks](alerts.md#accounts-and-rights).
+  rights and sign-ins from new networks](alerts.md#accounts-and-rights). Stopping these messages asks who you are too.
 - **The clocks** of the server and the phones must agree to about 30 seconds.
 - The secrets are sealed with the KEK. If it is lost, only recovery codes
   work.

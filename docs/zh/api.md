@@ -63,7 +63,7 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
    加上 `for`（例如 `new_token`）后，活动记录会显示被拒绝的确认是为了什么操作。
 2. 调用 `POST /api/v1/account/pat` 时，把它放在请求头 `X-Platypus-Confirmation` 中。
 
-缺少时返回 403 `confirmation_required`。更换令牌的密钥、扩大令牌的权限（增加权限、项目或地址），以及获取下面的代码时，也是如此。
+缺少时返回 403 `confirmation_required`。更换令牌的密钥、扩大令牌的权限（增加权限、项目或地址），获取下面的代码，以及[关闭账号和权限消息](alerts.md#账号和权限)时，也是如此。
 
 用户电脑上的程序也可以取得令牌，而不接触密码或会话：用户在网页界面打开**账号 → 命令行**，选择程序的权限，
 然后复制代码。程序在一分钟内把代码发送到 `POST /api/v1/auth/cli-codes/exchange`，请求体是 `{"code": "…"}`，
