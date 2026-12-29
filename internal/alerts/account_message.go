@@ -195,7 +195,10 @@ func (m message) protectionLabel(a *storage.EventAccount, label string) string {
 func (m message) wideToken(out *accountMessage, e storage.ChannelEvent) {
 	l, a, who := m.language, e.Account, m.name(e.Account.User)
 	title := tokenMade
-	if a.Changed {
+	switch {
+	case a.NewSecret:
+		title = tokenSecret
+	case a.Changed:
 		title = tokenWidened
 	}
 	out.title = title.In(l, who)

@@ -616,13 +616,27 @@ bob 的密码可能已泄露
 
 alice created an access token with wide rights
 Token “deploy”, valid until 2027-03-29 · today 05:12 (UTC)
-It can change the hosts of all projects or control them. It can get secrets of all projects, or enroll hosts in them.
+It can change the hosts of all projects or control them. It can read files or secrets of all projects, or enroll hosts in them.
 If this was not alice, reset the password of alice. That also revokes the sessions and tokens of alice.
 (View activity)
 
 alice 创建了权限较大的访问令牌
 令牌“deploy”，有效期至 2027-03-29 · 今天 05:12（UTC）
-该令牌可更改或控制所有项目的主机。该令牌可获取所有项目的敏感信息，或在其中注册主机。
+该令牌可更改或控制所有项目的主机。该令牌可读取所有项目的文件或敏感信息，或在其中注册主机。
+如果这不是 alice 本人的操作，请重置 alice 的密码。该操作会同时吊销其会话和令牌。
+(查看活动)
+
+## one event, new secret of a token
+
+alice gave an access token with wide rights a new secret
+Token “deploy”, valid until 2027-03-29 · today 05:12 (UTC)
+It can read files or secrets of all projects, or enroll hosts in them.
+If this was not alice, reset the password of alice. That also revokes the sessions and tokens of alice.
+(View activity)
+
+alice 更换了权限较大的访问令牌的密钥
+令牌“deploy”，有效期至 2027-03-29 · 今天 05:12（UTC）
+该令牌可读取所有项目的文件或敏感信息，或在其中注册主机。
 如果这不是 alice 本人的操作，请重置 alice 的密码。该操作会同时吊销其会话和令牌。
 (查看活动)
 
@@ -630,13 +644,13 @@ alice 创建了权限较大的访问令牌
 
 alice created an access token with wide rights
 Token “deploy”, valid until 2027-03-29 · today 05:12 (UTC)
-It can run commands on the hosts of 3 projects. It can change the hosts of 3 projects or control them. It can get secrets of 2 projects, or enroll hosts in them.
+It can run commands on the hosts of 3 projects. It can change the hosts of 3 projects or control them. It can read files or secrets of 2 projects, or enroll hosts in them.
 If this was not alice, reset the password of alice. That also revokes the sessions and tokens of alice.
 (View activity)
 
 alice 创建了权限较大的访问令牌
 令牌“deploy”，有效期至 2027-03-29 · 今天 05:12（UTC）
-该令牌可在 3 个项目的主机上执行命令。该令牌可更改或控制 3 个项目的主机。该令牌可获取 2 个项目的敏感信息，或在其中注册主机。
+该令牌可在 3 个项目的主机上执行命令。该令牌可更改或控制 3 个项目的主机。该令牌可读取 2 个项目的文件或敏感信息，或在其中注册主机。
 如果这不是 alice 本人的操作，请重置 alice 的密码。该操作会同时吊销其会话和令牌。
 (查看活动)
 
@@ -836,15 +850,17 @@ Production：6 个账号和权限事件
 
 ## event account.wide_token
 
-4 events about accounts and rights in Production
+5 events about accounts and rights in Production
 [token with wide rights] “deploy” of alice, 05:12 (UTC)
+[token with wide rights] “deploy” of alice, 05:12
 [token with wide rights] “deploy” of alice, 05:12
 [token with wide rights] “deploy” of alice, 05:12
 [token with wide rights] “deploy” of alice, 05:12
 (View activity)
 
-Production：4 个账号和权限事件
+Production：5 个账号和权限事件
 [权限较大的令牌] alice 的“deploy”，05:12（UTC）
+[权限较大的令牌] alice 的“deploy”，05:12
 [权限较大的令牌] alice 的“deploy”，05:12
 [权限较大的令牌] alice 的“deploy”，05:12
 [权限较大的令牌] alice 的“deploy”，05:12

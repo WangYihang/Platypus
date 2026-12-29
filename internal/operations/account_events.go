@@ -170,16 +170,19 @@ func (s *Service) changeSetting(ctx context.Context, c *Call, reg *settings.Regi
 // tellWideToken tells of a token that can do much. now is what it was, nil for a
 // new one.
 func (s *Service) tellWideToken(ctx context.Context, c *Call, now, next *storage.PAT) {
-	if now != nil && !widens(now, next) {
-		return
+	if now == nil || widens(now, next) {
+		s.tellToken(ctx, c, next, storage.EventAccount{Changed: now != nil})
 	}
-	can, in := s.wideRights(ctx, &c.Caller.Principal, next)
+}
+
+// tellToken tells of t, if it can do much. a says what happened to it.
+func (s *Service) tellToken(ctx context.Context, c *Call, t *storage.PAT, a storage.EventAccount) {
+	can, in := s.wideRights(ctx, &c.Caller.Principal, t)
 	if len(can) == 0 {
 		return
 	}
-	c.tell(storage.AccountEvent{Event: storage.EventWideToken, Account: storage.EventAccount{
-		User: c.Caller.Username, TokenName: next.Name, TokenEnds: next.ExpiresAt.UTC().Format(time.DateOnly), Changed: now != nil, Can: can, InProjects: in,
-	}})
+	a.User, a.TokenName, a.TokenEnds, a.Can, a.InProjects = c.Caller.Username, t.Name, t.ExpiresAt.UTC().Format(time.DateOnly), can, in
+	c.tell(storage.AccountEvent{Event: storage.EventWideToken, Account: a})
 }
 
 // wideInProjects are the permissions that are wide in several projects: with any of
@@ -193,7 +196,9 @@ var wideInProjects = []struct {
 	{storage.CanChange, []authz.Action{
 		authz.FilesWrite, authz.FilesDelete, authz.RPCInvoke, authz.PluginsManage, authz.DesktopsOpen, authz.TunnelsOpen,
 	}},
-	{storage.CanSecret, []authz.Action{authz.ProjectsSecrets, authz.ProjectsPKI, authz.HostsEnroll, authz.InventorySecrets}},
+	{storage.CanSecret, []authz.Action{
+		authz.ProjectsSecrets, authz.ProjectsPKI, authz.HostsEnroll, authz.InventorySecrets, authz.FilesRead, authz.RecordingsReadInput,
+	}},
 }
 
 // wideRights is what a token of owner can do on the whole server, or in several

@@ -50,18 +50,19 @@ var (
 
 	tokenMade    = translate.Both("%s created an access token with wide rights", "%s 创建了权限较大的访问令牌")
 	tokenWidened = translate.Both("%s gave an access token wide rights", "%s 为访问令牌授予了较大的权限")
+	tokenSecret  = translate.Both("%s gave an access token with wide rights a new secret", "%s 更换了权限较大的访问令牌的密钥")
 	tokenUntil   = translate.Both("Token “%s”, valid until %s", "令牌“%s”，有效期至 %s")
 	tokenOf      = translate.Both("“%s” of %s", "%[2]s 的“%[1]s”")
 	tokenCan     = map[string]translate.Text{ // by storage.EventAccount.Can
 		storage.CanManage: translate.Both("It can manage this server.", "该令牌可管理此服务端。"),
 		storage.CanExec:   translate.Both("It can run commands on the hosts of all projects.", "该令牌可在所有项目的主机上执行命令。"),
 		storage.CanChange: translate.Both("It can change the hosts of all projects or control them.", "该令牌可更改或控制所有项目的主机。"),
-		storage.CanSecret: translate.Both("It can get secrets of all projects, or enroll hosts in them.", "该令牌可获取所有项目的敏感信息，或在其中注册主机。"),
+		storage.CanSecret: translate.Both("It can read files or secrets of all projects, or enroll hosts in them.", "该令牌可读取所有项目的文件或敏感信息，或在其中注册主机。"),
 	}
 	tokenCanIn = map[string]translate.Text{ // of several projects, not all
 		storage.CanExec:   translate.Both("It can run commands on the hosts of %d projects.", "该令牌可在 %d 个项目的主机上执行命令。"),
 		storage.CanChange: translate.Both("It can change the hosts of %d projects or control them.", "该令牌可更改或控制 %d 个项目的主机。"),
-		storage.CanSecret: translate.Both("It can get secrets of %d projects, or enroll hosts in them.", "该令牌可获取 %d 个项目的敏感信息，或在其中注册主机。"),
+		storage.CanSecret: translate.Both("It can read files or secrets of %d projects, or enroll hosts in them.", "该令牌可读取 %d 个项目的文件或敏感信息，或在其中注册主机。"),
 	}
 
 	resetUnlessThem = translate.Both("If this was not %[1]s, reset the password of %[1]s. That also revokes the sessions and tokens of %[1]s.",

@@ -53,6 +53,8 @@ func accountExamples() []accountExample {
 	add("right password, no code", storage.EventFailedSignIns, command, storage.EventAccount{User: "bob", Failures: 10, RightPassword: true, NoCode: true, Network: from})
 	add("token that changes hosts", storage.EventWideToken, alice,
 		storage.EventAccount{User: "alice", TokenName: "deploy", TokenEnds: "2027-03-29", Can: []string{storage.CanChange, storage.CanSecret}})
+	add("new secret of a token", storage.EventWideToken, alice,
+		storage.EventAccount{User: "alice", TokenName: "deploy", TokenEnds: "2027-03-29", Changed: true, NewSecret: true, Can: []string{storage.CanSecret}})
 	add("token for several projects", storage.EventWideToken, alice,
 		storage.EventAccount{User: "alice", TokenName: "deploy", TokenEnds: "2027-03-29", Can: []string{storage.CanExec, storage.CanChange, storage.CanSecret},
 			InProjects: map[string]int{storage.CanExec: 3, storage.CanChange: 3, storage.CanSecret: 2}})

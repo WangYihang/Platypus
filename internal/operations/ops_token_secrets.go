@@ -128,6 +128,7 @@ func (s *Service) newPATSecret(ctx context.Context, c *Call, req *NewPATSecretRe
 	if !end.IsZero() {
 		c.setMeta("expires_at", pat.ExpiresAt)
 	}
+	s.tellToken(ctx, c, pat, storage.EventAccount{Changed: true, NewSecret: true})
 	rows, err := s.patRows(ctx, pat)
 	if err != nil {
 		return nil, err

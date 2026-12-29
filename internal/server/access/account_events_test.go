@@ -77,7 +77,7 @@ func (s *toldScene) told(t *testing.T) []string {
 		for _, w := range []struct {
 			word string
 			is   bool
-		}{{"alone", a.PasswordAlone}, {"changed", a.Changed}, {"right", a.RightPassword}, {"without a code", a.NoCode}, {"last", a.LastToday}} {
+		}{{"alone", a.PasswordAlone}, {"changed", a.Changed}, {"new secret", a.NewSecret}, {"right", a.RightPassword}, {"without a code", a.NoCode}, {"last", a.LastToday}} {
 			if w.is {
 				words = append(words, w.word)
 			}
@@ -205,7 +205,7 @@ func TestToldOfWideTokens(t *testing.T) {
 		must(t, json.Unmarshal(s.ok(t, http.MethodPost, "/account/pat", as, tokenDoc(name, projects, perms, "")).Body.Bytes(), &out))
 		return out.TokenID
 	}
-	made("reads", s.owner, `"all"`, `["hosts:read","files:read","inventory:read"]`)
+	made("reads", s.owner, `"all"`, `["hosts:read","inventory:read","recordings:read"]`)
 	small := made("one project", s.owner, `["here"]`, `["hosts:read","hosts:exec"]`)
 	s.want(t, "few rights")
 	made("runs", s.owner, `"all"`, `["hosts:read","hosts:exec"]`)
@@ -228,7 +228,10 @@ func TestToldOfWideTokens(t *testing.T) {
 	put("again", `"all"`, `["hosts:read","hosts:exec"]`)
 	put("again", `"all"`, `["hosts:exec"]`)
 	s.ok(t, http.MethodPost, "/account/pat/"+small+"/secret", s.owner, `{"old_secret_seconds":0}`)
-	s.want(t, "a name, fewer rights and a new secret")
+	s.want(t, "a name, fewer rights and a new secret", "wide_token root: root again run_commands changed new secret")
+	put("again", `["here"]`, `["hosts:exec"]`)
+	s.ok(t, http.MethodPost, "/account/pat/"+small+"/secret", s.owner, `{}`)
+	s.want(t, "a new secret with fewer rights")
 
 	var code struct{ Code string }
 	must(t, json.Unmarshal(s.ok(t, http.MethodPost, "/account/cli-codes", s.owner, `{"name":"laptop"}`).Body.Bytes(), &code))
@@ -248,6 +251,7 @@ func TestToldOfEachWideRight(t *testing.T) {
 		"hosts:exec": "run_commands", "files:write": "change_hosts", "files:delete": "change_hosts", "rpc:invoke": "change_hosts", "plugins:manage": "change_hosts",
 		"desktops:open": "change_hosts", "tunnels:open": "change_hosts",
 		"projects:secrets": "read_secrets", "projects:pki": "read_secrets", "hosts:enroll": "read_secrets", "inventory:secrets": "read_secrets",
+		"files:read": "read_secrets", "recordings:read-input": "read_secrets",
 	} {
 		s.ok(t, http.MethodPost, "/account/pat", s.owner, tokenDoc("x", `"all"`, `["`+perm+`"]`, ""))
 		s.want(t, perm, "wide_token root: root x "+can)
@@ -285,7 +289,7 @@ func TestToldOfTokensForSeveralProjects(t *testing.T) {
 	s.want(t, "two of three", "wide_token root: root x run_commands+read_secrets run_commands in 2 read_secrets in 2")
 	token(s.owner, `["here","empty"]`, `["hosts:exec"]`)
 	s.want(t, "one, and one without hosts")
-	token(s.owner, `["here","there"]`, `["hosts:read","files:read"]`)
+	token(s.owner, `["here","there"]`, `["hosts:read","inventory:read"]`)
 	s.want(t, "two, only to look")
 	token(s.owner, `["here","there","third"]`, `["hosts:exec"]`)
 	s.want(t, "all three", "wide_token root: root x run_commands")

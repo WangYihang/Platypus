@@ -106,6 +106,8 @@ type EventAccount struct {
 	TokenEnds string `json:"token_ends,omitempty"` // YYYY-MM-DD
 	// Changed: the token was there before.
 	Changed bool `json:"changed,omitempty"`
+	// NewSecret: with Changed, it can do what it could, with another secret.
+	NewSecret bool `json:"new_secret,omitempty"`
 	// Can has what it can do, as in CanManage.
 	Can []string `json:"can,omitempty"`
 	// InProjects has in how many projects, for what it cannot do in all.
