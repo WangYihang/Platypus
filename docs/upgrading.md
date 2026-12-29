@@ -187,7 +187,7 @@ stay, with a button for a new one.
 
 The [usual steps](#upgrading-the-server) are enough, also with several replicas.
 
-- **The database**: two migrations, 000163 and 000164. They add two columns to a small table and three empty tables, and take no time.
+- **The database**: three migrations, 000163 to 000165. They add three columns to two small tables, and three empty tables. They take no time.
 - **Recordings of terminals are packed**, also old ones, from a minute after the start. v2.11.0 cannot play a packed one:
   the player shows an error picture, and the downloaded file is empty or unreadable. The recording itself stays as it is.
 - **With several replicas**, upgrade all of them soon after each other. While both versions run, a packed recording does not
