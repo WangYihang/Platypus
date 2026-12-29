@@ -406,5 +406,14 @@
             "certificate": "浏览器不信任当前证书，无法使用 passkey。",
             "unsupported": "此设备不支持通过指纹、面容或 PIN 验证的 passkey。"
         }
+    },
+    "confirmIdentity": {
+        "title": "确认是你本人",
+        "description": "以防他人使用你已登录的浏览器执行此操作。",
+        "password": "你的账号密码",
+        "submit": "确认",
+        "forToken": "以防他人使用你已登录的浏览器创建访问令牌。确认后，在此页面中 5 分钟内不再询问。",
+        "usePassword": "改用密码",
+        "usePasskey": "改用 passkey"
     }
 }

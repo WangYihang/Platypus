@@ -411,5 +411,14 @@
             "certificate": "The browser does not trust the certificate of this server, so passkeys do not work here.",
             "unsupported": "This device cannot make a passkey that asks for a fingerprint, your face or a PIN."
         }
+    },
+    "confirmIdentity": {
+        "title": "Confirm that it is you",
+        "description": "So that nobody else can use your signed-in browser for this.",
+        "password": "Password of your account",
+        "submit": "Confirm",
+        "forToken": "So that nobody else can use your signed-in browser to create an access token. After this, the page does not ask again for 5 minutes.",
+        "usePassword": "Use the password instead",
+        "usePasskey": "Use a passkey instead"
     }
 }
