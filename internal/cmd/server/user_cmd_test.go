@@ -112,10 +112,12 @@ func TestRemovePasskeys(t *testing.T) {
 	if err := db.Users().Create(ctx, &user.User{ID: "id-lee", Username: "lee", PasswordHash: "h", Role: user.RoleAdmin, CreatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AuthTokens().CreateSession(ctx, &storage.UserSession{
-		TokenID: "s-lee", SecretHash: []byte("x"), UserID: "id-lee", CreatedAt: now, ExpiresAt: now.Add(time.Hour), IdleExpiresAt: now.Add(time.Hour),
-	}); err != nil {
-		t.Fatal(err)
+	for id, givenBy := range map[string]string{"s-lee": "", "ptm_lee": "s-lee"} { // and one for terminals
+		if err := db.AuthTokens().CreateSession(ctx, &storage.UserSession{
+			TokenID: id, SecretHash: []byte("x"), UserID: "id-lee", GivenBy: givenBy, CreatedAt: now, ExpiresAt: now.Add(time.Hour), IdleExpiresAt: now.Add(time.Hour),
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var out bytes.Buffer
 	if err := removePasskeys(ctx, db, "lee", &out); err == nil || !strings.Contains(err.Error(), "lee has no passkey") {
@@ -125,14 +127,17 @@ func TestRemovePasskeys(t *testing.T) {
 	if err := db.Passkeys().Add(ctx, p, storage.Challenge{Hash: "c", Ends: now.Add(time.Minute)}, 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := removePasskeys(ctx, db, "lee", &out); err != nil || !strings.Contains(out.String(), "Removed 1 passkey(s) of lee and ended 1 session(s)") {
+	if err := removePasskeys(ctx, db, "lee", &out); err != nil || !strings.Contains(out.String(), "Removed 1 passkey(s) of lee and ended 2 session(s)") {
 		t.Fatalf("%v: %s", err, out.String())
 	}
 	if left, err := db.Passkeys().OfUser(ctx, "id-lee"); err != nil || len(left) != 0 {
 		t.Errorf("%d left, %v", len(left), err)
 	}
+	if left, err := db.AuthTokens().ListSessionsForUser(ctx, "id-lee"); err != nil || len(left) != 0 {
+		t.Errorf("sessions left: %v, %v", left, err)
+	}
 	rows, _, err := db.Activities().List(ctx, storage.AllHosts(), storage.ActivityFilter{Limit: 5})
-	if err != nil || len(rows) != 1 || rows[0].Action != "user.passkeys_remove" || rows[0].Meta != `{"passkeys":1,"sessions_revoked":1}` {
+	if err != nil || len(rows) != 1 || rows[0].Action != "user.passkeys_remove" || rows[0].Meta != `{"passkeys":1,"sessions_revoked":2}` {
 		t.Errorf("activity log: %+v, %v", rows, err)
 	}
 }
