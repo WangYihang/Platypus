@@ -40,7 +40,8 @@ Code from the web UI of https://platypus.example.com: …
 ```
 
 The page in your browser shows what `platypus-cli` may do. Press **Get a code**
-and paste it into the terminal. It works once, for a minute, and names the
+and paste it into the terminal. If you did not just sign in, the page asks first who you are: with a
+[passkey](passkeys.md), or with your password and the code of your second factor. It works once, for a minute, and names the
 server it is for: `platypus-cli` sends it to no other. So a server that only
 looks like yours gets nothing. The terminal has to show the address that the
 page says; if the server has several, sign in with the one that you open. This works over SSH

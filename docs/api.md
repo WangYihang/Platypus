@@ -70,7 +70,17 @@ Send a token as `Authorization: Bearer <token>`. For a script, use a
 * You can revoke it at any time under **Account → Tokens**.
 
 It can also be made with the API: `POST /api/v1/account/pat` with `name`,
-`scopes` and `ttl_seconds`. That takes the session of a signed-in user.
+`scopes` and `ttl_seconds`. That takes the session of a signed-in user, who
+says once more who they are, so that nobody can do it with a stolen session:
+
+1. `POST /api/v1/account/confirm` with `account_password`, and `code` if the user
+   has a [second factor](hardening.md#a-second-factor). The answer has `confirmation`,
+   which counts for this session and for 5 minutes. `POST /api/v1/auth/login` answers
+   with one too, so right after signing in this step is not needed.
+2. Send it as the header `X-Platypus-Confirmation` with `POST /api/v1/account/pat`.
+
+Without it the answer is 403 `confirmation_required`. The same holds for a new secret
+of a token, for more rights (a permission, project or address more) and for the codes below.
 
 A program on the user's computer gets a token without seeing the password or the
 session: the user opens **Account → Command line** in the web UI, chooses what
@@ -202,7 +212,7 @@ Every error is JSON with two fields that are always there:
 | `forbidden` | 403 | The role or the token does not allow this. `permission` names what is missing. | no |
 | `session_required` | 403 | An access token cannot do this: it changes the account of its owner, a second factor, or who must have one, or who is an administrator, or the account of one, or it backs up the server, or it makes the link of a [display](big-screen.md#a-display-on-a-wall). | after signing in |
 | `display_ended` | 403 | The link of a [display](big-screen.md#a-display-on-a-wall) does not work, or not any more. | with a new link |
-| `confirmation_required` | 403 | A signed-in user must say again who they are: `account_password`, the password of the account, is missing or wrong. With `reason` it is about `code`, the code of their second factor. It comes before [a change to an administrator](permissions.md) or to one's own second factor, and before backing up the server. Send both in the body; for a role, `{"document": …, "account_password": …, "code": …}`. In a browser `passkey` can take the place of both: the answer to the options of `POST /account/passkeys/confirm`. | with account_password, and code if the answer has a reason |
+| `confirmation_required` | 403 | A signed-in user must say again who they are: `account_password`, the password of the account, is missing or wrong. With `reason` it is about `code`, the code of their second factor. It comes before [a change to an administrator](permissions.md) or to one's own second factor, and before backing up the server. Send both in the body. Before a new [access token](#tokens) it means that the header `X-Platypus-Confirmation` is missing or too old. For the others: for a role, `{"document": …, "account_password": …, "code": …}`. In a browser `passkey` can take the place of both: the answer to the options of `POST /account/passkeys/confirm`. | with account_password, and code if the answer has a reason |
 | `second_factor_setup_required` | 403 | The server requires a second factor and the signed-in user has none. Not for access tokens. | after setting one up on the account page |
 | `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |
 | `offline` | 404 | The host's agent is not connected. | once the host is back |

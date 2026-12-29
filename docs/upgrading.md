@@ -183,6 +183,26 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again. The upgrade ends open terminals; their tabs
 stay, with a button for a new one.
 
+## From v2.12.0 to the next version
+
+The [usual steps](#upgrading-the-server) are enough, also with several replicas.
+
+- **Existing access tokens go on working**, and so do the programs and AI clients that use them. So does the `platypus-cli` that you have, also to sign in again.
+- **Making a token asks who you are**: with a [passkey](passkeys.md), or the password and the code of a second factor. A page that was open during
+  the upgrade shows an error at a new token until you reload it. With several replicas, a new token may take a second try until the last one is upgraded.
+- **A script that signs in with a password and makes a token** needs the answer of the sign-in, or one more call:
+
+  ```bash
+  login=$(curl -fsS "$URL/api/v1/auth/login" -H 'Content-Type: application/json' -d @login.json)
+  curl -fsS "$URL/api/v1/account/pat" -H 'Content-Type: application/json' \
+    -H "Authorization: Bearer $(jq -r .session_token <<<"$login")" \
+    -H "X-Platypus-Confirmation: $(jq -r .confirmation <<<"$login")" \
+    -d '{"name": "nightly", "scopes": ["hosts:read"], "ttl_seconds": 3600}'
+  ```
+
+  More than 5 minutes after the sign-in, get another one with [`POST /api/v1/account/confirm`](api.md#tokens).
+- **A new password** on the account page now revokes the access tokens and links of the user, unless they choose to keep them. The API does it only with `"revoke_tokens": true`, as before.
+
 ## From v2.11.0 to v2.12.0
 
 The [usual steps](#upgrading-the-server) are enough, also with several replicas.

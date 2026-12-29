@@ -10,7 +10,7 @@
   "website/src/i18n/compatibility.zh.yaml": "7b3862ba1afa86a5",
   "docs/zh/install.md": "c0e55171e5c74ee7",
   "docs/zh/quickstart.md": "af01100fa75d5635",
-  "website/data/changelog.yaml#zh": "17959f8278411fc1",
+  "website/data/changelog.yaml#zh": "45002af870dceeb7",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -150,7 +150,7 @@
     "date": "2026-12-29"
   },
   "docs/zh/api.md": {
-    "hash": "cb043ab1ccd98d77",
+    "hash": "c2fc8bf3c083f2d5",
     "date": "2026-12-29"
   },
   "docs/zh/backup.md": {
@@ -162,7 +162,7 @@
     "date": "2026-12-25"
   },
   "docs/zh/command-line.md": {
-    "hash": "9ab8cbdef7446861",
+    "hash": "a592299925ffcdbb",
     "date": "2026-12-29"
   },
   "docs/zh/comparison.md": {
@@ -186,7 +186,7 @@
     "date": "2026-12-29"
   },
   "docs/zh/hardening.md": {
-    "hash": "5f17c686d51007f9",
+    "hash": "37914f5a3fd012ee",
     "date": "2026-12-29"
   },
   "docs/zh/host-inventory.md": {
@@ -262,7 +262,7 @@
     "date": "2026-12-26"
   },
   "docs/zh/passkeys.md": {
-    "hash": "438525b09086ead4",
+    "hash": "8518de09d0b19f97",
     "date": "2026-12-29"
   },
   "docs/zh/performance.md": {
@@ -318,7 +318,7 @@
     "date": "2026-12-27"
   },
   "docs/zh/upgrading.md": {
-    "hash": "4bf03c8ff6280181",
+    "hash": "023a4ac8ca022eef",
     "date": "2026-12-29"
   },
   "docs/zh/whats-new.md": {

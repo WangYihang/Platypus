@@ -1,6 +1,6 @@
 # Confirm who you are before a new access token (#706)
 
-**Status: accepted, for v2.13.0.** Not built yet. What was decided is in [Decisions](#decisions). It continues [the second factor](second-factor.md) and [passkeys](passkeys.md).
+**Status: built, for v2.13.0.** What was decided is in [Decisions](#decisions). It continues [the second factor](second-factor.md) and [passkeys](passkeys.md).
 
 **In short.** Making an access token, or giving one more rights, asks for a passkey, or for the password and the code. It is
 the check that backups and administrators have today. After an answer the page does not ask again for 5 minutes. A new
@@ -39,7 +39,7 @@ used today. Its text:
 | Wider rights: a permission or project more, "all projects", an address more, or no limit of addresses any more | |
 
 "Wider" compares the lists as they are written. A smaller network in place of a larger one is a new entry, so it asks too: a
-question too many, but a rule that is easy to check. The storage compares in the transaction of the change.
+question too many, but a rule that is easy to check. The transaction of the change refuses a token that is not the one that was compared.
 
 ## One check
 
@@ -92,12 +92,12 @@ This holds for every server after the upgrade, without a setting: nothing that r
 ## Activity log
 
 - `confirmed_with` on a new token, a new secret, wider rights and a sign-in for terminals: `passkey`, `password`,
-  `password_and_code`, `password_and_recovery_code` or `sign_in`. Today only passkeys and editions are written there; backups and administrators get the others too.
-- A refused answer is a row of its own, with the action that it was for.
+  `password_and_code`, `password_and_recovery_code` or what an edition calls its own. Before, only passkeys and editions were written there; backups and administrators have the others too.
+- A refused answer is a row of its own, `user.confirm`. It does not say for what: the page asks before it sends its request again. The first answer 403, which every new token gets, leaves no row.
 
-## Texts that change with it
+## Texts that changed with it
 
-[second-factor.md](second-factor.md#sessions-tokens-and-other-ways-in) says that making a token does not ask, because who has a stolen browser can already
+[second-factor.md](second-factor.md#sessions-tokens-and-other-ways-in) said that making a token does not ask, because who has a stolen browser can already
 run commands. That is right for commands and wrong for tokens: a command needs the session, a token outlives it.
 
 | Where | New text |
@@ -107,7 +107,7 @@ run commands. That is right for commands and wrong for tokens: a command needs t
 | Table of ways in, *Access tokens* | "Making one takes a session **and the question again**" |
 | Decision 3 | A code is asked for again also before a new token |
 
-Until it is built, that page has a pointer to this one. Also: SRV-12 and R-21 of the [threat model](threat-model.md), [terminal-cli.md](terminal-cli.md), and the guides for
+Also: SRV-12 and R-21 of the [threat model](threat-model.md), [terminal-cli.md](terminal-cli.md), and the guides for
 the CLI, passkeys, tokens and upgrades, in both languages.
 
 ## What stays open

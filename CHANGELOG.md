@@ -3,6 +3,24 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
+## Unreleased
+
+### Upgrading (next)
+
+- **A script that signs in with a password and then makes an access token** gets 403 `confirmation_required`. It has to call `POST /account/confirm` first; see [the guide](docs/upgrading.md#from-v2120-to-the-next-version). Existing tokens, programs that use them and older versions of `platypus-cli` go on working.
+- On the page, a new password now revokes your access tokens and links unless you tick *Keep these tokens and links*. The API keeps them, as before, unless `revoke_tokens` is `true`.
+
+### Added (next)
+
+- (web, server) **[A new access token asks who you are](docs/hardening.md#a-second-factor)** (#706), with a passkey, or the password and the code: also a new secret, more rights for a token, and the code for `platypus-cli login` and its terminals. So a stolen session cannot leave behind a token that works for a year. The page asks once in 5 minutes, and not right after signing in.
+- (api) `POST /account/confirm` takes `account_password` and `code`, or `passkey`, and answers with `confirmation`. The calls that make a token or widen one take it in the header `X-Platypus-Confirmation`. Signing in answers with `confirmation` too.
+- (server) The activity log has `confirmed_with` for a new token, a new secret, more rights, a sign-in for terminals, a backup and a change to an administrator.
+
+### Changed (next)
+
+- (web) Whoever has a passkey for this address is asked for it first, wherever the password was asked for again. The password is one click away.
+- (web) *Change password* lists the access tokens that go with the old password, with their last use.
+
 ## v2.12.0 (2026-12-29)
 
 ### Upgrading (next)

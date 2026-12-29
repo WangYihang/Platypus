@@ -166,7 +166,7 @@ this setting will too.
 |---|---|
 | Browser sessions | As today: 24 hours without use, 30 days at most. Turning it on ends the user's other sessions, which were made with the password alone |
 | "Do not ask again on this computer" | Not offered ([decision 4](#decisions)) |
-| Access tokens (REST, scripts) | Not affected, also where it is required: a program has no phone. Making one takes a session, so a code was given. The tokens of a user stay when it is turned on; the page links to them |
+| Access tokens (REST, scripts) | Not affected, also where it is required: a program has no phone. Making one takes a session and the question again. The tokens of a user stay when it is turned on; the page links to them |
 | MCP | A token, so the same |
 | CLI | The sign-in through the browser ([#627](https://github.com/WangYihang/Platypus/issues/627)) gives its code only to a signed-in session. The CLI never asks for the six digits |
 | Port forwarding codes | Made by a session, and end with it. No change |
@@ -188,6 +188,7 @@ person.
 | Asked before | Because |
 |---|---|
 | Making and downloading a backup of the server (#642) | The file has every secret |
+| A new access token, a new secret, wider rights, a sign-in of the CLI ([#706](confirm-identity.md)) | It stays when the session ends |
 | Giving somebody the role `admin`, or a global role with an `admin:` permission | It stays when the session ends |
 | Taking such a role away, or deleting the user | It locks the others out. And a role taken away first would leave an ordinary account, whose password takes no question |
 | Setting the password or removing the second factor of such a user | The same, with their account |
@@ -207,12 +208,10 @@ A token cannot do any of this (`session_required`). A script makes an
 administrator, or sets the password, with `platypus-server user make-admin` and
 `set-password` on the server; for the rest there is the page.
 
-It is not asked before terminals, deleting something else or making a token. Who has stolen a signed-in browser can already run
+It is not asked before terminals or deleting something else. Who has stolen a signed-in browser can already run
 commands on the hosts, and one more question at a few buttons does not change
-that; it only teaches people to type codes without thinking ([decision 3](#decisions)).
-
-**Decided for v2.13.0 (#706): a new token asks too.** A token lives on when the session has ended, so this reason does not hold
-for it. See [the design](confirm-identity.md), which has the new text for this page.
+that; it only teaches people to type codes without thinking ([decision 3](#decisions)). A token is different: it lives on when the
+session has ended. So a new one asks since v2.13.0 (#706), and the answer counts for 5 minutes; see [its design](confirm-identity.md).
 
 ## Storage
 
@@ -372,7 +371,7 @@ service may draw it.
 2. **A requirement applies at once.** Before saving, the page says how many
    people it sends to the setup.
 3. **A code is asked for again** to change the second factor itself, to back up
-   the server, and to change who is an administrator or the account of one. Not before other
+   the server, to change who is an administrator or the account of one, and since v2.13.0 before a new token. Not before other
    dangerous things: who sits at an open browser can already run
    commands on the hosts.
 4. **No "do not ask again on this computer"** in the first version. It is easy

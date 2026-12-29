@@ -128,6 +128,26 @@ sudo systemctl start platypus-server
 数据库迁移在启动时执行。服务端恢复响应后，agent 会在 20 秒内重新连接。
 升级会结束已打开的终端。它们的标签页会保留，可以在那里打开新的终端。
 
+## 从 v2.12.0 升级到下一个版本
+
+按[通常的步骤](#升级服务端)操作即可，有多个副本时也是如此。
+
+- **已有的访问令牌继续有效**，使用它们的程序和 AI 客户端不受影响。已安装的 `platypus-cli` 也可以继续使用和重新登录。
+- **创建令牌时需要确认身份**：使用 [passkey](passkeys.md)，或输入密码和第二步验证的验证码。升级期间一直打开的页面，在创建令牌时会报错，刷新后即可恢复。
+  有多个副本时，在最后一个副本升级之前，创建令牌可能需要重试。
+- **使用密码登录并创建令牌的脚本**，需要使用登录响应中的字段，或增加一次调用：
+
+  ```bash
+  login=$(curl -fsS "$URL/api/v1/auth/login" -H 'Content-Type: application/json' -d @login.json)
+  curl -fsS "$URL/api/v1/account/pat" -H 'Content-Type: application/json' \
+    -H "Authorization: Bearer $(jq -r .session_token <<<"$login")" \
+    -H "X-Platypus-Confirmation: $(jq -r .confirmation <<<"$login")" \
+    -d '{"name": "nightly", "scopes": ["hosts:read"], "ttl_seconds": 3600}'
+  ```
+
+  登录超过 5 分钟后，用 [`POST /api/v1/account/confirm`](api.md#令牌) 重新获取。
+- 在账号页面**修改密码**时，会同时吊销这个用户的访问令牌和链接，除非选择保留。API 和以前一样，只有带上 `"revoke_tokens": true` 时才会吊销。
+
 ## 从 v2.11.0 升级到 v2.12.0
 
 按[通常的步骤](#升级服务端)操作即可，有多个副本时也是如此。

@@ -13,7 +13,8 @@ password and of the [code](hardening.md#a-second-factor); both stay as they are.
    manager, on a phone nearby or on a security key.
 
 The sign-in page then has *Sign in with a passkey*. Nobody types a user name there. Where the
-server asks [once more who you are](permissions.md), a passkey does as well.
+server asks [once more who you are](permissions.md), as before a new access token, it asks for the passkey first.
+The password works there too.
 
 - **Add a second one** on another device, or keep the password at hand. You can have 20.
 - Remove it on the page and on the device. The sessions made with it end, and so do
