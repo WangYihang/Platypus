@@ -380,13 +380,22 @@ func (r *VulnerabilitiesRepo) SaveWait(ctx context.Context, host *Host, names []
 }
 
 // EndWaits ends those of hosts that were restarted since. The boot time that a
-// host tells varies by seconds.
+// host reports moves by some seconds. One that was not known when the wait began
+// is the first that the host reports then.
 func (r *VulnerabilitiesRepo) EndWaits(ctx context.Context) error {
-	if _, err := r.db.ExecContext(ctx, `DELETE FROM host_vulnerable_packages WHERE waits <> '' AND EXISTS (
-		SELECT 1 FROM hosts WHERE hosts.id = host_vulnerable_packages.host_id AND hosts.boot_time_unix >= host_vulnerable_packages.boot_time_unix + 60)`); err != nil {
-		return fmt.Errorf("host_vulnerable_packages: restarted: %w", err)
-	}
-	return nil
+	return inTx(ctx, r.db, func(tx *sql.Tx) error {
+		for _, q := range []string{
+			`UPDATE host_vulnerable_packages SET boot_time_unix = COALESCE((SELECT boot_time_unix FROM hosts WHERE hosts.id = host_vulnerable_packages.host_id), 0)
+				WHERE waits <> '' AND boot_time_unix = 0`,
+			`DELETE FROM host_vulnerable_packages WHERE waits <> '' AND boot_time_unix > 0 AND EXISTS (
+				SELECT 1 FROM hosts WHERE hosts.id = host_vulnerable_packages.host_id AND hosts.boot_time_unix >= host_vulnerable_packages.boot_time_unix + 60)`,
+		} {
+			if _, err := tx.ExecContext(ctx, q); err != nil {
+				return fmt.Errorf("host_vulnerable_packages: restarted: %w", err)
+			}
+		}
+		return nil
+	})
 }
 
 // DeleteUnused deletes the packages that no host has any more.

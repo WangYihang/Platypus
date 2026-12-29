@@ -201,13 +201,15 @@ func TestVulnerabilityWaits(t *testing.T) {
 			t.Errorf("%s: %s, want %s", what, all, wanted)
 		}
 	}
-	booted(1000)
 	old, wait := vulnerable("openssl", "1", "CVE-1 high 2"), storage.VulnerabilityWait{Waits: storage.WaitsForServices, Services: []string{"my app", "ssh"}}
 	left := vulnerable("openssl", "2", "CVE-2 low 3")
 	old.ID = "waits"
 	save(left)
 	must(repo.SaveWait(ctx, h, []string{"openssl"}, []*storage.VulnerablePackage{old}, wait))
 	want("waits", "[CVE-1:1/1 CVE-2:0/1] 1")
+	booted(1000)
+	must(repo.EndWaits(ctx))
+	want("the boot time was not known before", "[CVE-1:1/1 CVE-2:0/1] 1")
 	found, _, err := repo.Hosts(ctx, storage.AllHosts(), storage.VulnerabilityFilter{ProjectID: h.ProjectID, Package: "openssl", Vulnerability: "CVE-1"}, storage.PageOpts{})
 	must(err)
 	if len(found) != 1 || fmt.Sprint(found[0].Wait) != fmt.Sprint(wait) || found[0].Installed != "1" {

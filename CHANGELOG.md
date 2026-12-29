@@ -10,7 +10,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - A version before this one cannot play recordings of terminals that this one has packed. Upgrade all replicas soon after each other, and go back only with the backup.
 - Migration 000163 adds two columns to a small table and takes no time.
 - Migration 000164 adds three empty tables and 000165 a column; they take no time. Passkeys can be added when all replicas are new. Nothing changes for who has no passkey.
-- Migration 000166 adds three columns to `host_vulnerable_packages` and takes no time.
+- Migration 000166 adds three columns to `host_vulnerable_packages` and takes no time. It clears the boot time of Linux hosts, which was wrong; the right one comes when a host connects.
 
 ### Added (next)
 

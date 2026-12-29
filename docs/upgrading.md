@@ -187,7 +187,7 @@ stay, with a button for a new one.
 
 The [usual steps](#upgrading-the-server) are enough, also with several replicas.
 
-- **The database**: four migrations, 000163 to 000166. They add columns to the tables of work on hosts, of links and of known vulnerabilities, and three empty tables. They take no time.
+- **The database**: four migrations, 000163 to 000166. They add columns to the tables of work on hosts, of links and of known vulnerabilities, and three empty tables. They take no time. The last one also forgets when Linux hosts started, as that was the time of their enrollment; each host sends the right one when it connects again.
 - **Recordings of terminals are packed**, also old ones, from a minute after the start. v2.11.0 cannot play a packed one:
   the player shows an error picture, and the downloaded file is empty or unreadable. The recording itself stays as it is.
 - **With several replicas**, upgrade all of them soon after each other. While both versions run, a packed recording does not
