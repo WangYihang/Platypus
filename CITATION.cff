@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it as below.
+type: software
+title: Platypus
+abstract: "A modern, cross-platform machine manager."
+authors:
+  - family-names: Wang
+    given-names: Yihang
+  - name: Platypus contributors
+date-released: "2018-08-14"
+repository-code: https://github.com/WangYihang/Platypus
+url: https://platypus.overflow.host/
+license: LGPL-3.0
