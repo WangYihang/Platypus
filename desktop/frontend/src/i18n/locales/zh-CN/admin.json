@@ -100,7 +100,8 @@
             "description_other": "{{user}} 有 {{count}} 个 passkey。移除后，{{user}} 使用密码登录，并可重新添加。{{user}} 现有的登录会失效，令牌不受影响。",
             "removed": "已移除 {{user}} 的 passkey",
             "too_other": "同时移除 {{count}} 个 passkey",
-            "tooWhen": "如果账号可能被他人使用过，请勾选。"
+            "tooWhen": "如果账号可能被他人使用过，请勾选。",
+            "tooWhenLink": "如果账号可能被他人使用过，请勾选。对方设置新密码后才会移除；要立即移除，请选择“自己设置密码”。"
         },
         "reset": {
             "done": "密码已修改，原有的登录已失效",

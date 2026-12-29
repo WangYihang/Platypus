@@ -64,7 +64,8 @@ A new password does not remove passkeys, and one of them may be from the other p
 
 - When you change your own password, look through the list of passkeys as well.
 - An administrator who resets the password under **Admin → Users** can tick *Also remove the
-  passkeys*. With a link, they go when the user sets the new password. The user can then add new ones.
+  passkeys*. With a link, they work until the user sets the new password; to remove them at
+  once, choose *Set a password myself*. The user can then add new ones.
 - On the server: `platypus-server user set-password NAME --remove-passkeys`.
 
 ## Good to know
