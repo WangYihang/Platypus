@@ -449,56 +449,60 @@ func TestPasswordResetRemovesPasskeys(t *testing.T) {
 	}
 }
 
-// A session that ends while it adds a passkey adds none: after a reset one of
-// somebody else would stay (storage.WriteCheck).
-func TestNoPasskeyFromASessionThatEnds(t *testing.T) {
+// A reset that takes the passkeys while the user adds one: none stays, whichever
+// writes first (storage.WriteCheck).
+func TestResetWhileAPasskeyIsAdded(t *testing.T) {
 	s := newPasskeyServer(t)
+	s.db.LimitConnections(10) // more than wait to write here, so that reads go on
 	s.session(t, "lee", "viewer", "", "")
 	root := s.sessionOf(t, s.root.ID)
-	// ready is all of adding a passkey but the last request.
-	ready := func() (add func() (int, []byte)) {
-		session := s.sessionOf(t, "u-lee")
-		options := s.passkeyOptions(t, "/account/passkeys/new", session)
-		body := map[string]any{"name": "Phone", "credential": newAuthenticator(t).create(t, options)}
-		return func() (int, []byte) { return s.send(t, http.MethodPost, "/account/passkeys", session, body) }
+	reset := func() string {
+		w := s.do(http.MethodPatch, "/api/v1/users/u-lee", root, `{"password":"`+accountPassword+`","remove_passkeys":true}`)
+		return fmt.Sprint(w.Code, " ", w.Body)
 	}
-	none := func(when string) {
-		t.Helper()
-		if list, err := s.db.Passkeys().OfUser(t.Context(), "u-lee"); err != nil || len(list) != 0 {
-			t.Fatalf("%s: %d passkeys, %v", when, len(list), err)
-		}
-	}
-	type answer struct {
-		code int
-		body []byte
-	}
-
-	// The request is let in and waits to write, then its session ends.
-	add := ready()
-	tx, err := s.db.BeginTx(t.Context(), nil)
-	must(t, err)
-	defer func() { _ = tx.Rollback() }()
-	_, err = tx.ExecContext(t.Context(), `UPDATE auth_tokens SET revoked_at = ? WHERE user_id = 'u-lee'`, time.Now().UTC())
-	must(t, err)
-	added := make(chan answer, 1)
-	go func() { code, body := add(); added <- answer{code, body} }()
-	time.Sleep(200 * time.Millisecond)
-	must(t, tx.Commit())
-	if a := <-added; a.code != http.StatusUnauthorized || !strings.Contains(string(a.body), "you were signed out") {
-		t.Errorf("%d %s", a.code, a.body)
-	}
-	none("after the session ended")
-
-	for i := range 40 {
-		add := ready()
-		go func() { code, body := add(); added <- answer{code, body} }()
-		time.Sleep(time.Duration(i%8) * time.Millisecond / 2)
-		if w := s.do(http.MethodPatch, "/api/v1/users/u-lee", root, `{"password":"`+accountPassword+`","remove_passkeys":true}`); w.Code != http.StatusOK {
-			t.Fatalf("reset: %d %s", w.Code, w.Body)
-		}
-		if a := <-added; a.code != http.StatusCreated && a.code != http.StatusUnauthorized {
-			t.Errorf("add: %d %s", a.code, a.body)
-		}
-		none("reset and add at the same time")
+	for _, c := range []struct {
+		name       string
+		resetFirst bool
+		added      string
+	}{
+		{"the reset first", true, "you were signed out"},
+		{"the passkey first", false, `"name":"Phone"`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			session := s.sessionOf(t, "u-lee")
+			body := map[string]any{"name": "Phone", "credential": newAuthenticator(t).create(t, s.passkeyOptions(t, "/account/passkeys/new", session))}
+			add := func() string {
+				code, answer := s.send(t, http.MethodPost, "/account/passkeys", session, body)
+				return fmt.Sprint(code, " ", string(answer))
+			}
+			// Both are let in, then wait in this order to write.
+			tx, err := s.db.BeginTx(t.Context(), nil)
+			must(t, err)
+			defer func() { _ = tx.Rollback() }()
+			queue := func(request func() string) <-chan string {
+				answer, before := make(chan string, 1), s.db.PoolStats().Waiting()
+				go func() { answer <- request() }()
+				for s.db.PoolStats().Waiting() == before {
+					time.Sleep(time.Millisecond)
+				}
+				return answer
+			}
+			var added, done <-chan string
+			if c.resetFirst {
+				done, added = queue(reset), queue(add)
+			} else {
+				added, done = queue(add), queue(reset)
+			}
+			must(t, tx.Commit())
+			if a := <-added; !strings.Contains(a, c.added) {
+				t.Errorf("add: %s", a)
+			}
+			if a := <-done; !strings.HasPrefix(a, "200 ") {
+				t.Errorf("reset: %s", a)
+			}
+			if left, err := s.db.Passkeys().OfUser(t.Context(), "u-lee"); err != nil || len(left) != 0 {
+				t.Errorf("%d passkeys left, %v", len(left), err)
+			}
+		})
 	}
 }
