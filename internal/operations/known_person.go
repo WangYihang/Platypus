@@ -42,7 +42,7 @@ func (s *Service) confirmProof(ctx context.Context, c *Call) error {
 	}
 	err := signin.Confirm(ctx, s.db, c.Caller.UserID, c.Caller.TokenID, c.Caller.SignInProof)
 	if err == nil {
-		c.setMeta("confirmed_with", "sign_in")
+		c.confirmed("sign_in")
 	}
 	return signInError(err, apierror.CodeConfirmationRequired)
 }

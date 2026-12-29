@@ -129,11 +129,13 @@ class Platypus:
             pass
         return True
 
-    def call(self, method, path, body=None, token=None):
+    def call(self, method, path, body=None, token=None, confirmation=""):
         req = urllib.request.Request(self.base + path, method=method, data=None if body is None else json.dumps(body).encode())
         req.add_header("Content-Type", "application/json")
         if token := token or self.token:
             req.add_header("Authorization", "Bearer " + token)
+        if confirmation:
+            req.add_header("X-Platypus-Confirmation", confirmation)
         ctx = ssl._create_unverified_context()
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=ctx))
         try:
@@ -156,8 +158,9 @@ class Platypus:
         session, and the token with its id."""
         user = self.call("POST", "/users", {"username": name, "password": "correct horse 42", "role": "viewer"})["id"]
         self.call("POST", f"/projects/{self.project}/members", {"user_id": user, "role": "operator"})
-        session = self.call("POST", "/auth/login", {"username": name, "password": "correct horse 42"})["session_token"]
-        pat = self.call("POST", "/account/pat", {"name": "t", "scopes": ["tunnels:open"], "ttl_seconds": 3600}, session)
+        session = self.call("POST", "/auth/login", {"username": name, "password": "correct horse 42"})
+        session, confirmation = session["session_token"], session["confirmation"]
+        pat = self.call("POST", "/account/pat", {"name": "t", "scopes": ["tunnels:open"], "ttl_seconds": 3600}, session, confirmation)
         return user, session, pat["token"], pat["token_id"]
 
 

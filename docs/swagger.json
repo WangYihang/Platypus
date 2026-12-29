@@ -346,7 +346,7 @@
         },
         "/api/v1/account/cli-codes": {
             "post": {
-                "description": "Whoever sends the code to exchange_cli_code within a minute gets a personal\naccess token with this name, these scopes and this lifetime, once. The rules\nare those of issue_pat: it needs a signed-in session, and ends with it.",
+                "description": "Whoever sends the code to exchange_cli_code within a minute gets a personal\naccess token with this name, these scopes and this lifetime, once. The rules\nare those of issue_pat: it needs a signed-in session, and ends with it.\nAnswers confirmation_required without the header X-Platypus-Confirmation: see\nconfirm_identity.",
                 "consumes": [
                     "application/json"
                 ],
@@ -383,7 +383,7 @@
                         }
                     },
                     "403": {
-                        "description": "a scope the caller does not hold, or not a session",
+                        "description": "confirmation_required, a scope the caller does not hold, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -396,6 +396,69 @@
                 ],
                 "x-session-only": true,
                 "x-web-ui": true
+            }
+        },
+        "/api/v1/account/confirm": {
+            "post": {
+                "description": "Making an access token, giving one a new secret or more rights, and signing a command\nline in answer 403 confirmation_required without a confirmation. Send the password of\nyour account here, with a code if you have a second factor, or a passkey. The answer goes\ninto the header X-Platypus-Confirmation of those requests; it counts for five\nminutes, in this session only. Signing in with a password or a passkey gives one too.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Confirm who you are",
+                "operationId": "confirm_identity",
+                "parameters": [
+                    {
+                        "description": "The password of the account and a current code, or a passkey",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.proofBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.confirmResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "confirmation_required, or called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong passwords or codes; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "account_password": "correct-horse-battery-staple",
+                    "code": "123456"
+                },
+                "x-session-only": true
             }
         },
         "/api/v1/account/mcp": {
@@ -833,7 +896,7 @@
                 ]
             },
             "post": {
-                "description": "The token is in the answer and is shown only this once. Its scopes must be\npermissions the caller holds; without any it gets all of them. ttl_seconds\nis 90 days by default and at most a year. Needs a signed-in session: a\ntoken cannot create another one.\n\nThe body can also be a document of kind token, which can limit it to chosen\nprojects: see /api/v1/access/schema.json. A mistake in it is answered with\nproblems. A field that neither of the two has is refused.",
+                "description": "The token is in the answer and is shown only this once. Its scopes must be\npermissions the caller holds; without any it gets all of them. ttl_seconds\nis 90 days by default and at most a year. Needs a signed-in session: a\ntoken cannot create another one.\n\nThe body can also be a document of kind token, which can limit it to chosen\nprojects: see /api/v1/access/schema.json. A mistake in it is answered with\nproblems. A field that neither of the two has is refused.\nAnswers confirmation_required without the header X-Platypus-Confirmation: see\nconfirm_identity.",
                 "consumes": [
                     "application/json"
                 ],
@@ -870,7 +933,7 @@
                         }
                     },
                     "403": {
-                        "description": "a scope the caller does not hold, or not a session",
+                        "description": "confirmation_required, a scope the caller does not hold, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -940,7 +1003,7 @@
                 ]
             },
             "put": {
-                "description": "The body is a document of kind token (/api/v1/access/schema.json), without\nexpires_in_days: the token keeps its secret and its end. What it has open is\nchecked again at once. Needs a signed-in session.",
+                "description": "The body is a document of kind token (/api/v1/access/schema.json), without\nexpires_in_days: the token keeps its secret and its end. What it has open is\nchecked again at once. Needs a signed-in session.\n\nA permission, a project or an address more answers confirmation_required without the\nheader X-Platypus-Confirmation: see confirm_identity.",
                 "consumes": [
                     "application/json"
                 ],
@@ -997,7 +1060,7 @@
                         }
                     },
                     "403": {
-                        "description": "not a session",
+                        "description": "confirmation_required, not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1121,7 +1184,7 @@
         },
         "/api/v1/account/pat/{tid}/secret": {
             "post": {
-                "description": "The answer has the token with its new secret, only this once. Its ID\nand permissions stay, and its end without expires_in_days. The old secret works\nfor another day, or as long as old_secret_seconds says, but not longer than it\nwould have without this; one from before that ends now. Needs a signed-in session.",
+                "description": "The answer has the token with its new secret, only this once. Its ID\nand permissions stay, and its end without expires_in_days. The old secret works\nfor another day, or as long as old_secret_seconds says, but not longer than it\nwould have without this; one from before that ends now. Needs a signed-in session.\nAnswers confirmation_required without the header X-Platypus-Confirmation: see\nconfirm_identity.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1165,7 +1228,7 @@
                         }
                     },
                     "403": {
-                        "description": "not a session",
+                        "description": "confirmation_required, not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1514,7 +1577,7 @@
         },
         "/api/v1/account/terminal-codes": {
             "post": {
-                "description": "Whoever sends the code to exchange_terminal_code within a minute gets a sign-in that\nopens, lists, attaches and ends the terminals of the caller which go on without a\nbrowser, and can do nothing else. It takes a signed-in person: an access token gets none.",
+                "description": "Whoever sends the code to exchange_terminal_code within a minute gets a sign-in that\nopens, lists, attaches and ends the terminals of the caller which go on without a\nbrowser, and can do nothing else. It takes a signed-in person: an access token gets none.\nAnswers confirmation_required without the header X-Platypus-Confirmation: see\nconfirm_identity.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1551,7 +1614,7 @@
                         }
                     },
                     "403": {
-                        "description": "not a session",
+                        "description": "confirmation_required, not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -52822,6 +52885,22 @@
                 }
             }
         },
+        "internal_api.confirmResponse": {
+            "type": "object",
+            "required": [
+                "confirmation",
+                "expires_at"
+            ],
+            "properties": {
+                "confirmation": {
+                    "description": "Confirmation goes into the header X-Platypus-Confirmation.",
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.createDisplayRequest": {
             "type": "object",
             "required": [
@@ -55548,6 +55627,10 @@
                 "token_id"
             ],
             "properties": {
+                "confirmation": {
+                    "description": "Confirmation is as in the answer of confirm_identity: whoever has just\nsigned in need not confirm at once who they are.",
+                    "type": "string"
+                },
                 "expires_at": {
                     "type": "string"
                 },

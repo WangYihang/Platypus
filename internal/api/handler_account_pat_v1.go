@@ -177,6 +177,8 @@ func toAccountPATListItem(p *operations.PATRow) accountPATListItem {
 // @Description The body can also be a document of kind token, which can limit it to chosen
 // @Description projects: see /api/v1/access/schema.json. A mistake in it is answered with
 // @Description problems. A field that neither of the two has is refused.
+// @Description Answers confirmation_required without the header X-Platypus-Confirmation: see
+// @Description confirm_identity.
 // @ID          issue_pat
 // @Tags        account
 // @Accept      json
@@ -184,7 +186,7 @@ func toAccountPATListItem(p *operations.PATRow) accountPATListItem {
 // @Param       body body issueAccountPATRequest true "The token"
 // @Success     201 {object} issueAccountPATResponse
 // @Failure     400 {object} problemsJSON "no name, ttl_seconds too short, an unknown field, or problems in the document"
-// @Failure     403 {object} deniedJSON "a scope the caller does not hold, or not a session"
+// @Failure     403 {object} deniedJSON "confirmation_required, a scope the caller does not hold, or not a session"
 // @Security    BearerAuth
 // @Router      /api/v1/account/pat [post]
 func (h *AccountPATHandler) Issue(c *gin.Context) {
@@ -283,6 +285,9 @@ func (h *AccountPATHandler) Get(c *gin.Context) {
 // @Description The body is a document of kind token (/api/v1/access/schema.json), without
 // @Description expires_in_days: the token keeps its secret and its end. What it has open is
 // @Description checked again at once. Needs a signed-in session.
+// @Description
+// @Description A permission, a project or an address more answers confirmation_required without the
+// @Description header X-Platypus-Confirmation: see confirm_identity.
 // @ID          update_pat
 // @Tags        account
 // @Accept      json
@@ -293,7 +298,7 @@ func (h *AccountPATHandler) Get(c *gin.Context) {
 // @Success     200 {object} accountPATDetail
 // @Header      200 {string} ETag "for If-Match"
 // @Failure     400 {object} problemsJSON "problems in the document"
-// @Failure     403 {object} deniedJSON "not a session"
+// @Failure     403 {object} deniedJSON "confirmation_required, or not a session"
 // @Failure     404 {object} errorJSON "no such token of the caller"
 // @Failure     409 {object} errorJSON "changed_meanwhile, or the token is revoked or expired"
 // @Security    BearerAuth

@@ -40,6 +40,19 @@ func (s *Service) confirmIdentity(ctx context.Context, c *Call, p Proof) error {
 	return s.confirmCode(ctx, c, f, p.Code, nil)
 }
 
+func passwordAnd(factor string) string {
+	if factor == FactorRecoveryCode {
+		return "password_and_recovery_code"
+	}
+	return "password_and_code"
+}
+
+// confirmed notes by what the caller has just confirmed who they are.
+func (c *Call) confirmed(with string) {
+	c.confirmedWith = with
+	c.setMeta("confirmed_with", with)
+}
+
 // changeOwnFactor is confirmIdentity for a change of the second factor, which
 // the caller has. The change is stored with the use of the code, or neither.
 func (s *Service) changeOwnFactor(ctx context.Context, c *Call, p Proof, change func(*storage.SecondFactorTx) error) error {
@@ -87,6 +100,7 @@ func (s *Service) confirmPassword(ctx context.Context, c *Call, password string)
 		return err
 	}
 	end(LoginSucceeded)
+	c.confirmed("password")
 	return nil
 }
 
@@ -97,8 +111,16 @@ func (s *Service) confirmCode(ctx context.Context, c *Call, f *storage.SecondFac
 		c.skipAudit()
 		return refuseCode(apierror.CodeConfirmationRequired, CodeMissing, "this takes a code of your second factor too (code)", f)
 	}
-	_, err := s.useCode(ctx, c.Caller.UserID, code, apierror.CodeConfirmationRequired, change)
-	return err
+	used, err := s.useCode(ctx, c.Caller.UserID, code, apierror.CodeConfirmationRequired, change)
+	if err != nil {
+		return err
+	}
+	if c.confirmedWith == "password" {
+		c.confirmed(passwordAnd(used.Method))
+	} else {
+		c.confirmed(c.confirmedWith + "_and_code") // of an edition
+	}
+	return nil
 }
 
 // confirmAdministrator is confirmIdentity for a change to who is an

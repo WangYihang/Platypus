@@ -137,6 +137,9 @@ type loginResponse struct {
 	WrongCodes int `json:"wrong_codes,omitempty"`
 	// RecoveryCodesLeft is set after signing in with a recovery code.
 	RecoveryCodesLeft *int `json:"recovery_codes_left,omitempty"`
+	// Confirmation is as in the answer of confirm_identity: whoever has just
+	// signed in need not confirm at once who they are.
+	Confirmation string `json:"confirmation,omitempty"`
 }
 
 func writeNewSession(c *gin.Context, s *operations.NewSession) {
@@ -152,6 +155,9 @@ func newLoginResponse(s *operations.NewSession) loginResponse {
 		User:          &userBody{ID: s.User.ID, Username: s.User.Username, Role: s.User.Role},
 
 		MustSetUpSecondFactor: s.MustSetUp,
+	}
+	if s.Confirmed != nil {
+		out.Confirmation = s.Confirmed.Receipt
 	}
 	if f := s.Factor; f != nil {
 		out.WrongCodes = f.WrongCodes

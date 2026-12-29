@@ -397,6 +397,18 @@ export class Operations {
     }
 
     /**
+     * Confirm who you are
+     * Making an access token, giving one a new secret or more rights, and signing a command
+     * line in answer 403 confirmation_required without a confirmation. Send the password of
+     * your account here, with a code if you have a second factor, or a passkey. The answer goes
+     * into the header X-Platypus-Confirmation of those requests; it counts for five
+     * minutes, in this session only. Signing in with a password or a passkey gives one too.
+     */
+    confirmIdentity(body: t.ProofBody): Promise<t.ConfirmResponse> {
+        return this.#http.json("POST", `/api/v1/account/confirm`, { body });
+    }
+
+    /**
      * Last lines of a container's log
      * Reads the last lines from the host now, oldest first, from Docker or Podman. Nothing
      * is stored. To follow the log, ask again with the time of the last line as since and
@@ -1794,6 +1806,8 @@ export class Operations {
      * The body can also be a document of kind token, which can limit it to chosen
      * projects: see /api/v1/access/schema.json. A mistake in it is answered with
      * problems. A field that neither of the two has is refused.
+     * Answers confirmation_required without the header X-Platypus-Confirmation: see
+     * confirm_identity.
      */
     issuePat(body: t.IssueAccountPATRequest): Promise<t.IssueAccountPATResponse> {
         return this.#http.json("POST", `/api/v1/account/pat`, { body });
@@ -2679,6 +2693,8 @@ export class Operations {
      * and permissions stay, and its end without expires_in_days. The old secret works
      * for another day, or as long as old_secret_seconds says, but not longer than it
      * would have without this; one from before that ends now. Needs a signed-in session.
+     * Answers confirmation_required without the header X-Platypus-Confirmation: see
+     * confirm_identity.
      */
     newPatSecret(tid: string, body?: t.NewSecretRequest): Promise<t.IssueAccountPATResponse> {
         return this.#http.json("POST", `/api/v1/account/pat/${encodeURIComponent(tid)}/secret`, { body });
@@ -3844,6 +3860,9 @@ export class Operations {
      * The body is a document of kind token (/api/v1/access/schema.json), without
      * expires_in_days: the token keeps its secret and its end. What it has open is
      * checked again at once. Needs a signed-in session.
+     *
+     * A permission, a project or an address more answers confirmation_required without the
+     * header X-Platypus-Confirmation: see confirm_identity.
      */
     updatePat(tid: string, body: Record<string, unknown>, query?: UpdatePatQuery): Promise<t.AccountPATDetail> {
         return this.#http.json("PUT", `/api/v1/account/pat/${encodeURIComponent(tid)}`, { body, query, headers: ["If-Match"] });

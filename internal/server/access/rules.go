@@ -91,6 +91,7 @@ signed in
 	POST /api/v1/ws/ticket
 	GET /notify
 a person
+	POST /api/v1/account/confirm
 	POST /api/v1/account/cli-codes
 	POST /api/v1/account/terminal-codes
 	POST /api/v1/account/pat

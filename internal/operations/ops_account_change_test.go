@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/confirmation"
 	"github.com/WangYihang/Platypus/internal/signin"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -21,9 +22,10 @@ func TestTokensDoNotChangeTheirOwnersAccount(t *testing.T) {
 	now := time.Now().UTC()
 	root := f.callers["global-admin"]
 	tokens := f.db.AuthTokens()
-	err := tokens.CreateSession(ctx, &storage.UserSession{TokenID: "s1", SecretHash: []byte("x"), UserID: root.UserID, CreatedAt: now, ExpiresAt: now.Add(time.Hour), IdleExpiresAt: now.Add(time.Hour)})
-	if err != nil {
-		t.Fatal(err)
+	for _, id := range []string{"s1", "s2"} {
+		if err := tokens.CreateSession(ctx, &storage.UserSession{TokenID: id, SecretHash: []byte("x"), UserID: root.UserID, CreatedAt: now, ExpiresAt: now.Add(time.Hour), IdleExpiresAt: now.Add(time.Hour)}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	// tok-1 is the token that calls.
 	for _, id := range []string{"p1", "tok-1"} {
@@ -90,7 +92,9 @@ func TestTokensDoNotChangeTheirOwnersAccount(t *testing.T) {
 			t.Errorf("%s after refused calls: %+v, %v", id, p, err)
 		}
 	}
-	// The same calls work in a session.
+	// The same calls work in a session, of somebody who has just said who they are.
+	root.TokenID = "s2"
+	root.Confirmation, _, _ = confirmation.New(root.TokenID, "password", time.Now())
 	for _, name := range []string{"revoke_auth_session", "new_pat_secret", "end_old_pat_secret", "revoke_pat", "issue_pat"} {
 		if err := changes[name](root); err != nil {
 			t.Errorf("%s in a session: %v", name, err)

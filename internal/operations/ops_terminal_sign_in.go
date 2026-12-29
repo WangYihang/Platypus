@@ -21,6 +21,9 @@ import (
 // neither.
 const terminalCode = "terminals:"
 
+// confirmedBy is between the name and how the user confirmed who they are.
+const confirmedBy = "\n"
+
 // TerminalCodeRequest asks for a code for the command line called Name.
 type TerminalCodeRequest struct{ Name string }
 
@@ -48,7 +51,11 @@ func (s *Service) issueTerminalCode(_ context.Context, c *Call, req *TerminalCod
 	if err := nameFits("name", req.Name); err != nil {
 		return nil, err
 	}
-	return s.newCode(c, terminalCode+req.Name)
+	if err := s.confirmForTokens(c); err != nil {
+		return nil, err
+	}
+	// Behind the name, where an older replica takes it for a part of that.
+	return s.newCode(c, terminalCode+req.Name+confirmedBy+c.confirmedWith)
 }
 
 func (s *Service) exchangeTerminalCode(ctx context.Context, c *Call, req *ExchangeCLICodeRequest) (*NewSession, error) {
@@ -61,6 +68,10 @@ func (s *Service) exchangeTerminalCode(ctx context.Context, c *Call, req *Exchan
 		return nil, err
 	}
 	c.setTarget("user", owner.UserID, owner.Username)
+	if i := strings.LastIndex(name, confirmedBy); i >= 0 { // not in a code of an older replica
+		c.setMeta("confirmed_with", name[i+len(confirmedBy):])
+		name = name[:i]
+	}
 	c.setMeta("name", name)
 	u, err := s.db.Users().GetByID(ctx, owner.UserID)
 	if err != nil {

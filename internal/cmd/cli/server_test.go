@@ -60,21 +60,27 @@ func (s *realServer) code(t *testing.T, kind, wanted string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, s.address+"/api/v1/account/"+kind, strings.NewReader(wanted))
-	if err != nil {
-		t.Fatal(err)
+	var answer struct{ Confirmation, Code string }
+	ask := func(path, body string) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, s.address+"/api/v1/account/"+path, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+s.session)
+		req.Header.Set("X-Platypus-Confirmation", answer.Confirmation)
+		res, err := (&http.Client{Transport: tr}).Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		if err := json.NewDecoder(res.Body).Decode(&answer); err != nil || res.StatusCode >= 300 {
+			t.Fatalf("%s: %d, %v", path, res.StatusCode, err)
+		}
 	}
-	req.Header.Set("Authorization", "Bearer "+s.session)
-	res, err := (&http.Client{Transport: tr}).Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = res.Body.Close() }()
-	var code struct{ Code string }
-	if err := json.NewDecoder(res.Body).Decode(&code); err != nil || code.Code == "" {
-		t.Fatalf("no code: %d, %v", res.StatusCode, err)
-	}
-	return hostOf(s.address) + "/" + code.Code
+	ask("confirm", `{"account_password":"`+os.Getenv("PLATYPUS_PASSWORD")+`"}`)
+	ask(kind, wanted)
+	return hostOf(s.address) + "/" + answer.Code
 }
 
 // signIn signs the CLI in, as a user does with the page of the web UI.

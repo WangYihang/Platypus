@@ -111,6 +111,7 @@ func parseRules(t *testing.T, rules string) map[string]string {
 // routeBodies are the bodies of routes that refuse {} before they look at
 // the caller.
 var routeBodies = map[string]string{
+	"POST /api/v1/account/confirm":                                                   `{"account_password":"` + accountPassword + `"}`,
 	"POST /api/v1/admin/backup/file/link":                                            `{"account_password":"` + accountPassword + `"}`,
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade":         `{"version":"1.0.0"}`,
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview": `{"version":"1.0.0"}`,

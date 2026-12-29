@@ -9,6 +9,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/confirmation"
 	"github.com/WangYihang/Platypus/internal/core"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -49,7 +50,8 @@ func restCaller(c *gin.Context) *operations.Caller {
 		UserAgent: c.Request.UserAgent(),
 		RequestID: c.GetString("request_id"),
 
-		SignInProof: c.GetHeader("X-Platypus-Sign-In-Proof"),
+		SignInProof:  c.GetHeader("X-Platypus-Sign-In-Proof"),
+		Confirmation: c.GetHeader(confirmation.Header),
 	}
 }
 

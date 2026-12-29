@@ -389,7 +389,7 @@ func (s *Service) signInWithPasskey(ctx context.Context, c *Call, req *PasskeySi
 	}
 	s.noteSignIn(ctx, u.ID, "", "", time.Now())
 	c.setActorUser(u.ID)
-	return out, nil
+	return out, s.justConfirmed(out, FactorPasskey)
 }
 
 func (s *Service) confirmOptions(ctx context.Context, c *Call, req *PasskeyAddress) (*PasskeyRequestOptions, error) {
@@ -437,7 +437,7 @@ func (s *Service) confirmPasskey(ctx context.Context, c *Call, answer []byte) er
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "store the use of the passkey", Err: err}
 	}
-	c.setMeta("confirmed_with", FactorPasskey)
+	c.confirmed(FactorPasskey)
 	return nil
 }
 

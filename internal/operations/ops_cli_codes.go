@@ -35,6 +35,13 @@ type CLISignIn struct {
 	Username string
 }
 
+// cliCodeData is what a code is stored with.
+type cliCodeData struct {
+	IssuePATRequest
+	// ConfirmedWith is for the activity row of the token.
+	ConfirmedWith string `json:"confirmed_with,omitempty"`
+}
+
 func (s *Service) registerCLICodes() {
 	refusals := patAudit("pat.issue")
 	refusals.FailuresOnly = true // the exchange records the token
@@ -58,7 +65,10 @@ func (s *Service) issueCLICode(ctx context.Context, c *Call, req *IssuePATReques
 	if _, _, err := s.newPAT(ctx, c, req); err != nil {
 		return nil, err
 	}
-	wanted, err := json.Marshal(req)
+	if err := s.confirmForTokens(c); err != nil {
+		return nil, err
+	}
+	wanted, err := json.Marshal(cliCodeData{IssuePATRequest: *req, ConfirmedWith: c.confirmedWith})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "encode the token", Err: err}
 	}
@@ -77,17 +87,24 @@ func (s *Service) newCode(c *Call, data string) (*NewCLICode, error) {
 }
 
 func (s *Service) exchangeCLICode(ctx context.Context, c *Call, req *ExchangeCLICodeRequest) (*CLISignIn, error) {
-	var wanted IssuePATRequest
+	var wanted cliCodeData
 	owner, err := s.redeemCode(ctx, c, req.Code, func(data string) bool { return json.Unmarshal([]byte(data), &wanted) == nil })
 	if err != nil {
 		return nil, err
 	}
 	c.setMeta("with", "code")
-	pat, err := s.issuePAT(ctx, c, &wanted)
+	if wanted.ConfirmedWith != "" { // else the code is of an older replica
+		c.setMeta("confirmed_with", wanted.ConfirmedWith)
+	}
+	pat, ttl, err := s.newPAT(ctx, c, &wanted.IssuePATRequest)
 	if err != nil {
 		return nil, err
 	}
-	return &CLISignIn{NewPAT: *pat, Username: owner.Username}, nil
+	made, err := s.storePAT(ctx, c, &wanted.IssuePATRequest, pat, ttl)
+	if err != nil {
+		return nil, err
+	}
+	return &CLISignIn{NewPAT: *made, Username: owner.Username}, nil
 }
 
 // redeemCode has c go on as the session that asked for the code, if that may

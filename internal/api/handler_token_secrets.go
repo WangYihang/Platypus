@@ -43,6 +43,8 @@ type newSecretRequest struct {
 // @Description and permissions stay, and its end without expires_in_days. The old secret works
 // @Description for another day, or as long as old_secret_seconds says, but not longer than it
 // @Description would have without this; one from before that ends now. Needs a signed-in session.
+// @Description Answers confirmation_required without the header X-Platypus-Confirmation: see
+// @Description confirm_identity.
 // @ID          new_pat_secret
 // @Tags        account
 // @Accept      json
@@ -51,7 +53,7 @@ type newSecretRequest struct {
 // @Param       body body newSecretRequest false "How long the old secret and the token work"
 // @Success     200 {object} issueAccountPATResponse
 // @Failure     400 {object} errorJSON "old_secret_seconds is not 0 to 604800, or expires_in_days not 1 to 365"
-// @Failure     403 {object} deniedJSON "not a session"
+// @Failure     403 {object} deniedJSON "confirmation_required, or not a session"
 // @Failure     404 {object} errorJSON "no such token of the caller"
 // @Failure     409 {object} errorJSON "the token is revoked or expired"
 // @Security    BearerAuth

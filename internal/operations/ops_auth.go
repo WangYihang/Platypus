@@ -115,6 +115,10 @@ type NewSession struct {
 	Factor *usedFactor
 	// MustSetUp: the session can only set up a second factor.
 	MustSetUp bool
+	// Confirmed is the receipt of who has just proved here who they are, nil
+	// for a session that can only set up a second factor or was given in
+	// another way.
+	Confirmed *Confirmed
 }
 
 // AuthRequest is a request about the caller alone.
@@ -272,7 +276,11 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 	if s.hooks.Bootstrapped != nil {
 		s.hooks.Bootstrapped()
 	}
-	return s.issueSession(ctx, c, u, nil)
+	out, err := s.issueSession(ctx, c, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	return out, s.justConfirmed(out, "password")
 }
 
 // loginDummyHash is a bcrypt hash of an unguessable password, built
@@ -353,7 +361,14 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 		return nil, err
 	}
 	out.Factor, out.MustSetUp = factor, mustSetUp
-	return out, nil
+	if mustSetUp {
+		return out, nil
+	}
+	with := "password"
+	if factor != nil {
+		with = passwordAnd(factor.Method)
+	}
+	return out, s.justConfirmed(out, with)
 }
 
 // noteSignIn stores what a sign-in at a time leaves besides its session, after

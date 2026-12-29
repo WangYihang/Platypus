@@ -267,7 +267,7 @@ def test_reads_match_the_spec(server: Server) -> None:
 @pytest.mark.parametrize("folder", ["sdk/go", "internal/cmd/cli"])
 def test_go(server: Server, folder: str) -> None:
     """The Go client, and platypus-cli, against the same server."""
-    env = {"PLATYPUS_URL": server.address, "PLATYPUS_TOKEN": server.token, "PLATYPUS_CA": server.ca_file, "PLATYPUS_SESSION": server.session_token}
+    env = {"PLATYPUS_URL": server.address, "PLATYPUS_TOKEN": server.token, "PLATYPUS_CA": server.ca_file, "PLATYPUS_SESSION": server.session_token, "PLATYPUS_PASSWORD": server.password}
     command = ["go", "test", "-count=1", "-run", "^TestServer", "-v", "./..."]
     done = subprocess.run(command, cwd=SPEC.parent.parent / folder, env={**os.environ, **env}, capture_output=True, text=True)
     assert done.returncode == 0 and "--- PASS: TestServer" in done.stdout and "--- SKIP" not in done.stdout, done.stdout + done.stderr

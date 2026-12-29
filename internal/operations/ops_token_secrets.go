@@ -92,6 +92,13 @@ func (s *Service) newPATSecret(ctx context.Context, c *Call, req *NewPATSecretRe
 	if !end.IsZero() {
 		usable = mayGetEnd
 	}
+	was, _ := c.Object.(*storage.PAT)
+	if err := usable(was); err != nil {
+		return nil, err
+	}
+	if err := s.confirmForTokens(c); err != nil {
+		return nil, err
+	}
 	var oldUntil time.Time
 	if life > 0 {
 		oldUntil = now.Add(life)

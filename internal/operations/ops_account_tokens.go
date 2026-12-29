@@ -117,6 +117,7 @@ func (s *Service) registerAccountTokens() {
 	s.RevokePAT = define(s, Spec{
 		Name: "revoke_pat", Action: authz.ChangeAccount, Reach: ReachNoHosts, SideEffect: Destructive, Audit: patAudit("pat.revoke"),
 	}, s.revokePAT)
+	s.registerConfirm()
 	s.registerTokenSecrets()
 	s.ListMyPermissions = define(s, Spec{Name: "list_my_permissions", Action: authz.Authenticated, Reach: ReachNoHosts}, s.listMyPermissions)
 	s.GetAccess = define(s, Spec{Name: "get_access", Action: authz.Authenticated, Reach: ReachNoHosts}, s.getAccess)
@@ -186,6 +187,14 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 	if err != nil {
 		return nil, err
 	}
+	if err := s.confirmForTokens(c); err != nil {
+		return nil, err
+	}
+	return s.storePAT(ctx, c, req, pat, ttl)
+}
+
+// storePAT makes the token of req, which newPAT has checked.
+func (s *Service) storePAT(ctx context.Context, c *Call, req *IssuePATRequest, pat *storage.PAT, ttl time.Duration) (*NewPAT, error) {
 	id, _, hash, plaintext, err := optoken.Generate(optoken.PATPrefix)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "generate pat", Err: err}

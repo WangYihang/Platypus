@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/confirmation"
 
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -31,9 +34,18 @@ func probeReqWithPath(r http.Handler, method, path, bearer string, body any) *ht
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
+	confirmed(req, bearer)
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	return w
+}
+
+// confirmed adds the receipt of somebody who has just confirmed who they are.
+func confirmed(req *http.Request, bearer string) {
+	session, _, _ := strings.Cut(bearer, ".")
+	if receipt, _, err := confirmation.New(session, "password", time.Now()); err == nil {
+		req.Header.Set(confirmation.Header, receipt)
+	}
 }
 
 // testCtx returns a context suitable for test DB calls where the request

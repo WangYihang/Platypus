@@ -15142,6 +15142,17 @@ definitions:
     - new_password
     - old_password
     type: object
+  internal_api.confirmResponse:
+    properties:
+      confirmation:
+        description: Confirmation goes into the header X-Platypus-Confirmation.
+        type: string
+      expires_at:
+        type: string
+    required:
+    - confirmation
+    - expires_at
+    type: object
   internal_api.createDisplayRequest:
     properties:
       addresses:
@@ -17225,6 +17236,11 @@ definitions:
     type: object
   internal_api.loginResponse:
     properties:
+      confirmation:
+        description: |-
+          Confirmation is as in the answer of confirm_identity: whoever has just
+          signed in need not confirm at once who they are.
+        type: string
       expires_at:
         type: string
       idle_expires_at:
@@ -20158,6 +20174,8 @@ paths:
         Whoever sends the code to exchange_cli_code within a minute gets a personal
         access token with this name, these scopes and this lifetime, once. The rules
         are those of issue_pat: it needs a signed-in session, and ends with it.
+        Answers confirmation_required without the header X-Platypus-Confirmation: see
+        confirm_identity.
       operationId: issue_cli_code
       parameters:
       - description: The token that the code is for
@@ -20178,7 +20196,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: a scope the caller does not hold, or not a session
+          description: confirmation_required, a scope the caller does not hold, or
+            not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
       security:
@@ -20188,6 +20207,53 @@ paths:
       - account
       x-session-only: true
       x-web-ui: true
+  /api/v1/account/confirm:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Making an access token, giving one a new secret or more rights, and signing a command
+        line in answer 403 confirmation_required without a confirmation. Send the password of
+        your account here, with a code if you have a second factor, or a passkey. The answer goes
+        into the header X-Platypus-Confirmation of those requests; it counts for five
+        minutes, in this session only. Signing in with a password or a passkey gives one too.
+      operationId: confirm_identity
+      parameters:
+      - description: The password of the account and a current code, or a passkey
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.proofBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.confirmResponse'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: confirmation_required, or called with a token
+          schema:
+            $ref: '#/definitions/internal_api.secondFactorJSON'
+        "429":
+          description: too many wrong passwords or codes; Retry-After says how long
+            to wait
+          schema:
+            $ref: '#/definitions/internal_api.secondFactorJSON'
+      security:
+      - BearerAuth: []
+      summary: Confirm who you are
+      tags:
+      - account
+      x-example:
+        account_password: correct-horse-battery-staple
+        code: "123456"
+      x-session-only: true
   /api/v1/account/mcp:
     get:
       description: The server's MCP settings, the permissions the tools need and whether
@@ -20494,6 +20560,8 @@ paths:
         The body can also be a document of kind token, which can limit it to chosen
         projects: see /api/v1/access/schema.json. A mistake in it is answered with
         problems. A field that neither of the two has is refused.
+        Answers confirmation_required without the header X-Platypus-Confirmation: see
+        confirm_identity.
       operationId: issue_pat
       parameters:
       - description: The token
@@ -20515,7 +20583,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.problemsJSON'
         "403":
-          description: a scope the caller does not hold, or not a session
+          description: confirmation_required, a scope the caller does not hold, or
+            not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
       security:
@@ -20597,6 +20666,9 @@ paths:
         The body is a document of kind token (/api/v1/access/schema.json), without
         expires_in_days: the token keeps its secret and its end. What it has open is
         checked again at once. Needs a signed-in session.
+
+        A permission, a project or an address more answers confirmation_required without the
+        header X-Platypus-Confirmation: see confirm_identity.
       operationId: update_pat
       parameters:
       - description: Token ID
@@ -20631,7 +20703,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.problemsJSON'
         "403":
-          description: not a session
+          description: confirmation_required, not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -20698,6 +20770,8 @@ paths:
         and permissions stay, and its end without expires_in_days. The old secret works
         for another day, or as long as old_secret_seconds says, but not longer than it
         would have without this; one from before that ends now. Needs a signed-in session.
+        Answers confirmation_required without the header X-Platypus-Confirmation: see
+        confirm_identity.
       operationId: new_pat_secret
       parameters:
       - description: Token ID
@@ -20724,7 +20798,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: not a session
+          description: confirmation_required, not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -20970,6 +21044,8 @@ paths:
         Whoever sends the code to exchange_terminal_code within a minute gets a sign-in that
         opens, lists, attaches and ends the terminals of the caller which go on without a
         browser, and can do nothing else. It takes a signed-in person: an access token gets none.
+        Answers confirmation_required without the header X-Platypus-Confirmation: see
+        confirm_identity.
       operationId: issue_terminal_code
       parameters:
       - description: What the command line is called
@@ -20990,7 +21066,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: not a session
+          description: confirmation_required, not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
       security:

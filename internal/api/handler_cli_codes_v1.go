@@ -46,6 +46,8 @@ type exchangeCLICodeResponse struct {
 // @Description Whoever sends the code to exchange_cli_code within a minute gets a personal
 // @Description access token with this name, these scopes and this lifetime, once. The rules
 // @Description are those of issue_pat: it needs a signed-in session, and ends with it.
+// @Description Answers confirmation_required without the header X-Platypus-Confirmation: see
+// @Description confirm_identity.
 // @ID          issue_cli_code
 // @x-web-ui    true
 // @Tags        account
@@ -54,7 +56,7 @@ type exchangeCLICodeResponse struct {
 // @Param       body body issueCLICodeRequest true "The token that the code is for"
 // @Success     201 {object} issueCLICodeResponse
 // @Failure     400 {object} errorJSON "no name, or ttl_seconds too short"
-// @Failure     403 {object} deniedJSON "a scope the caller does not hold, or not a session"
+// @Failure     403 {object} deniedJSON "confirmation_required, a scope the caller does not hold, or not a session"
 // @Security    BearerAuth
 // @Router      /api/v1/account/cli-codes [post]
 func (h *AuthHandler) IssueCLICode(c *gin.Context) {

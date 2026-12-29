@@ -23,6 +23,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/api"
 	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/checks"
+	"github.com/WangYihang/Platypus/internal/confirmation"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -400,8 +401,19 @@ func (s *accessServer) tokenFor(t *testing.T, userID string, projects storage.To
 }
 
 // do sends a request; body is JSON, "" for none.
+// Where a receipt is needed there is one, as if the user had just confirmed who
+// they are; TestTokensTakeProof is about that.
 func (s *accessServer) do(method, path, token, body string) *httptest.ResponseRecorder {
-	return s.doWith(method, path, token, body, nil)
+	return s.doWith(method, path, token, body, justConfirmed(token))
+}
+
+func justConfirmed(token string) http.Header {
+	session, _, _ := strings.Cut(token, ".")
+	receipt, _, err := confirmation.New(session, "password", time.Now())
+	if err != nil {
+		return nil
+	}
+	return http.Header{confirmation.Header: {receipt}}
 }
 
 // doWith is do with more headers.

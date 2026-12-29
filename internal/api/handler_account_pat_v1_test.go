@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/confirmation"
+
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
@@ -90,6 +92,10 @@ func patReq(t *testing.T, r *gin.Engine, method, path, bearer string, body any) 
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	session, _, _ := strings.Cut(bearer, ".")
+	if receipt, _, err := confirmation.New(session, "password", time.Now()); err == nil {
+		req.Header.Set(confirmation.Header, receipt)
 	}
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)

@@ -32,6 +32,8 @@ type terminalSignInResponse struct {
 // @Description Whoever sends the code to exchange_terminal_code within a minute gets a sign-in that
 // @Description opens, lists, attaches and ends the terminals of the caller which go on without a
 // @Description browser, and can do nothing else. It takes a signed-in person: an access token gets none.
+// @Description Answers confirmation_required without the header X-Platypus-Confirmation: see
+// @Description confirm_identity.
 // @ID          issue_terminal_code
 // @x-web-ui    true
 // @Tags        account
@@ -40,7 +42,7 @@ type terminalSignInResponse struct {
 // @Param       body body issueTerminalCodeRequest true "What the command line is called"
 // @Success     201 {object} issueCLICodeResponse
 // @Failure     400 {object} errorJSON "no name"
-// @Failure     403 {object} deniedJSON "not a session"
+// @Failure     403 {object} deniedJSON "confirmation_required, or not a session"
 // @Security    BearerAuth
 // @Router      /api/v1/account/terminal-codes [post]
 func (h *AuthHandler) IssueTerminalCode(c *gin.Context) {

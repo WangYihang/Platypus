@@ -83,6 +83,12 @@ func (s *Service) updatePAT(ctx context.Context, c *Call, req *UpdatePATRequest)
 	if err != nil {
 		return nil, err
 	}
+	// It holds for the change, which is only made to a token that is as now.
+	if widens(now, &next) {
+		if err := s.confirmForTokens(c); err != nil {
+			return nil, err
+		}
+	}
 	err = s.db.AuthTokens().UpdatePAT(ctx, req.TokenID, func(p *storage.PAT) error {
 		// Its slugs are those of now, or it has changed since.
 		cur := PATRow{PAT: p, ProjectSlugs: rows[0].ProjectSlugs}
@@ -114,6 +120,18 @@ func (s *Service) updatePAT(ctx context.Context, c *Call, req *UpdatePATRequest)
 		c.setMeta("addresses", next.Addresses)
 	}
 	return rows[1], nil
+}
+
+// widens reports whether next may do something that now may not: another
+// permission, in another project or from another address. The lists are compared
+// as they are written, so a network inside of another is one more.
+func widens(now, next *storage.PAT) bool {
+	more := func(now, next []string) bool {
+		return slices.ContainsFunc(next, func(s string) bool { return !slices.Contains(now, s) })
+	}
+	return more(now.Scopes, next.Scopes) ||
+		!now.Projects.All && (next.Projects.All || more(now.Projects.IDs, next.Projects.IDs)) ||
+		len(now.Addresses) > 0 && (len(next.Addresses) == 0 || more(now.Addresses, next.Addresses))
 }
 
 func projectsMeta(p storage.TokenProjects) any {

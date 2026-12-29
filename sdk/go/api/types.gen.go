@@ -2187,6 +2187,12 @@ type Config struct {
 	Warnings           []SshauditWarning `json:"warnings"`
 }
 
+type ConfirmResponse struct {
+	// Confirmation goes into the header X-Platypus-Confirmation.
+	Confirmation string `json:"confirmation"`
+	ExpiresAt    string `json:"expires_at"`
+}
+
 type ConnectionCheck struct {
 	// What the name leads to, each address with its result.
 	Addresses    []CheckedAddress `json:"addresses"`
@@ -5371,6 +5377,9 @@ type LoginRequest struct {
 }
 
 type LoginResponse struct {
+	// Confirmation is as in the answer of confirm_identity: whoever has just
+	// signed in need not confirm at once who they are.
+	Confirmation  string `json:"confirmation,omitzero"`
 	ExpiresAt     string `json:"expires_at"`
 	IdleExpiresAt string `json:"idle_expires_at"`
 	// MustSetUpSecondFactor: this session can only set up a second factor and

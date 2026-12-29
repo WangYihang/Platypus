@@ -28,6 +28,7 @@ func RegisterV1AuthRoutes(engine *gin.Engine, auth *AuthHandler, users *UsersHan
 	authed.GET("/sessions", auth.ListSessions)
 	authed.DELETE("/sessions/:sid", auth.RevokeSession)
 
+	engine.POST("/api/v1/account/confirm", rbac.RequireAuth(), auth.Confirm)
 	engine.POST("/api/v1/account/cli-codes", rbac.RequireAuth(), auth.IssueCLICode)
 	engine.POST("/api/v1/account/terminal-codes", rbac.RequireAuth(), auth.IssueTerminalCode)
 	account := engine.Group("/api/v1/account/second-factor")

@@ -83,14 +83,14 @@ var needProof = map[string]func(t *testing.T, s *accessServer, name string) (met
 	},
 }
 
-type confirmation struct {
+type proofTry struct {
 	*accessServer
 	call func(t *testing.T, s *accessServer, name string) (method, path, body string)
 	n    int
 }
 
 // try makes the call and says how it was refused: the code and the reason.
-func (c *confirmation) try(t *testing.T, as, fields string) string {
+func (c *proofTry) try(t *testing.T, as, fields string) string {
 	t.Helper()
 	c.n++
 	method, path, body := c.call(t, c.accessServer, fmt.Sprintf("t%d", c.n))
@@ -111,7 +111,7 @@ func (c *confirmation) try(t *testing.T, as, fields string) string {
 func TestAdministratorsTakeProof(t *testing.T) {
 	for name, call := range needProof {
 		t.Run(name, func(t *testing.T) {
-			c := &confirmation{accessServer: newAccessServer(t), call: call}
+			c := &proofTry{accessServer: newAccessServer(t), call: call}
 			c.role(t, "helpdesk", "admin:users")
 			session, token := c.sessionOf(t, c.root.ID), c.token(t, c.root.ID, c.permissions(t)...)
 			want := func(who, as, fields, answer string) {

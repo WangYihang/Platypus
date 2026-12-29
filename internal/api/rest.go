@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/confirmation"
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/ops"
 )
@@ -38,7 +39,7 @@ func CreateRESTfulAPIServer() *gin.Engine {
 	engine.Use(cors.New(cors.Config{
 		AllowOrigins:  []string{"*"},
 		AllowMethods:  []string{"GET", "POST", "DELETE", "PUT", "PATCH"},
-		AllowHeaders:  []string{"Origin", "Content-Type", "Authorization", "If-None-Match", "If-Match", "Range", "X-Transfer-Id", "X-Platypus-Sign-In-Proof"},
+		AllowHeaders:  []string{"Origin", "Content-Type", "Authorization", "If-None-Match", "If-Match", "Range", "X-Transfer-Id", "X-Platypus-Sign-In-Proof", confirmation.Header},
 		ExposeHeaders: []string{"Content-Disposition", "Content-Length", "Content-Range", "ETag", "Retry-After", "X-Transfer-Id"},
 		MaxAge:        12 * time.Hour,
 	}))

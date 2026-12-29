@@ -2353,6 +2353,12 @@ export interface Config {
     warnings: SshauditWarning[] | null;
 }
 
+export interface ConfirmResponse {
+    /** Confirmation goes into the header X-Platypus-Confirmation. */
+    confirmation: string;
+    expires_at: string;
+}
+
 export interface ConnectionCheck {
     /** What the name leads to, each address with its result. */
     addresses: CheckedAddress[];
@@ -5725,6 +5731,11 @@ export interface LoginRequest {
 }
 
 export interface LoginResponse {
+    /**
+     * Confirmation is as in the answer of confirm_identity: whoever has just
+     * signed in need not confirm at once who they are.
+     */
+    confirmation?: string;
     expires_at: string;
     idle_expires_at: string;
     /**

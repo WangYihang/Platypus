@@ -41,6 +41,9 @@ type Caller struct {
 	// SignInProof stands in for the password where that is asked for again, if
 	// this edition knows such proofs (signin.Hooks.Confirm).
 	SignInProof string
+	// Confirmation is the receipt of an answer a few minutes ago
+	// (internal/confirmation), for what takes one: see confirmForTokens.
+	Confirmation string
 	// MaskInventoryValues hides every environment variable value from
 	// this caller, whatever its inventory:secrets permission. The MCP
 	// adapter sets it unless the server runs with

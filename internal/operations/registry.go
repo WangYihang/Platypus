@@ -262,6 +262,8 @@ type Call struct {
 	rightsUsed bool
 	// Meta is the activity row's meta; Run adds to it.
 	Meta map[string]any
+	// confirmedWith is set by confirmed.
+	confirmedWith string
 	// fullCommand is set by keepCommand.
 	fullCommand string
 	// project, when Run sets it, is the activity row's project in

@@ -649,6 +649,7 @@ type Service struct {
 	RenamePasskey  *Op[RenamePasskeyRequest, Done]
 	RemovePasskey  *Op[RemovePasskeyRequest, Done]
 	ConfirmOptions *Op[PasskeyAddress, PasskeyRequestOptions]
+	Confirm        *Op[ConfirmRequest, Confirmed]
 
 	ListAccountLinks   *Op[ListUsersRequest, AccountLinks]
 	CreateInvitation   *Op[CreateInvitationRequest, NewAccountLink]

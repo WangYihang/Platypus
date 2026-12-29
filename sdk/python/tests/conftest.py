@@ -15,7 +15,6 @@ import pytest
 import urllib3
 
 from platypus_client import Client, errors
-from platypus_client.models import IssueAccountPATRequest
 
 T = TypeVar("T")
 ROOT = Path(__file__).resolve().parents[3]
@@ -29,6 +28,7 @@ class Server:
     client: Client
     session: Client  # signed in as the admin
     session_token: str
+    password: str
 
 
 def wait(what: str, ready: Callable[[], T | None], process: "subprocess.Popen[bytes]", log: Path) -> T:
@@ -78,23 +78,25 @@ def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Server]:
 
             def ask(method: str, path: str, **kwargs: Any) -> Any:
                 answer = unchecked.request(method, f"https://{where}/api/v1{path}", **kwargs)
-                assert answer.status == 200, answer.data
+                assert answer.status < 300, answer.data
                 return answer.json()
 
-            def sign_in() -> str | None:
+            def sign_in() -> dict[str, str] | None:
                 try:
                     login = {"username": "admin", "password": password}
-                    return str(ask("POST", "/auth/login", json=login)["session_token"])
+                    return dict(ask("POST", "/auth/login", json=login))
                 except urllib3.exceptions.HTTPError:
                     return None
 
-            signed_in = wait("the server", sign_in, started[0], log)
+            login = wait("the server", sign_in, started[0], log)
+            signed_in = login["session_token"]
             trust = ask("GET", "/install/trust", headers={"Authorization": f"Bearer {signed_in}"})
             ca = tmp / "ca.pem"
             ca.write_text(trust["tls_ca_pem"])
             session = Client(f"https://{where}", signed_in, ca_file=str(ca))
             scopes = ["projects:read", "hosts:read", "hosts:annotate", "hosts:exec", "files:read", "files:write"]
-            token = session.api.issue_pat(IssueAccountPATRequest(name="test", scopes=scopes)).token
+            confirmed = {"Authorization": f"Bearer {signed_in}", "X-Platypus-Confirmation": login["confirmation"]}
+            token = ask("POST", "/account/pat", json={"name": "test", "scopes": scopes}, headers=confirmed)["token"]
             assert token
             client = Client(f"https://{where}", token, ca_file=str(ca))
 
@@ -118,7 +120,7 @@ def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Server]:
                     return False
 
             wait("the agent", runs_commands, started[1], log)
-            yield Server(f"https://{where}", str(ca), token, client, session, signed_in)
+            yield Server(f"https://{where}", str(ca), token, client, session, signed_in, password)
         finally:
             for process in reversed(started):
                 process.terminate()

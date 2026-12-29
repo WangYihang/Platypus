@@ -486,6 +486,16 @@ func (c *Client) ConfigAudit(ctx context.Context, pid string, hid string, body *
 	return call[ResumableJobResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/config-audit", body: body})
 }
 
+// ConfirmIdentity: Confirm who you are
+// Making an access token, giving one a new secret or more rights, and signing a command
+// line in answer 403 confirmation_required without a confirmation. Send the password of
+// your account here, with a code if you have a second factor, or a passkey. The answer goes
+// into the header X-Platypus-Confirmation of those requests; it counts for five
+// minutes, in this session only. Signing in with a password or a passkey gives one too.
+func (c *Client) ConfirmIdentity(ctx context.Context, body *ProofBody) (*ConfirmResponse, error) {
+	return call[ConfirmResponse](ctx, c, request{method: "POST", path: "/api/v1/account/confirm", body: body})
+}
+
 // ContainerLogsQuery is what ContainerLogs can be asked for.
 type ContainerLogsQuery struct {
 	// How many lines at most (default 200, max 5000)
@@ -2064,6 +2074,8 @@ func (c *Client) IssueInstallArtifact(ctx context.Context, pid string, body *Iss
 // The body can also be a document of kind token, which can limit it to chosen
 // projects: see /api/v1/access/schema.json. A mistake in it is answered with
 // problems. A field that neither of the two has is refused.
+// Answers confirmation_required without the header X-Platypus-Confirmation: see
+// confirm_identity.
 func (c *Client) IssuePAT(ctx context.Context, body *IssueAccountPATRequest) (*IssueAccountPATResponse, error) {
 	return call[IssueAccountPATResponse](ctx, c, request{method: "POST", path: "/api/v1/account/pat", body: body})
 }
@@ -3865,6 +3877,8 @@ func (c *Client) NewHostRuns(ctx context.Context, pid string, hid string) (*NewH
 // and permissions stay, and its end without expires_in_days. The old secret works
 // for another day, or as long as old_secret_seconds says, but not longer than it
 // would have without this; one from before that ends now. Needs a signed-in session.
+// Answers confirmation_required without the header X-Platypus-Confirmation: see
+// confirm_identity.
 func (c *Client) NewPATSecret(ctx context.Context, tid string, body *NewSecretRequest) (*IssueAccountPATResponse, error) {
 	return call[IssueAccountPATResponse](ctx, c, request{method: "POST", path: "/api/v1/account/pat/" + url.PathEscape(tid) + "/secret", body: body})
 }
@@ -5379,6 +5393,9 @@ type UpdatePATBody map[string]any
 // The body is a document of kind token (/api/v1/access/schema.json), without
 // expires_in_days: the token keeps its secret and its end. What it has open is
 // checked again at once. Needs a signed-in session.
+//
+// A permission, a project or an address more answers confirmation_required without the
+// header X-Platypus-Confirmation: see confirm_identity.
 func (c *Client) UpdatePAT(ctx context.Context, tid string, q *UpdatePATQuery, body *UpdatePATBody) (*AccountPATDetail, error) {
 	return call[AccountPATDetail](ctx, c, request{method: "PUT", path: "/api/v1/account/pat/" + url.PathEscape(tid), query: query(q), header: header(q), body: body})
 }
