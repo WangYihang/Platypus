@@ -124,7 +124,8 @@ func (r *PasskeyRepo) PasskeyNames(ctx context.Context) (map[string][]string, er
 }
 
 // Add stores a new passkey with the challenge that it answers. A user has at
-// most limit.
+// most limit. The session of the caller is held until it is done (WriteCheck): one
+// that has ended adds none, and a reset that ends them removes this one too.
 func (r *PasskeyRepo) Add(ctx context.Context, p *Passkey, c Challenge, limit int) error {
 	return r.inTx(ctx, func(tx *sql.Tx) error {
 		if err := useChallenge(ctx, tx, c, p.CreatedAt); err != nil {

@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-webauthn/webauthn/protocol/webauthncbor"
 	"github.com/go-webauthn/webauthn/protocol/webauthncose"
@@ -445,5 +446,59 @@ func TestPasswordResetRemovesPasskeys(t *testing.T) {
 		if w := s.do(c.method, "/api/v1"+c.path, c.as, c.body); w.Code != c.want {
 			t.Errorf("%s: %d %s", name, w.Code, w.Body)
 		}
+	}
+}
+
+// A session that ends while it adds a passkey adds none: after a reset one of
+// somebody else would stay (storage.WriteCheck).
+func TestNoPasskeyFromASessionThatEnds(t *testing.T) {
+	s := newPasskeyServer(t)
+	s.session(t, "lee", "viewer", "", "")
+	root := s.sessionOf(t, s.root.ID)
+	// ready is all of adding a passkey but the last request.
+	ready := func() (add func() (int, []byte)) {
+		session := s.sessionOf(t, "u-lee")
+		options := s.passkeyOptions(t, "/account/passkeys/new", session)
+		body := map[string]any{"name": "Phone", "credential": newAuthenticator(t).create(t, options)}
+		return func() (int, []byte) { return s.send(t, http.MethodPost, "/account/passkeys", session, body) }
+	}
+	none := func(when string) {
+		t.Helper()
+		if list, err := s.db.Passkeys().OfUser(t.Context(), "u-lee"); err != nil || len(list) != 0 {
+			t.Fatalf("%s: %d passkeys, %v", when, len(list), err)
+		}
+	}
+	type answer struct {
+		code int
+		body []byte
+	}
+
+	// The request is let in and waits to write, then its session ends.
+	add := ready()
+	tx, err := s.db.BeginTx(t.Context(), nil)
+	must(t, err)
+	defer func() { _ = tx.Rollback() }()
+	_, err = tx.ExecContext(t.Context(), `UPDATE auth_tokens SET revoked_at = ? WHERE user_id = 'u-lee'`, time.Now().UTC())
+	must(t, err)
+	added := make(chan answer, 1)
+	go func() { code, body := add(); added <- answer{code, body} }()
+	time.Sleep(200 * time.Millisecond)
+	must(t, tx.Commit())
+	if a := <-added; a.code != http.StatusUnauthorized || !strings.Contains(string(a.body), "you were signed out") {
+		t.Errorf("%d %s", a.code, a.body)
+	}
+	none("after the session ended")
+
+	for i := range 40 {
+		add := ready()
+		go func() { code, body := add(); added <- answer{code, body} }()
+		time.Sleep(time.Duration(i%8) * time.Millisecond / 2)
+		if w := s.do(http.MethodPatch, "/api/v1/users/u-lee", root, `{"password":"`+accountPassword+`","remove_passkeys":true}`); w.Code != http.StatusOK {
+			t.Fatalf("reset: %d %s", w.Code, w.Body)
+		}
+		if a := <-added; a.code != http.StatusCreated && a.code != http.StatusUnauthorized {
+			t.Errorf("add: %d %s", a.code, a.body)
+		}
+		none("reset and add at the same time")
 	}
 }

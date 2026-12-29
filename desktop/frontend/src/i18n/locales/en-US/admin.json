@@ -102,7 +102,8 @@
             "removed": "Removed the passkeys of {{user}}",
             "too_one": "Also remove the passkey",
             "too_other": "Also remove the {{count}} passkeys",
-            "tooWhen": "Tick this if somebody else may have used the account."
+            "tooWhen": "Tick this if somebody else may have used the account.",
+            "tooWhenLink": "Tick this if somebody else may have used the account. They are removed once the new password is set; to remove them now, choose “Set a password myself”."
         },
         "reset": {
             "done": "Password updated; existing sessions revoked",

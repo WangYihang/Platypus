@@ -188,6 +188,7 @@ describe("<AdminUsers>", () => {
         await user.click(within(await screen.findByRole("row", { name: /bob/ })).getByRole("button", { name: "Reset password" }));
         const box = await screen.findByRole("checkbox", { name: "Also remove the 2 passkeys" });
         expect(box).not.toBeChecked();
+        expect(box).toHaveAccessibleDescription(/removed once the new password is set/);
         await user.click(box);
         await user.click(screen.getByRole("button", { name: "Create link" }));
         await waitFor(() => expect(api.newPasswordLink).toHaveBeenCalledWith("bob", true));

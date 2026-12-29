@@ -90,7 +90,7 @@ export default function ResetPasswordDialog({ user, onClose, onLink }: Props) {
                             {t("admin:users.passkeys.too", { count: user.passkeys })}
                         </CheckboxLabel>
                         <p id={passkeysWhen} className="pl-6 text-sm text-text-secondary">
-                            {t("admin:users.passkeys.tooWhen")}
+                            {t(byLink ? "admin:users.passkeys.tooWhenLink" : "admin:users.passkeys.tooWhen")}
                         </p>
                     </div>
                 )}
