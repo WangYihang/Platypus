@@ -12,8 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/confirmation"
-
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
@@ -76,6 +74,7 @@ func patSeedUser(t *testing.T, db *storage.DB, username string, role user.Role) 
 	if err := db.AuthTokens().CreateSession(context.Background(), s); err != nil {
 		t.Fatalf("CreateSession: %v", err)
 	}
+	api.KnownSession(t, db, id, u.ID)
 	return u, plaintext
 }
 
@@ -93,10 +92,7 @@ func patReq(t *testing.T, r *gin.Engine, method, path, bearer string, body any) 
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	session, _, _ := strings.Cut(bearer, ".")
-	if receipt, _, err := confirmation.New(session, "password", time.Now()); err == nil {
-		req.Header.Set(confirmation.Header, receipt)
-	}
+	api.JustConfirmed(req, bearer)
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	return w

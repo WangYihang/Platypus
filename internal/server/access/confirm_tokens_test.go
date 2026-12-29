@@ -12,6 +12,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/confirmation"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
@@ -155,9 +156,11 @@ func TestTokensTakeProof(t *testing.T) {
 				}
 				return
 			}
-			other, _, err := confirmation.New("another", "password", time.Now())
+			of, err := s.receiptOf(s.owner)
 			must(t, err)
-			old, _, err := confirmation.New(sessionID(s.owner), "password", time.Now().Add(-confirmation.Lasts-time.Second))
+			other, _, err := confirmation.New(confirmation.Of{Session: "another", State: of.State}, "password", time.Now())
+			must(t, err)
+			old, _, err := confirmation.New(of, "password", time.Now().Add(-confirmation.Lasts-time.Second))
 			must(t, err)
 			for what, receipt := range map[string]string{"of another session": other, "too old": old, "made up": "abc"} {
 				if w := s.with(method, path, body, receipt); !refusedForProof(w) {
@@ -178,11 +181,6 @@ func TestTokensTakeProof(t *testing.T) {
 			}
 		})
 	}
-}
-
-func sessionID(token string) string {
-	id, _, _ := strings.Cut(token, ".")
-	return id
 }
 
 func (s *tokenScene) patsOf(t *testing.T) string {
@@ -216,6 +214,40 @@ func TestReceiptIsForTokensOnly(t *testing.T) {
 	}
 	if w := s.do(http.MethodPost, "/api/v1/account/confirm", s.token(t, s.root.ID, s.permissions(t)...), "{"+proof(accountPassword, "")+"}"); w.Code != http.StatusForbidden || refusedForProof(w) {
 		t.Errorf("an access token confirms: %d %s", w.Code, w.Body)
+	}
+}
+
+// A receipt ends with what it was made for: the password and the second factors
+// of the user, also when the session goes on.
+func TestReceiptEndsWithThePassword(t *testing.T) {
+	const newPassword = "another long password"
+	for name, change := range map[string]func(t *testing.T, s *tokenScene){
+		"another password": func(t *testing.T, s *tokenScene) {
+			if w := s.do(http.MethodPatch, "/api/v1/auth/password", s.owner, `{"old_password":"`+accountPassword+`","new_password":"`+newPassword+`"}`); w.Code >= 300 {
+				t.Fatalf("%d %s", w.Code, w.Body)
+			}
+		},
+		"an app": func(t *testing.T, s *tokenScene) { s.giveSecondFactor(t, s.root.ID) },
+		"another password hash": func(t *testing.T, s *tokenScene) {
+			hash, err := user.HashPassword(accountPassword)
+			must(t, err)
+			must(t, s.db.Users().UpdatePasswordHash(t.Context(), s.root.ID, hash))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newTokenScene(t)
+			receipt := s.receipt(t, "{"+proof(accountPassword, "")+"}")
+			call := func() *httptest.ResponseRecorder {
+				return s.with(http.MethodPost, "/api/v1/account/pat", `{"name":"x","scopes":["hosts:read"]}`, receipt)
+			}
+			if w := call(); w.Code != http.StatusCreated {
+				t.Fatalf("before: %d %s", w.Code, w.Body)
+			}
+			change(t, s)
+			if w := call(); !refusedForProof(w) {
+				t.Errorf("after: %d %s", w.Code, w.Body)
+			}
+		})
 	}
 }
 

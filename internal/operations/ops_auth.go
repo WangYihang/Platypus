@@ -280,7 +280,7 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 	if err != nil {
 		return nil, err
 	}
-	return out, s.justConfirmed(out, "password")
+	return out, s.justConfirmed(ctx, out, "password")
 }
 
 // loginDummyHash is a bcrypt hash of an unguessable password, built
@@ -369,7 +369,7 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	if mustSetUp {
 		return out, nil
 	}
-	return out, s.justConfirmed(out, with)
+	return out, s.justConfirmed(ctx, out, with)
 }
 
 // noteSignIn stores what a sign-in at a time leaves besides its session, after

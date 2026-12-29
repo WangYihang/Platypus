@@ -296,7 +296,7 @@ func TestDocumentsWithIfMatch(t *testing.T) {
 	} {
 		read := s.do(http.MethodGet, path, root, "").Header().Get("ETag")
 		save := func(etag, perms string) (int, string) {
-			headers := justConfirmed(root)
+			headers := s.justConfirmed(root)
 			headers.Set("If-Match", etag)
 			w := s.doWith(http.MethodPut, path, root, text(perms), headers)
 			return w.Code, w.Body.String() + w.Header().Get("ETag")

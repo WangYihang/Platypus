@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -34,18 +35,37 @@ func probeReqWithPath(r http.Handler, method, path, bearer string, body any) *ht
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
-	confirmed(req, bearer)
+	JustConfirmed(req, bearer)
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	return w
 }
 
-// confirmed adds the receipt of somebody who has just confirmed who they are.
-func confirmed(req *http.Request, bearer string) {
+// JustConfirmed adds the receipt of somebody who has just confirmed who they
+// are, if the session is a KnownSession.
+func JustConfirmed(req *http.Request, bearer string) {
 	session, _, _ := strings.Cut(bearer, ".")
-	if receipt, _, err := confirmation.New(session, "password", time.Now()); err == nil {
+	state, ok := proofStates.Load(session)
+	if !ok {
+		return
+	}
+	of := confirmation.Of{Session: session, State: state.(func() string)()}
+	if receipt, _, err := confirmation.New(of, "password", time.Now()); err == nil {
 		req.Header.Set(confirmation.Header, receipt)
 	}
+}
+
+// proofStates has storage.UserRepo.ProofState by the id of a session that
+// a test made.
+var proofStates sync.Map
+
+// KnownSession lets JustConfirmed make receipts for the session.
+func KnownSession(t *testing.T, db *storage.DB, id, userID string) {
+	proofStates.Store(id, func() string {
+		state, _ := db.Users().ProofState(context.Background(), userID)
+		return state
+	})
+	t.Cleanup(func() { proofStates.Delete(id) })
 }
 
 // testCtx returns a context suitable for test DB calls where the request
@@ -82,6 +102,7 @@ func mintSessionOf(t *testing.T, db *storage.DB, u *user.User, prefix string) st
 	if err := db.AuthTokens().CreateSession(context.Background(), s); err != nil {
 		t.Fatalf("CreateSession: %v", err)
 	}
+	KnownSession(t, db, id, u.ID)
 	return plaintext
 }
 

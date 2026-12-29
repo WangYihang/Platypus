@@ -65,7 +65,7 @@ func (s *Service) issueCLICode(ctx context.Context, c *Call, req *IssuePATReques
 	if _, _, err := s.newPAT(ctx, c, req); err != nil {
 		return nil, err
 	}
-	if err := s.confirmForTokens(c); err != nil {
+	if err := s.confirmForTokens(ctx, c); err != nil {
 		return nil, err
 	}
 	wanted, err := json.Marshal(cliCodeData{IssuePATRequest: *req, ConfirmedWith: c.confirmedWith})

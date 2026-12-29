@@ -30,22 +30,31 @@ const (
 // ErrNotValid is a receipt that is too old, of another session, or not ours.
 var ErrNotValid = errors.New("confirmation: not a receipt of this session, or too old")
 
-// New is a receipt for session, whose user has just confirmed by method. It is
+// Of is what a receipt is bound to.
+type Of struct {
+	// Session is its id.
+	Session string
+	// State changes with the password and the second factors of the user
+	// (storage.UserRepo.ProofState): a receipt for the old ones ends then.
+	State string
+}
+
+// New is a receipt for the session of, whose user has just confirmed by method. It is
 // stored nowhere, and any replica can check it.
-func New(session, method string, now time.Time) (receipt string, ends time.Time, err error) {
+func New(of Of, method string, now time.Time) (receipt string, ends time.Time, err error) {
 	ends = now.Add(Lasts).UTC().Truncate(time.Millisecond)
 	head := binary.BigEndian.AppendUint64(nil, uint64(ends.UnixMilli())) //nolint:gosec // G115: a date of ours
 	head = append(head, method...)
-	mac, err := seal(head, session)
+	mac, err := seal(head, of)
 	if err != nil {
 		return "", time.Time{}, err
 	}
 	return base64.RawURLEncoding.EncodeToString(append(head, mac...)), ends, nil
 }
 
-// Check is how the user of session confirmed, or ErrNotValid.
-func Check(receipt, session string, now time.Time) (method string, err error) {
-	if session == "" || len(receipt) > base64.RawURLEncoding.EncodedLen(endBytes+maxMethod+sha256.Size) {
+// Check is how the user of the session confirmed, or ErrNotValid.
+func Check(receipt string, of Of, now time.Time) (method string, err error) {
+	if of.Session == "" || len(receipt) > base64.RawURLEncoding.EncodedLen(endBytes+maxMethod+sha256.Size) {
 		return "", ErrNotValid
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(receipt)
@@ -53,7 +62,7 @@ func Check(receipt, session string, now time.Time) (method string, err error) {
 		return "", ErrNotValid
 	}
 	head, got := raw[:len(raw)-sha256.Size], raw[len(raw)-sha256.Size:]
-	want, err := seal(head, session)
+	want, err := seal(head, of)
 	if err != nil {
 		return "", err
 	}
@@ -67,8 +76,8 @@ func Check(receipt, session string, now time.Time) (method string, err error) {
 	return string(head[endBytes:]), nil
 }
 
-func seal(head []byte, session string) ([]byte, error) {
-	key, err := cryptobox.Derive("platypus-confirmation/v1")
+func seal(head []byte, of Of) ([]byte, error) {
+	key, err := cryptobox.Derive("platypus-confirmation/v2")
 	if errors.Is(err, cryptobox.ErrKEKMissing) {
 		key, err = ownKey(), nil
 	}
@@ -76,9 +85,10 @@ func seal(head []byte, session string) ([]byte, error) {
 		return nil, err
 	}
 	mac := hmac.New(sha256.New, key)
-	mac.Write(binary.BigEndian.AppendUint32(nil, uint32(len(head)))) //nolint:gosec // G115: at most a few bytes
-	mac.Write(head)
-	mac.Write([]byte(session))
+	for _, part := range [][]byte{head, []byte(of.Session), []byte(of.State)} {
+		mac.Write(binary.BigEndian.AppendUint32(nil, uint32(len(part)))) //nolint:gosec // G115: at most a few bytes
+		mac.Write(part)
+	}
 	return mac.Sum(nil), nil
 }
 

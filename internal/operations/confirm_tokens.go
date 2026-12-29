@@ -36,14 +36,27 @@ func (s *Service) registerConfirm() {
 
 func (s *Service) confirm(ctx context.Context, c *Call, req *ConfirmRequest) (*Confirmed, error) {
 	c.setTarget("user", c.Caller.UserID, c.Caller.Username)
+	// Before the check, so that a change in between ends the receipt.
+	of, err := s.receiptOf(ctx, c.Caller.TokenID, c.Caller.UserID)
+	if err != nil {
+		return nil, err
+	}
 	if err := s.confirmIdentity(ctx, c, req.Proof); err != nil {
 		return nil, err
 	}
-	return s.receipt(c.Caller.TokenID, c.confirmedWith)
+	return s.receipt(of, c.confirmedWith)
 }
 
-func (s *Service) receipt(session, with string) (*Confirmed, error) {
-	receipt, ends, err := confirmation.New(session, with, s.now())
+func (s *Service) receiptOf(ctx context.Context, session, userID string) (confirmation.Of, error) {
+	state, err := s.db.Users().ProofState(ctx, userID)
+	if err != nil {
+		return confirmation.Of{}, &Error{Kind: apierror.CodeInternal, Msg: "read how the user signs in", Err: err}
+	}
+	return confirmation.Of{Session: session, State: state}, nil
+}
+
+func (s *Service) receipt(of confirmation.Of, with string) (*Confirmed, error) {
+	receipt, ends, err := confirmation.New(of, with, s.now())
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "make the receipt", Err: err}
 	}
@@ -51,15 +64,23 @@ func (s *Service) receipt(session, with string) (*Confirmed, error) {
 }
 
 // justConfirmed gives a new session the receipt for the sign-in itself.
-func (s *Service) justConfirmed(in *NewSession, with string) (err error) {
-	in.Confirmed, err = s.receipt(in.Session.TokenID, with)
+func (s *Service) justConfirmed(ctx context.Context, in *NewSession, with string) error {
+	of, err := s.receiptOf(ctx, in.Session.TokenID, in.Session.UserID)
+	if err != nil {
+		return err
+	}
+	in.Confirmed, err = s.receipt(of, with)
 	return err
 }
 
 // confirmForTokens refuses a call that does not come with the receipt of its
 // session. The answer itself goes to confirm.
-func (s *Service) confirmForTokens(c *Call) error {
-	with, err := confirmation.Check(c.Caller.Confirmation, c.Caller.TokenID, s.now())
+func (s *Service) confirmForTokens(ctx context.Context, c *Call) error {
+	of, err := s.receiptOf(ctx, c.Caller.TokenID, c.Caller.UserID)
+	if err != nil {
+		return err
+	}
+	with, err := confirmation.Check(c.Caller.Confirmation, of, s.now())
 	if errors.Is(err, confirmation.ErrNotValid) {
 		c.skipAudit() // a client asks its user now
 		return Errorf(apierror.CodeConfirmationRequired,

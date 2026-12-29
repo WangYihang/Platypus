@@ -44,7 +44,7 @@ func (s *Service) registerTerminalSignIn() {
 	}, s.exchangeTerminalCode)
 }
 
-func (s *Service) issueTerminalCode(_ context.Context, c *Call, req *TerminalCodeRequest) (*NewCLICode, error) {
+func (s *Service) issueTerminalCode(ctx context.Context, c *Call, req *TerminalCodeRequest) (*NewCLICode, error) {
 	if s.codes == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "signing in with a code is not configured")
 	}
@@ -54,7 +54,7 @@ func (s *Service) issueTerminalCode(_ context.Context, c *Call, req *TerminalCod
 	if err := tokenNameFits(req.Name); err != nil {
 		return nil, err
 	}
-	if err := s.confirmForTokens(c); err != nil {
+	if err := s.confirmForTokens(ctx, c); err != nil {
 		return nil, err
 	}
 	// Behind the name, where an older replica takes it for a part of that.

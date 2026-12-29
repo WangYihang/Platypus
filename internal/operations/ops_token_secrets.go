@@ -96,7 +96,7 @@ func (s *Service) newPATSecret(ctx context.Context, c *Call, req *NewPATSecretRe
 	if err := usable(was); err != nil {
 		return nil, err
 	}
-	if err := s.confirmForTokens(c); err != nil {
+	if err := s.confirmForTokens(ctx, c); err != nil {
 		return nil, err
 	}
 	var oldUntil time.Time

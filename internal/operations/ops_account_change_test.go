@@ -94,7 +94,11 @@ func TestTokensDoNotChangeTheirOwnersAccount(t *testing.T) {
 	}
 	// The same calls work in a session, of somebody who has just said who they are.
 	root.TokenID = "s2"
-	root.Confirmation, _, _ = confirmation.New(root.TokenID, "password", time.Now())
+	state, err := f.db.Users().ProofState(ctx, root.UserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root.Confirmation, _, _ = confirmation.New(confirmation.Of{Session: root.TokenID, State: state}, "password", time.Now())
 	for _, name := range []string{"revoke_auth_session", "new_pat_secret", "end_old_pat_secret", "revoke_pat", "issue_pat"} {
 		if err := changes[name](root); err != nil {
 			t.Errorf("%s in a session: %v", name, err)

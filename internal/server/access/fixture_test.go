@@ -404,16 +404,30 @@ func (s *accessServer) tokenFor(t *testing.T, userID string, projects storage.To
 // Where a receipt is needed there is one, as if the user had just confirmed who
 // they are; TestTokensTakeProof is about that.
 func (s *accessServer) do(method, path, token, body string) *httptest.ResponseRecorder {
-	return s.doWith(method, path, token, body, justConfirmed(token))
+	return s.doWith(method, path, token, body, s.justConfirmed(token))
 }
 
-func justConfirmed(token string) http.Header {
-	session, _, _ := strings.Cut(token, ".")
-	receipt, _, err := confirmation.New(session, "password", time.Now())
+func (s *accessServer) justConfirmed(token string) http.Header {
+	of, err := s.receiptOf(token)
+	if err != nil { // no session
+		return nil
+	}
+	receipt, _, err := confirmation.New(of, "password", time.Now())
 	if err != nil {
 		return nil
 	}
 	return http.Header{confirmation.Header: {receipt}}
+}
+
+// receiptOf is what a receipt of a session is bound to.
+func (s *accessServer) receiptOf(token string) (confirmation.Of, error) {
+	id, _, _ := strings.Cut(token, ".")
+	session, err := s.db.AuthTokens().GetSession(context.Background(), id)
+	if err != nil {
+		return confirmation.Of{}, err
+	}
+	state, err := s.db.Users().ProofState(context.Background(), session.UserID)
+	return confirmation.Of{Session: id, State: state}, err
 }
 
 // doWith is do with more headers.
