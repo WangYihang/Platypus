@@ -423,12 +423,16 @@ func TestPasswordResetRemovesPasskeys(t *testing.T) {
 		if w := s.do(http.MethodGet, "/api/v1/projects", lee, ""); w.Code != http.StatusUnauthorized {
 			t.Errorf("%s: the session goes on: %d", c.name, w.Code)
 		}
-		rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"user.update"}, Limit: 1})
-		must(t, err)
-		for _, m := range c.meta {
-			if len(rows) != 1 || !strings.Contains(rows[0].Meta, m) {
-				t.Errorf("%s: no %s in %+v", c.name, m, rows)
+		logged := func() bool {
+			rows, _, err := s.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"user.update"}, Limit: 1})
+			must(t, err)
+			return len(rows) == 1 && !slices.ContainsFunc(c.meta, func(m string) bool { return !strings.Contains(rows[0].Meta, m) })
+		}
+		for i := 0; !logged(); i++ { // the log is written in the background
+			if i == 250 {
+				t.Fatalf("%s: no %s in the log", c.name, c.meta)
 			}
+			time.Sleep(20 * time.Millisecond)
 		}
 	}
 
