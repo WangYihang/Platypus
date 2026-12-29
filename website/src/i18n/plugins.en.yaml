@@ -14,7 +14,7 @@ list:
   h1: Plugins
   lead: "Most of what an agent does is a plugin. The server brings those for {functions} functions."
   examples: "{n} examples show what a package looks like."
-  others: "The marketplace has {n} more."
+  builtin: Built-in functions
   nobody: The marketplace has no plugins yet.
   search: Search plugins
   placeholder: Search by name or purpose
@@ -22,7 +22,7 @@ list:
   any_system: Any system
   category: Category
   any_category: Any category
-  shown: "{n} plugins"
+  shown: "{n} shown"
   no_match: No plugin matches.
   clear: Clear the filters
   risk:

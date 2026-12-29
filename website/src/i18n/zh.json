@@ -1,14 +1,14 @@
 {
   "website/src/i18n/landing.zh.yaml": "f57b32027afc48d3",
-  "website/src/i18n/features.zh.yaml": "2986781c59697b6b",
+  "website/src/i18n/features.zh.yaml": "c658862d323f5e63",
   "website/src/i18n/download.zh.yaml": "da35a61e92441631",
-  "website/src/i18n/quickstart.zh.yaml": "b5d83d427d17c79f",
+  "website/src/i18n/quickstart.zh.yaml": "e5c9e19b845a6f20",
   "website/src/i18n/try.zh.yaml": "a18053d1f3a0ab6c",
   "website/src/i18n/sponsor.zh.yaml": "0ae636184256d2c4",
-  "website/src/i18n/plugins.zh.yaml": "2adb22cc5700f832",
+  "website/src/i18n/plugins.zh.yaml": "99bfe8aafaaad4a4",
   "website/src/i18n/pages.zh.yaml": "55802ccab7c1e24b",
   "website/src/i18n/compatibility.zh.yaml": "7b3862ba1afa86a5",
-  "docs/zh/install.md": "5c346fb42a8ead40",
+  "docs/zh/install.md": "3c40f5b1ee60c843",
   "docs/zh/quickstart.md": "7fbfcd966a2328a0",
   "website/data/changelog.yaml#zh": "18ab9c96cc71dc1a",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
@@ -154,8 +154,8 @@
     "date": "2026-12-27"
   },
   "docs/zh/backup.md": {
-    "hash": "182af20e854ad780",
-    "date": "2026-12-26"
+    "hash": "da1b53a9453ca5db",
+    "date": "2026-12-28"
   },
   "docs/zh/big-screen.md": {
     "hash": "c44e1ad81b7df7f0",
@@ -170,7 +170,7 @@
     "date": "2026-12-28"
   },
   "docs/zh/configuration.md": {
-    "hash": "767e63982b2832c9",
+    "hash": "71282bdd0e83841a",
     "date": "2026-12-28"
   },
   "docs/zh/database.md": {
@@ -314,8 +314,8 @@
     "date": "2026-12-27"
   },
   "docs/zh/upgrading.md": {
-    "hash": "0c4a918b16d9ac75",
-    "date": "2026-12-28"
+    "hash": "19a578c36cb079dd",
+    "date": "2026-12-29"
   },
   "docs/zh/whats-new.md": {
     "hash": "bf0940aea2bda5d8",

@@ -5,7 +5,7 @@ import Base from "./Base.astro";
 import Risk from "../components/Risk.astro";
 import { type DirectoryEntry, directory, directoryIn, levelsIn } from "../lib/directory.ts";
 import { langOf } from "../lib/i18n.ts";
-import { keys, must } from "../lib/util.ts";
+import { initial, keys, must } from "../lib/util.ts";
 import { words } from "../lib/words.ts";
 import { BASE, REPOSITORY } from "../../site.config.ts";
 
@@ -26,7 +26,7 @@ const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(mus
   <div class="wrap page">
     <div class="page-head">
       <h1>{t.h1}</h1>
-      <p class="lead">{[t.lead, examples.length > 0 && n(t.examples, examples), others.length > 0 ? n(t.others, others) : t.nobody].filter(Boolean).join(w.gap)}</p>
+      <p class="lead">{[t.lead, examples.length > 0 && n(t.examples, examples), others.length === 0 && t.nobody].filter(Boolean).join(w.gap)}</p>
     </div>
 
     <form class="filters" role="search" hidden>
@@ -36,22 +36,40 @@ const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(mus
       <span class="soft small" role="status" data-shown={t.shown}></span>
     </form>
 
+    {others.length > 0 && <section data-group>
+      <h2>{w.kinds.registry}</h2>
+      <ul class="cards">
+        {others.map((p) => (
+          <li data-os={p.systems.join()} data-category={p.category} data-text={text(p)}>
+            <span class="letter" aria-hidden="true">{initial(p.title)}</span>
+            <h3><a href={`/plugins/${p.slug}/`}>{p.title}</a></h3>
+            <span class="version small soft">{p.packages[0]?.version}</span>
+            <p class="small" lang={p.sources[0]?.lang}>{p.sources[0]?.text}</p>
+            <div class="foot small soft"><span>{p.systems.join(w.comma)}</span>{p.risk ? <span class={`badge ${p.risk.level}`}>{p.risk.label}</span> : <span class="badge">{w.none}</span>}</div>
+          </li>
+        ))}
+      </ul>
+    </section>}
+
+    <section data-group>
+      <h2>{t.builtin}</h2>
+      <ul class="list">
+        {[...builtin, ...examples].map((p) => (
+          <li data-os={p.systems.join()} data-category={p.category} data-text={text(p)}>
+            <div class="what"><a href={`/plugins/${p.slug}/`}>{p.title}</a> {p.kind !== "builtin" && <span class="badge info">{w.kinds[p.kind]}</span>}{p.kind !== "builtin" && p.sources.map((s) => <p class="small soft" lang={s.lang}>{s.text}</p>)}</div>
+            <div class="soft">{p.systems.join(w.comma)}</div>
+            <div class="risk-of"><Risk risk={p.risk} words={w} /></div>
+          </li>
+        ))}
+      </ul>
+    </section>
+    <p class="none soft" hidden>{t.no_match} <button class="btn" type="button">{t.clear}</button></p>
+
     <details class="risk" id="risk">
       <summary>{t.risk.h}</summary>
       <p>{t.risk.p}</p>
       <dl>{levelsIn(lang).map((l) => <><dt><span class={`badge ${l.level}`}>{l.label}</span></dt><dd>{l.permissions.join(w.comma)}</dd></>)}</dl>
     </details>
-
-    <ul class="list">
-      {entries.map((p) => (
-        <li data-os={p.systems.join()} data-category={p.category} data-text={text(p)}>
-          <div class="what"><a href={`/plugins/${p.slug}/`}>{p.title}</a> {p.kind !== "builtin" && <span class="badge info">{w.kinds[p.kind]}</span>}{p.kind !== "builtin" && p.sources.map((s) => <p class="small soft" lang={s.lang}>{s.text}</p>)}</div>
-          <div class="soft">{p.systems.join(w.comma)}</div>
-          <div class="risk-of"><Risk risk={p.risk} words={w} /></div>
-        </li>
-      ))}
-    </ul>
-    <p class="none soft" hidden>{t.no_match} <button class="btn" type="button">{t.clear}</button></p>
 
     <section id="publish">
       <h2>{t.publish.h}</h2>
@@ -60,7 +78,7 @@ const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(mus
   </div>
   <script>
     const form = document.querySelector<HTMLFormElement>(".filters")!, none = document.querySelector<HTMLElement>(".none")!;
-    const rows = [...document.querySelectorAll<HTMLElement>(".list > li")], status = form.querySelector<HTMLElement>("[role=status]")!;
+    const rows = [...document.querySelectorAll<HTMLElement>(".cards > li, .list > li")], groups = [...document.querySelectorAll<HTMLElement>("[data-group]")], status = form.querySelector<HTMLElement>("[role=status]")!;
     const q = form.querySelector<HTMLInputElement>("[name=q]")!, os = form.querySelector<HTMLSelectElement>("[name=os]")!, category = form.querySelector<HTMLSelectElement>("[name=category]")!;
     const fields = [q, os, category];
     const apply = () => {
@@ -70,6 +88,7 @@ const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(mus
         r.hidden = !words.every((w) => r.dataset.text!.includes(w)) || !r.dataset.os!.includes(os.value) || (category.value !== "" && r.dataset.category !== category.value);
         if (!r.hidden) shown++;
       }
+      for (const g of groups) g.hidden = !g.querySelector("li:not([hidden])");
       status.textContent = status.dataset.shown!.replace("{n}", String(shown));
       none.hidden = shown > 0;
       const params = new URLSearchParams(fields.filter((f) => f.value).map((f) => [f.name, f.value]));
@@ -93,6 +112,16 @@ const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(mus
   .filters input, .filters select { height: 40px; padding: 0 12px; font: 15px var(--font-sans); color: inherit; background: var(--color-main); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); }
   .filters input { width: 300px; }
   .filters [role="status"] { margin-left: auto; }
+  /* One card is one row of three: name and version, the sentence, systems and risk. */
+  .cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 16px; }
+  .cards li { position: relative; display: grid; grid-template: auto 1fr auto / 40px minmax(0, 1fr) auto; gap: 14px 12px; align-items: center; padding: 20px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .cards li:hover { background: var(--color-surface); }
+  .cards h3 { font-size: 16px; line-height: 20px; overflow-wrap: anywhere; }
+  .cards h3 a { text-decoration: none; }
+  .cards h3 a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .cards p { grid-column: 1 / -1; align-self: start; color: var(--color-text-secondary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .letter { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); font-weight: 600; }
+  .foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .list { list-style: none; padding: 0; border-bottom: 1px solid var(--color-border); }
   .list li { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 4px 24px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--color-border); font-size: 15px; }
   .list li:hover { background: var(--color-surface); }
@@ -100,17 +129,21 @@ const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(mus
   .what a:hover { text-decoration: underline; }
   .what p { margin-top: 4px; }
   .risk-of :global(.why) { display: inline; margin: 0 0 0 10px; }
-  .risk { margin-bottom: 24px; padding: 12px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); font-size: 15px; color: var(--color-text-secondary); }
+  .risk { margin-top: 40px; padding: 12px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); font-size: 15px; color: var(--color-text-secondary); }
   .risk summary { cursor: pointer; font-weight: 500; color: var(--color-text-primary); }
   .risk p { margin-block: 10px 14px; max-width: 80ch; }
   .risk dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 14px; }
   .none { padding: 32px 0; }
-  section { margin-top: 88px; display: grid; gap: 16px; }
+  section { margin-top: 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  section[hidden], .cards li[hidden] { display: none; }
+  #publish { margin-top: 88px; }
   section p { max-width: 75ch; }
+  @media (max-width: 1000px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 800px) {
     .filters label { flex: 1 1 40%; }
     .filters label:first-child { flex-basis: 100%; }
     .filters input, .filters select { width: 100%; font-size: 16px; }
     .list li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   }
+  @media (max-width: 600px) { .cards { grid-template-columns: minmax(0, 1fr); } }
 </style>

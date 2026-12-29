@@ -83,7 +83,7 @@ The figures on the first page are in the first screen, below the buttons (`Figur
 
 ## Features that are not released
 
-On `/features/`, `new` in `src/i18n/features.*.yaml` is what the release in `missing_in` does not have. It is marked "next release", with a line at the top of the page, while that release is the newest one. The marks go away with the first build after the next release; nobody has to remove them. The first page has no such marks.
+`/features/` has one sentence for each function, and the first page fewer. What no release has yet is not on them: add it with the release.
 
 ## Contributors and sponsors
 
@@ -108,7 +108,7 @@ Names, links and pictures come from strangers. Pictures are taken from `avatars.
 
 The first page has no commands, only buttons to the quick start, the demo in the browser and the docs. The demo says itself that its data is invented, and the quick start links to the one in containers. A section has a title that names what Platypus does, one sentence, the picture or film and at most one link: limits and conditions are in the guide behind it.
 
-`docs/install.md` is an ordinary page. Each section with commands is one way to run the server; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other.
+`docs/install.md` is an ordinary page. Each section that begins with commands is one way to run the server, so the one on removing it, which begins with text, is none; `Doc.astro` shows them as tabs and follows the `#` of the address, and without a script they stand one below the other.
 
 `/quickstart/` is the short path for newcomers, in three steps. It has six choices: Linux and macOS are the one file, Windows is the `.exe` of the release, and the others are ways of `docs/install.md`. `src/lib/system.ts` reads the system from the user agent, here and on the download page, and the quick start marks and chooses it. Phones and unknown systems get Linux without the mark. The choices are radio buttons, so they work without a script and with the arrow keys; a choice by hand goes into the address after the `#`, for sharing, and nowhere else.
 
@@ -187,7 +187,7 @@ When the English changes later, `pnpm check` passes and lists the guide as older
 
 ## At a release
 
-The commands are in the [release checklist](../release-checklist.md). `RELEASE` in `site.config.ts` names the release. Set `missing_in` on the features page to it when main goes on with something new. After the release, run `pnpm since` with the new tag and `pnpm release:save`, which writes `data/release.json`; `pnpm check` fails when the places that name a release differ. The download page shows a new release with the next build. `scripts/set-release.sh` gives the summary of `Unreleased` in `data/changelog.yaml` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the commands: `warning` in both files `src/i18n/landing.*.yaml`, which the quick start and the download page show, the paragraph above the ways in `docs/install.md`, and the one after the command in `docs/quickstart.md`, each also in `docs/zh/`.
+The commands are in the [release checklist](../release-checklist.md). `RELEASE` in `site.config.ts` names the release. After the release, run `pnpm since` with the new tag and `pnpm release:save`, which writes `data/release.json`; `pnpm check` fails when the places that name a release differ. The download page shows a new release with the next build. `scripts/set-release.sh` gives the summary of `Unreleased` in `data/changelog.yaml` the heading and the slug of the release; `pnpm check` fails while a release of version 2 has none. When the new release is fit for the open internet, take the warning away beside the commands: `warning` in both files `src/i18n/landing.*.yaml`, which the quick start and the download page show, and the paragraph after the command in `docs/quickstart.md`, also in `docs/zh/`.
 
 ## Generator: Astro, not Docusaurus
 

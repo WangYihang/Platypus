@@ -433,6 +433,11 @@ them. If you copied an older compose file, raise its `start_period` from `30s`
 to `30m`; otherwise `--wait` gives up after about 75 seconds, while the server
 goes on.
 
+The script does not touch the one `compose.yaml` of [Install](install.md#docker-compose).
+If the changelog says that this file has changed, download it again afterwards
+and run `docker compose up -d --wait`. Each release from v2.1.0 on has its own, at
+`https://github.com/WangYihang/Platypus/releases/download/<version>/compose.yaml`.
+
 ## Kubernetes
 
 See [deploy-kubernetes: upgrading](deploy-kubernetes.md#upgrading) for

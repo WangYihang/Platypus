@@ -24,7 +24,7 @@ zh=$(chinese) || { echo "the Chinese pages have to pass \`node scripts/zh.ts\` i
 
 # What stands before the version where it is the one to install.
 # shellcheck disable=SC2016 # no expansion
-before='platypus-server:|PLATYPUS_VERSION(:-|=|` \| `)|--branch |--version |targetRevision: |[vV]ersion: |(?:RELEASE|VERSION) = "|install |gives you |安装的版本(?:均)?为 '
+before='platypus-server:|PLATYPUS_VERSION(:-|=|` \| `)|--branch |--version |targetRevision: |[vV]ersion: |(?:RELEASE|VERSION) = "|install |gives you |安装的版本为 '
 mapfile -t files < <(git grep -lF "${old#v}" -- deploy website/site.config.ts scripts/install.sh desktop/frontend/demo/api/about.ts \
   'docs/*install.md' 'docs/*quickstart.md' 'docs/*deploy-*.md' ':!deploy/kustomize/base' ':!deploy/compose/demo/smoke-test.sh')
 BEFORE="$before" OLD="${old#v}" NEW="${new#v}" \

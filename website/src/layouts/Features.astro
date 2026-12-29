@@ -2,10 +2,8 @@
 // /features/ in both languages; the words are in src/i18n/features.*.yaml.
 import { Image } from "astro:assets";
 import Base from "./Base.astro";
-import { readRelease } from "../lib/data.ts";
 import { langOf } from "../lib/i18n.ts";
 import { picture } from "../lib/pictures.ts";
-import { runs, targets } from "../lib/matrix.ts";
 import { at, must } from "../lib/util.ts";
 import { words } from "../lib/words.ts";
 import { BASE } from "../../site.config.ts";
@@ -13,11 +11,7 @@ import { BASE } from "../../site.config.ts";
 // The first page shows the other screens.
 const pictures = { terminal: "transfers", information: "host-info", security: "host-logins", forwarding: "port-forwarding-host", bulk: "hosts-list", alerts: "alert-channels" };
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
-const { tag } = readRelease();
-const { next, missing_in } = words("features", lang);
-const mark = `<span class="badge info">${next}</span>`;
-const t = words("features", lang, { next: mark, version: tag.slice(1), distributions: targets.filter((x) => x.os === "linux" && runs[x.id]).length });
-const waiting = tag === missing_in;
+const t = words("features", lang);
 let n = 0;
 ---
 <Base title={t.title} description={t.description} crumb={t.crumb}>
@@ -25,7 +19,6 @@ let n = 0;
     <div class="page-head">
       <h1>{t.h1}</h1>
       <p class="lead">{t.lead}</p>
-      {waiting && <p class="small soft" set:html={t.note} />}
     </div>
     {t.groups.map((g) => (
       <section>
@@ -34,8 +27,7 @@ let n = 0;
           <div class:list={["split", { flip: n++ % 2 }]} id={f.id}>
             <div class="words">
               <h3>{f.h}</h3>
-              {"p" in f && <p set:html={f.p} />}
-              <p set:html={waiting ? `${mark} ${f.new}` : f.new} />
+              <p>{f.p}</p>
               <p class="more" set:html={f.more} />
             </div>
             <div class="crop"><Image src={picture(must(at(pictures, f.id), `the picture of ${f.id}`), lang)} alt={f.alt} widths={[700, 1200, 2200]} sizes="(max-width: 900px) 200vw, 1080px" /></div>
@@ -57,7 +49,6 @@ let n = 0;
   .words { display: grid; gap: 12px; align-content: start; }
   .words p { color: var(--color-text-secondary); }
   .words :global(a) { color: var(--color-text-primary); }
-  .words :global(.badge) { margin-right: 2px; }
   /* Cropped to the part that matters, so that it can be read. */
   .crop { overflow: hidden; aspect-ratio: 16 / 10; display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   .crop img { width: 145%; max-width: none; height: auto; flex: none; align-self: start; }

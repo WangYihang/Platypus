@@ -332,6 +332,10 @@ Helm chart 会等待 30 分钟；如果用 SQLite 并且有几千台主机，请
 最多给迁移 30 分钟。如果你复制过旧的 compose 文件，请把其中的 `start_period` 从 `30s` 改成 `30m`；
 否则 `--wait` 大约 75 秒后会放弃等待，而服务端仍在执行迁移。
 
+脚本不会改动[安装](install.md#docker-compose)中的单个文件 `compose.yaml`。如果更新日志说明该文件有变化，
+请在升级后重新下载，再运行 `docker compose up -d --wait`。从 v2.1.0 开始，每个版本都有自己的文件，地址是
+`https://github.com/WangYihang/Platypus/releases/download/<version>/compose.yaml`。
+
 ## Kubernetes
 
 命令见 [Kubernetes 部署：升级](deploy-kubernetes.md#升级)。有多个副本时，chart 会配置好不停机的滚动更新，但[升级到 v2.8.0](#多个副本升级到-v280) 和[升级到 v2.9.0](#从-v280-升级到-v290) 除外：

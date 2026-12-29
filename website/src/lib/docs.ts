@@ -49,22 +49,27 @@ const Page = z.object({
 });
 type Page = z.infer<typeof Page>;
 
-/** The ways of install.md: every section that starts the server, with its
- *  first commands, and the one that shows the secret for the first admin, if
- *  it takes one. The quick start shows them too. */
+/** The ways of install.md: every section that begins with commands, before any
+ *  part with a bold name and any that is folded, so that the one on removing is
+ *  none. With its first commands, and the one that shows the secret for the
+ *  first admin, if it takes one. The quick start shows them too. */
 const INSTALL = "install.md";
 const waysOf = (text: string, headings: MarkdownHeading[]): Page["ways"] =>
     text.split(/^## /m).slice(1).flatMap((section) => {
         const title = section.split("\n")[0] ?? "";
-        const code = section.match(/^```bash\n([\s\S]*?)\n```/m)?.[1];
-        const admin = section.split(/^\*\*/m)[1]?.match(/^```bash\n([\s\S]*?)\n```/m)?.[1];
+        const [lead, first] = section.split(/^(?:\*\*|<details>)/m);
+        const code = lead?.match(/^```bash\n([\s\S]*?)\n```/m)?.[1];
+        const admin = first?.match(/^```bash\n([\s\S]*?)\n```/m)?.[1];
         return code ? [{ title, code, admin, slug: must(headings.find((h) => h.text === title), `install.md: the heading "${title}"`).slug }] : [];
     });
 
 /** The demo of install.md, the commands in "sh" blocks. Being no "bash" ones,
- *  they make no way of their own. /try/ shows them, the quick start the last. */
+ *  they make no way of their own. /try/ shows them, the quick start the one
+ *  that runs a container as a host. */
 const demoOf = (text: string): Page["demo"] => {
-    const [start, password, remove, images, guest] = [...text.matchAll(/^```sh\n([\s\S]*?)\n```/gm)].map((m) => m[1]);
+    const blocks = [...text.matchAll(/^```sh\n([\s\S]*?)\n```/gm)].flatMap((m) => m[1] ?? []);
+    const guest = blocks.find((b) => b.startsWith("docker run --rm "));
+    const [start, password, remove, images] = blocks.filter((b) => b !== guest);
     return start && password && remove && images && guest ? { start, password, remove, images, guest } : undefined;
 };
 
