@@ -128,6 +128,13 @@ func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.
 		ProjectID: host.ProjectID,
 		Hosts:     []authz.Host{{ID: now.ID, ProjectID: now.ProjectID, AgentID: now.AgentID}},
 	})
+	var no *authz.Denied
+	if errors.As(err, &no) {
+		// A project goes with its hosts and its roles, perhaps since the look above.
+		if _, gone := s.db.Hosts().GetByID(ctx, host.ID); errors.Is(gone, storage.ErrNotFound) {
+			err = &accessEnd{TunnelEndedByUser}
+		}
+	}
 	return may.As, err
 }
 
