@@ -14,6 +14,7 @@ data/
 dist/
 build/
 !build/release/THIRD_PARTY_NOTICES.md
+desktop/frontend/dist*/
 .claude/
 **/node_modules/
 **/target/

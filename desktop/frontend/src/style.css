@@ -1,4 +1,6 @@
-@import "tailwindcss";
+/* Classes come from src/ only. By default Tailwind reads the whole folder, and
+   where git does not hide it (the Dockerfile) also the last build in dist-web/. */
+@import "tailwindcss" source("./");
 @import "tw-animate-css";
 
 /* The app is dark only, whatever the OS prefers: dark: always applies. */

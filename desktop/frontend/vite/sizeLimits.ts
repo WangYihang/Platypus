@@ -20,10 +20,14 @@ export function sizeLimits(limits: SizeLimits): Plugin {
         name: "size-limits",
         apply: "build",
         enforce: "post",
-        generateBundle(_, bundle) {
-            const { firstLoad, problems } = checkSizes(bundle, limits);
-            if (problems.length > 0) this.error(problems.join("\n\n"));
-            this.info(`first load ${firstLoad.toFixed(1)} kB of ${limits.firstLoad} kB`);
+        generateBundle: {
+            // After Vite wrote the names of all files into the entry.
+            order: "post",
+            handler(_, bundle) {
+                const { firstLoad, problems } = checkSizes(bundle, limits);
+                if (problems.length > 0) this.error(problems.join("\n\n"));
+                this.info(`first load ${firstLoad.toFixed(1)} kB of ${limits.firstLoad} kB`);
+            },
         },
     };
 }

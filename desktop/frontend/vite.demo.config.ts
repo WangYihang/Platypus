@@ -1,7 +1,7 @@
 import { type Plugin, defineConfig, mergeConfig } from "vite";
 import path from "path";
 
-import web from "./vite.config.ts";
+import web, { classesFrom } from "./vite.config.ts";
 
 const at = (file: string) => path.resolve(import.meta.dirname, file);
 
@@ -46,7 +46,7 @@ export default defineConfig((env) => {
     const { build, plugins: _, ...product } = web({ ...env, mode: "web" });
     return mergeConfig(product, {
         base: "./",
-        plugins: [replace, ...(web({ ...env, mode: "web" }).plugins ?? []).filter((p) => !(p && "name" in p && p.name === "size-limits")), asIndex, oneFile && plainScript],
+        plugins: [replace, classesFrom(at("demo")), ...(web({ ...env, mode: "web" }).plugins ?? []).filter((p) => !(p && "name" in p && p.name === "size-limits")), asIndex, oneFile && plainScript],
         // The polyfill for old browsers fetches, which the demo's page does not allow.
         build: {
             ...build,

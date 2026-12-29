@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
     return {
         // The limits are for what is shipped, not for the development build
         // that the browser tests serve (e2e/playwright.config.ts).
-        plugins: [editionStyles(), react(), tailwindcss(), guides(), novncWithoutH264(), process.env.NODE_ENV !== "development" && sizeLimits(limits)],
+        plugins: [classesFrom(process.env.PLATYPUS_EDITION_UI), react(), tailwindcss(), guides(), novncWithoutH264(), process.env.NODE_ENV !== "development" && sizeLimits(limits)],
         resolve: {
             alias: { "@edition": process.env.PLATYPUS_EDITION_UI ?? path.resolve(import.meta.dirname, "src/edition"), "@": path.resolve(import.meta.dirname, "src") },
         },
@@ -40,12 +40,11 @@ export default defineConfig(({ mode }) => {
     };
 });
 
-// The classes of an edition's pages: Tailwind looks for them only below this folder.
-function editionStyles() {
-    const entry = process.env.PLATYPUS_EDITION_UI;
-    return entry && {
-        name: "edition-styles",
+// The classes of code outside src/, where Tailwind looks for them: an edition's pages, the demo.
+export function classesFrom(folder: string | undefined) {
+    return folder && {
+        name: "classes-from",
         enforce: "pre" as const,
-        transform: (code: string, id: string) => (id.endsWith("/src/style.css") ? `${code}\n@source "${entry}";` : undefined),
+        transform: (code: string, id: string) => (id.endsWith("/src/style.css") ? `${code}\n@source "${folder}";` : undefined),
     };
 }
