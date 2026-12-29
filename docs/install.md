@@ -52,7 +52,7 @@ Full guide: [quickstart](quickstart.md).
 docker run -d --name platypus --restart unless-stopped --stop-timeout 40 \
   -p 9443:9443 -p 9443:9443/udp -v platypus_data:/app/data \
   -e PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 \
-  ghcr.io/wangyihang/platypus-server:v2.10.0
+  ghcr.io/wangyihang/platypus-server:v2.11.0
 ```
 
 **First admin.** Open `https://platypus.example.com:9443` and paste the secret
@@ -94,7 +94,7 @@ You need `helm` 3.14 or later, a default StorageClass and a cluster that gives a
 LoadBalancer an address:
 
 ```bash
-helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.10.0 \
+helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.11.0 \
   -n platypus --create-namespace \
   --set externalAddr=platypus.example.com:9443 --set service.type=LoadBalancer \
   --set observability.enabled=false

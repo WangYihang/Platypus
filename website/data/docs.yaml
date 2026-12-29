@@ -6,6 +6,7 @@
 # of them links to this path, so it stays. scripts/set-release.sh writes the entry.
 versions:
   - { id: main, path: docs, label: main, note: These pages follow the main branch. Some of what they describe is not in a release yet. }
+  - { id: v2.11, path: docs/v2.11, tag: v2.11.0, label: 2.11.0 }
   - { id: v2.10, path: docs/v2.10, tag: v2.10.0, label: 2.10.0 }
   - { id: v2.9, path: docs/v2.9, tag: v2.9.0, label: 2.9.0 }
   - { id: v2.8, path: docs/v2.8, tag: v2.8.0, label: 2.8.0 }
