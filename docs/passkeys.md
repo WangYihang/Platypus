@@ -58,8 +58,14 @@ A passkey counts as one: it is something you have, and your fingerprint, face or
 - For the last administrator, run `platypus-server user remove-passkeys NAME` on the server, with
   its configuration and account, for example after `docker compose exec platypus-server`.
 
-A new password does not remove passkeys. If somebody else may have had your account, look through the
-list as well.
+## Somebody else had the account
+
+A new password does not remove passkeys, and one of them may be from the other person.
+
+- When you change your own password, look through the list of passkeys as well.
+- An administrator who resets the password under **Admin → Users** can tick *Also remove the
+  passkeys*. With a link, they go when the user sets the new password. The user can then add new ones.
+- On the server: `platypus-server user set-password NAME --remove-passkeys`.
 
 ## Good to know
 

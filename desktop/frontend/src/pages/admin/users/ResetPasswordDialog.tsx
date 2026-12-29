@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "@/lib/zod";
 
+import CheckboxLabel from "@/components/CheckboxLabel";
 import Choices from "@/components/Choices";
 import FormDialog from "@/components/FormDialog";
 import { Form, FormRow } from "@/components/ui/form";
@@ -34,17 +35,20 @@ export default function ResetPasswordDialog({ user, onClose, onLink }: Props) {
     // Nobody makes a link for themselves.
     const self = user.id === getSessionUser()?.id;
     const [how, setHow] = useState<"link" | "password">(self ? "password" : "link");
+    const [passkeys, setPasskeys] = useState(false);
+    const passkeysWhen = useId();
     const form = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { password: "" } });
 
     async function makeLink() {
-        const link = await newPasswordLink(user.id);
+        const link = await newPasswordLink(user.id, passkeys);
         void queryClient.invalidateQueries({ queryKey: qk.accountLinks() });
         onLink({ ...link, kind: "password", recipient: user.username });
         onClose();
     }
 
     async function setPassword(v: z.infer<typeof schema>) {
-        await updateUser(user.id, { password: v.password });
+        await updateUser(user.id, { password: v.password, ...(passkeys && { remove_passkeys: true }) });
+        void queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
         void queryClient.invalidateQueries({ queryKey: qk.accountLinks() });
         toast.success(t("admin:users.reset.done"));
         onClose();
@@ -79,6 +83,16 @@ export default function ResetPasswordDialog({ user, onClose, onLink }: Props) {
                     <FormRow control={form.control} name="password" label={t("admin:users.reset.password")} description={t("common:password.hint")}>
                         {(field) => <Input type="password" autoFocus {...field} />}
                     </FormRow>
+                )}
+                {!self && user.passkeys > 0 && (
+                    <div className="grid gap-1">
+                        <CheckboxLabel checked={passkeys} onChange={setPasskeys} aria-describedby={passkeysWhen}>
+                            {t("admin:users.passkeys.too", { count: user.passkeys })}
+                        </CheckboxLabel>
+                        <p id={passkeysWhen} className="pl-6 text-sm text-text-secondary">
+                            {t("admin:users.passkeys.tooWhen")}
+                        </p>
+                    </div>
                 )}
             </FormDialog>
         </Form>

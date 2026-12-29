@@ -32,8 +32,10 @@ type AccountLink struct {
 	TokenID string
 	// Confirmed: the maker gave password and code, as the user is an administrator.
 	Confirmed bool
-	CreatedAt time.Time
-	ExpiresAt time.Time
+	// RemovePasskeys goes with a new password.
+	RemovePasskeys bool
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
 }
 
 // LinkProject is a role in a project that an invitation gives.
@@ -77,9 +79,9 @@ func (r *AccountLinkRepo) Create(ctx context.Context, l *AccountLink, check Role
 		if open >= MaxAccountLinks {
 			return ErrTooManyAccountLinks
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO account_links (`+accountLinkCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		_, err = tx.ExecContext(ctx, `INSERT INTO account_links (`+accountLinkCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			l.ID, hex.EncodeToString(l.SecretHash), nullableString(l.UserID), l.Recipient, l.Role, string(projects),
-			l.MadeBy, l.TokenID, boolToInt(l.Confirmed), l.CreatedAt.UnixMilli(), l.ExpiresAt.UnixMilli())
+			l.MadeBy, l.TokenID, boolToInt(l.Confirmed), l.CreatedAt.UnixMilli(), l.ExpiresAt.UnixMilli(), boolToInt(l.RemovePasskeys))
 		return err
 	})
 }
@@ -96,10 +98,14 @@ func (r *AccountLinkRepo) UseInvitation(ctx context.Context, l *AccountLink, now
 	})
 }
 
-// UseForPassword ends the link and sets the password of its user, or does
-// neither. ErrNotFound when the link is no longer there.
-func (r *AccountLinkRepo) UseForPassword(ctx context.Context, l *AccountLink, now time.Time, hash string, check RoleCheck) error {
-	return r.use(ctx, l, now, func(tx *sql.Tx) error { return setPassword(ctx, tx, l.UserID, hash, check) })
+// UseForPassword ends the link and does p, or does neither. ErrNotFound when the
+// link is no longer there.
+func (r *AccountLinkRepo) UseForPassword(ctx context.Context, l *AccountLink, now time.Time, p PasswordReset, check RoleCheck) (done ResetDone, err error) {
+	err = r.use(ctx, l, now, func(tx *sql.Tx) error {
+		done, err = resetPassword(ctx, tx, p, check)
+		return err
+	})
+	return done, err
 }
 
 // use deletes the row first: of two uses at the same time, one finds none.
@@ -173,7 +179,7 @@ func (r *AccountLinkRepo) DeleteAll(ctx context.Context) error {
 	return deleteAllFrom(ctx, r.db, "account_links")
 }
 
-const accountLinkCols = `id, secret_hash, user_id, recipient, role, projects, made_by, token_id, confirmed, created_at, expires_at`
+const accountLinkCols = `id, secret_hash, user_id, recipient, role, projects, made_by, token_id, confirmed, created_at, expires_at, remove_passkeys`
 
 func scanAccountLink(s rowScanner) (*AccountLink, error) {
 	var (
@@ -181,12 +187,13 @@ func scanAccountLink(s rowScanner) (*AccountLink, error) {
 		userID           sql.NullString
 		hash, projects   string
 		confirmed        int
+		passkeys         int
 		created, expires int64
 	)
-	if err := s.Scan(&l.ID, &hash, &userID, &l.Recipient, &l.Role, &projects, &l.MadeBy, &l.TokenID, &confirmed, &created, &expires); err != nil {
+	if err := s.Scan(&l.ID, &hash, &userID, &l.Recipient, &l.Role, &projects, &l.MadeBy, &l.TokenID, &confirmed, &created, &expires, &passkeys); err != nil {
 		return nil, err
 	}
-	l.UserID, l.Confirmed = userID.String, confirmed != 0
+	l.UserID, l.Confirmed, l.RemovePasskeys = userID.String, confirmed != 0, passkeys != 0
 	l.CreatedAt, l.ExpiresAt = time.UnixMilli(created).UTC(), time.UnixMilli(expires).UTC()
 	var err error
 	if l.SecretHash, err = hex.DecodeString(hash); err != nil {

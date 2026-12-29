@@ -208,7 +208,8 @@ func (r *UserRepo) Count(ctx context.Context) (int, error) {
 }
 
 func (r *UserRepo) UpdatePasswordHash(ctx context.Context, id, hash string) error {
-	return r.UpdatePasswordHashIf(ctx, id, hash, nil)
+	_, err := r.ResetPassword(ctx, PasswordReset{UserID: id, Hash: hash}, nil)
+	return err
 }
 
 // ErrPasswordChanged says that the user has another password by now.
@@ -235,17 +236,44 @@ func (r *UserRepo) ReplacePasswordHash(ctx context.Context, id, old, hash string
 	return tx.Commit()
 }
 
-// UpdatePasswordHashIf is UpdatePasswordHash for a user whose role check allows.
-func (r *UserRepo) UpdatePasswordHashIf(ctx context.Context, id, hash string, check RoleCheck) error {
+// PasswordReset is a new password that the user did not set with the old one.
+type PasswordReset struct {
+	UserID, Hash string
+	// RemovePasskeys ends the sessions of the user too, or one of them could add
+	// a passkey right after. By and Reason are what they get.
+	RemovePasskeys bool
+	By, Reason     string
+	At             time.Time
+}
+
+// ResetDone is what a PasswordReset with RemovePasskeys took away.
+type ResetDone struct{ Passkeys, Sessions int }
+
+// ResetPassword does r, or nothing, for a user whose role check allows.
+func (r *UserRepo) ResetPassword(ctx context.Context, p PasswordReset, check RoleCheck) (ResetDone, error) {
 	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
-		return err
+		return ResetDone{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := setPassword(ctx, tx, id, hash, check); err != nil {
-		return err
+	done, err := resetPassword(ctx, tx, p, check)
+	if err != nil {
+		return ResetDone{}, err
 	}
-	return tx.Commit()
+	return done, tx.Commit()
+}
+
+func resetPassword(ctx context.Context, tx *sql.Tx, p PasswordReset, check RoleCheck) (done ResetDone, err error) {
+	if err := setPassword(ctx, tx, p.UserID, p.Hash, check); err != nil || !p.RemovePasskeys {
+		return done, err
+	}
+	// The sessions first: this waits for one that adds a passkey just now.
+	if done.Sessions, err = endSessionsOf(ctx, tx, p.UserID, p.By, p.Reason, p.At); err != nil {
+		return done, err
+	}
+	n, err := deletePasskeys(ctx, tx, p.UserID)
+	done.Passkeys = int(n)
+	return done, err
 }
 
 func setPassword(ctx context.Context, tx *sql.Tx, id, hash string, check RoleCheck) error {

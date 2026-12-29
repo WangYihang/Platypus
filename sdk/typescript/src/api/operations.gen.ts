@@ -533,8 +533,9 @@ export class Operations {
      * is used; then the user is signed out everywhere and their tokens are revoked. A
      * second factor stays. The rights needed are those of a new password by update_user;
      * for an administrator it takes a signed-in session, with account_password (and code).
+     * So does remove_passkeys.
      */
-    createPasswordLink(id: string, body?: t.ProofBody): Promise<t.NewLinkJSON> {
+    createPasswordLink(id: string, body?: t.PasswordLinkRequest): Promise<t.NewLinkJSON> {
         return this.#http.json("POST", `/api/v1/users/${encodeURIComponent(id)}/password-link`, { body });
     }
 
@@ -3889,7 +3890,8 @@ export class Operations {
      * caller must hold every permission of the roles involved. Needs
      * admin:users. A personal access token cannot change its owner. To make somebody
      * an administrator, or change the role or password of one, it takes a signed-in
-     * session, with account_password (and code).
+     * session, with account_password (and code). So does remove_passkeys, which
+     * goes with a new password for somebody else.
      */
     updateUser(id: string, body: t.UpdateUserRequest): Promise<t.UserBody> {
         return this.#http.json("PATCH", `/api/v1/users/${encodeURIComponent(id)}`, { body });

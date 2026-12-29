@@ -51,7 +51,14 @@ passkey 同时验证设备和指纹、面容或 PIN，因此满足第二步验�
 - 最后一名管理员无法登录时，请在服务端上执行 `platypus-server user remove-passkeys NAME`，使用服务端的配置和运行账号，
   例如在前面加上 `docker compose exec platypus-server`。
 
-设置新密码不会移除 passkey。如果账号可能被他人使用过，请同时检查 passkey 列表。
+## 账号被他人使用过
+
+设置新密码不会移除 passkey，其中可能有他人添加的 passkey。
+
+- 修改自己的密码时，请同时检查 passkey 列表。
+- 管理员在**管理 → 用户**中重置密码时，可以勾选*同时移除 passkey*。通过链接重置时，用户设置新密码后 passkey 才会移除。
+  之后用户可以重新添加。
+- 在服务端上可以执行 `platypus-server user set-password NAME --remove-passkeys`。
 
 ## 其他说明
 

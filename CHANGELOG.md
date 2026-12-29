@@ -7,7 +7,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Upgrading (Unreleased)
 
-- Migration 000164 adds three empty tables and takes no time. Several replicas can be upgraded one after another; passkeys can be added when all of them are new.
+- Migration 000164 adds three empty tables and 000165 a column; they take no time. Several replicas can be upgraded one after another; passkeys can be added when all of them are new.
 - Nothing changes for who has no passkey.
 
 ### Added (Unreleased)
@@ -15,6 +15,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web, server) **[Sign in with a passkey](docs/passkeys.md)** (#699): a fingerprint, your face or the PIN of the device in place of the password and the code. It needs a domain name and a certificate that browsers trust.
 - (web, server) A passkey counts as a second factor where one is required, and confirms who you are where the password is asked for again.
 - (web, server) *Remove passkeys* under *Admin → Users*, and `platypus-server user remove-passkeys NAME`, for somebody who lost a device.
+- (web, server) When an administrator resets a password, the passkeys of the user can go with it, also with `platypus-server user set-password NAME --remove-passkeys` and `remove_passkeys` in the API.
 - (api) `GET`, `POST /account/passkeys` and the routes below it, `POST /auth/passkey/options`, `POST /auth/passkey` and `POST /users/{id}/passkeys/remove`. The own ones need a sign-in, not an access token.
 - (api) `passkey` in place of `account_password` and `code`; `passkeys` of a user and of `/auth/info?address=`; `passkey_hosts` when signing in with the password needs a passkey.
 

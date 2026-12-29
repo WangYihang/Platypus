@@ -99,7 +99,10 @@
             "title": "Remove the passkeys of {{user}}?",
             "description_one": "{{user}} has {{count}}. They then sign in with the password and can add new ones. Their sessions end now; their tokens stay.",
             "description_other": "{{user}} has {{count}}. They then sign in with the password and can add new ones. Their sessions end now; their tokens stay.",
-            "removed": "Removed the passkeys of {{user}}"
+            "removed": "Removed the passkeys of {{user}}",
+            "too_one": "Also remove the passkey",
+            "too_other": "Also remove the {{count}} passkeys",
+            "tooWhen": "Tick this if somebody else may have used the account."
         },
         "reset": {
             "done": "Password updated; existing sessions revoked",
@@ -558,6 +561,7 @@
         },
         "gives": "Gives",
         "givesPassword": "A new password",
+        "givesPasswordOnly": "A new password, without the passkeys",
         "noProject": "No project",
         "madeBy": "Made by",
         "nobody": "a deleted user",

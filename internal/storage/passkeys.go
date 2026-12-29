@@ -234,10 +234,14 @@ func (r *PasskeyRepo) RemoveAll(ctx context.Context, userID string, check RoleCh
 		if err := check.ofUser(ctx, tx, userID); err != nil {
 			return err
 		}
-		n, err = execCount(ctx, tx, `DELETE FROM user_passkeys WHERE user_id = ?`, userID)
+		n, err = deletePasskeys(ctx, tx, userID)
 		return err
 	})
 	return n, err
+}
+
+func deletePasskeys(ctx context.Context, tx *sql.Tx, userID string) (int64, error) {
+	return execCount(ctx, tx, `DELETE FROM user_passkeys WHERE user_id = ?`, userID)
 }
 
 // MadeSession reports whether a session was signed in with a passkey.

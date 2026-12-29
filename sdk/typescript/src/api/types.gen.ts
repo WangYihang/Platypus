@@ -6137,6 +6137,8 @@ export interface OpenLinkJSON {
      * give this any more; changed, a role, project or user in it is not what it was.
      */
     refused?: "maker" | "changed" | (string & {});
+    /** RemovePasskeys: using the link removes the passkeys of the user. */
+    remove_passkeys?: boolean;
     role?: string;
     /** Username is the user who gets a new password. */
     username?: string;
@@ -6380,6 +6382,20 @@ export interface PasskeyView {
     name: string;
     /** Usable: the server still has that name. */
     usable: boolean;
+}
+
+export interface PasswordLinkRequest {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
+    /**
+     * Passkey is what the browser answered to the options of
+     * /account/passkeys/confirm, in place of both.
+     */
+    passkey?: Record<string, unknown>;
+    /** RemovePasskeys removes all passkeys of the user when the link is used. */
+    remove_passkeys?: boolean;
 }
 
 export interface PastBetter {
@@ -9128,6 +9144,8 @@ export interface UpdateUserRequest {
      */
     passkey?: Record<string, unknown>;
     password?: string;
+    /** RemovePasskeys removes all passkeys of the user with the new password. */
+    remove_passkeys?: boolean;
     role?: string;
 }
 

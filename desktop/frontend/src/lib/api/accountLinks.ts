@@ -27,8 +27,8 @@ export async function inviteUser(who: { recipient: string; role: string; project
     return authJSON("/api/v1/account-links", json(who));
 }
 
-export async function newPasswordLink(userID: string): Promise<NewLink> {
-    return withProof((proof) => authJSON(`/api/v1/users/${userID}/password-link`, json(proof ?? {})));
+export async function newPasswordLink(userID: string, removePasskeys: boolean): Promise<NewLink> {
+    return withProof((proof) => authJSON(`/api/v1/users/${userID}/password-link`, json({ ...(removePasskeys && { remove_passkeys: true }), ...proof })));
 }
 
 export async function deleteAccountLink(id: string): Promise<void> {

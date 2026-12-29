@@ -17453,6 +17453,9 @@ definitions:
         - maker
         - changed
         type: string
+      remove_passkeys:
+        description: 'RemovePasskeys: using the link removes the passkeys of the user.'
+        type: boolean
       role:
         type: string
       username:
@@ -17511,6 +17514,25 @@ definitions:
         type: object
     required:
     - credential
+    type: object
+  internal_api.passwordLinkRequest:
+    properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
+      passkey:
+        description: |-
+          Passkey is what the browser answered to the options of
+          /account/passkeys/confirm, in place of both.
+        type: object
+      remove_passkeys:
+        description: RemovePasskeys removes all passkeys of the user when the link
+          is used.
+        type: boolean
     type: object
   internal_api.pastBetter:
     properties:
@@ -19124,6 +19146,10 @@ definitions:
       password:
         minLength: 8
         type: string
+      remove_passkeys:
+        description: RemovePasskeys removes all passkeys of the user with the new
+          password.
+        type: boolean
       role:
         example: operator
         type: string
@@ -42569,7 +42595,8 @@ paths:
         caller must hold every permission of the roles involved. Needs
         admin:users. A personal access token cannot change its owner. To make somebody
         an administrator, or change the role or password of one, it takes a signed-in
-        session, with account_password (and code).
+        session, with account_password (and code). So does remove_passkeys, which
+        goes with a new password for somebody else.
       operationId: update_user
       parameters:
       - description: User ID
@@ -42678,6 +42705,7 @@ paths:
         is used; then the user is signed out everywhere and their tokens are revoked. A
         second factor stays. The rights needed are those of a new password by update_user;
         for an administrator it takes a signed-in session, with account_password (and code).
+        So does remove_passkeys.
       operationId: create_password_link
       parameters:
       - description: User ID
@@ -42686,11 +42714,11 @@ paths:
         required: true
         type: string
         x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
-      - description: For an administrator
+      - description: For an administrator, or to remove the passkeys
         in: body
         name: body
         schema:
-          $ref: '#/definitions/internal_api.proofBody'
+          $ref: '#/definitions/internal_api.passwordLinkRequest'
       produces:
       - application/json
       responses:
@@ -42698,6 +42726,10 @@ paths:
           description: Created
           schema:
             $ref: '#/definitions/internal_api.newLinkJSON'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
         "403":
           description: confirmation_required, session_required, or missing admin:users
           schema:
