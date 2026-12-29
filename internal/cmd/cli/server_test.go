@@ -52,6 +52,13 @@ func useServer(t *testing.T) *realServer {
 // code gets a code from the page of the web UI for the command line.
 func (s *realServer) code(t *testing.T, kind, wanted string) string {
 	t.Helper()
+	_, code := s.make(t, kind, wanted)
+	return hostOf(s.address) + "/" + code
+}
+
+// make is the web UI making a token or a code: it says first who the user is.
+func (s *realServer) make(t *testing.T, kind, wanted string) (token, code string) {
+	t.Helper()
 	ca, err := os.ReadFile(s.ca)
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +67,7 @@ func (s *realServer) code(t *testing.T, kind, wanted string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var answer struct{ Confirmation, Code string }
+	var answer struct{ Confirmation, Token, Code string }
 	ask := func(path, body string) {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, s.address+"/api/v1/account/"+path, strings.NewReader(body))
@@ -80,7 +87,7 @@ func (s *realServer) code(t *testing.T, kind, wanted string) string {
 	}
 	ask("confirm", `{"account_password":"`+os.Getenv("PLATYPUS_PASSWORD")+`"}`)
 	ask(kind, wanted)
-	return hostOf(s.address) + "/" + answer.Code
+	return answer.Token, answer.Code
 }
 
 // signIn signs the CLI in, as a user does with the page of the web UI.
@@ -168,11 +175,8 @@ func TestServerSignIn(t *testing.T) {
 func TestServerSignInWithAToken(t *testing.T) {
 	s := useServer(t)
 	keyring.MockInitWithError(os.ErrPermission)
-	token, err := s.client.API().IssuePAT(t.Context(), &api.IssueAccountPATRequest{Name: "a token", Scopes: []string{"hosts:read"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := cli(t, token.Token+"\n", "login", s.address, "--ca", s.ca, "--token-stdin")
+	token, _ := s.make(t, "pat", `{"name":"a token","scopes":["hosts:read"]}`)
+	r := cli(t, token+"\n", "login", s.address, "--ca", s.ca, "--token-stdin")
 	if r.code != 0 || !strings.Contains(r.errOut, "no key store") {
 		t.Fatalf("login: %+v", r)
 	}
@@ -183,7 +187,8 @@ func TestServerSignInWithAToken(t *testing.T) {
 	if r := cli(t, "", "logout"); r.code != 0 || !strings.Contains(r.errOut, "still valid") {
 		t.Errorf("logout: %+v", r)
 	}
-	if _, err := s.client.API().GetPAT(t.Context(), token.TokenID); err != nil {
+	id, _, _ := strings.Cut(token, ".")
+	if _, err := s.client.API().GetPAT(t.Context(), id); err != nil {
 		t.Errorf("the token: %v", err)
 	}
 }
