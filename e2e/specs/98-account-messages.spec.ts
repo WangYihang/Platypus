@@ -1,4 +1,4 @@
-import { loginAsAdmin, loginAsMember } from "../fixtures/auth";
+import { confirmIdentity, loginAsAdmin, loginAsMember } from "../fixtures/auth";
 import { backendURL, baseURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
 
@@ -25,7 +25,16 @@ test("a new channel of the server is told of accounts and rights", async ({ page
     const { channels } = (await (await fetch(`${backendURL}/api/v1/admin/alert_channels`, { headers })).json()) as { channels: { id: string; name: string; events: string[] }[] };
     const made = channels.find((c) => c.name === name)!;
     expect(made.events.filter((e) => e.startsWith("account."))).toHaveLength(5);
-    await fetch(`${backendURL}/api/v1/admin/alert_channels/${made.id}`, { method: "DELETE", headers });
+
+    // Nobody stops them with a session alone.
+    const refused = await fetch(`${backendURL}/api/v1/admin/alert_channels/${made.id}`, { method: "DELETE", headers });
+    expect(refused.status).toBe(403);
+    await page.reload();
+    await page.getByRole("button", { name: `Delete ${name}` }).click();
+    await page.getByRole("button", { name: "Delete channel" }).click();
+    await expect(page.getByTestId("confirm-identity")).toContainText("stop messages about accounts and rights");
+    await confirmIdentity(page);
+    await expect(page.getByRole("button", { name: `Delete ${name}` })).toHaveCount(0);
 });
 
 test("the activity of the server opens the entry of a message", async ({ page }) => {

@@ -62,7 +62,7 @@ function isRefusedCredential(m: Capture): boolean {
 
 // The server wants the password once more; asking is how the page finds out.
 function isAskedForProof(m: Capture): boolean {
-    return /status of 403/.test(m.text) && /\/api\/v1\/(admin\/backup\/file(\/link)?|users(\/[^/]+(\/(second-factor|passkeys)\/remove)?)?|account\/second-factor\/(remove|recovery-codes)|account\/passkeys\/(new|[^/]+\/remove)|account\/(pat(\/[^/]+(\/secret)?)?|cli-codes|terminal-codes)|admin\/roles\/[^/]+)$/.test(m.location ?? "");
+    return /status of 403/.test(m.text) && /\/api\/v1\/(admin\/backup\/file(\/link)?|users(\/[^/]+(\/(second-factor|passkeys)\/remove)?)?|account\/second-factor\/(remove|recovery-codes)|account\/passkeys\/(new|[^/]+\/remove)|account\/(pat(\/[^/]+(\/secret)?)?|cli-codes|terminal-codes)|admin\/(roles|alert_channels)\/[^/]+)$/.test(m.location ?? "");
 }
 
 // The logins are not a viewer's to read; asking is how the page finds out.
