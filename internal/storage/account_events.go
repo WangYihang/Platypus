@@ -108,6 +108,8 @@ type EventAccount struct {
 	Changed bool `json:"changed,omitempty"`
 	// Can has what it can do, as in CanManage.
 	Can []string `json:"can,omitempty"`
+	// InProjects has in how many projects, for what it cannot do in all.
+	InProjects map[string]int `json:"in_projects,omitempty"`
 
 	// Method is how the user signed in.
 	Method string `json:"method,omitempty"`

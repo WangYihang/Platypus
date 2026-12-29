@@ -28,7 +28,7 @@ The group is called **Accounts and rights** (账号和权限). It exists only fo
 |---|---|---|
 | `account.new_admin` | A new administrator · 出现新的管理员 | Somebody gets the role `admin` or a global role with an `admin:` permission, also by an invitation or the command on the server, or a role in use gets such a permission |
 | `account.protection_removed` | Second factor, passkeys or an administrator's password changed by somebody else · 他人移除第二步验证或 passkey，或更改管理员密码 | An administrator or the command did it, also by a link. Not when users do it themselves. Also when *Require a second factor* asks fewer users |
-| `account.wide_token` | An access token with wide rights · 创建权限较大的访问令牌 | A new or widened token has an `admin:` permission, or one of the [wide rights](#wide-rights) in all projects. Also from `platypus-cli login`. Not for a new secret: programs change them on a schedule |
+| `account.wide_token` | An access token with wide rights · 创建权限较大的访问令牌 | A new or widened token has an `admin:` permission, or one of the [wide rights](#wide-rights) in two or more projects. Also from `platypus-cli login`. Not for a new secret: programs change them on a schedule |
 | `account.new_network` | An administrator signs in from a new network · 管理员从新的网络登录 | See [below](#a-new-network) |
 | `account.failed_sign_ins` | Many failed sign-ins · 多次登录失败 | 10 wrong passwords in a row for a user, which is when the server starts to slow them down; 5 wrong codes after the right password; or 10 sign-ins in a row that end where the code is asked for |
 
@@ -75,6 +75,7 @@ and the meaning `3 users have it: bob, lina, wanglei.` (3 个用户拥有该角�
 | Title, changed | alice gave an access token wide rights | alice 为访问令牌授予了较大的权限 |
 | Line | Token "deploy", valid until 2027-03-29 · today 14:30 (UTC+8) | 令牌“deploy”，有效期至 2027-03-29 · 今天 14:30 (UTC+8) |
 | Means, commands | It can run commands on the hosts of all projects. | 该令牌可在所有项目的主机上执行命令。 |
+| Means, several projects | It can run commands on the hosts of 3 projects. | 该令牌可在 3 个项目的主机上执行命令。 |
 | Means, `admin:` | It can manage this server. | 该令牌可管理此服务端。 |
 | To do | If this was not alice, reset the password of alice. That also revokes the sessions and tokens of alice. | 如果这不是 alice 本人的操作，请重置 alice 的密码。该操作会同时吊销其会话和令牌。 |
 
@@ -146,8 +147,8 @@ An event is written in the transaction of the change, as events of projects are.
 
 ## Wide rights
 
-Counted for all projects: a token for all of them, or one that names every project with hosts. A project without hosts, as each server has at first, does not count:
-leaving it out would hide the token. The owner needs the right in each of them, as a global administrator or as a member.
+Counted over the projects with hosts: a token is told of when it has one of these rights in two or more of them, or in all. Asking for all of them would let a thief leave out one;
+asking for one would tell of everyday tokens. A project without hosts, as each server has at first, does not count. Where only one has hosts, a token for it reaches every host and is told of. The owner needs the right in each of them, as a global administrator or as a member.
 
 | `can` | Permissions | Why |
 |---|---|---|
@@ -217,7 +218,7 @@ The other mails have the same form: what changed, and "If not, change your passw
 ## What stays open
 
 - An administrator who means harm can turn the channels off with their own password. The last message tells of it.
-- A token that names all projects with hosts but one is told to nobody.
+- A token for one project is told to nobody if others have hosts too, and neither are several of them, made one by one. The activity log has each.
 - A viewer who becomes administrator of projects, and a session used from another network. Both can come later.
 - Whoever can write to the database can do all this unseen.
 - Slow guessing below ten in a row, and one password tried at many names, tell nobody.

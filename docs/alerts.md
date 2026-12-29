@@ -373,7 +373,7 @@ A channel of the server can tell of what somebody would do who got hold of an ac
 |---|---|
 | `account.new_admin` | Somebody becomes an administrator or gets a role with an `admin:` permission, or a role that people have gets one |
 | `account.protection_removed` | An administrator, or a command on the server, removes the second factor or the passkeys of a user, or changes the password of an administrator. Also when fewer users must have a second factor (*Require a second factor*) |
-| `account.wide_token` | An access token is made, or gets more rights, that can manage the server, or in all projects run commands, change hosts or get secrets ([the permissions](#wide-rights)). This includes `platypus-cli login` of an administrator |
+| `account.wide_token` | An access token is made, or gets more rights, that can manage the server, or in two or more projects run commands, change hosts or get secrets ([the permissions](#wide-rights)). This includes `platypus-cli login` of an administrator |
 | `account.new_network` | An administrator signs in from a network that they have not used in the last 90 days |
 | `account.failed_sign_ins` | 10 wrong passwords in a row for a user, 5 wrong codes after the right password, or 10 sign-ins with the right password where nobody entered a code |
 
@@ -393,17 +393,19 @@ and what was still waiting. An address that does not answer holds nothing up.
 
 #### Wide rights
 
-A token is told of when it holds one of these in every project that has hosts, whether it is for all projects or names each of them:
+A token is told of when it holds one of these in two or more projects that have hosts, whether it is for all projects or names them. The message says how many
+projects, or that it is all of them:
 
 - `hosts:exec`: run commands
 - `files:write`, `files:delete`, `rpc:invoke`, `plugins:manage`, `desktops:open`, `tunnels:open`: change or control the hosts
 - `projects:secrets`, `projects:pki`, `hosts:enroll`, `inventory:secrets`: get secrets, or enroll hosts
 
-An `admin:` permission in a token for all projects always counts.
+An `admin:` permission in a token for all projects always counts. Where only one project has hosts, a token for that one counts too: it reaches every host.
 
 #### What is not told
 
-- A token that leaves out one project with hosts.
+- A token for one project, if others have hosts too. Such tokens are everyday work. Several of them can together reach what one token for all does;
+  *Admin → Activity* has each.
 - A user who becomes administrator of projects, but not of the server.
 - A session that is used from another network than the one it began in.
 - Everything that somebody does who can write to the database.

@@ -58,6 +58,12 @@ var (
 		storage.CanChange: translate.Both("It can change the hosts of all projects or control them.", "该令牌可更改或控制所有项目的主机。"),
 		storage.CanSecret: translate.Both("It can get secrets of all projects, or enroll hosts in them.", "该令牌可获取所有项目的敏感信息，或在其中注册主机。"),
 	}
+	tokenCanIn = map[string]translate.Text{ // of several projects, not all
+		storage.CanExec:   translate.Both("It can run commands on the hosts of %d projects.", "该令牌可在 %d 个项目的主机上执行命令。"),
+		storage.CanChange: translate.Both("It can change the hosts of %d projects or control them.", "该令牌可更改或控制 %d 个项目的主机。"),
+		storage.CanSecret: translate.Both("It can get secrets of %d projects, or enroll hosts in them.", "该令牌可获取 %d 个项目的敏感信息，或在其中注册主机。"),
+	}
+
 	resetUnlessThem = translate.Both("If this was not %[1]s, reset the password of %[1]s. That also revokes the sessions and tokens of %[1]s.",
 		"如果这不是 %[1]s 本人的操作，请重置 %[1]s 的密码。该操作会同时吊销其会话和令牌。")
 

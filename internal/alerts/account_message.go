@@ -203,6 +203,10 @@ func (m message) wideToken(out *accountMessage, e storage.ChannelEvent) {
 	var can []string
 	for _, right := range []string{storage.CanManage, storage.CanExec, storage.CanChange, storage.CanSecret} {
 		if slices.Contains(a.Can, right) {
+			if n := a.InProjects[right]; n > 0 {
+				can = append(can, tokenCanIn[right].In(l, n))
+				continue
+			}
 			can = append(can, tokenCan[right].In(l))
 		}
 	}

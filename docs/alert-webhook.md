@@ -500,7 +500,7 @@ Only a [channel of the server](alerts.md#accounts-and-rights) is told of these. 
 | `role`, `users`, `count` | `account.new_admin`. The role, if it is not `admin`. If the role changed, up to ten users who have it, and how many there are |
 | `removed`, `password_alone` | `account.protection_removed`. One or more of `second_factor`, `passkeys`, `password` (an administrator got a new one) and `second_factor_requirement`; `true` when only the password is left |
 | `required_of` | `account.protection_removed` with `second_factor_requirement`, which names no `user`. Who must still have a second factor: `administrators` or `nobody` |
-| `token_name`, `token_ends`, `can`, `changed` | `account.wide_token`. `can` has one or more of `manage_server`, `run_commands`, `change_hosts` and `read_secrets`; `changed` is `true` for a token that was there before |
+| `token_name`, `token_ends`, `can`, `in_projects`, `changed` | `account.wide_token`. `can` has one or more of `manage_server`, `run_commands`, `change_hosts` and `read_secrets`; `in_projects` has the number of projects for each of them that is not in all projects, as in `{"run_commands": 3}`; `changed` is `true` for a token that was there before |
 | `method`, `days` | `account.new_network`. How the user signed in, and for how many days the network was not seen |
 | `network` (`country`, `province`, `provider`, `address`) | `account.new_network`, `account.failed_sign_ins`. What the server knows; `address` only with *Include IP addresses* |
 | `failures`, `right_password`, `no_code`, `last_today` | `account.failed_sign_ins`. How many in a row; `true` when the password was right and the codes were wrong; `true` as well when no code was entered; `true` when no more are sent on this day |

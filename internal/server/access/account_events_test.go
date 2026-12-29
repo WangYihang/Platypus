@@ -66,6 +66,11 @@ func (s *toldScene) told(t *testing.T) []string {
 		}
 		words := []string{strings.TrimPrefix(event, "account."), data.Actor.Name + ":", a.User, a.Role, strings.Join(a.Users, "+"), strings.Join(a.Removed, "+"),
 			a.TokenName, strings.Join(a.Can, "+"), a.Method}
+		for _, can := range a.Can {
+			if n := a.InProjects[can]; n > 0 {
+				words = append(words, fmt.Sprintf("%s in %d", can, n))
+			}
+		}
 		if a.RequiredOf != "" {
 			words = append(words, "of "+a.RequiredOf)
 		}
@@ -253,6 +258,50 @@ func TestToldOfEachWideRight(t *testing.T) {
 		s.ok(t, http.MethodPost, "/account/pat", lee, tokenDoc("x", projects, `["files:write"]`, ""))
 		s.want(t, "a member of each, for "+projects, "wide_token lee: lee x change_hosts")
 	}
+}
+
+// A list that leaves out a project is told of too, with the number of those that
+// it reaches, but not one project, nor one beside others without hosts.
+func TestToldOfTokensForSeveralProjects(t *testing.T) {
+	s := newToldScene(t)
+	project := func(name string, hosts int) string {
+		p := &storage.Project{ID: "p-" + name, Slug: name, Name: name, CreatedBy: s.root.ID}
+		must(t, s.db.Projects().Create(t.Context(), p))
+		for i := range hosts {
+			id := fmt.Sprint(name, i)
+			_, err := s.db.Hosts().Upsert(t.Context(), &storage.HostIdentity{ProjectID: p.ID, MachineID: "m-" + id, Hostname: id, AgentID: "a-" + id, SeenAt: time.Now()})
+			must(t, err)
+		}
+		_, err := s.db.ExecContext(t.Context(), `UPDATE hosts SET approval_status = 'approved'`)
+		must(t, err)
+		return p.ID
+	}
+	third := project("third", 1)
+	project("empty", 0)
+	token := func(as, projects, perms string) {
+		s.ok(t, http.MethodPost, "/account/pat", as, tokenDoc("x", projects, perms, ""))
+	}
+	token(s.owner, `["here","there"]`, `["hosts:exec","projects:secrets"]`)
+	s.want(t, "two of three", "wide_token root: root x run_commands+read_secrets run_commands in 2 read_secrets in 2")
+	token(s.owner, `["here","empty"]`, `["hosts:exec"]`)
+	s.want(t, "one, and one without hosts")
+	token(s.owner, `["here","there"]`, `["hosts:read","files:read"]`)
+	s.want(t, "two, only to look")
+	token(s.owner, `["here","there","third"]`, `["hosts:exec"]`)
+	s.want(t, "all three", "wide_token root: root x run_commands")
+
+	s.role(t, "runs", "hosts:read", "hosts:exec")
+	lee := s.session(t, "lee", "viewer", s.here.id, "runs")
+	token(lee, `"all"`, `["hosts:exec"]`)
+	s.want(t, "all projects of a member of one")
+	must(t, s.db.Projects().AddMember(t.Context(), third, "u-lee", "runs"))
+	token(lee, `"all"`, `["hosts:exec"]`)
+	s.want(t, "all projects of a member of two", "wide_token lee: lee x run_commands run_commands in 2")
+
+	_, err := s.db.ExecContext(t.Context(), `UPDATE hosts SET approval_status = 'pending' WHERE project_id <> $1`, s.here.id)
+	must(t, err)
+	token(s.owner, `["here"]`, `["hosts:exec"]`)
+	s.want(t, "the only project with hosts", "wide_token root: root x run_commands")
 }
 
 // A new password of an administrator, unless it is their own doing, and a second

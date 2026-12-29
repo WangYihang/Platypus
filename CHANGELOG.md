@@ -24,7 +24,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (next)
 
-- (server) A server that stops waits for the recording of a desktop that is just closing. It was completed only after the next start.
+- (server) A server that stops waits for the recording of a desktop that is just closing.
 
 ### Messages about accounts (next)
 

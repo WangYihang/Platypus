@@ -173,16 +173,16 @@ func (s *Service) tellWideToken(ctx context.Context, c *Call, now, next *storage
 	if now != nil && !widens(now, next) {
 		return
 	}
-	can := s.wideRights(ctx, &c.Caller.Principal, next)
+	can, in := s.wideRights(ctx, &c.Caller.Principal, next)
 	if len(can) == 0 {
 		return
 	}
 	c.tell(storage.AccountEvent{Event: storage.EventWideToken, Account: storage.EventAccount{
-		User: c.Caller.Username, TokenName: next.Name, TokenEnds: next.ExpiresAt.UTC().Format(time.DateOnly), Changed: now != nil, Can: can,
+		User: c.Caller.Username, TokenName: next.Name, TokenEnds: next.ExpiresAt.UTC().Format(time.DateOnly), Changed: now != nil, Can: can, InProjects: in,
 	}})
 }
 
-// wideInProjects are the permissions that are wide in all projects: with any of
+// wideInProjects are the permissions that are wide in several projects: with any of
 // them somebody can run commands, change the hosts or what runs there, or get at
 // secrets. docs/design/account-messages.md says why others are not here.
 var wideInProjects = []struct {
@@ -196,43 +196,64 @@ var wideInProjects = []struct {
 	{storage.CanSecret, []authz.Action{authz.ProjectsSecrets, authz.ProjectsPKI, authz.HostsEnroll, authz.InventorySecrets}},
 }
 
-// wideRights is what a token of owner can do on the whole server. A token for
-// chosen projects has no right over the server.
-func (s *Service) wideRights(ctx context.Context, owner *authz.Principal, t *storage.PAT) (can []string) {
+// wideRights is what a token of owner can do on the whole server, or in several
+// projects: in has the number of these for each of can that is not in all. A
+// token for chosen projects has no right over the server.
+func (s *Service) wideRights(ctx context.Context, owner *authz.Principal, t *storage.PAT) (can []string, in map[string]int) {
 	if t.Projects.All && slices.ContainsFunc(t.Scopes, secondfactor.AdminPermission) {
 		can = append(can, storage.CanManage)
 	}
+	in = map[string]int{}
 	for _, wide := range wideInProjects {
-		if slices.ContainsFunc(wide.actions, func(a authz.Action) bool {
-			return slices.Contains(t.Scopes, string(a)) && s.inAllProjects(ctx, owner, t, a)
-		}) {
+		switch projects, all := s.reach(ctx, owner, t, wide.actions); {
+		case all:
 			can = append(can, wide.can)
+		case projects >= severalProjects:
+			can = append(can, wide.can)
+			in[wide.can] = projects
 		}
 	}
-	return can
+	return can, in
 }
 
-// inAllProjects reports whether t lets do action in every project that has hosts,
-// however it names them. One without hosts, as each server has at first, does not
-// count: whoever leaves it out reaches all hosts.
-func (s *Service) inAllProjects(ctx context.Context, owner *authz.Principal, t *storage.PAT, action authz.Action) bool {
+// severalProjects is how many with hosts are told of. One is everyday work,
+// unless it is the only one: then the token reaches all hosts.
+const severalProjects = 2
+
+// reach returns in how many projects with hosts t lets do one of actions, and
+// whether these are all, however t names them. One without hosts, as each server
+// has at first, does not count: whoever leaves it out reaches all hosts.
+func (s *Service) reach(ctx context.Context, owner *authz.Principal, t *storage.PAT, actions []authz.Action) (n int, all bool) {
+	actions = slices.DeleteFunc(slices.Clone(actions), func(a authz.Action) bool { return !slices.Contains(t.Scopes, string(a)) })
+	if len(actions) == 0 {
+		return 0, false
+	}
 	if t.Projects.All && owner.IsGlobalAdmin() {
-		return true
+		return 0, true
 	}
 	asking := *owner
 	asking.Asking = true
-	may, err := s.authz.VisibleProjects(ctx, &asking, action)
-	var projects []string
-	if err == nil {
-		projects, err = s.projectsWithHosts(ctx)
+	projects, err := s.projectsWithHosts(ctx)
+	may := map[string]bool{}
+	for _, action := range actions {
+		var ids []string
+		if err == nil {
+			ids, err = s.authz.VisibleProjects(ctx, &asking, action)
+		}
+		for _, id := range ids {
+			may[id] = t.Projects.All || slices.Contains(t.Projects.IDs, id)
+		}
 	}
 	if err != nil { // rather too much than nothing
 		log.L.WarnContext(ctx, "account_events.projects_unread", slog.String("error", err.Error()))
-		return true
+		return 0, true
 	}
-	return len(projects) > 0 && !slices.ContainsFunc(projects, func(id string) bool {
-		return !slices.Contains(may, id) || !t.Projects.All && !slices.Contains(t.Projects.IDs, id)
-	})
+	for _, id := range projects {
+		if may[id] {
+			n++
+		}
+	}
+	return n, n > 0 && n == len(projects)
 }
 
 // projectsWithHosts are the ids of these, or of all projects while none has any.
