@@ -183,3 +183,16 @@ func TestTheDrainWaitsForTheWorkOfALink(t *testing.T) {
 		t.Error("what is not installed yet reads as missing for good")
 	}
 }
+
+// The Linux plugin sends no boot time, only how long the host runs.
+func TestBootTime(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	for _, c := range []struct {
+		boot, uptime uint64
+		want         int64
+	}{{0, 90, 1_799_999_910}, {1_700_000_000, 90, 1_700_000_000}, {0, 0, 0}} {
+		if got := bootTime(&v2pb.SysInfoResponse{BootTimeUnix: c.boot, UptimeSeconds: c.uptime}, now); got != c.want {
+			t.Errorf("boot %d, uptime %d: %d, want %d", c.boot, c.uptime, got, c.want)
+		}
+	}
+}

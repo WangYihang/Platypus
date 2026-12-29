@@ -502,6 +502,15 @@ func (l *AgentLink) storeMetrics(ctx context.Context, host *storage.Host, s *v2p
 	}
 }
 
+// bootTime is when the host started. The sys-info plugin for Linux says only how
+// long it runs; without this the time of the enrollment stayed for ever.
+func bootTime(s *v2pb.SysInfoResponse, now time.Time) int64 {
+	if s.GetBootTimeUnix() == 0 && s.GetUptimeSeconds() > 0 {
+		return now.Unix() - int64(s.GetUptimeSeconds())
+	}
+	return int64(s.GetBootTimeUnix())
+}
+
 // sysInfoIdentity is the host identity a sys-info snapshot reports.
 // The agent reports it, so it is no proof of anything: Upsert matches
 // it against rows of other agents only to mark a conflict, never to
@@ -523,7 +532,7 @@ func sysInfoIdentity(agentID, projectID string, s *v2pb.SysInfoResponse) *storag
 		Platform: s.Platform, PlatformFamily: s.PlatformFamily, PlatformVersion: s.PlatformVersion,
 		KernelVersion: s.KernelVersion, CPUModel: s.CpuModel, NumCPU: int(s.NumCpu), MemTotalBytes: int64(s.MemTotal),
 		CurrentUser: s.CurrentUser, Timezone: s.Timezone, PrimaryIP: s.PrimaryIp, PrimaryMAC: s.PrimaryMac, Addresses: neighbours.OwnAddresses(s.Interfaces),
-		BootTimeUnix: int64(s.BootTimeUnix), PublicIP: s.PublicIp, PublicIPv4: s.PublicIpv4, PublicIPv6: s.PublicIpv6,
+		BootTimeUnix: bootTime(s, time.Now()), PublicIP: s.PublicIp, PublicIPv4: s.PublicIpv4, PublicIPv6: s.PublicIpv6,
 		PublicAddresses: reportedAddresses(s.GetPublicAddresses()),
 		BuildVersion:    s.BuildVersion, BuildCommit: s.BuildCommit, BuildDate: s.BuildDate,
 		ProtocolVersion: s.ProtocolVersion, MachineType: s.MachineType, ChassisType: s.ChassisType,
