@@ -17,6 +17,11 @@ const (
 	// Inspect: the agent looks deeper before deciding — the method of an RPC,
 	// the operation of a plugin-management request, the target of an install.
 	Inspect
+	// GateCommand: a host function that runs a command (host_exec, host_command).
+	// It is not refused outright; the handler checks the exact command against
+	// the per-(plugin, method) command table (CheckExecCommand / CheckFixedCommand)
+	// and refuses anything it does not name.
+	GateCommand
 )
 
 // RefuseCode is the StreamReject code and the RpcResponse error prefix for a
@@ -404,9 +409,11 @@ var hostFuncVerdicts = map[string]Verdict{
 	"host_fs_delete":      Refuse,
 	"host_fs_rename":      Refuse,
 
-	// Runs.
-	"host_exec":          Refuse,
-	"host_command":       Refuse,
+	// Runs. host_exec and host_command are not refused outright: the handler
+	// checks the exact command against the command table (#710 c). spawn, relay
+	// and kill stay refused — no look-only reader starts or signals a process.
+	"host_exec":          GateCommand,
+	"host_command":       GateCommand,
 	"host_process_spawn": Refuse,
 	"host_process_relay": Refuse,
 	"host_process_kill":  Refuse,

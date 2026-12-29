@@ -10,6 +10,7 @@ import (
 
 	extism "github.com/extism/go-sdk"
 
+	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
@@ -137,6 +138,17 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 		returnEnvelope(p, stack, *refusal)
 		return
 	}
+	// On a look-only host, the manifest allowlist is not enough: the plugin
+	// still builds the arguments, so a program it may run (systemctl, rpm,
+	// docker) could be given acting arguments. The command table pins the
+	// arguments too, for this plugin and the method in flight; and the child's
+	// environment and working directory are the agent's, not the plugin's.
+	if lookonly.Active() {
+		if reason := lookonly.CheckExecCommand(pctx.id, pctx.method(), program, req.Args); reason != "" {
+			returnEnvelope(p, stack, denied(reason))
+			return
+		}
+	}
 
 	cctx := ctx
 	if req.TimeoutMS > 0 {
@@ -148,11 +160,18 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 	// gate is gateCommand above, not the shape of this call.
 	cmd := exec.CommandContext(cctx, program, req.Args...) //nolint:gosec // G204: allowlist-gated above
 	cmd.Args[0] = req.Command
-	cmd.Dir = req.CWD
 	cmd.WaitDelay = execWaitDelay
-	if err := surround(ctx, cmd, nil, req.Env); err != nil {
-		returnEnvelope(p, stack, failed("exec: "+err.Error()))
-		return
+	if lookonly.Active() {
+		// Fixed by the agent: the plugin chooses neither the environment nor the
+		// working directory, and no run-as user applies (a look-only read runs as
+		// the agent). commandEnv is the same minimal environment host_command uses.
+		cmd.Dir, cmd.Env = "/", commandEnv
+	} else {
+		cmd.Dir = req.CWD
+		if err := surround(ctx, cmd, nil, req.Env); err != nil {
+			returnEnvelope(p, stack, failed("exec: "+err.Error()))
+			return
+		}
 	}
 	// Not cmd.Output, which loses stderr when the command succeeds. The end of
 	// each stream is kept, so a command that floods does not fill the agent's

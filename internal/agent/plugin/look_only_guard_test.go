@@ -28,9 +28,11 @@ func TestLookOnly_HostFuncsClassified(t *testing.T) {
 	}
 }
 
-// The guard refuses a running/writing/connecting host function while the host
-// is look-only, lets a reading one through, and stops gating once look-only is
-// off.
+// The guard refuses a writing/connecting host function while the host is
+// look-only and lets a reading one through. A command function (host_exec,
+// host_command) it passes through either way: the command table, checked inside
+// the handler, is what refuses a command there, not this guard. Once look-only
+// is off, the guard gates nothing.
 func TestLookOnly_HostFuncGuard(t *testing.T) {
 	t.Cleanup(func() { lookonly.SetActive(false) })
 	ran := func(name string) bool {
@@ -44,14 +46,20 @@ func TestLookOnly_HostFuncGuard(t *testing.T) {
 	}
 
 	lookonly.SetActive(true)
-	if ran("host_exec") {
-		t.Error("host_exec ran on a look-only host")
-	}
 	if ran("host_fs_write") {
 		t.Error("host_fs_write ran on a look-only host")
 	}
 	if !ran("host_fs_read") {
 		t.Error("host_fs_read was blocked on a look-only host, but reading is what looking is")
+	}
+	// host_exec and host_command are not refused by the guard: the handler
+	// checks the exact command against the command table (TestCheckExecCommand_*
+	// in the lookonly package).
+	if !ran("host_exec") {
+		t.Error("host_exec was refused by the guard; the command table, not the guard, decides it")
+	}
+	if !ran("host_command") {
+		t.Error("host_command was refused by the guard; the command table decides it")
 	}
 
 	lookonly.SetActive(false)

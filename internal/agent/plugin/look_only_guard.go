@@ -24,9 +24,12 @@ import (
 // not this one's.
 //
 // A function that is never gated (HostFuncVerdict == Allow) is returned
-// unwrapped, so look-only costs it nothing per call.
+// unwrapped, so look-only costs it nothing per call. So is a command function
+// (GateCommand — host_exec, host_command): it is not refused here but checked
+// against the command table inside its own handler, which knows the plugin, the
+// method in flight and the exact program and arguments (#710 c).
 func lookOnlyGuard(name string, m hostMethod) hostMethod {
-	if v, _ := lookonly.HostFuncVerdict(name); v == lookonly.Allow {
+	if v, _ := lookonly.HostFuncVerdict(name); v == lookonly.Allow || v == lookonly.GateCommand {
 		return m
 	}
 	return func(pctx *pluginCtx, ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
