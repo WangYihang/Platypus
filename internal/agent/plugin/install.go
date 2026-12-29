@@ -7,6 +7,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/jedisct1/go-minisign"
+
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -142,13 +144,6 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 		return failBytes("agent_ending", ErrFrozen)
 	}
 	defer r.changes.RUnlock()
-	emit(v2pb.PluginInstallProgress_PHASE_EXTRACT, "", "")
-	if err := r.persistInstallBytes(params.PluginID, params.Version, manifest,
-		params.Manifest, params.Wasm, params.Signature); err != nil {
-		return failBytes("extract_failed", err)
-	}
-
-	emit(v2pb.PluginInstallProgress_PHASE_LOAD, "", "")
 	entry := CatalogEntry{
 		ID:                  params.PluginID,
 		Version:             params.Version,
@@ -163,31 +158,15 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 		ConfigJSON:          params.ConfigJSON,
 		ConfigSchemaVersion: params.ConfigSchemaVersion,
 	}
-	loaded, err := r.hotLoad(ctx, entry, manifest, pk)
+	replaced, code, err := r.putInPlace(ctx, params, entry, manifest, pk, emit)
 	if err != nil {
-		_ = os.RemoveAll(r.paths.VersionDir(entry.ID, entry.Version))
-		return failBytes("load_failed", err)
+		return failBytes(code, err)
 	}
-	if err := r.persistPublisherKey(keyID, params.PublisherPubkey); err != nil {
-		loaded.close(ctx)
-		_ = os.RemoveAll(r.paths.VersionDir(entry.ID, entry.Version))
-		return failBytes("publisher_key_persist_failed", err)
-	}
-
-	if err := r.catalog.Upsert(entry); err != nil {
-		loaded.close(ctx)
-		_ = os.RemoveAll(r.paths.VersionDir(entry.ID, entry.Version))
-		return failBytes("catalog_write_failed", err)
-	}
-	r.mu.Lock()
-	existing, upgraded := r.plugins[entry.ID]
-	r.plugins[entry.ID] = loaded
-	r.mu.Unlock()
-	if upgraded {
+	if replaced != nil {
 		// In-place upgrade: new calls already go to the new build;
 		// close the prior one's instances (draining busy ones)
-		// outside r.mu so the registry stays usable meanwhile.
-		existing.close(ctx)
+		// outside the locks so the registry stays usable meanwhile.
+		replaced.close(ctx)
 	}
 
 	log.L.Info("plugin.install.ok",
@@ -200,6 +179,41 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 	)
 	emit(v2pb.PluginInstallProgress_PHASE_INSTALLED, "", "")
 	return nil
+}
+
+// putInPlace writes the files of a checked package, loads it and registers it,
+// for one install at a time. It returns the build that entry replaces, if any,
+// or the install error code with the error.
+func (r *Registry) putInPlace(ctx context.Context, params InstallParams, entry CatalogEntry, manifest *pluginbundle.Manifest, pk minisign.PublicKey, emit func(v2pb.PluginInstallProgress_Phase, string, string)) (*loaded, string, error) {
+	r.installing.Lock()
+	defer r.installing.Unlock()
+	emit(v2pb.PluginInstallProgress_PHASE_EXTRACT, "", "")
+	if err := r.persistInstallBytes(entry.ID, entry.Version, manifest,
+		params.Manifest, params.Wasm, params.Signature); err != nil {
+		return nil, "extract_failed", err
+	}
+
+	emit(v2pb.PluginInstallProgress_PHASE_LOAD, "", "")
+	loaded, err := r.hotLoad(ctx, entry, manifest, pk)
+	if err != nil {
+		_ = os.RemoveAll(r.paths.VersionDir(entry.ID, entry.Version))
+		return nil, "load_failed", err
+	}
+	if err := r.persistPublisherKey(entry.PublisherKeyID, params.PublisherPubkey); err != nil {
+		loaded.close(ctx)
+		_ = os.RemoveAll(r.paths.VersionDir(entry.ID, entry.Version))
+		return nil, "publisher_key_persist_failed", err
+	}
+	if err := r.catalog.Upsert(entry); err != nil {
+		loaded.close(ctx)
+		_ = os.RemoveAll(r.paths.VersionDir(entry.ID, entry.Version))
+		return nil, "catalog_write_failed", err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	replaced := r.plugins[entry.ID]
+	r.plugins[entry.ID] = loaded
+	return replaced, "", nil
 }
 
 // checkManifestForInstall checks a parsed manifest against the install

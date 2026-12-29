@@ -37,6 +37,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web) On a phone the details of an alert closed on a tap into the field for a comment.
 - (web, agent) The pages of a host show how full a disk is as `df` does. They left out the space kept for root.
 - (agent) `ssh` to a host opens the login shell of the user also when cron started the agent.
+- (agent) Two installs of the same plugin at the same time could leave it without its files. With `sys-process`, every terminal of the host then closed at once.
 - (web) A log search that breaks off says so, and can be repeated.
 - (web) On a phone the keyboard no longer changes the first letter of a command, and pulling down over a terminal does not reload the page.
 - (cli) The install script says how to install `platypus-cli` without root.

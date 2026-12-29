@@ -31,6 +31,11 @@ type Registry struct {
 	// for good by Freeze.
 	changes sync.RWMutex
 
+	// installing is held while the files of a plugin are written and it is
+	// put into plugins. Two installs of the same one would delete each
+	// other's files.
+	installing sync.Mutex
+
 	// writers has the streams working on file uploads (upload.go).
 	writers uploadWriters
 }
