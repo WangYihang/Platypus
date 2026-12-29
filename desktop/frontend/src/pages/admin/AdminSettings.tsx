@@ -104,6 +104,10 @@ function parseFormValue(
     }
 }
 
+/** A choice is made again with one click, and this page itself leads away from one:
+ *  who asks for a second factor needs one first. */
+const isTyped = (d: SettingDescriptor) => d.type !== "bool" && d.type !== "choice";
+
 // AdminSettings is the /admin/settings page — admin-only runtime
 // policy knobs backed by internal/settings.Registry. Each section
 // card renders as an independent form; Save writes just that
@@ -143,7 +147,7 @@ export default function AdminSettings() {
         );
     });
 
-    useUnsaved(!!descs?.some((d) => (draft[d.key] ?? formValueFor(d)) !== formValueFor(d)));
+    useUnsaved(!!descs?.some((d) => isTyped(d) && (draft[d.key] ?? formValueFor(d)) !== formValueFor(d)));
 
     const refresh = useCallback(async () => {
         await settingsQuery.refetch();

@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 
 import { type SettingDescriptor, listSettings } from "@/lib/api";
 import { refreshPage } from "@/lib/refreshPage";
+import { unsavedNow } from "@/components/unsaved";
 
 import AdminSettings from "./AdminSettings";
 
@@ -31,4 +32,18 @@ it("keeps what is typed when the settings load again", async () => {
     await refreshPage(client);
     await waitFor(() => expect(field("b").value).toBe("6"));
     expect(field("a").value).toBe("42");
+});
+
+it("asks before a typed value is lost, but not before a choice is", async () => {
+    vi.mocked(listSettings).mockResolvedValue([setting("a", 5), { ...setting("on", 0), type: "bool", effective: false }]);
+    render(
+        <QueryClientProvider client={new QueryClient()}>
+            <AdminSettings />
+        </QueryClientProvider>,
+    );
+    fireEvent.click((await screen.findByTestId("setting-on")).querySelector("[role=switch]")!);
+    expect(screen.getByRole("switch")).toBeChecked();
+    expect(unsavedNow()).toHaveLength(0);
+    fireEvent.change(screen.getByTestId("setting-a").querySelector("input")!, { target: { value: "42" } });
+    expect(unsavedNow()).toHaveLength(1);
 });
