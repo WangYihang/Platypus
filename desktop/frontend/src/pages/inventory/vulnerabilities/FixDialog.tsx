@@ -8,6 +8,7 @@ import { useT } from "@/i18n";
 import { type Vulnerability, type VulnerableHost, checkPackageUpdates, listAllVulnerabilityHosts, listHosts } from "@/lib/api";
 import { byText } from "@/lib/byName";
 import { hostName } from "@/lib/hostName";
+import { packageVersion } from "@/lib/packageVersion";
 import { qk } from "@/lib/queryKeys";
 import BulkStartDialog from "@/pages/fleet/bulk/BulkStartDialog";
 
@@ -59,7 +60,7 @@ export default function FixDialog({ projectID, vulnerability: { id, package: pkg
             title={() => title}
             submit={(count) => t("hosts:bulk.updates.submit", { count })}
             description={t("vulnerabilities:fix.how")}
-            about={(h) => data.found.get(h.id)?.installed}
+            about={(h) => packageVersion(data.found.get(h.id)?.installed)}
             start={(agentIDs) =>
                 checkPackageUpdates(projectID, { agent_ids: agentIDs, vulnerability: id, packages: [pkg], security_only: which === "security", selector: tag && `tag:${tag}` })
             }
@@ -72,7 +73,7 @@ export default function FixDialog({ projectID, vulnerability: { id, package: pkg
                 className="sm:grid-cols-2"
                 choices={[
                     { value: "package", title: t("vulnerabilities:fix.package", { package: pkg }), children: t("vulnerabilities:fix.packageHint") },
-                    { value: "security", title: t("hosts:bulk.updates.security"), children: t("vulnerabilities:fix.securityHint") },
+                    { value: "security", title: t("vulnerabilities:fix.security"), children: t("vulnerabilities:fix.securityHint") },
                 ]}
             />
         </BulkStartDialog>

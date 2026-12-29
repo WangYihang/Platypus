@@ -100,9 +100,10 @@
     },
     "fix": {
         "open": "Fix…",
-        "how": "This installs nothing. It shows what would change, and you decide then.",
+        "how": "First a check, which installs nothing. After it you decide whether to install.",
         "package": "Only {{package}}",
         "packageHint": "With what it needs. No package is removed.",
+        "security": "All security updates",
         "securityHint": "Everything that the repositories mark as a security fix."
     }
 }

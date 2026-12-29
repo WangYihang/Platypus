@@ -1,5 +1,6 @@
 import type { BulkTask, BulkTaskHost, BulkTaskKind, PackageFix, PackageUpdates } from "@/lib/api";
 import { listWords } from "@/lib/listWords";
+import { packageVersion } from "@/lib/packageVersion";
 import { t, word } from "@/i18n";
 
 // What a check for package updates and an install say of a task and its hosts
@@ -56,7 +57,8 @@ export function packageSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
 
 /** What an update for a vulnerability would do on a host, did there, or why it cannot. */
 function fixSentence({ code }: BulkTaskHost, p: PackageUpdates, fix: PackageFix): string {
-    const { package: pkg, to = "" } = fix;
+    const pkg = fix.package;
+    const to = packageVersion(fix.to);
     const now = t("tasks:fix.now", { package: pkg, to });
     switch (code) {
         case "updatable":
@@ -79,7 +81,7 @@ function fixCannot(code: string, to: string, fix: PackageFix): string {
             return t(`tasks:fix.${code}`, { names: listWords(fix.in_the_way ?? []) });
         case "no_repair":
         case "still_there":
-            return fix.fixed ? t(`tasks:fix.${code}`, { to, fixed: fix.fixed }) : t("tasks:fix.none");
+            return fix.fixed ? t(`tasks:fix.${code}`, { to, fixed: packageVersion(fix.fixed) }) : t("tasks:fix.none");
         case "needs_pro":
         case "no_kernel_package":
         case "not_known":
@@ -91,7 +93,7 @@ function fixCannot(code: string, to: string, fix: PackageFix): string {
 
 function fixPlan(p: PackageUpdates, { package: pkg, from, to }: PackageFix): string {
     return [
-        from && to ? t("tasks:fix.update", { package: pkg, from, to }) : pkg,
+        from && to ? t("tasks:fix.update", { package: pkg, from: packageVersion(from), to: packageVersion(to) }) : pkg,
         t("tasks:fix.packages", { count: p.updated + p.added }),
         p.removed > 0 && t("tasks:updates.willRemove", { count: p.removed }),
     ].filter(Boolean).join(" · ");

@@ -43,7 +43,7 @@ export default function BulkTargetList({
 
     return (
         <div data-testid="bulk-target-list" className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-2 text-xs text-text-secondary" data-testid="bulk-target-counts">
+            <div className="flex items-center gap-2 border-x border-transparent px-2 text-xs text-text-secondary" data-testid="bulk-target-counts">
                 <Checkbox
                     checked={allTicked}
                     disabled={selectable.length === 0}

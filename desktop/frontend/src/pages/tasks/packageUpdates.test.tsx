@@ -60,7 +60,7 @@ describe("an update for a vulnerability", () => {
     const of = { vulnerability: "CVE-2026-1", package: "openssl" };
     const fix = (more: object, over: Partial<BulkTaskHost>, updates: Partial<PackageUpdates> = {}) => host({ ...updates, fix: { ...of, ...more } }, over);
     it.each([
-        ["Can be updated", "openssl 1 → 2 · 3 packages", fix({ from: "1", to: "2" }, { code: "updatable" }, { updated: 2, added: 1 })],
+        ["Can be updated", "openssl 1 → 2 · 3 packages", fix({ from: "0:1", to: "0:2" }, { code: "updatable" }, { updated: 2, added: 1 })],
         ["Repaired", "openssl 2", fix({ to: "2" }, { code: "repaired" })],
         ["Needs a restart", "openssl 2 · The host needs a restart", fix({ to: "2" }, { code: "needs_restart" })],
         ["Services need a restart", "openssl 2 · Still using the old version: nginx and ssh", fix({ to: "2", services: ["nginx", "ssh"] }, { code: "needs_service_restart" })],
