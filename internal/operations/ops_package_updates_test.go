@@ -33,6 +33,8 @@ type updating struct {
 	exit    map[string]int
 	lose    map[string]int
 	running map[string]bool
+	// reports are what the runs of an agent say, instead of an update of bash.
+	reports map[string]string
 	restart string
 }
 
@@ -80,6 +82,8 @@ func (f *updating) answer(agent string, req *v2pb.RpcRequest) *v2pb.RpcResponse 
 			reply = execReply(0, "state gone\n")
 		case f.running[agent]:
 			reply = execReply(0, "state running\nphase installing\n")
+		case f.reports[agent] != "":
+			reply = execReply(0, "state ended\n"+f.reports[agent])
 		default:
 			reply = execReply(0, fmt.Sprintf("state ended\ncode %d\nmanager apt\nplan Inst bash [1] (2 x)\nlog\nE: broken\n", f.exit[agent]))
 		}

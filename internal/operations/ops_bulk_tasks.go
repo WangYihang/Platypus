@@ -109,7 +109,8 @@ type BulkTaskView struct {
 	// upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
 	// granted_capabilities (for an upgrade: beyond each host's own),
 	// confirm_scope_change and scope_digest. For package updates:
-	// security_only, and for an install check_id and restart. For SSH keys:
+	// security_only, for a vulnerability that and its packages, and for an
+	// install check_id and restart. For SSH keys:
 	// fingerprints and names (their comments), to add them user and keys, to
 	// remove them last_way_in, to restore files of (a task) and of_kind. For a
 	// file: name, path, size, sha256, owner and mode, and to restore of. To
@@ -142,8 +143,8 @@ func (r *BulkTaskRequest) scope() Scope { return Scope{Project: r.Project, BulkT
 type ListBulkTaskHostsRequest struct {
 	BulkTaskRequest
 	// State and Code limit the list to these states or codes, separated
-	// by commas. A state may be narrowed by a code: failed:busy, or
-	// failed:!busy for every other code.
+	// by commas. A state may be narrowed by codes: failed:busy|held, or
+	// failed:!busy|held for every other code.
 	State string
 	Code  string
 	ListPage

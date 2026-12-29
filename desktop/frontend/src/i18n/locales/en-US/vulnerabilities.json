@@ -28,10 +28,11 @@
         "about": "About it",
         "open": "Open {{id}} on osv.dev",
         "remedy": "What to do",
-        "update": "Update the package with the package manager of the host, then restart what uses it.",
+        "update": "Update {{package}}, then restart the services that still use the old version.",
         "wait": "The distribution has no repair yet. See its page on what else helps.",
         "hosts": "Hosts",
-        "loadMore": "Show more hosts"
+        "loadMore": "Show more hosts",
+        "restart": "The package is updated. The repair takes effect once the host, or the named services, were restarted."
     },
     "example": "The service is not reachable",
     "coverage": {
@@ -89,5 +90,19 @@
         "done": "The packages were read. The server compares them within a minute.",
         "compared": "Compared {{when}}, with the list of packages of {{list}}",
         "all": "All hosts"
+    },
+    "waitsOn_one": "{{count}} host is updated and needs a restart",
+    "waitsOn_other": "{{count}} hosts are updated and need a restart",
+    "waitsHere": "Updated, needs a restart",
+    "waits": {
+        "host": "Needs a restart",
+        "services": "Services need a restart"
+    },
+    "fix": {
+        "open": "Fix…",
+        "how": "This installs nothing. It shows what would change, and you decide then.",
+        "package": "Only {{package}}",
+        "packageHint": "With what it needs. No package is removed.",
+        "securityHint": "Everything that the repositories mark as a security fix."
     }
 }

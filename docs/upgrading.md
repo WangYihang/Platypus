@@ -183,6 +183,13 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again. The upgrade ends open terminals; their tabs
 stay, with a button for a new one.
 
+## From v2.11.0 to v2.12.0
+
+The [usual steps](#upgrading-the-server) are enough, also with several replicas.
+
+- **The database**: one migration, 000163. It adds three columns to the table of known vulnerabilities and takes no time.
+- **Then upgrade the agents.** [Fix…](inventory/software.md#fix-a-vulnerability) works with the ones you have too.
+
 ## From v2.10.0 to v2.11.0
 
 The [usual steps](#upgrading-the-server) are enough, also with several replicas.

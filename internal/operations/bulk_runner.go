@@ -164,6 +164,9 @@ type BulkTasks struct {
 	// packages collects the packages of a host again and says whether it
 	// needs a restart.
 	packages func(ctx context.Context, h *storage.Host) string
+	// compared reads the packages of a host again and compares them with known
+	// vulnerabilities.
+	compared func(ctx context.Context, h *storage.Host) error
 	// sshKeysNow collects the SSH keys of a host again and returns the files
 	// that have one of the fingerprints; false when it could not.
 	sshKeysNow func(ctx context.Context, h *storage.Host, fingerprints []string) ([]SSHKeyFile, bool)
@@ -214,7 +217,7 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 	b.hosts.chain = b.hosts.defaultChain()
 	b.hosts.reporting.places = newPlaces(maxHostReports, "reports")
 	b.hosts.registerHostReport()
-	b.packages, b.sshKeysNow = b.collectPackages, b.collectSSHKeys
+	b.packages, b.compared, b.sshKeysNow = b.collectPackages, b.compareNow, b.collectSSHKeys
 	b.kinds = map[string]bulkKind{
 		bulkKindExec:           execBulkKind(links),
 		bulkKindConnect:        connectBulkKind(links),

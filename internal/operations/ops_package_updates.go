@@ -24,7 +24,11 @@ const (
 type CheckPackagesRequest struct {
 	BulkRequest
 	SecurityOnly bool
-	RetryOf      string
+	// Vulnerability is one that Packages have, by the names of
+	// ListVulnerabilities. Without SecurityOnly only they are updated.
+	Vulnerability string
+	Packages      []string
+	RetryOf       string
 }
 
 // InstallPackagesRequest installs updates on the hosts of a check that have any.
@@ -54,6 +58,9 @@ func (s *Service) registerPackageUpdates() {
 }
 
 func (t *packageTask) title() string {
+	if t.Vulnerability != "" {
+		return t.Vulnerability
+	}
 	if t.SecurityOnly {
 		return "security updates"
 	}
@@ -64,11 +71,14 @@ func (s *Service) checkPackages(ctx context.Context, c *Call, req *CheckPackages
 	if err := needAgents(c, &req.BulkRequest); err != nil {
 		return nil, err
 	}
+	task := packageTask{SecurityOnly: req.SecurityOnly, Vulnerability: req.Vulnerability, Packages: req.Packages}
+	if err := task.checkFix(); err != nil {
+		return nil, err
+	}
 	c.setMeta("agents", len(req.Agents))
 	setSelectorMeta(c, req.Selector)
 	hosts := linuxHosts(c, "only Linux hosts with apt or dnf")
-	return s.startPackageTask(ctx, c, &req.BulkRequest, &storage.BulkTask{Kind: bulkKindPackageCheck, RetryOf: req.RetryOf},
-		packageTask{SecurityOnly: req.SecurityOnly}, hosts)
+	return s.startPackageTask(ctx, c, &req.BulkRequest, &storage.BulkTask{Kind: bulkKindPackageCheck, RetryOf: req.RetryOf}, task, hosts)
 }
 
 func (s *Service) installPackages(ctx context.Context, c *Call, req *InstallPackagesRequest) (*BulkTaskView, error) {
@@ -88,7 +98,7 @@ func (s *Service) installPackages(ctx context.Context, c *Call, req *InstallPack
 	if check.Request == "" || json.Unmarshal([]byte(check.Request), &checked) != nil {
 		return nil, Errorf(apierror.CodeConflict, "the stored check cannot be read; check again")
 	}
-	task.SecurityOnly = checked.SecurityOnly
+	task.SecurityOnly, task.Vulnerability, task.Packages = checked.SecurityOnly, checked.Vulnerability, checked.Packages
 	rows, err := s.db.BulkTasks().Hosts(ctx, reach, check.ID, storage.BulkHostFilter{States: []string{storage.BulkSucceeded}})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read task", Err: err}
@@ -115,6 +125,10 @@ func (s *Service) startPackageTask(
 	ctx context.Context, c *Call, req *BulkRequest, t *storage.BulkTask, task packageTask, hosts []*storage.BulkTaskHost,
 ) (*BulkTaskView, error) {
 	c.setMeta("security_only", task.SecurityOnly)
+	if task.Vulnerability != "" {
+		c.setMeta("vulnerability", task.Vulnerability)
+		c.setMeta("packages", task.Packages)
+	}
 	t.Title = task.title()
 	return s.startStoredTask(ctx, c, req, t, task, hosts)
 }
@@ -160,7 +174,7 @@ func (s *Service) retryPackageTask(ctx context.Context, caller *Caller, t *stora
 	if t.Kind == bulkKindPackageCheck {
 		return s.CheckPackages.Do(ctx, caller, &CheckPackagesRequest{
 			BulkRequest:  BulkRequest{Project: t.ProjectID, Agents: agents, Selector: t.Selector, MaxConcurrency: t.MaxConcurrency},
-			SecurityOnly: task.SecurityOnly, RetryOf: t.ID,
+			SecurityOnly: task.SecurityOnly, Vulnerability: task.Vulnerability, Packages: task.Packages, RetryOf: t.ID,
 		})
 	}
 	return s.InstallPackages.Do(ctx, caller, &InstallPackagesRequest{

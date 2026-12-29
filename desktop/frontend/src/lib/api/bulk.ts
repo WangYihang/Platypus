@@ -40,6 +40,9 @@ export type BulkTaskRequest = {
     tls?: boolean;
     /** Of package updates. */
     security_only?: boolean;
+    /** Of package updates for a known vulnerability. */
+    vulnerability?: string;
+    packages?: string[];
     restart?: boolean;
     check_id?: string;
     /** Of SSH keys; a name is a key's comment, or empty. */

@@ -131,14 +131,12 @@ export function taskOf(id = ""): Task {
     return task;
 }
 
-/** A filter is a state, state:code or state:!code. */
-function fits(row: OnHost, query: URLSearchParams): boolean {
-    const asked = valuesOf(query, "state");
-    return asked.length === 0 || asked.some((a) => {
-        const [state, code] = a.split(":");
-        return row.state === state && (!code || (code.startsWith("!") ? row.code !== code.slice(1) : row.code === code));
-    });
-}
+/** Asked for is a state, state:code|code or state:!code|code; without any all fit. */
+const fits = (row: OnHost, asked: readonly string[] = []) => asked.length === 0 || asked.some((a) => {
+    const [state, codes = ""] = a.split(":");
+    const not = codes.startsWith("!");
+    return row.state === state && (!codes || codes.slice(not ? 1 : 0).split("|").includes(row.code ?? "") !== not);
+});
 
 /** A new one, that begins at once. */
 export function addTask(who: Person, hosts: Host[], more: New): Task {
@@ -159,7 +157,7 @@ export const bulkTaskRoutes: Routes = {
     },
     [`GET ${P}/bulk_tasks/:task`]: ({ at }) => viewOf(taskOf(at.task)),
     [`GET ${P}/bulk_tasks/:task/hosts`]: ({ at, query }) => {
-        const { items, next_cursor } = page(taskOf(at.task).hosts.filter((row) => fits(row, query)), query);
+        const { items, next_cursor } = page(taskOf(at.task).hosts.filter((row) => fits(row, valuesOf(query, "state"))), query);
         // The packages themselves come with a single host only.
         return { hosts: items.map((row) => (row.packages ? { ...row, packages: { ...row.packages, changes: undefined, log: undefined } } : row)), next_cursor };
     },
@@ -177,7 +175,7 @@ export const bulkTaskRoutes: Routes = {
     [`POST ${P}/bulk_tasks/:task/retry`]: async ({ at, json }) => {
         const { id, hosts, kind, title, request, selector, script_id, work } = taskOf(at.task);
         const { states } = await json<{ states?: string[] }>();
-        const again = hosts.filter((row) => !states?.length || states.includes(row.state));
+        const again = hosts.filter((row) => fits(row, states));
         return start(again.map((r) => r.agent_id), { kind, title, request, selector, script_id, work, retry_of: id });
     },
 };

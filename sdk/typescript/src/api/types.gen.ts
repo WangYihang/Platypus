@@ -2034,7 +2034,8 @@ export interface BulkTaskView {
      * upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
      * granted_capabilities (for an upgrade: beyond each host's own),
      * confirm_scope_change and scope_digest. For package updates:
-     * security_only, and for an install check_id and restart. For SSH keys:
+     * security_only, for a vulnerability that and its packages, and for an
+     * install check_id and restart. For SSH keys:
      * fingerprints and names (their comments), to add them user and keys, to
      * remove them last_way_in, to restore files of (a task) and of_kind. For a
      * file: name, path, size, sha256, owner and mode, and to restore of. To
@@ -6147,6 +6148,7 @@ export interface OperationsVulnerability {
     since_unix?: number;
     unfixed: number;
     versions: number;
+    waiting?: number;
 }
 
 export interface PCI {
@@ -6169,6 +6171,7 @@ export interface PackageChange {
 
 export interface PackageCheck {
     agent_ids: string[];
+    packages?: string[];
     /** SecurityOnly leaves out every update that is not for security. */
     security_only?: boolean;
     /**
@@ -6176,6 +6179,13 @@ export interface PackageCheck {
      * recorded only.
      */
     selector?: string;
+    /**
+     * Vulnerability is a known one that Packages have, by the names of
+     * /vulnerabilities. Unless security_only is set, only these packages are
+     * updated and what they need, and none is removed. The result says for each
+     * host whether that repairs it.
+     */
+    vulnerability?: string;
 }
 
 export interface PackageFileCheck {
@@ -6183,6 +6193,24 @@ export interface PackageFileCheck {
     checked_at_unix: number;
     manager: string;
     not_read: number;
+}
+
+export interface PackageFix {
+    /** Fixed is the version that repairs it, when To does not. */
+    fixed?: string;
+    from?: string;
+    /**
+     * InTheWay are the packages that keep it from being updated: held back, or to
+     * be removed.
+     */
+    in_the_way?: string[];
+    /** Package is what has it, From its version before. */
+    package: string;
+    /** Services still use the old version, or other programs. */
+    services?: string[];
+    /** To is the version that the host would get, or has now. */
+    to?: string;
+    vulnerability: string;
 }
 
 export interface PackageInstall {
@@ -6201,6 +6229,8 @@ export interface PackageUpdates {
     added: number;
     /** Changes are the packages, on a single host only. */
     changes?: PackageChange[];
+    /** Fix is there when the task is for a vulnerability. */
+    fix?: PackageFix;
     /** Held are packages held back on the host, which are left as they are. */
     held?: string[];
     /**
@@ -9348,8 +9378,11 @@ export interface VulnerableHost {
     hostname: string;
     installed: string;
     pro?: string;
+    services?: string[];
     severity?: "critical" | "high" | "medium" | "low" | (string & {});
     since_unix?: number;
+    /** Waits: installed is the version before the update. */
+    waits?: "host" | "services" | (string & {});
 }
 
 export interface VulnerableHosts {

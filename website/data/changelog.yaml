@@ -6,6 +6,20 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
+  - heading: Unreleased
+    slug: next
+    en:
+      new:
+        - "[Fix a known vulnerability](docs/inventory/software.md#fix-a-vulnerability) from its page: *Fix…* updates its package on all hosts that have a repair, or on those you choose. A check that installs nothing comes first."
+        - "Afterwards the page says for each host whether the vulnerability is gone, whether the host or which services need a restart, or why the host cannot be updated."
+      upgrade:
+        - "Hosts that were updated but not restarted stay in the list of vulnerabilities, marked, if the update came from *Fix…*."
+    zh:
+      new:
+        - "可以在漏洞的详情中直接[修复漏洞](docs/inventory/software.md#fix-a-vulnerability)：点击“修复…”，在所有已有修复的主机上，或在所选的主机上更新相关软件包。安装之前先检查，检查不会安装任何内容。"
+        - "安装后，页面显示每台主机的结果：漏洞是否已消除，主机或哪些服务需要重启，或无法更新的原因。"
+      upgrade:
+        - "通过“修复…”更新但尚未重启的主机，会带有标记保留在漏洞列表中。"
   - heading: v2.11.0
     slug: v2.11.0
     en:

@@ -5,6 +5,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/vulnerabilities"
 )
 
 // PackageChange is one package that an update changes: a new one has no From,
@@ -38,6 +41,8 @@ type PackageUpdates struct {
 	Restart string `json:"restart,omitempty" enums:"needed,not_needed,not_known,done"`
 	// Log is the end of what the package manager wrote, on a single host only.
 	Log string `json:"log,omitempty"`
+	// Fix is there when the task is for a vulnerability.
+	Fix *PackageFix `json:"fix,omitempty"`
 	// Run names the run on the host, for a retry to find it again.
 	Run string `json:"run,omitempty"`
 }
@@ -53,6 +58,26 @@ type updateReport struct {
 	state, phase string
 	code         int
 	PackageUpdates
+
+	// These are there for a vulnerability only: pinned are packages to update that
+	// are held back, blockers those that the update would remove, uses the services
+	// with an old version, reboot that the host asks for a restart because of the
+	// update, and noKernel that no package brings a new kernel.
+	pinned, blockers, uses []string
+	reboot, noKernel       bool
+	// sources says of the new packages what they were built from.
+	sources map[string]vulnerabilities.Package
+}
+
+// wait is what has to be restarted to use the new version.
+func (r *updateReport) wait() storage.VulnerabilityWait {
+	switch {
+	case r.reboot || slices.Contains(r.uses, "init"):
+		return storage.VulnerabilityWait{Waits: storage.WaitsForHost, Services: r.uses}
+	case len(r.uses) > 0:
+		return storage.VulnerabilityWait{Waits: storage.WaitsForServices, Services: r.uses}
+	}
+	return storage.VulnerabilityWait{}
 }
 
 func parseUpdateReport(out string) updateReport {
@@ -63,24 +88,26 @@ func parseUpdateReport(out string) updateReport {
 		known, was, now = map[string][]string{}, map[string][]string{}, map[string][]string{}
 	)
 	head, log, _ := strings.Cut(out, "\nlog\n")
+	words := map[string]*string{"state": &r.state, "phase": &r.phase, "manager": &r.Manager}
+	lists := map[string]*[]string{"held": &r.Held, "kept": &r.KeptFiles, "pinned": &r.pinned, "blocker": &r.blockers, "uses": &r.uses}
 	r.Log = strings.ToValidUTF8(strings.TrimSpace(log), "?")
 	for line := range strings.Lines(head) {
 		key, value, _ := strings.Cut(strings.TrimRight(line, "\r\n"), " ")
+		if word := words[key]; word != nil {
+			*word = value
+		} else if list := lists[key]; list != nil {
+			*list = append(*list, value)
+		}
 		switch key {
-		case "state":
-			r.state = value
-		case "phase":
-			r.phase = value
 		case "code":
 			r.code, _ = strconv.Atoi(value)
-		case "manager":
-			r.Manager = value
-		case "held":
-			r.Held = append(r.Held, value)
-		case "kept":
-			r.KeptFiles = append(r.KeptFiles, value)
 		case "note":
 			r.ListsFailed = r.ListsFailed || value == "lists_failed"
+			r.noKernel = r.noKernel || value == "no_kernel_package"
+		case "reboot":
+			r.reboot = true
+		case "source":
+			r.source(strings.Fields(value))
 		case "plan":
 			if r.Manager == "dnf" {
 				dnf.line(value)
@@ -98,6 +125,25 @@ func parseUpdateReport(out string) updateReport {
 	r.KeptFiles = slices.Compact(slices.Sorted(slices.Values(r.KeptFiles)))
 	r.count()
 	return r
+}
+
+// source reads the name of a package, its version, its source if that has another
+// name, and the version of the source if that is another.
+func (r *updateReport) source(f []string) {
+	if len(f) < 2 {
+		return
+	}
+	p := vulnerabilities.Package{Name: f[0], Version: f[1], Source: f[0]}
+	if len(f) > 2 {
+		p.Source = f[2]
+	}
+	if len(f) > 3 {
+		p.SourceVersion = f[3]
+	}
+	if r.sources == nil {
+		r.sources = map[string]vulnerabilities.Package{}
+	}
+	r.sources[p.Name] = p
 }
 
 func (p *PackageUpdates) count() {
@@ -175,9 +221,26 @@ func (p *dnfPlan) line(line string) {
 		f = append([]string{p.wrapped}, f...)
 		p.wrapped = ""
 	}
-	if len(f) >= 3 && f[0] != "replacing" && rpmArch.MatchString(f[1]) {
+	if f[0] == "replacing" {
+		p.replaced(f[1:])
+		return
+	}
+	if len(f) >= 3 && rpmArch.MatchString(f[1]) {
 		p.rows = append(p.rows, dnfRow{section: p.section, name: f[0] + "." + f[1], version: f[2]})
 	}
+}
+
+// replaced reads what the package of the row before replaces: dnf 4 writes
+// name.arch and the version, dnf 5 a row like the others, and that also for the
+// old version of the same package.
+func (p *dnfPlan) replaced(f []string) {
+	if len(f) >= 3 && rpmArch.MatchString(f[1]) {
+		f = []string{f[0] + "." + f[1], f[2]}
+	}
+	if len(f) < 2 || len(p.rows) > 0 && p.rows[len(p.rows)-1].name == f[0] {
+		return
+	}
+	p.rows = append(p.rows, dnfRow{section: "Removing", name: f[0], version: f[1]})
 }
 
 func (p *dnfPlan) changes(known map[string][]string) []PackageChange {

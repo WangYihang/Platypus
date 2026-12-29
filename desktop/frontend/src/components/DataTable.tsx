@@ -62,6 +62,8 @@ interface BaseColumn<T> {
      *  get the header. */
     actions?: boolean;
     className?: string;
+    /** For numbers, and not together with sort. */
+    align?: "right";
     /** Where a stacked row on a phone shows it: beside the primary column,
      *  under it on the left or right, or on a line of its own. */
     phone?: "beside" | "left" | "right" | "below";
@@ -834,7 +836,7 @@ const WideRow = memo(function WideRow<T>({
                     key={c.id}
                     // Keeps two lines off the borders. More would
                     // make a row with a button higher than the rest.
-                    className={cn(dense ? "h-10 py-[3px]" : "h-12 py-[7px]", PAD, c.className)}
+                    className={cn(dense ? "h-10 py-[3px]" : "h-12 py-[7px]", PAD, c.align && "text-right", c.className)}
                 >
                     <Cell column={c} row={row} href={of.href} />
                 </TableCell>
@@ -907,7 +909,7 @@ function HeaderCell<T>({ column, state, className }: { column: Column<T>; state:
             </TableHead>
         );
     }
-    if (!column.sort) return <TableHead className={cn("text-text-secondary", className)}>{column.header}</TableHead>;
+    if (!column.sort) return <TableHead className={cn("text-text-secondary", className, column.align && "text-right")}>{column.header}</TableHead>;
     const dir = state.sort?.id === column.id ? (state.sort.desc ? "desc" : "asc") : undefined;
     const Icon = dir ? (dir === "asc" ? ArrowUp : ArrowDown) : ChevronsUpDown;
     return (

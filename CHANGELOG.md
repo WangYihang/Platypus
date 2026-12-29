@@ -3,6 +3,22 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
+## Unreleased
+
+### Upgrading (Unreleased)
+
+- Migration 000163 adds three columns to `host_vulnerable_packages` and takes no time. Several replicas can be upgraded one after another.
+
+### Added (Unreleased)
+
+- (web, server) **[Fix a known vulnerability from its page](docs/inventory/software.md#fix-a-vulnerability)** (#700): *Fix…* checks and then updates its package on the hosts that have a repair, and says where the vulnerability is gone, what needs a restart, and which hosts cannot be updated, with the reason.
+- (api) `POST …/package_updates/check` takes `vulnerability` and `packages`; the hosts of the task have `packages.fix`. The hosts of a vulnerability have `waits` (`host` or `services`) and `services`, the vulnerability `waiting`. The filter `state` of the hosts of a task takes several codes: `failed:held|blocked`, `failed:!held`.
+
+### Fixed (Unreleased)
+
+- (server) The check of all updates on hosts with dnf shows the packages that are replaced (#700).
+- (server) The time a Linux host started is kept up to date. It stayed the one of the enrollment, so an alert never said that such a host was restarted.
+
 ## v2.11.0 (2026-12-29)
 
 ### Upgrading (v2.11.0)

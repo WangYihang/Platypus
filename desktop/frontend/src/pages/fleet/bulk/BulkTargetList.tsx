@@ -17,6 +17,7 @@ export default function BulkTargetList({
     selected,
     onChange,
     unfit = () => undefined,
+    about,
 }: {
     hosts: readonly Host[];
     /** Ticked host ids. */
@@ -24,6 +25,8 @@ export default function BulkTargetList({
     onChange: (next: Set<string>) => void;
     /** Why a host with an agent cannot be picked, if so. */
     unfit?: (host: Host) => string | undefined;
+    /** What is said of a host, instead of its agent's version and its tags. */
+    about?: (host: Host) => string | undefined;
 }) {
     const t = useT();
     const selectable = hosts.filter((h) => h.agent_id && !unfit(h));
@@ -72,14 +75,15 @@ export default function BulkTargetList({
                             />
                             <StatusDot tone={online ? "success" : "neutral"} title={online ? t("common:host.online") : t("common:host.offline")} />
                             <span className="font-medium text-text-primary">{hostName(h)}</span>
-                            <span className="text-xs text-text-muted">{h.build_version || t("hosts:unknownBuild")}</span>
+                            {!about && <span className="text-xs text-text-muted">{h.build_version || t("hosts:unknownBuild")}</span>}
                             {!pickable ? (
                                 <span className="text-xs text-text-muted">{why}</span>
                             ) : (
                                 !online && <span className="text-xs text-text-muted">{t("hosts:bulk.targets.offline")}</span>
                             )}
                             <span className="ml-auto flex flex-wrap justify-end gap-1">
-                                {(h.tags ?? []).map((tag) => (
+                                {about && <span className="font-mono text-xs break-all text-text-secondary">{about(h)}</span>}
+                                {(about ? [] : (h.tags ?? [])).map((tag) => (
                                     <Badge key={tag.key} className="font-mono">
                                         {formatTag(tag)}
                                     </Badge>

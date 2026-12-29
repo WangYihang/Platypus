@@ -514,8 +514,8 @@ func scanBulkHostResult(s rowScanner) (*BulkTaskHost, error) {
 
 // BulkHostFilter selects hosts of a bulk task; what is empty selects all.
 type BulkHostFilter struct {
-	// States are states, each alone or narrowed by a code: failed:busy
-	// is failed with the code busy, failed:!busy failed with another.
+	// States are states, each alone or narrowed by codes: failed:busy|held
+	// is failed with one of them, failed:!busy|held failed with another.
 	States []string
 	Codes  []string
 	PageOpts
@@ -532,12 +532,13 @@ func (f BulkHostFilter) query(reach HostReach, taskID string) (string, []any) {
 			cond := `state = ?`
 			args = append(args, state)
 			if narrowed {
-				op := ` = ?`
+				op := ` IN (`
 				if other, not := strings.CutPrefix(code, "!"); not {
-					code, op = other, ` <> ?`
+					code, op = other, ` NOT IN (`
 				}
-				cond += ` AND code` + op
-				args = append(args, code)
+				in, a := inList(strings.Split(code, "|"))
+				cond += ` AND code` + op + in + `)`
+				args = append(args, a...)
 			}
 			conds = append(conds, cond)
 		}

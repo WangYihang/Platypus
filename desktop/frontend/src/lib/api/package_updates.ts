@@ -5,6 +5,8 @@ import type * as api from "./schema.gen";
 // both answer with a bulk task.
 
 export type PackageUpdates = api.PackageUpdates;
+/** What became of the vulnerability that an update is for (#700). */
+export type PackageFix = api.PackageFix;
 
 const base = (pid: string) => `/api/v1/projects/${encodeURIComponent(pid)}/package_updates`;
 

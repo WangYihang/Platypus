@@ -138,11 +138,27 @@ type ComparedHost struct {
 
 // ComparedHosts returns the hosts that are in use.
 func (r *VulnerabilitiesRepo) ComparedHosts(ctx context.Context) ([]ComparedHost, error) {
+	return r.comparedHosts(ctx, "", nil)
+}
+
+// ComparedHost returns one of them, or ErrNotFound.
+func (r *VulnerabilitiesRepo) ComparedHost(ctx context.Context, hostID string) (*ComparedHost, error) {
+	out, err := r.comparedHosts(ctx, ` WHERE l.host_id = ?`, []any{hostID})
+	if err != nil {
+		return nil, err
+	}
+	if len(out) == 0 {
+		return nil, ErrNotFound
+	}
+	return &out[0], nil
+}
+
+func (r *VulnerabilitiesRepo) comparedHosts(ctx context.Context, where string, args []any) ([]ComparedHost, error) {
 	out, err := queryRows(ctx, r.db, `SELECT l.host_id, l.project_id, COALESCE(l.platform, ''), COALESCE(l.platform_version, ''),
 			COALESCE(p.content_hash, ''), COALESCE(c.basis, ''), CASE WHEN `+vulnerabilitiesOn+` THEN 0 ELSE 1 END
 		  FROM (SELECT hosts.*, hosts.id AS host_id FROM hosts WHERE archived_at IS NULL AND approval_status = 'approved') l`+policyJoin+`
-		  LEFT JOIN host_package_lists p ON p.host_id = l.host_id LEFT JOIN host_vulnerability_checks c ON c.host_id = l.host_id
-		 ORDER BY l.host_id`, nil, 0,
+		  LEFT JOIN host_package_lists p ON p.host_id = l.host_id LEFT JOIN host_vulnerability_checks c ON c.host_id = l.host_id`+where+`
+		 ORDER BY l.host_id`, args, 0,
 		func(row rowScanner) (h ComparedHost, err error) {
 			var off int
 			err = row.Scan(&h.HostID, &h.ProjectID, &h.Platform, &h.Version, &h.List, &h.Basis, &off)
@@ -212,7 +228,8 @@ type PackageVulnerability struct {
 	Since                    int64
 }
 
-// SaveHost makes packages those of the host.
+// SaveHost makes packages those that are installed on the host. What waits for a
+// restart stays, unless the host has it again.
 func (r *VulnerabilitiesRepo) SaveHost(ctx context.Context, c *VulnerabilityCheck, packages []*VulnerablePackage) error {
 	ids := make([]string, len(packages))
 	links := make([][]any, len(packages))
@@ -223,11 +240,21 @@ func (r *VulnerabilitiesRepo) SaveHost(ctx context.Context, c *VulnerabilityChec
 		if err := saveVulnerablePackages(ctx, tx, packages, ids); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM host_vulnerable_packages WHERE host_id = ?`, c.HostID); err != nil {
+		old := `DELETE FROM host_vulnerable_packages WHERE host_id = ?`
+		if c.State == VulnerabilitiesCompared {
+			old += ` AND waits = ''`
+		}
+		if _, err := tx.ExecContext(ctx, old, c.HostID); err != nil {
 			return fmt.Errorf("host_vulnerable_packages: %w", err)
 		}
 		if _, err := insertRows(ctx, tx, "host_vulnerable_packages", "host_id, package_id, project_id", "ON CONFLICT DO NOTHING", links); err != nil {
 			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM host_vulnerable_packages WHERE host_id = ? AND waits <> '' AND EXISTS (
+			SELECT 1 FROM package_vulnerabilities was JOIN package_vulnerabilities v ON v.package = was.package AND v.vulnerability = was.vulnerability
+			  JOIN host_vulnerable_packages h ON h.package_id = v.package_id
+			 WHERE was.package_id = host_vulnerable_packages.package_id AND h.host_id = ? AND h.waits = '')`, c.HostID, c.HostID); err != nil {
+			return fmt.Errorf("host_vulnerable_packages: waiting: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO host_vulnerability_checks (host_id, project_id, state, packages, unknown, basis, judged_at_unix)
 			VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -272,6 +299,96 @@ func saveVulnerablePackages(ctx context.Context, tx *sql.Tx, packages []*Vulnera
 	return err
 }
 
+// What the host has to restart before the repair of a package takes effect.
+const (
+	WaitsForHost     = "host"
+	WaitsForServices = "services"
+)
+
+// VulnerabilityWait is a repair that takes effect only after a restart.
+type VulnerabilityWait struct {
+	// Waits is WaitsForHost, WaitsForServices, or empty for no longer.
+	Waits    string
+	Services []string
+}
+
+func servicesOf(stored string) []string {
+	return slices.Collect(strings.FieldsFuncSeq(stored, func(c rune) bool { return c == '\n' }))
+}
+
+// HostPackages returns those of names that a host has installed with
+// vulnerabilities, and what it waits for with the others.
+func (r *VulnerabilitiesRepo) HostPackages(ctx context.Context, hostID string, names []string) ([]*VulnerablePackage, *VulnerabilityWait, error) {
+	list, args := inList(names)
+	byID, wait := map[string]*VulnerablePackage{}, &VulnerabilityWait{}
+	var out []*VulnerablePackage
+	_, err := queryRows(ctx, r.db, `SELECT k.id, k.package, k.installed, h.waits, h.services, v.vulnerability, v.severity, v.fixed, v.pro, v.since_unix
+		  FROM host_vulnerable_packages h JOIN vulnerable_packages k ON k.id = h.package_id JOIN package_vulnerabilities v ON v.package_id = k.id
+		 WHERE h.host_id = ? AND k.package IN (`+list+`) ORDER BY k.package, v.vulnerability`, append([]any{hostID}, args...), 0,
+		func(row rowScanner) (n int, err error) {
+			var p VulnerablePackage
+			var v PackageVulnerability
+			var waits, services string
+			if err := row.Scan(&p.ID, &p.Package, &p.Installed, &waits, &services, &v.ID, &v.Severity, &v.Fixed, &v.Pro, &v.Since); err != nil {
+				return 0, err
+			}
+			if waits != "" {
+				wait.Waits, wait.Services = waits, servicesOf(services)
+				return 0, nil
+			}
+			if byID[p.ID] == nil {
+				byID[p.ID] = &p
+				out = append(out, &p)
+			}
+			byID[p.ID].Found = append(byID[p.ID].Found, v)
+			return 0, nil
+		})
+	if err != nil {
+		return nil, nil, fmt.Errorf("host_vulnerable_packages: of a host: %w", err)
+	}
+	return out, wait, nil
+}
+
+// SaveWait stores what a host waits for with the packages names. repaired are the
+// versions that an update replaced, with the vulnerabilities that it repaired;
+// what waited before waits for the same now.
+func (r *VulnerabilitiesRepo) SaveWait(ctx context.Context, host *Host, names []string, repaired []*VulnerablePackage, w VulnerabilityWait) error {
+	list, args := inList(names)
+	services := strings.Join(w.Services, "\n")
+	return inTx(ctx, r.db, func(tx *sql.Tx) error {
+		of := ` WHERE host_id = ? AND waits <> '' AND package_id IN (SELECT id FROM vulnerable_packages WHERE package IN (` + list + `))`
+		args = append([]any{host.ID}, args...)
+		if w.Waits == "" {
+			//nolint:gosec // G202: placeholders only
+			_, err := tx.ExecContext(ctx, `DELETE FROM host_vulnerable_packages`+of, args...)
+			return err
+		}
+		//nolint:gosec // G202: placeholders only
+		if _, err := tx.ExecContext(ctx, `UPDATE host_vulnerable_packages SET waits = ?, services = ?`+of, append([]any{w.Waits, services}, args...)...); err != nil {
+			return err
+		}
+		ids, links := make([]string, len(repaired)), make([][]any, len(repaired))
+		for i, p := range repaired {
+			ids[i], links[i] = p.ID, []any{host.ID, p.ID, host.ProjectID, w.Waits, services, host.BootTimeUnix}
+		}
+		if err := saveVulnerablePackages(ctx, tx, repaired, ids); err != nil {
+			return err
+		}
+		_, err := insertRows(ctx, tx, "host_vulnerable_packages", "host_id, package_id, project_id, waits, services, boot_time_unix", "ON CONFLICT DO NOTHING", links)
+		return err
+	})
+}
+
+// EndWaits ends those of hosts that were restarted since. The boot time that a
+// host tells varies by seconds.
+func (r *VulnerabilitiesRepo) EndWaits(ctx context.Context) error {
+	if _, err := r.db.ExecContext(ctx, `DELETE FROM host_vulnerable_packages WHERE waits <> '' AND EXISTS (
+		SELECT 1 FROM hosts WHERE hosts.id = host_vulnerable_packages.host_id AND hosts.boot_time_unix >= host_vulnerable_packages.boot_time_unix + 60)`); err != nil {
+		return fmt.Errorf("host_vulnerable_packages: restarted: %w", err)
+	}
+	return nil
+}
+
 // DeleteUnused deletes the packages that no host has any more.
 func (r *VulnerabilitiesRepo) DeleteUnused(ctx context.Context) error {
 	if _, err := r.db.ExecContext(ctx, `DELETE FROM vulnerable_packages WHERE NOT EXISTS (
@@ -314,7 +431,7 @@ type VulnerabilityFilter struct {
 
 // hostVulnerabilities has them as host_problems has problems.
 const hostVulnerabilities = `(SELECT h.host_id, h.project_id, h.package_id, 'vulnerabilities' AS kind, v.package AS item, v.vulnerability AS problem,
-	v.severity, v.severity_rank, v.fixed, v.pro, v.since_unix
+	v.severity, v.severity_rank, v.fixed, v.pro, v.since_unix, h.waits, h.services
 	FROM host_vulnerable_packages h JOIN package_vulnerabilities v ON v.package_id = h.package_id)`
 
 // kernelPackages are what the distributions build kernels from.
@@ -342,7 +459,9 @@ type Vulnerability struct {
 	Installed, Fixed, Pro string
 	Versions, Fixes       int
 	Unfixed, OnlyPro      int
-	Since                 int64
+	// Waiting is how many of the hosts have the repair, but need a restart.
+	Waiting int
+	Since   int64
 }
 
 // hosts is a SELECT of cols of the hosts that match f.
@@ -363,8 +482,8 @@ func (f VulnerabilityFilter) matching(reach HostReach) (with string, args []any,
 		packages += ` AND NOT ` + kernelPackages
 	}
 	// The hosts come first: a join of each link with its host takes ten times as long.
-	with = `WITH on_hosts AS (SELECT k.id, k.package, k.installed, h.hosts FROM vulnerable_packages k
-		JOIN (SELECT package_id, COUNT(*) AS hosts FROM host_vulnerable_packages WHERE host_id IN (` + hosts + `) AND project_id = ? GROUP BY package_id) h
+	with = `WITH on_hosts AS (SELECT k.id, k.package, k.installed, h.hosts, h.waiting FROM vulnerable_packages k
+		JOIN (SELECT package_id, COUNT(*) AS hosts, SUM(CASE WHEN waits = '' THEN 0 ELSE 1 END) AS waiting FROM host_vulnerable_packages WHERE host_id IN (` + hosts + `) AND project_id = ? GROUP BY package_id) h
 		  ON h.package_id = k.id` + packages + `)`
 	where, whereArgs = equal("", nil, "v.vulnerability", f.Vulnerability)
 	where, whereArgs = anyLike(where, whereArgs, f.Query, []string{"v.package", "v.vulnerability"})
@@ -466,17 +585,17 @@ func (r *VulnerabilitiesRepo) versions(ctx context.Context, reach HostReach, f V
 	args = append(append(append(args, f.ProjectID), whereArgs...), vals...)
 	if _, err := queryRows(ctx, r.db, with+` SELECT v.vulnerability || ' ' || v.package, MAX(o.installed), COUNT(DISTINCT o.installed), MAX(v.fixed), COUNT(DISTINCT NULLIF(v.fixed, '')),
 			SUM(CASE WHEN v.fixed = '' THEN o.hosts ELSE 0 END), SUM(CASE WHEN v.fixed = '' AND v.pro <> '' THEN o.hosts ELSE 0 END),
-			MAX(v.pro), COUNT(e.kind), COALESCE(MAX(e.note), ''), COALESCE(MAX(e.marked_by), ''), COALESCE(MAX(e.marked_at_unix), 0)
+			MAX(v.pro), SUM(o.waiting), COUNT(e.kind), COALESCE(MAX(e.note), ''), COALESCE(MAX(e.marked_by), ''), COALESCE(MAX(e.marked_at_unix), 0)
 		  FROM package_vulnerabilities v JOIN on_hosts o ON o.id = v.package_id`+markedEverywhere+`
 		 WHERE 1 = 1`+where+` AND v.vulnerability IN (`+list+`) GROUP BY v.package, v.vulnerability`, args, 0, func(row rowScanner) (n int, err error) {
 		var id string
 		var v Vulnerability
 		var e ExpectedProblem
-		if err := row.Scan(&id, &v.Installed, &v.Versions, &v.Fixed, &v.Fixes, &v.Unfixed, &v.OnlyPro, &v.Pro, &n, &e.Note, &e.MarkedBy, &e.MarkedAt); err != nil {
+		if err := row.Scan(&id, &v.Installed, &v.Versions, &v.Fixed, &v.Fixes, &v.Unfixed, &v.OnlyPro, &v.Pro, &v.Waiting, &n, &e.Note, &e.MarkedBy, &e.MarkedAt); err != nil {
 			return 0, err
 		}
 		if to := found[id]; to != nil {
-			to.Installed, to.Versions, to.Fixed, to.Fixes, to.Unfixed, to.OnlyPro, to.Pro = v.Installed, v.Versions, v.Fixed, v.Fixes, v.Unfixed, v.OnlyPro, v.Pro
+			to.Installed, to.Versions, to.Fixed, to.Fixes, to.Unfixed, to.OnlyPro, to.Pro, to.Waiting = v.Installed, v.Versions, v.Fixed, v.Fixes, v.Unfixed, v.OnlyPro, v.Pro, v.Waiting
 			if n > 0 {
 				to.Mark = &e
 			}
@@ -578,6 +697,8 @@ type VulnerableHost struct {
 	Severity              string
 	Since                 int64
 	Expected              *ExpectedProblem
+	// Wait: the repair is there and needs a restart, Installed is the old version.
+	Wait VulnerabilityWait
 }
 
 // Hosts returns one page of the hosts that have f.Vulnerability in f.Package, by
@@ -586,7 +707,7 @@ func (r *VulnerabilitiesRepo) Hosts(ctx context.Context, reach HostReach, f Vuln
 	hosts, args := f.hosts(reach, `l.host_id, l.project_id, COALESCE(NULLIF(l.primary_alias, ''), l.hostname, '') AS hostname`)
 	args = append(args, f.Package, f.Vulnerability)
 	q := `SELECT * FROM (SELECT p.host_id AS id, o.hostname, k.installed, p.fixed, p.pro, p.severity, p.since_unix,
-			e.host_id AS marked_on, COALESCE(e.note, ''), COALESCE(e.marked_by, ''), COALESCE(e.marked_at_unix, 0)
+			p.waits, p.services, e.host_id AS marked_on, COALESCE(e.note, ''), COALESCE(e.marked_by, ''), COALESCE(e.marked_at_unix, 0)
 		  FROM (` + hosts + `) o JOIN ` + hostVulnerabilities + ` p ON p.host_id = o.host_id AND p.item = ? AND p.problem = ?
 		  JOIN vulnerable_packages k ON k.id = p.package_id` + expectedJoin + `) found`
 	by := listOrder{name: "name", expr: "hostname", parse: anyKey(func(s string) (string, error) { return s, nil })}
@@ -598,12 +719,13 @@ func (r *VulnerabilitiesRepo) Hosts(ctx context.Context, reach HostReach, f Vuln
 		q, args = q+` WHERE `+after, append(args, afterArgs...)
 	}
 	out, next, err := queryPage(ctx, r.db, q+by.sql(), args, page.Size(), func(s rowScanner) (*VulnerableHost, error) {
-		h, mark, e := &VulnerableHost{}, sql.NullString{}, ExpectedProblem{}
-		err := s.Scan(&h.HostID, &h.Hostname, &h.Installed, &h.Fixed, &h.Pro, &h.Severity, &h.Since, &mark, &e.Note, &e.MarkedBy, &e.MarkedAt)
+		h, mark, e, services := &VulnerableHost{}, sql.NullString{}, ExpectedProblem{}, ""
+		err := s.Scan(&h.HostID, &h.Hostname, &h.Installed, &h.Fixed, &h.Pro, &h.Severity, &h.Since, &h.Wait.Waits, &services, &mark, &e.Note, &e.MarkedBy, &e.MarkedAt)
 		if mark.Valid {
 			e.HostID = mark.String
 			h.Expected = &e
 		}
+		h.Wait.Services = servicesOf(services)
 		return h, err
 	}, func(h *VulnerableHost) []string { return by.cursor(h.Hostname, h.HostID) })
 	if err != nil {
@@ -632,8 +754,8 @@ func (r *VulnerabilitiesRepo) States(ctx context.Context, reach HostReach, proje
 	return out, nil
 }
 
-// HostVulnerability is one that a host has, that a version repairs and that
-// nobody expects.
+// HostVulnerability is one that an installed version has, that a newer one
+// repairs and that nobody expects.
 type HostVulnerability struct {
 	Package, ID, Severity string
 	// Since is when it became known, or its repair.
@@ -643,7 +765,7 @@ type HostVulnerability struct {
 // OfHost returns them for a host, the worst first and of those the newest.
 func (r *VulnerabilitiesRepo) OfHost(ctx context.Context, hostID string) ([]HostVulnerability, error) {
 	out, err := queryRows(ctx, r.db, `SELECT p.item, p.problem, p.severity, p.since_unix FROM `+hostVulnerabilities+` p`+expectedJoin+`
-		WHERE p.host_id = ? AND p.fixed <> '' AND e.host_id IS NULL ORDER BY p.severity_rank, p.since_unix DESC, p.problem DESC, p.item`, []any{hostID}, 0,
+		WHERE p.host_id = ? AND p.fixed <> '' AND p.waits = '' AND e.host_id IS NULL ORDER BY p.severity_rank, p.since_unix DESC, p.problem DESC, p.item`, []any{hostID}, 0,
 		func(row rowScanner) (v HostVulnerability, err error) {
 			err = row.Scan(&v.Package, &v.ID, &v.Severity, &v.Since)
 			return v, err
@@ -658,7 +780,7 @@ func (r *VulnerabilitiesRepo) OfHost(ctx context.Context, hostID string) ([]Host
 type HostVulnerablePackage struct{ HostID, Hostname, Package, Severity string }
 
 // OnHosts returns up to limit packages of hosts with a vulnerability that matches
-// f, the worst first, how many there are and on how many hosts. Marks for one
+// f in the installed version, the worst first, how many there are and on how many hosts. Marks for one
 // host alone do not count here.
 func (r *VulnerabilitiesRepo) OnHosts(ctx context.Context, reach HostReach, f VulnerabilityFilter, limit int) (out []HostVulnerablePackage, total, hosts int, err error) {
 	with, args, where, whereArgs := f.matching(reach)
@@ -666,7 +788,7 @@ func (r *VulnerabilitiesRepo) OnHosts(ctx context.Context, reach HostReach, f Vu
 	args = append(append(append(args, f.ProjectID), whereArgs...), onArgs...)
 	q := with + `, wanted AS (SELECT o.id, o.package, MIN(v.severity_rank) AS severity_rank FROM on_hosts o JOIN package_vulnerabilities v ON v.package_id = o.id` + markedEverywhere + `
 		 WHERE e.kind IS NULL` + where + ` GROUP BY o.id, o.package)
-		SELECT h.host_id, h.hostname, w.package, w.severity_rank FROM wanted w JOIN host_vulnerable_packages p ON p.package_id = w.id JOIN (` + on + `) h ON h.host_id = p.host_id`
+		SELECT h.host_id, h.hostname, w.package, w.severity_rank FROM wanted w JOIN host_vulnerable_packages p ON p.package_id = w.id AND p.waits = '' JOIN (` + on + `) h ON h.host_id = p.host_id`
 	if err = r.db.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(DISTINCT host_id) FROM (`+q+`) found`, args...).Scan(&total, &hosts); err != nil {
 		return nil, 0, 0, fmt.Errorf("vulnerabilities: on hosts: %w", err)
 	}

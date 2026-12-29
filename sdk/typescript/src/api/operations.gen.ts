@@ -2803,7 +2803,10 @@ export class Operations {
      * Check for package updates
      * Refreshes the package lists of each host and says what an update would change;
      * it installs nothing. Linux hosts with apt or dnf, whose agent runs as root. The
-     * answer is a bulk task of kind package_check: read its hosts for the packages. Needs hosts:exec.
+     * answer is a bulk task of kind package_check: read its hosts for the packages. For a known
+     * vulnerability a host has a code: updatable, repaired, needs_restart, needs_service_restart or
+     * not_known; or it failed with held, blocked, needs_pro, no_repair, no_kernel_package,
+     * unsupported or not_root. Needs hosts:exec.
      */
     packageUpdatesCheck(pid: string, body: t.PackageCheck): Promise<t.BulkTaskView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/package_updates/check`, { body });
@@ -2813,7 +2816,9 @@ export class Operations {
      * Install package updates
      * On the hosts where the check found updates: 5 at a time, and none is begun after
      * one failed. Each host works out again what to install, by the rule of the check, and
-     * its result has what changed. The answer is a bulk task of kind package_install. Needs hosts:exec.
+     * its result has what changed. For a known vulnerability it says in code what became of it:
+     * repaired, needs_restart, needs_service_restart, still_there or not_known. The answer is a
+     * bulk task of kind package_install. Needs hosts:exec.
      */
     packageUpdatesInstall(pid: string, body: t.PackageInstall): Promise<t.BulkTaskView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/package_updates/install`, { body });
@@ -3944,7 +3949,7 @@ export interface BuildCrlQuery {
 
 /** What bulkTaskHosts can be asked for. */
 export interface BulkTaskHostsQuery {
-    /** only these states, separated by commas; failed:needs_approval is failed with that code, failed:!needs_approval with any other */
+    /** only these states, separated by commas; failed:needs_approval is failed with that code, failed:!needs_approval with any other, and | separates several codes */
     state?: string;
     /** only these codes, separated by commas */
     code?: string;

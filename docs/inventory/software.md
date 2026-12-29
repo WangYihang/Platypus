@@ -236,10 +236,9 @@ repairs the packages first.
 Where the repositories do not say which updates are for security, only *All updates* works. The last run of a host is in
 `/var/lib/platypus-update`, with its whole log. The page shows the last 16 KiB.
 
-Installing was tried in containers, with and without systemd. The restart of a real or virtual machine was not: try it on one
-host first.
+Installing and the restart were tried on virtual machines with Debian 12 and Rocky Linux 9. Try it on one host of your own first.
 
-**Not possible**: choosing single packages, a schedule (use `unattended-upgrades` or
+**Not possible**: choosing single packages, other than [for a vulnerability](#fix-a-vulnerability), a schedule (use `unattended-upgrades` or
 `dnf-automatic`), going back to the old version, and yum, zypper, pacman, apk and Windows.
 
 ### Updates of Windows
@@ -312,6 +311,7 @@ compared again when its packages or the data changed.
   files, and ends the alerts. The marks and the files that you copied stay.
 - A new serious one that has a repair opens an [alert](../alerts.md), what the first
   comparison finds does not.
+- **To repair one**, open it and choose [**Fix…**](#fix-a-vulnerability).
 
 | System | Releases | Data from |
 |---|---|---|
@@ -332,6 +332,41 @@ what a package was built from. For Rocky and Red Hat an older one finds only a p
 Flatpak, pip, npm and container images; whether a flaw can be used on your host.
 Rocky publishes some repairs late, and Red Hat's modules, such as Node.js, are
 compared by the start of their version, so a few are missing.
+
+### Fix a vulnerability
+
+For Linux hosts with apt or dnf whose agent runs as root. It takes `hosts:exec`.
+
+1. Open a vulnerability, on the page of a host or for all hosts, and choose **Fix…**. All hosts that have a repair are ticked.
+   Take only this package and what it needs, or all security updates, and press **Check**.
+2. The check **installs nothing**. It shows the version that each host gets, and names the hosts that cannot be updated with the
+   reason.
+3. **Install…** installs after your confirmation, 5 hosts at a time, and begins no further host after a failure. It works as for
+   [all updates](#installing-updates), but **removes nothing**, also with dnf, except the oldest kernel when the host has its limit of them.
+4. Then the packages are read and compared again. The result is one of these:
+
+| Result | |
+|---|---|
+| Repaired | The host does not have the vulnerability any more |
+| Needs a restart | The new version is installed, but the host runs the old one until it restarts. A new kernel always needs that |
+| Services need a restart | The same, but only for the services named. Restart these; the host may go on |
+| Still there | The new version has it too |
+| Not known | The packages could not be read or compared after the install |
+
+**A host or service that waits for a restart still has the vulnerability**, so it stays in the list, marked. A restart of the
+host ends that; after a restart of the services press **Fix…** and check again. Platypus restarts no service by itself. With **Restart a host if it needs that**, the host
+restarts for them too. `systemd` among the names is the one that runs everything: `systemctl daemon-reexec` is enough for it.
+
+A host cannot be updated when
+
+- the package is held back on it (`apt-mark hold`, `versionlock` or `exclude` of dnf). Release it there.
+- another package is in the way: it would have to be removed, or the new version replaces it.
+- its repositories do not have the repair, for example an old mirror.
+- the repair needs Ubuntu Pro. A host with Ubuntu Pro is updated like any other, but this was **not tried yet**.
+- no kernel package on it follows the updates, such as `linux-image-amd64`.
+- it uses something else than apt and dnf, or its agent does not run as root.
+
+Services that use an old library are found by the files that they have open. A program that runs in a container is not found.
 
 ### Without internet
 

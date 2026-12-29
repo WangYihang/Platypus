@@ -1,9 +1,10 @@
-# What is new in 2.11.0
+# What is new in 2.12.0
 
-What v2.11.0 has for you, if you come from v2.10.0. Every change, with its routes and
+What the next release has for you, if you come from v2.11.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
-- **From v2.9.0**: read [what v2.10.0 brought](whats-new.md#before-you-upgrade-to-2100) as well.
+- **From v2.10.0**: read [what v2.11.0 brought](whats-new.md#before-you-upgrade-to-2110) as well.
+- **From v2.9.0**: read [what v2.10.0 brought](whats-new.md#before-you-upgrade-to-2100) too.
 - **From v2.8.0**: read [what v2.9.0 brought](whats-new.md#before-you-upgrade-to-290) too.
 - **From v2.2.0**: read [what v2.8.0 brought](whats-new.md#before-you-upgrade-to-280) too. The versions 2.3 to 2.7 were not released.
 - **From v2.1.0 or older**: read
@@ -14,6 +15,23 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ## Before you upgrade
 
+[Upgrading](upgrading.md#from-v2110-to-v2120) has the steps, and how to go back.
+
+- **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
+- **Then upgrade the agents.** The ones you have go on working.
+
+## What is new since v2.11.0
+
+### Fix a vulnerability
+
+- **[Fix…](inventory/software.md#fix-a-vulnerability)** in the details of a known vulnerability updates its package on all hosts that have a repair, or on those you choose. First comes a check that installs nothing.
+- Afterwards the page says for each host whether the vulnerability is gone, whether the host or which services need a restart, or why the host cannot be updated.
+- A host that was updated with *Fix…* but not restarted stays in the list of vulnerabilities, marked, as it still runs the old version.
+- Fixed: the check of all updates on hosts with dnf did not show the packages that are replaced.
+- Fixed: the time a Linux host started stayed the one from its enrollment, and an alert never said that such a host was restarted.
+
+## Before you upgrade to 2.11.0
+
 [Upgrading](upgrading.md#from-v2100-to-v2110) has the steps, and how to go back.
 
 - **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
@@ -21,7 +39,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 - **Closing the browser no longer ends a shell.** The x, `exit`, signing out and 24 hours without a device do.
 - **Then upgrade the agents.** The ones you have go on working.
 
-## What is new since v2.10.0
+## What is new in 2.11.0, since v2.10.0
 
 ### Terminals
 

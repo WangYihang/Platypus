@@ -162,3 +162,66 @@ func TestVulnerabilities(t *testing.T) {
 		t.Errorf("turned off: %d packages, %d marks, %+v", p, m, c)
 	}
 }
+
+// What an update repaired stays with the host until its restart, but raises no
+// alert.
+func TestVulnerabilityWaits(t *testing.T) {
+	db := storagetest.OpenDB(t)
+	ctx := context.Background()
+	h := storagetest.SeedFleet(t, db, 1, 1).Hosts[0][0]
+	repo := db.Vulnerabilities()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	save := func(packages ...*storage.VulnerablePackage) {
+		t.Helper()
+		must(repo.SaveHost(ctx, &storage.VulnerabilityCheck{HostID: h.ID, ProjectID: h.ProjectID, State: storage.VulnerabilitiesCompared, Packages: 9, Basis: "a"}, packages))
+	}
+	booted := func(at int64) {
+		t.Helper()
+		_, err := db.ExecContext(ctx, `UPDATE hosts SET boot_time_unix = ? WHERE id = ?`, at, h.ID)
+		must(err)
+		h, err = db.Hosts().GetByID(ctx, h.ID)
+		must(err)
+	}
+	want := func(what, wanted string) {
+		t.Helper()
+		list, _, err := repo.List(ctx, storage.AllHosts(), storage.VulnerabilityFilter{ProjectID: h.ProjectID}, false, storage.PageOpts{})
+		must(err)
+		var got []string
+		for _, v := range list {
+			got = append(got, fmt.Sprintf("%s:%d/%d", v.ID, v.Waiting, v.Hosts))
+		}
+		of, err := repo.OfHost(ctx, h.ID)
+		must(err)
+		if all := fmt.Sprint(got, " ", len(of)); all != wanted {
+			t.Errorf("%s: %s, want %s", what, all, wanted)
+		}
+	}
+	booted(1000)
+	old, wait := vulnerable("openssl", "1", "CVE-1 high 2"), storage.VulnerabilityWait{Waits: storage.WaitsForServices, Services: []string{"my app", "ssh"}}
+	left := vulnerable("openssl", "2", "CVE-2 low 3")
+	old.ID = "waits"
+	save(left)
+	must(repo.SaveWait(ctx, h, []string{"openssl"}, []*storage.VulnerablePackage{old}, wait))
+	want("waits", "[CVE-1:1/1 CVE-2:0/1] 1")
+	found, _, err := repo.Hosts(ctx, storage.AllHosts(), storage.VulnerabilityFilter{ProjectID: h.ProjectID, Package: "openssl", Vulnerability: "CVE-1"}, storage.PageOpts{})
+	must(err)
+	if len(found) != 1 || fmt.Sprint(found[0].Wait) != fmt.Sprint(wait) || found[0].Installed != "1" {
+		t.Errorf("hosts = %+v", found)
+	}
+	save(left)
+	booted(1030)
+	must(repo.EndWaits(ctx))
+	want("a clock that was set, and a new comparison", "[CVE-1:1/1 CVE-2:0/1] 1")
+	booted(1100)
+	must(repo.EndWaits(ctx))
+	want("restarted", "[CVE-2:0/1] 1")
+
+	must(repo.SaveWait(ctx, h, []string{"openssl"}, []*storage.VulnerablePackage{old}, wait))
+	save(vulnerable("openssl", "1", "CVE-1 high 2"))
+	want("the old version is installed again", "[CVE-1:0/1] 1")
+}

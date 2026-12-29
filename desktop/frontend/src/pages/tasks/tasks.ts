@@ -6,7 +6,7 @@ import { isOnePlace, onePlaceSentence, onePlaceTitle, onePlaceUnknown } from "./
 import { isRemovalKind, removalTitle, removedSentence } from "./removed";
 import { fileGone, fileSentence, fileTitle, isFileKind } from "./sentFile";
 import { isKeyKind, keySentence } from "./sshKeys";
-import { isPackageKind, packageSentence, packageTaskTitle } from "./packageUpdates";
+import { FIX_CODES, type FixOutcome, fixOutcome, isFix, isPackageKind, packageSentence, packageTaskTitle } from "./packageUpdates";
 import { explainBulkInstallRow } from "@/pages/host/plugins/installErrors";
 import { t, word } from "@/i18n";
 
@@ -24,14 +24,21 @@ interface StateLook {
 
 /** What became of a host, as shown: its state, except that a host
  *  that waits for an approval, which the server keeps as failed with a
- *  code, did not fail. */
-export type HostOutcome = BulkHostState | "needs_approval";
+ *  code, did not fail. An update for a vulnerability has outcomes of its own. */
+export type HostOutcome = BulkHostState | "needs_approval" | FixOutcome;
 
 // HOST_OUTCOMES are the outcomes of a host, in the order they are shown.
 // Unknown is amber: nobody knows, so it is neither a success nor a
 // failure. So is what waits for a person. Grey is what nothing was sent to.
 export const HOST_OUTCOMES: Record<HostOutcome, { tone: Tone }> = {
     succeeded: { tone: "success" },
+    updatable: { tone: "success" },
+    repaired: { tone: "success" },
+    needs_restart: { tone: "warning" },
+    needs_service_restart: { tone: "warning" },
+    still_there: { tone: "warning" },
+    not_known: { tone: "warning" },
+    cannot_update: { tone: "warning" },
     failed: { tone: "danger" },
     needs_approval: { tone: "warning" },
     unknown: { tone: "warning" },
@@ -44,14 +51,14 @@ export const HOST_OUTCOMES: Record<HostOutcome, { tone: Tone }> = {
 export const outcomeLabel = (outcome: HostOutcome) => t(`tasks:outcome.${outcome}`);
 
 export function hostOutcome(h: BulkTaskHost): HostOutcome {
-    return h.code === "needs_approval" ? h.code : h.state;
+    return h.code === "needs_approval" ? h.code : (fixOutcome(h) ?? h.state);
 }
 
 /** How many hosts have an outcome. */
 export function outcomeCount(task: BulkTask, outcome: HostOutcome): number {
-    const waiting = task.codes?.needs_approval ?? 0;
-    if (outcome === "needs_approval") return waiting;
-    return (task.counts[outcome] ?? 0) - (outcome === "failed" ? waiting : 0);
+    const { state, codes, others } = asState(outcome, isFix(task));
+    const n = codes.reduce((sum, code) => sum + (task.codes?.[code] ?? 0), 0);
+    return others ? (task.counts[state] ?? 0) - n : n;
 }
 
 export interface OutcomeCount extends StateLook {
@@ -67,10 +74,24 @@ export function outcomeCounts(task: BulkTask): OutcomeCount[] {
     });
 }
 
-/** The states the server takes for outcomes, to filter hosts or to retry. */
-export function outcomeStates(outcomes: readonly string[]): string[] {
-    const states: Record<string, string> = { failed: "failed:!needs_approval", needs_approval: "failed:needs_approval" };
-    return outcomes.map((o) => states[o] ?? o);
+/** The state that the server has for an outcome, and the codes that such a host has, or that it has none of. */
+function asState(outcome: HostOutcome, fix: boolean): { state: BulkHostState; codes: readonly string[]; others?: boolean } {
+    if (outcome === "needs_approval") return { state: "failed", codes: ["needs_approval"] };
+    if (outcome === "cannot_update") return { state: "failed", codes: fix ? FIX_CODES.cannot : [] };
+    if (outcome === "failed") return { state: "failed", codes: ["needs_approval", ...(fix ? FIX_CODES.cannot : [])], others: true };
+    if (outcome === "succeeded") return { state: "succeeded", codes: fix ? FIX_CODES.done : [], others: true };
+    const code = FIX_CODES.done.find((c) => c === outcome);
+    if (code) return { state: "succeeded", codes: fix ? [code] : [] };
+    return { state: outcome as BulkHostState, codes: [], others: true };
+}
+
+/** The states the server takes for outcomes of a task, to filter hosts or to retry. */
+export function outcomeStates(outcomes: readonly string[], task?: BulkTask): string[] {
+    return outcomes.map((o) => {
+        if (!(o in HOST_OUTCOMES)) return o;
+        const { state, codes, others } = asState(o as HostOutcome, !!task && isFix(task));
+        return codes.length ? `${state}:${others ? "!" : ""}${codes.join("|")}` : state;
+    });
 }
 
 /** How the whole task is doing. */
@@ -78,7 +99,7 @@ export function taskState(task: BulkTask): StateLook {
     if (task.state === "running") return { label: task.cancelled_at_ms ? t("tasks:state.stopping") : t("tasks:state.running"), tone: "info" };
     const label = task.cancelled_at_ms ? t("tasks:state.cancelled") : t("tasks:state.finished");
     if (outcomeCount(task, "failed") > 0) return { label, tone: "danger" };
-    if (task.counts.unknown || outcomeCount(task, "needs_approval") > 0) return { label, tone: "warning" };
+    if (outcomeCounts(task).some((c) => c.tone === "warning")) return { label, tone: "warning" };
     return { label, tone: task.counts.succeeded === task.hosts ? "success" : "neutral" };
 }
 
@@ -259,6 +280,7 @@ export function retryChoices(task: BulkTask): RetryChoice[] {
     if (!task.can_retry) return [];
     const all: Omit<RetryChoice, "count">[] = [
         { outcome: "failed", label: t("tasks:retry.failed"), ticked: true },
+        { outcome: "cannot_update", label: t("tasks:retry.cannotUpdate"), ticked: true },
         { outcome: "offline", label: t("tasks:retry.offline"), ticked: true },
         { outcome: "cancelled", label: t("tasks:retry.cancelled"), ticked: false },
         {

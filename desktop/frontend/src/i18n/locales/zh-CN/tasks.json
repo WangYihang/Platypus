@@ -7,7 +7,14 @@
         "offline": "离线",
         "cancelled": "已取消",
         "running": "运行中",
-        "queued": "等待中"
+        "queued": "等待中",
+        "updatable": "可以更新",
+        "repaired": "已修复",
+        "needs_restart": "需要重启",
+        "needs_service_restart": "服务需要重启",
+        "still_there": "仍未修复",
+        "not_known": "未能确认",
+        "cannot_update": "无法更新"
     },
     "counted": {
         "succeeded_other": "{{count}} 台成功",
@@ -17,7 +24,14 @@
         "offline_other": "{{count}} 台离线",
         "cancelled_other": "{{count}} 台已取消",
         "running_other": "{{count}} 台运行中",
-        "queued_other": "{{count}} 台等待中"
+        "queued_other": "{{count}} 台等待中",
+        "updatable_other": "{{count}} 台可以更新",
+        "repaired_other": "{{count}} 台已修复",
+        "needs_restart_other": "{{count}} 台需要重启",
+        "needs_service_restart_other": "{{count}} 台服务需要重启",
+        "still_there_other": "{{count}} 台仍未修复",
+        "not_known_other": "{{count}} 台未能确认",
+        "cannot_update_other": "{{count}} 台无法更新"
     },
     "state": {
         "stopping": "正在停止",
@@ -68,7 +82,9 @@
         "some_file_trash": "将 {{n}} 项移到回收站：{{path}}",
         "host_report": "生成主机报告",
         "inventory_read": "采集：{{what}}",
-        "package_files": "检查已安装的文件"
+        "package_files": "检查已安装的文件",
+        "checkFix": "修复 {{id}}：检查",
+        "installFix": "修复 {{id}}"
     },
     "unknown": {
         "report": "报告可能没有生成，可以重新生成。",
@@ -132,7 +148,8 @@
         "remaining_other": "会新建一个任务，只处理剩余的 {{count}} 项。",
         "submit_other": "在 {{count}} 台主机上重试",
         "choice": "{{hosts}}（{{n}} 台）",
-        "open": "重试…"
+        "open": "重试…",
+        "cannotUpdate": "无法更新的"
     },
     "hostsDone": "已完成的主机",
     "progress_other": "{{done}} / {{count}} 台主机",
@@ -476,5 +493,27 @@
         "foundNone": "未发现问题。",
         "waiting": "agent 已离线，恢复连接后会继续执行。",
         "progress": "已完成 {{percent}}%"
+    },
+    "fix": {
+        "how": "只更新 {{package}} 及其所需的软件包，不删除任何软件包。相关服务可能会重启。",
+        "update": "{{package}} {{from}} → {{to}}",
+        "packages_other": "{{count}} 个软件包",
+        "now": "{{package}} {{to}}",
+        "uses": "仍在使用旧版本：{{names}}",
+        "held": "{{names}} 在主机上被保留，不会更新。",
+        "blocked": "更新需要删除 {{names}}。",
+        "no_repair": "软件源提供的版本为 {{to}}，修复版本为 {{fixed}}。",
+        "still_there": "已安装 {{to}}，修复版本为 {{fixed}}。",
+        "none": "发行版尚未提供修复。",
+        "needs_pro": "修复版本仅限 Ubuntu Pro，这台主机未启用。",
+        "no_kernel_package": "没有安装会带来新内核的软件包，例如 linux-image-amd64。",
+        "not_known": "无法读取或比对软件包，不能确认是否已修复。",
+        "waiting_other": "{{count}} 台需要重启",
+        "left_other": "{{count}} 台主机无法更新",
+        "check": "检查结果",
+        "until": "软件包已更新，但重启前仍受漏洞影响。",
+        "hosts_other": "{{count}} 台需要重启主机。",
+        "services_other": "{{count}} 台只需要重启所列服务。",
+        "others_other": "另有 {{count}} 台主机无法更新，原因见检查结果。"
     }
 }
