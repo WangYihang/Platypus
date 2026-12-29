@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { loginAsAdmin } from "../fixtures/auth";
+import { confirmIdentity, loginAsAdmin } from "../fixtures/auth";
 import { ADMIN_PASSWORD, ADMIN_USERNAME, backendURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
 
@@ -26,6 +26,7 @@ test("a token for one project, made in the form and moved to another", async ({ 
     await page.getByRole("checkbox", { name: "Staging" }).click();
     await page.getByRole("radiogroup", { name: "Projects", exact: true }).getByRole("radio", { name: "View" }).click();
     await create.click();
+    await confirmIdentity(page);
     const secret = (await page.getByText(/^pat_/).textContent())!;
     await page.getByRole("button", { name: "I saved it" }).or(page.getByRole("button", { name: /saved/i })).click();
 
@@ -111,6 +112,7 @@ test("a token for some addresses works only from there", async ({ page, request 
     await list.fill("203.0.113.0/24");
     await expect(page.getByText("Works only from 203.0.113.0/24")).toBeVisible();
     await page.getByRole("button", { name: "Issue token" }).click();
+    await confirmIdentity(page);
     const token = (await page.getByText(/^pat_\w+\.\w+$/).textContent())!;
     await page.getByRole("button", { name: /saved/i }).click();
 
@@ -119,12 +121,38 @@ test("a token for some addresses works only from there", async ({ page, request 
     expect(refused.status()).toBe(403);
     expect(((await refused.json()) as { error: string }).error).toContain("127.0.0.1");
 
+    // One more address, for which the answer above still counts.
     await page.getByRole("link", { name: "Edit office" }).click();
     await page.getByRole("button", { name: "Add 127.0.0.1" }).click();
     await expect(page.getByText("From 127.0.0.1")).toBeVisible();
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("row", { name: /office/ })).toContainText("only from 127.0.0.1, 203.0.113.0/24");
     expect((await read()).status()).toBe(200);
+});
+
+test("two tokens take the password once, and another page asks again", async ({ page }) => {
+    const issue = async (name: string) => {
+        await page.getByRole("link", { name: "Issue token" }).click();
+        await page.getByLabel("Name", { exact: true }).fill(name);
+        await page.getByRole("radio", { name: "Read only" }).click();
+        await page.getByRole("radio", { name: "Every project" }).click();
+        await page.getByRole("button", { name: "Issue token" }).click();
+    };
+    const saved = page.getByRole("button", { name: /saved/i });
+    await page.goto("/account/tokens");
+    await issue("first");
+    await confirmIdentity(page);
+    await saved.click();
+    await issue("second");
+    await saved.click();
+    await expect(page.getByRole("row", { name: /second/ })).toBeVisible();
+
+    await page.reload();
+    await issue("third");
+    await expect(page.getByTestId("confirm-identity")).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByText("Canceled: you did not confirm that it is you.")).toBeVisible();
+    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("third");
 });
 
 test("a form with changes asks before it is left, also with Back", async ({ page }) => {
@@ -148,6 +176,7 @@ test("the page of a token says what it used and what it lacked", async ({ page, 
     await page.getByRole("radiogroup", { name: "Hosts", exact: true }).getByRole("radio", { name: "View" }).click();
     await page.getByRole("radiogroup", { name: "Projects", exact: true }).getByRole("radio", { name: "View" }).click();
     await page.getByRole("button", { name: "Issue token" }).click();
+    await confirmIdentity(page);
     const secret = (await page.getByText(/^pat_/).textContent())!;
     await page.getByRole("button", { name: /saved/i }).click();
     const headers = { Authorization: `Bearer ${secret}` };
@@ -168,6 +197,7 @@ test("a token gets a new secret, and the old one is ended", async ({ page, reque
     await page.getByRole("radio", { name: "Every project" }).click();
     await page.getByRole("radiogroup", { name: "Hosts", exact: true }).getByRole("radio", { name: "View" }).click();
     await page.getByRole("button", { name: "Issue token" }).click();
+    await confirmIdentity(page);
     const secret = async () => {
         const text = (await page.getByText(/^pat_/).textContent())!;
         await page.getByRole("button", { name: /saved/i }).click();

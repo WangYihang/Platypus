@@ -584,11 +584,14 @@
     "closeNotification": "关闭通知",
     "confirmIdentity": {
         "title": "确认是你本人",
-        "description": "此操作需要再次输入账号密码，以防他人使用你已登录的浏览器执行。",
+        "description": "以防他人使用你已登录的浏览器执行此操作。",
         "password": "你的账号密码",
         "submit": "确认",
         "canceled": "已取消：未完成身份确认。",
-        "wrong": "你的账号密码不正确。"
+        "wrong": "你的账号密码不正确。",
+        "forToken": "以防他人使用你已登录的浏览器创建访问令牌。确认后，在此页面中 5 分钟内不再询问。",
+        "usePassword": "改用密码",
+        "usePasskey": "改用 passkey"
     },
     "weekday": {
         "monday": "周一",

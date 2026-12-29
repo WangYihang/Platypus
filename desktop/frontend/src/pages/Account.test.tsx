@@ -80,23 +80,35 @@ describe("<Account>", () => {
         ).toBeInTheDocument();
     });
 
-    it("sends revoke_tokens only when the box is ticked", async () => {
+    it("ends the tokens with a new password, and says which, unless the box is ticked", async () => {
         const { changePassword } = await import("../lib/auth");
         const mocked = vi.mocked(changePassword);
         mocked.mockClear();
+        const token = { scopes: [], all_projects: true, created_at: "2026-04-28T00:00:00Z", expires_at: "2099-01-01T00:00:00Z", revoked: false };
+        listAccountPATs.mockResolvedValueOnce([
+            { ...token, token_id: "a", name: "deploy" },
+            { ...token, token_id: "b", name: "laptop", last_used_at: "2026-04-28T00:00:00Z" },
+            { ...token, token_id: "c", name: "over", expires_at: "2026-01-01T00:00:00Z" },
+        ]);
         const user = userEvent.setup();
         renderInRouter(<Account />);
         await user.click(screen.getByRole("tab", { name: /sign-in/i }));
-        await user.type(screen.getByLabelText(/current password/i), "old-password");
-        await user.type(screen.getByLabelText(/^new password$/i), "new-password-1");
-        await user.type(screen.getByLabelText(/confirm new password/i), "new-password-1");
-        await user.click(
-            screen.getByRole("checkbox", { name: /also end my personal access tokens/i }),
-        );
+        expect(await screen.findByText(/revokes your 2 access tokens below/)).toBeInTheDocument();
+        expect(screen.getByText("deploy").closest("li")).toHaveTextContent("Never used");
+        expect(screen.getByText("laptop").closest("li")).toHaveTextContent(/Last used/);
+        expect(screen.queryByText("over")).toBeNull();
+        const change = async () => {
+            await user.type(screen.getByLabelText(/current password/i), "old-password");
+            await user.type(screen.getByLabelText(/^new password$/i), "new-password-1");
+            await user.type(screen.getByLabelText(/confirm new password/i), "new-password-1");
+            await user.click(screen.getByRole("button", { name: /update password/i }));
+        };
+        mocked.mockRejectedValueOnce(new Error("try again"));
+        await change();
+        await waitFor(() => expect(mocked).toHaveBeenLastCalledWith("old-password", "new-password-1", true));
+        await user.click(screen.getByRole("checkbox", { name: "Keep these tokens and links" }));
         await user.click(screen.getByRole("button", { name: /update password/i }));
-        await waitFor(() => {
-            expect(mocked).toHaveBeenCalledWith("old-password", "new-password-1", true);
-        });
+        await waitFor(() => expect(mocked).toHaveBeenLastCalledWith("old-password", "new-password-1", false));
     });
 
     it("switching to Tokens tab loads the PAT list", async () => {

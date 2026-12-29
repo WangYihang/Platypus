@@ -1,6 +1,7 @@
 import { t } from "@/i18n";
 
 import { authFetch, authJSON } from "../auth";
+import { confirmed } from "../confirmed";
 import { withProof } from "../proof";
 import type * as api from "./schema.gen";
 
@@ -43,17 +44,17 @@ export async function createRole(text: string): Promise<api.RoleDetail> {
     throw new Error(t("common:error.serverTooOldForRole"));
 }
 export const createToken = (text: string) =>
-    authJSON<api.IssueAccountPATResponse>("/api/v1/account/pat", documentRequest("POST", text));
+    confirmed((receipt) => authJSON<api.IssueAccountPATResponse>("/api/v1/account/pat", documentRequest("POST", text, receipt)));
 
 /** The change is refused if somebody saved another since etag. */
 export const changeRole = (slug: string, text: string, etag: string) =>
     withProof((proof) => {
         // Not parsed and written again: the server is to see the text as it is.
         const body = proof ? `{"document":${text},${JSON.stringify(proof).slice(1)}` : text;
-        return authFetch(rolePath(slug), documentRequest("PUT", body, etag));
+        return authFetch(rolePath(slug), documentRequest("PUT", body, { "If-Match": etag }));
     });
 export const changeToken = (id: string, text: string, etag: string) =>
-    authFetch(tokenPath(id), documentRequest("PUT", text, etag));
+    confirmed((receipt) => authFetch(tokenPath(id), documentRequest("PUT", text, { "If-Match": etag, ...receipt })));
 
 const rolePath = (slug: string) => `/api/v1/admin/roles/${encodeURIComponent(slug)}`;
 const tokenPath = (id: string) => `/api/v1/account/pat/${encodeURIComponent(id)}`;
@@ -64,6 +65,6 @@ async function read<T>(path: string) {
     return { value: (await r.json()) as T, etag: r.headers.get("ETag") ?? "" };
 }
 
-function documentRequest(method: "POST" | "PUT", body: string, etag?: string): RequestInit {
-    return { method, body, headers: { "Content-Type": "application/json", ...(etag && { "If-Match": etag }) } };
+function documentRequest(method: "POST" | "PUT", body: string, headers?: Record<string, string>): RequestInit {
+    return { method, body, headers: { "Content-Type": "application/json", ...headers } };
 }

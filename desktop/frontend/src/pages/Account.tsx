@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import Card from "../components/Card";
 import DataList from "../components/DataList";
+import ConfirmIdentity from "../components/ConfirmIdentity";
 import Mono from "../components/Mono";
 import PageShell from "../components/PageShell";
 import { getSessionUser } from "../lib/auth";
@@ -87,6 +88,7 @@ export default function Account() {
                         </Suspense>
                     </TabsContent>
                 </Tabs>
+                <ConfirmIdentity />
             </div>
         </PageShell>
     );

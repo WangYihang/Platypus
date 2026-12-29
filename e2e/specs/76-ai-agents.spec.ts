@@ -1,4 +1,4 @@
-import { loginAsAdmin } from "../fixtures/auth";
+import { confirmIdentity, loginAsAdmin } from "../fixtures/auth";
 import { backendURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
 
@@ -40,6 +40,7 @@ test("An AI agent is connected, used and revoked", async ({ page }) => {
     await page.getByRole("radio", { name: /^Another client/ }).click();
     await page.getByLabel("Name").fill(name);
     await page.getByRole("button", { name: "Create the configuration" }).click();
+    await confirmIdentity(page);
 
     // In view without scrolling, and it stays there.
     const waiting = page.getByText("Waiting for the first connection");

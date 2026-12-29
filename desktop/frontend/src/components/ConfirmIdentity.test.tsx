@@ -81,15 +81,35 @@ it("asks nothing when the server does not", async () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("takes a passkey in place of the password, also after a canceled try", async () => {
+it("asks for a passkey first where there is one, also after a canceled try", async () => {
     passkey.here = true;
     passkey.sign.mockRejectedValueOnce(new Error("Canceled")).mockResolvedValue({ id: "signed" });
     const send = server();
     const { user, result } = start(send);
     const button = await screen.findByRole("button", { name: "Use a passkey" });
+    expect(screen.queryByLabelText("Password of your account")).toBeNull();
     await user.click(button);
     await screen.findByText("Canceled");
     await user.click(button);
     expect(await result).toBe("done");
     expect(send).toHaveBeenLastCalledWith({ passkey: { id: "signed" } });
+});
+
+it("goes from the passkey to the password, and back", async () => {
+    passkey.here = true;
+    const { user, result } = start(server());
+    await user.click(await screen.findByRole("button", { name: "Use the password instead" }));
+    await user.type(screen.getByLabelText("Password of your account"), "mine");
+    expect(confirm()).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Use a passkey instead" }));
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Use a passkey" }));
+    expect(await result).toBe("done");
+});
+
+it("says for a token how long the answer counts", async () => {
+    passkey.here = false;
+    render(<ConfirmIdentity />);
+    withProof(server(), "token").catch(() => {});
+    expect(await screen.findByText(/does not ask again for 5 minutes/)).toBeInTheDocument();
 });

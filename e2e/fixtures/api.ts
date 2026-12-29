@@ -50,8 +50,8 @@ export interface ProjectResp {
     name: string;
 }
 
-export async function postJSON<T>(url: string, body: unknown, token?: string): Promise<T> {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
+export async function postJSON<T>(url: string, body: unknown, token?: string, more?: Record<string, string>): Promise<T> {
+    const headers: Record<string, string> = { "Content-Type": "application/json", ...more };
     if (token) headers["Authorization"] = `Bearer ${token}`;
     const r = await fetch(url, {
         method: "POST",
@@ -80,6 +80,13 @@ export async function loginAPI(
 ): Promise<LoginResponse> {
     const r = await postJSON<RawLoginBody>(`${backendURL}/api/v1/auth/login`, body);
     return aliasAccess(r);
+}
+
+/** An access token of the user with this session: it takes their password again. */
+export async function issueAccessToken(backendURL: string, session: string, password: string, body: object): Promise<string> {
+    const { confirmation } = await postJSON<{ confirmation: string }>(`${backendURL}/api/v1/account/confirm`, { account_password: password }, session);
+    const headers = { "X-Platypus-Confirmation": confirmation };
+    return (await postJSON<{ token: string }>(`${backendURL}/api/v1/account/pat`, body, session, headers)).token;
 }
 
 export async function createProject(

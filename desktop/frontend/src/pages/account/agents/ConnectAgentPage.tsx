@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import ConfirmIdentity from "@/components/ConfirmIdentity";
 import { ChoiceGroup } from "@/components/ChoiceCard";
 import Field from "@/components/Field";
 import InlineError from "@/components/InlineError";
@@ -51,6 +52,7 @@ export default function ConnectAgentPage() {
                     </Alert>
                 )}
             </div>
+            <ConfirmIdentity />
         </PageShell>
     );
 }

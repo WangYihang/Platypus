@@ -5,7 +5,6 @@ import { toast } from "sonner";
 
 import Card from "@/components/Card";
 import ConfirmDialog from "@/components/ConfirmDialog";
-import ConfirmIdentity from "@/components/ConfirmIdentity";
 import SettingRow from "@/components/SettingRow";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
@@ -95,7 +94,6 @@ export default function SecondFactorCard() {
                 }}
                 stays
             />
-            <ConfirmIdentity />
             {codes && <RecoveryCodesDialog codes={codes} onSaved={() => setCodes(undefined)} />}
         </Card>
     );

@@ -1,30 +1,57 @@
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import Card from "@/components/Card";
 import CheckboxLabel from "@/components/CheckboxLabel";
+import RelativeTime from "@/components/RelativeTime";
 import { Button } from "@/components/ui/button";
 import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { type AccountPAT, listAccountPATs } from "@/lib/api";
 import { InvalidCredentialsError, changePassword } from "@/lib/auth";
 import { humanizeError } from "@/lib/humanizeError";
 import { z } from "@/lib/zod";
 import { t, useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 const passwordSchema = z
     .object({
         old_password: z.string().min(1, { error: () => t("account:password.currentRequired") }),
         new_password: z.string().min(8, { error: () => t("common:password.min") }),
         confirm: z.string().min(1, { error: () => t("account:password.required") }),
-        revoke_tokens: z.boolean(),
+        keep_tokens: z.boolean(),
     })
     .refine((v) => v.confirm === v.new_password, {
         path: ["confirm"],
         error: () => t("account:password.mismatch"),
     });
 type PasswordFormValues = z.infer<typeof passwordSchema>;
+
+// Revoked says what a new password ends besides the sessions. Without the tokens
+// (undefined) they are not known yet, or not at all.
+function Revoked({ tokens }: { tokens: AccountPAT[] | undefined }) {
+    const t = useT();
+    if (!tokens) return <p className="text-sm">{t("account:password.revokesAll")}</p>;
+    if (tokens.length === 0) return <p className="text-sm">{t("account:password.revokesLinks")}</p>;
+    return (
+        <div className="space-y-2 text-sm">
+            <p>{t("account:password.revokes", { count: tokens.length })}</p>
+            <ul className="max-h-60 divide-y divide-border overflow-y-auto rounded-md border border-border">
+                {tokens.map((p) => (
+                    <li key={p.token_id} className="flex items-center justify-between gap-4 px-3 py-2">
+                        <span className="min-w-0 truncate" title={p.name}>{p.name}</span>
+                        <span className="shrink-0 text-xs text-text-secondary">
+                            {p.last_used_at ? <Trans k="account:password.lastUsed" parts={{ time: <RelativeTime value={p.last_used_at} /> }} /> : t("account:password.neverUsed")}
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
 
 // PasswordCard changes the user's own password.
 export default function PasswordCard() {
@@ -36,14 +63,19 @@ export default function PasswordCard() {
             old_password: "",
             new_password: "",
             confirm: "",
-            revoke_tokens: false,
+            keep_tokens: false,
         },
     });
-    const revokeTokens = useWatch({ control: pwForm.control, name: "revoke_tokens" });
+    const keep = useWatch({ control: pwForm.control, name: "keep_tokens" });
+    const { data: tokens } = useQuery({
+        queryKey: ["accountPATs", "active"],
+        queryFn: () => listAccountPATs(),
+        select: (all) => all.filter((p) => Date.parse(p.expires_at) > Date.now()),
+    });
 
     async function handlePasswordChange(v: PasswordFormValues) {
         try {
-            await changePassword(v.old_password, v.new_password, v.revoke_tokens);
+            await changePassword(v.old_password, v.new_password, !v.keep_tokens);
             toast.success(t("account:password.updated"));
             void navigate("/login", { replace: true });
         } catch (e) {
@@ -87,11 +119,12 @@ export default function PasswordCard() {
                     >
                         {(field) => <Input type="password" {...field} />}
                     </FormRow>
+                    <Revoked tokens={tokens} />
                     <CheckboxLabel
-                        checked={revokeTokens}
-                        onChange={(v) => pwForm.setValue("revoke_tokens", v)}
+                        checked={keep}
+                        onChange={(v) => pwForm.setValue("keep_tokens", v)}
                     >
-                        {t("account:password.revokeTokens")}
+                        {t(tokens?.length === 0 ? "account:password.keepLinks" : "account:password.keep")}
                     </CheckboxLabel>
                     <div className="flex justify-end">
                         <Button

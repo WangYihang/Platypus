@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
+import ConfirmIdentity from "@/components/ConfirmIdentity";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Alert } from "@/components/ui/alert";
@@ -33,7 +34,12 @@ export default function TokenPage() {
     const { hash } = useLocation();
     const { data, error, retry } = useAccessData("token");
     if (!data) return <StateView state="loading" error={error} onRetry={retry} />;
-    return tokenID ? <ChangeToken key={tokenID} id={tokenID} data={data} /> : <NewToken data={data} link={hash} />;
+    return (
+        <>
+            {tokenID ? <ChangeToken key={tokenID} id={tokenID} data={data} /> : <NewToken data={data} link={hash} />}
+            <ConfirmIdentity />
+        </>
+    );
 }
 
 function useCommon(data: AccessData) {

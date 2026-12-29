@@ -43,6 +43,8 @@ export interface Session {
     /** The password just typed, so that the setup does not ask again. Only in
      *  memory. */
     typedPassword?: string;
+    /** See receiptOf. */
+    receipt?: string;
 }
 
 // Persisted shape — only the long-lived session token plus enough
@@ -183,6 +185,7 @@ export interface NewSession {
     must_set_up_second_factor?: boolean;
     wrong_codes?: number;
     recovery_codes_left?: number;
+    confirmation?: string;
 }
 
 function storeSession(
@@ -201,6 +204,7 @@ function storeSession(
         expiresAt: Date.parse(resp.expires_at),
         idleExpiresAt: Date.parse(resp.idle_expires_at),
         ...(resp.must_set_up_second_factor && { mustSetUp: true, typedPassword: password }),
+        receipt: resp.confirmation,
     };
     sessions.set(profile.id, session);
     persistSession(session);
@@ -241,6 +245,15 @@ export function getSession(serverId?: string): Session | null {
     const persisted = readPersisted()[id];
     if (!profile || !persisted) return null;
     return hydrateFromPersisted(profile, persisted);
+}
+
+/** The receipt of who has just confirmed who they are, for lib/confirmed.ts. It
+ *  is kept in this page only: the session in the storage has none. */
+export const receiptOf = () => getSession()?.receipt;
+
+export function justConfirmed(receipt: string): void {
+    const s = getSession();
+    if (s) sessions.set(s.serverId, { ...s, receipt });
 }
 
 export function getSessionUser(): SessionUser | null {

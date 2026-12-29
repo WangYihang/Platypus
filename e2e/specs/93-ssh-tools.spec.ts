@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { type AgentHandle, spawnAgent } from "../fixtures/agent";
-import { createProject, getInstallTrust, listProjectHosts, postJSON } from "../fixtures/api";
+import { createProject, getInstallTrust, issueAccessToken, listProjectHosts } from "../fixtures/api";
 import { loginAsAdmin } from "../fixtures/auth";
-import { REPO_ROOT, backendURL } from "../fixtures/env";
+import { ADMIN_PASSWORD, REPO_ROOT, backendURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
 
 // One's own ssh (#669): the commands of the host's page with the real
@@ -38,8 +38,8 @@ test("the commands of the page open a host by ssh, until the project turns it of
     const env = { ...process.env, HOME: home, PATH: `${join(REPO_ROOT, "build")}:${process.env.PATH}` };
     const shell = (command: string) => run("sh", ["-c", command], { env, timeout: 20_000 });
     writeFileSync(join(home, "ca.pem"), (await getInstallTrust(backendURL, admin)).tls_ca_pem!);
-    const pat = await postJSON<{ token: string }>(`${backendURL}/api/v1/account/pat`, { name: "ssh", ttl_seconds: 3600 }, admin);
-    writeFileSync(join(home, "token"), pat.token, { mode: 0o600 });
+    const pat = await issueAccessToken(backendURL, admin, ADMIN_PASSWORD, { name: "ssh", ttl_seconds: 3600 });
+    writeFileSync(join(home, "token"), pat, { mode: 0o600 });
     await shell(`platypus-cli login ${backendURL} --token-stdin --ca "$HOME/ca.pem" < "$HOME/token"`);
 
     await shell(setup);
