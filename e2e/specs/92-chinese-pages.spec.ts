@@ -38,7 +38,7 @@ const TERMS = `
     Asia Shanghai osv vulnerabilities storage googleapis com security metadata canonical raid sql gz
     api ipify org ident me stun example
     ssh scp rsync file folder Remote
-    external addr Cloudflare trycloudflare
+    external addr Cloudflare trycloudflare passkey Passkey
 `;
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
