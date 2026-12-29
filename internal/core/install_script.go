@@ -143,6 +143,17 @@ func writeInstallResponse(c *gin.Context, res *enrollment.ConsumeResult, pins in
 // It refuses a binary without the sha256 that the live manifest lists, which
 // is embedded in the script. Keep it short enough to be read by whoever has to
 // trust it.
+// InstallScriptEndMarker is a trailing comment on the last line of the POSIX
+// install script — the line that calls platypus_main. A downloader that
+// captures the whole body (php, ruby) checks for it to tell a complete download
+// from one cut short with only the last line missing: the function-wrap already
+// stops a cut script from running when piped to a shell, but php and ruby read
+// the whole body first and would otherwise exit 0 and look like success. It
+// rides on the call line, not a line of its own, so the call stays last and a
+// download cut short still loses the call (and the marker with it). It is a
+// comment, so a shell ignores it.
+const InstallScriptEndMarker = "#platypus-end"
+
 func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPins, distributorHost string, forceInsecureDownload bool, platforms []ManifestArtifact) string {
 	host, port := splitHostPort(r.ServerEndpoint)
 	// The distributor base URL (scheme://host[:port]) the agent
@@ -214,8 +225,11 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		"export PLATYPUS_INSTALL_TOKEN=\"$AGENT_TOKEN\"",
 		"exec \"$BIN\" --detach --self-delete",
 	)
-	// Close the function and call it: see platypus_main() above.
-	lines = append(lines, "}", "platypus_main \"$@\"")
+	// Close the function and call it: see platypus_main() above. The end marker
+	// rides on the call line, so a download cut short loses the call and the
+	// marker together — php and ruby then refuse the body rather than report a
+	// silent success, and the call stays the last line for the shell.
+	lines = append(lines, "}", "platypus_main \"$@\" "+InstallScriptEndMarker)
 	return strings.Join(lines, "\n") + "\n"
 }
 
@@ -497,7 +511,7 @@ const PS1AcceptAnyCert = "Add-Type 'public class PlatypusAnyCert{public static v
 // iex), so both class definitions are compiled in that one process. Two
 // Add-Type of the same class name throw, and $ErrorActionPreference='Stop' in
 // the served script would then end the whole run.
-const ps1ServerCACmdSafe = "Add-Type 'using System;using System.Net;using System.Net.Security;using System.Security.Cryptography.X509Certificates;public class PlatypusServerCACmd{public static void On(byte[] pem){var ca=new X509Certificate2(pem);ServicePointManager.ServerCertificateValidationCallback=delegate(object s,X509Certificate cert,X509Chain chain,SslPolicyErrors err){if(err==SslPolicyErrors.None)return true;if(cert==null||(err&SslPolicyErrors.RemoteCertificateNameMismatch)!=0)return false;var ch=new X509Chain();ch.ChainPolicy.ExtraStore.Add(ca);ch.ChainPolicy.RevocationMode=X509RevocationMode.NoCheck;ch.ChainPolicy.VerificationFlags=X509VerificationFlags.AllowUnknownCertificateAuthority;if(!ch.Build(new X509Certificate2(cert)))return false;foreach(var e in ch.ChainElements){if(e.Certificate.Thumbprint==ca.Thumbprint)return true;}return false;};}}'"
+const ps1ServerCACmdSafe = "Add-Type 'using System;using System.Net;using System.Net.Security;using System.Security.Cryptography.X509Certificates;public class PlatypusServerCACmd{public static void On(byte[] pem){var ca=new X509Certificate2(pem);ServicePointManager.ServerCertificateValidationCallback=delegate(object s,X509Certificate cert,X509Chain chain,SslPolicyErrors err){if(cert==null||(err&SslPolicyErrors.RemoteCertificateNameMismatch)!=0)return false;var ch=new X509Chain();ch.ChainPolicy.ExtraStore.Add(ca);ch.ChainPolicy.RevocationMode=X509RevocationMode.NoCheck;ch.ChainPolicy.VerificationFlags=X509VerificationFlags.AllowUnknownCertificateAuthority;if(!ch.Build(new X509Certificate2(cert)))return false;foreach(var e in ch.ChainElements){if(e.Certificate.Thumbprint==ca.Thumbprint)return true;}return false;};}}'"
 
 // PS1ServerCAInline returns the Windows PowerShell 5.1 snippet that trusts the
 // given CA (base64 DER-or-PEM bytes) for the server's certificate. It carries
@@ -543,7 +557,6 @@ public class PlatypusServerCA {
   public static void On(byte[] pem) {
     var ca = new X509Certificate2(pem);
     ServicePointManager.ServerCertificateValidationCallback = delegate(object s, X509Certificate cert, X509Chain chain, SslPolicyErrors err) {
-      if (err == SslPolicyErrors.None) return true;
       if (cert == null || (err & SslPolicyErrors.RemoteCertificateNameMismatch) != 0) return false;
       var ch = new X509Chain();
       ch.ChainPolicy.ExtraStore.Add(ca);

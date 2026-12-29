@@ -241,9 +241,11 @@ func renderCurl(url string, opts renderOpts) string {
 func renderWget(url string, opts renderOpts) string {
 	// BusyBox wget does not verify the certificate at all (and does not know
 	// --ca-certificate), so refuse it and name curl rather than fetch
-	// unchecked. GNU wget: --https-only refuses a non-https redirect.
+	// unchecked. The server never redirects this download, so --max-redirect=0
+	// refuses every redirect, including one to http (which --https-only, meant
+	// for recursive fetches, does not stop on its own).
 	guard := `if wget --help 2>&1 | grep -qi busybox; then echo "platypus: this wget does not verify TLS; use the curl command" >&2; exit 1; fi; `
-	const w = "wget --https-only -qO-"
+	const w = "wget --max-redirect=0 -qO-"
 	return assembleUnix(url, unixFetch{
 		guard:    guard,
 		system:   w + ` "$1"`,
@@ -264,20 +266,48 @@ func renderPython3(url string, opts renderOpts) string {
 
 func renderPHP(url string, opts renderOpts) string {
 	// $argv must reach PHP, not the shell: in the body it is \$argv, which the
-	// body's outer single quotes keep literal and sh then unescapes.
+	// body's outer single quotes keep literal and sh then unescapes. $d is the
+	// fetched body, which file_get_contents returns false for on a failed
+	// request (an impostor, an expired certificate, a 410). The command refuses
+	// a false or empty body, and for a script also one that lost its last line,
+	// so a failed or cut download never runs a half script nor starts
+	// platypus-agent with an empty or truncated token.
+	check := phpCompleteness(opts.asBundle)
+	fetch := func(arg string) string { return `php -r "\$d=` + arg + `;` + check + `echo \$d;"` }
 	return assembleUnix(url, unixFetch{
-		system:   `php -r "echo file_get_contents(\$argv[1]);" "$1"`,
-		insecure: `php -r "echo file_get_contents(\$argv[1],false,stream_context_create([\"ssl\"=>[\"verify_peer\"=>false,\"verify_peer_name\"=>false]]));" "$1"`,
-		withCA:   `php -r "echo file_get_contents(\$argv[1],false,stream_context_create([\"ssl\"=>[\"cafile\"=>\$argv[2]]]));" "$1" "$c"`,
+		system:   fetch(`file_get_contents(\$argv[1])`) + ` "$1"`,
+		insecure: fetch(`file_get_contents(\$argv[1],false,stream_context_create([\"ssl\"=>[\"verify_peer\"=>false,\"verify_peer_name\"=>false]]))`) + ` "$1"`,
+		withCA:   fetch(`file_get_contents(\$argv[1],false,stream_context_create([\"ssl\"=>[\"cafile\"=>\$argv[2]]]))`) + ` "$1" "$c"`,
 	}, opts)
 }
 
+// phpCompleteness is the PHP that refuses an incomplete download: a false or
+// empty body always, and for a script also one missing the end marker.
+func phpCompleteness(asBundle bool) string {
+	if asBundle {
+		return `if(\$d===false||\$d===\"\"){exit(1);}`
+	}
+	return `if(\$d===false||strpos(\$d,\"` + core.InstallScriptEndMarker + `\")===false){exit(1);}`
+}
+
 func renderRuby(url string, opts renderOpts) string {
+	// Same completeness check as PHP: refuse an empty body, and for a script one
+	// that lost its last line, so a cut download does not pass as success.
+	check := rubyCompleteness(opts.asBundle)
+	fetch := func(arg string) string { return `ruby -ropen-uri -e "d=` + arg + `.read;` + check + `print d"` }
 	return assembleUnix(url, unixFetch{
-		system:   `ruby -ropen-uri -e "puts URI.open(ARGV[0]).read" "$1"`,
-		insecure: `ruby -ropen-uri -e "puts URI.open(ARGV[0],ssl_verify_mode: 0).read" "$1"`,
-		withCA:   `ruby -ropen-uri -e "puts URI.open(ARGV[0],ssl_ca_cert: ARGV[1]).read" "$1" "$c"`,
+		system:   fetch(`URI.open(ARGV[0])`) + ` "$1"`,
+		insecure: fetch(`URI.open(ARGV[0],ssl_verify_mode: 0)`) + ` "$1"`,
+		withCA:   fetch(`URI.open(ARGV[0],ssl_ca_cert: ARGV[1])`) + ` "$1" "$c"`,
 	}, opts)
+}
+
+// rubyCompleteness mirrors phpCompleteness for Ruby.
+func rubyCompleteness(asBundle bool) string {
+	if asBundle {
+		return `exit(1) if d.nil?||d.empty?;`
+	}
+	return `exit(1) unless d&&d.include?(\"` + core.InstallScriptEndMarker + `\");`
 }
 
 // renderFetch is for FreeBSD.

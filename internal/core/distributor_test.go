@@ -104,7 +104,9 @@ func TestRenderInstallScriptPS1_ServerCA(t *testing.T) {
 		"$ProgressPreference = 'SilentlyContinue'",
 		"X509Certificate2",
 		"ServerCertificateValidationCallback",
-		"SslPolicyErrors.None",
+		// Trust the carried CA alone: require the CA in the built chain, and do
+		// not short-circuit on a system-trusted certificate (SslPolicyErrors.None).
+		"e.Certificate.Thumbprint == ca.Thumbprint",
 		"SslPolicyErrors.RemoteCertificateNameMismatch) != 0) return false",
 		"[PlatypusServerCA]::On([Convert]::FromBase64String($env:PLATYPUS_TLS_CA))",
 		"$AgentToken = '",

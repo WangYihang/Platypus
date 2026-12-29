@@ -321,9 +321,14 @@ func TestInstallDownloaders_RestrictRedirectScheme(t *testing.T) {
 	const url = "https://example.test/api/v1/install/dl_abc.def"
 	const caPEM = "-----BEGIN CERTIFICATE-----\nMIIBt=testdata=\n-----END CERTIFICATE-----"
 	insecure, strict, _, _ := renderInstallCommandsFor(url, "linux", caPEM)
+	// insecure is the switched-off variant, strict carries the CA; both must
+	// restrict curl's redirect scheme, refuse every wget redirect, and refuse a
+	// BusyBox wget (which verifies nothing) rather than fetch unchecked.
 	for _, m := range []map[string]string{insecure, strict} {
 		assertContains(t, "curl proto-redir", m["curl"], "--proto-redir =https")
-		assertContains(t, "wget https-only", m["wget"], "--https-only")
+		assertContains(t, "wget max-redirect", m["wget"], "--max-redirect=0")
+		assertContains(t, "wget busybox guard", m["wget"], "grep -qi busybox")
+		assertContains(t, "wget names curl", m["wget"], "use the curl command")
 	}
 }
 

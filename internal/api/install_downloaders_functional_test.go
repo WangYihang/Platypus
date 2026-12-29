@@ -23,8 +23,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/shellquote"
 )
+
+// completeScript is a one-line install script that ends with the marker php and
+// ruby check for, so a served body stands in for the real install script.
+func completeScript(body string) string { return body + core.InstallScriptEndMarker + "\n" }
 
 // TestInstallCommandStrict_RealTools runs the strict install command of each
 // tool that is on this machine against a server with the server's own CA, an
@@ -67,7 +72,7 @@ func TestInstallCommandStrict_RealTools(t *testing.T) {
 		for state, leaf := range leaves {
 			marker := filepath.Join(t.TempDir(), tool.name+"-"+state)
 			reached := make(chan struct{}, 1)
-			srv := serveScript(t, leaf, "touch "+shellquote.Sh(marker)+"\n", reached)
+			srv := serveScript(t, leaf, completeScript("touch "+shellquote.Sh(marker)+"\n"), reached)
 			cmd := tool.render(srv.URL+"/install", renderOpts{caPEM: caPEM})
 			_ = exec.Command("sh", "-c", cmd).Run()
 			srv.Close()
@@ -177,7 +182,7 @@ func TestInstallCommand_PastesInEveryShell(t *testing.T) {
 				continue
 			}
 			marker := filepath.Join(t.TempDir(), tool.name+"-"+sh)
-			srv := serveScript(t, leaf, "touch "+shellquote.Sh(marker)+"\n", make(chan struct{}, 1))
+			srv := serveScript(t, leaf, completeScript("touch "+shellquote.Sh(marker)+"\n"), make(chan struct{}, 1))
 			cmd := tool.render(srv.URL+"/install", renderOpts{caPEM: caPEM})
 			// Paste into the shell: write the command verbatim to a file and
 			// let that shell parse it, as a paste would.
@@ -192,6 +197,98 @@ func TestInstallCommand_PastesInEveryShell(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestInstallPHPRuby_RefuseIncomplete: php and ruby read the whole body before
+// they run anything, so a download cut short does not fail the pipe the way it
+// does for curl or wget. They must refuse a body that is empty, or that (as a
+// script) is missing its last line, rather than run a half script or start the
+// agent with a truncated token. A complete body still runs.
+func TestInstallPHPRuby_RefuseIncomplete(t *testing.T) {
+	caCert, caKey, caPEM := makeTestCA(t)
+	leaf := leafUnder(t, caCert, caKey, time.Now().Add(-time.Hour), time.Now().Add(24*time.Hour))
+
+	for _, tool := range []struct {
+		name   string
+		render func(url string, opts renderOpts) string
+	}{{"php", renderPHP}, {"ruby", renderRuby}} {
+		if _, err := exec.LookPath(tool.name); err != nil {
+			t.Logf("skip %s: not installed", tool.name)
+			continue
+		}
+		for _, tc := range []struct {
+			kind    string
+			body    string
+			wantRun bool
+		}{
+			{"complete", completeScript("touch MARKER\n"), true},
+			// A script whose last line (the end marker) never arrived.
+			{"truncated", "touch MARKER\n", false},
+			{"empty", "", false},
+		} {
+			marker := filepath.Join(t.TempDir(), "ran")
+			body := strings.Replace(tc.body, "MARKER", marker, 1)
+			srv := serveBytes(t, leaf, body)
+			cmd := exec.Command("sh", "-c", tool.render(srv.URL+"/install", renderOpts{caPEM: caPEM}))
+			out, err := cmd.CombinedOutput()
+			srv.Close()
+
+			if ran := fileExists(marker); ran != tc.wantRun {
+				t.Errorf("%s/%s: ran=%v, want %v\n  output: %s", tool.name, tc.kind, ran, tc.wantRun, out)
+			}
+			if !tc.wantRun && err == nil {
+				t.Errorf("%s/%s: exited 0, want non-zero\n  output: %s", tool.name, tc.kind, out)
+			}
+		}
+	}
+}
+
+// TestInstallWget_RefusesRedirect: the server never redirects this download, so
+// the wget command must refuse any redirect rather than follow it to a script
+// the carried CA never vouched for. GNU wget 1.21.4 follows an https→https
+// redirect under --https-only, so the command uses --max-redirect=0.
+func TestInstallWget_RefusesRedirect(t *testing.T) {
+	if _, err := exec.LookPath("wget"); err != nil {
+		t.Skip("no wget")
+	}
+	caCert, caKey, caPEM := makeTestCA(t)
+	leaf := leafUnder(t, caCert, caKey, time.Now().Add(-time.Hour), time.Now().Add(24*time.Hour))
+	evil := filepath.Join(t.TempDir(), "evil")
+
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "elsewhere") {
+			_, _ = io.WriteString(w, completeScript("touch "+shellquote.Sh(evil)+"\n"))
+			return
+		}
+		http.Redirect(w, r, "/elsewhere", http.StatusFound)
+	}))
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
+	srv.TLS = &tls.Config{Certificates: []tls.Certificate{leaf}}
+	srv.StartTLS()
+	defer srv.Close()
+
+	cmd := exec.Command("sh", "-c", renderWget(srv.URL+"/install", renderOpts{caPEM: caPEM}))
+	out, err := cmd.CombinedOutput()
+	if fileExists(evil) {
+		t.Errorf("wget followed the redirect and ran the script; output: %s", out)
+	}
+	if err == nil {
+		t.Errorf("wget command exited 0 on a redirect, want non-zero; output: %s", out)
+	}
+}
+
+// serveBytes is serveScript without the complete-script marker: it returns body
+// exactly, so a test can serve a truncated or empty body.
+func serveBytes(t *testing.T, leaf tls.Certificate, body string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, body)
+	}))
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
+	srv.TLS = &tls.Config{Certificates: []tls.Certificate{leaf}}
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+	return srv
 }
 
 // serveScript starts a TLS server presenting leaf that returns body for any
