@@ -33,6 +33,22 @@ it.each([
     expect(screen.getByTestId("server-certificate")).toHaveTextContent(why);
 });
 
+it("warns about macOS curl only when the command carries a CA", () => {
+    const withCA = { curl: 'c=$(mktemp) s=$(mktemp); printf %b X >"$c" && curl --cacert "$c" Y >"$s" && sh "$s"; rm -f "$c" "$s"' };
+    const { unmount } = render(dialog({ ...issued("untrusted", false), target_os: "darwin", install_commands_strict: withCA }));
+    expect(screen.getByTestId("macos-curl-ca")).toBeInTheDocument();
+    unmount();
+
+    // Not on Linux, even with a carried CA.
+    const linux = render(dialog({ ...issued("untrusted", false), target_os: "linux", install_commands_strict: withCA }));
+    expect(screen.queryByTestId("macos-curl-ca")).toBeNull();
+    linux.unmount();
+
+    // Not on macOS when the certificate is public (no CA carried).
+    render(dialog({ ...issued("trusted", false), target_os: "darwin", install_commands_strict: { curl: "curl Y" } }));
+    expect(screen.queryByTestId("macos-curl-ca")).toBeNull();
+});
+
 it("keeps the choice made by hand", async () => {
     const user = userEvent.setup();
     const { rerender } = render(dialog(issued("trusted", false)));

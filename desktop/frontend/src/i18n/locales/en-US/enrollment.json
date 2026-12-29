@@ -123,7 +123,8 @@
         "downloader": "Downloader",
         "skipTlsWhy": "Downloads the script and the agent without checking the server's certificate. Anyone on the way can then replace them, so turn it on only where the check cannot work.",
         "skipTls": "Skip TLS verification",
-        "trustDetails": "Having trouble with the certificate?"
+        "trustDetails": "Having trouble with the certificate?",
+        "macosCurlCa": "On macOS the built-in curl may not read a certificate the server made. If this command reports a certificate error, pick another downloader above, such as Ruby, or install through a host that reaches the server."
     },
     "certificate": {
         "trusted": "The server's certificate is from a public authority, so the command checks it with the system's roots.",

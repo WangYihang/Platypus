@@ -79,6 +79,16 @@ export default function IssuedInstallDialog({
     const bundleOneLiner = bundleCommands[downloader] ?? "";
     const uses = result?.max_uses ?? 1;
 
+    // macOS ships only curl among these tools, and its built-in curl has
+    // not always read a CA that the server made. Warn before the user hits
+    // a certificate error, but only when the command actually carries a CA
+    // (the server made its own) and the check is on.
+    const macosCurlCaveat =
+        tab === "script" &&
+        result?.target_os === "darwin" &&
+        !skipTLS &&
+        (scriptCommands.curl ?? "").includes("--cacert");
+
     return (
         <SecretDialog
             open={result !== null}
@@ -116,6 +126,11 @@ export default function IssuedInstallDialog({
                 {result && <SkipTLSSwitch result={result} checked={skipTLS} onChange={setSkipTLS} />}
             </div>
             <CopyBlock text={tab === "script" ? scriptOneLiner : bundleOneLiner} />
+            {macosCurlCaveat && (
+                <p className="text-xs text-text-muted" data-testid="macos-curl-ca">
+                    {t("enrollment:issued.macosCurlCa")}
+                </p>
+            )}
             {result && <ThroughHosts result={result} />}
         </SecretDialog>
     );
