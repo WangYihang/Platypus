@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/base64"
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/core"
@@ -10,7 +11,7 @@ import (
 // downloader makes the install one-liners of one tool on one family of
 // systems: for a script or a bundle, with or without the check of the
 // certificate. All of them are here, so that the option of a tool that skips
-// the check is in one place.
+// the check, and the way it is given the server's CA, are in one place.
 type downloader struct {
 	name     string
 	osFamily string // "unix" | "windows"
@@ -18,23 +19,32 @@ type downloader struct {
 }
 
 // renderOpts collapses the {script, bundle} × {insecure, strict}
-// matrix into two flags. Each downloader handles all four corners
-// of that grid in one function.
+// matrix into flags. Each downloader handles every corner of that grid
+// in one function.
 type renderOpts struct {
 	// asBundle=true wraps the fetch in `platypus-agent "$(...)"` (or
 	// PowerShell equivalent) so the resulting pinst_ token is fed to
-	// the agent CLI. asBundle=false pipes the fetch into `| sh` /
-	// `| iex` for direct shell execution.
+	// the agent CLI. asBundle=false writes the fetched script to a file
+	// and runs it once the download is whole.
 	asBundle bool
 	// insecure=true emits the per-tool skip-cert flavour
 	// (-k / --no-check-certificate / ServerCertificateValidationCallback).
-	// false omits those flags for prod servers with a real cert.
+	// false checks the certificate: with the system roots, and with
+	// caPEM too when it is set.
 	insecure bool
+	// caPEM, when set on a strict (insecure=false) script command, is
+	// the CA behind the server's certificate. The command carries it
+	// and the tool checks the server with it, so a wrong certificate
+	// reaches nothing and a renewed one under the same CA keeps
+	// working. Empty for a public certificate: the system roots check
+	// it, and the command stays short. Bundle commands ignore it: the
+	// agent CLI pins the server key itself.
+	caPEM string
 	// serverKey, when set on a bundle command, is passed to the agent
 	// as --server-key. The flag beats the key inside the fetched
 	// bundle, so the pin comes from the command the admin copied out
-	// of the authenticated Web UI rather than from the (possibly
-	// unverified, -k) download. base64url, so shell-safe unquoted.
+	// of the authenticated Web UI rather than from the download.
+	// base64url, so shell-safe unquoted.
 	serverKey string
 }
 
@@ -85,31 +95,33 @@ func downloaderOSFamily(targetOS string) string {
 // renderInstallCommandsFor returns the install commands for targetOS by
 // downloader, once without the check of the certificate and once with it, and
 // the default of each. The caller puts download_tls=insecure into the insecure
-// URL, so that the script behaves the same (renderInstallCommands).
-func renderInstallCommandsFor(url, targetOS string) (
+// URL, so that the script behaves the same (renderInstallCommands). caPEM is
+// the server's CA, carried by the strict commands.
+func renderInstallCommandsFor(url, targetOS, caPEM string) (
 	insecureCommands, strictCommands map[string]string,
 	insecureDefault, strictDefault string,
 ) {
-	return renderCommandsForURLs(url, url, targetOS, false, "")
+	return renderCommandsForURLs(url, url, targetOS, false, "", caPEM)
 }
 
 // renderBundleCommandsFor is the bundle-shape sibling: same registry,
 // same flavours, but the rendered command runs `platypus-agent` on
-// the fetched pinst_ token instead of piping the body to a shell.
-// Bundle URLs use the same value for both flavours — the agent CLI
-// handles trust independently and ignores skip_verify.
+// the fetched pinst_ token instead of running a downloaded script.
+// Bundle URLs use the same value for both flavours, and carry no CA —
+// the agent CLI handles trust independently and ignores skip_verify.
 func renderBundleCommandsFor(url, targetOS, serverKey string) (
 	insecureCommands, strictCommands map[string]string,
 	insecureDefault, strictDefault string,
 ) {
-	return renderCommandsForURLs(url, url, targetOS, true, serverKey)
+	return renderCommandsForURLs(url, url, targetOS, true, serverKey, "")
 }
 
 // renderCommandsForURLs is the shared driver. Walks the registry
 // filtered by OS family, runs each entry's render twice (insecure +
 // strict) against potentially-distinct URLs, records the first
-// family entry's render as the family default.
-func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle bool, serverKey string) (
+// family entry's render as the family default. caPEM is given only to
+// the strict render.
+func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle bool, serverKey, caPEM string) (
 	insecure, strict map[string]string,
 	insecureDefault, strictDefault string,
 ) {
@@ -121,7 +133,7 @@ func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle boo
 			continue
 		}
 		insecureCmd := d.render(insecureURL, renderOpts{asBundle: asBundle, insecure: true, serverKey: serverKey})
-		strictCmd := d.render(strictURL, renderOpts{asBundle: asBundle, insecure: false, serverKey: serverKey})
+		strictCmd := d.render(strictURL, renderOpts{asBundle: asBundle, insecure: false, serverKey: serverKey, caPEM: caPEM})
 		insecure[d.name] = insecureCmd
 		strict[d.name] = strictCmd
 		if insecureDefault == "" {
@@ -132,101 +144,161 @@ func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle boo
 	return insecure, strict, insecureDefault, strictDefault
 }
 
-// Unix tools print to stdout, and the output goes to `| sh` or into
-// `platypus-agent "$(…)"`. For PowerShell the inner command sets the protocol,
-// and when insecure the certificate callback, and ends in `| iex` or in the
-// arguments of platypus-agent.exe. The URL is quoted for its shell also because
-// zsh, the shell of macOS, stops at a "?" that matches no file.
+// Unix tools fetch to stdout. For a script the body goes to a temporary file
+// and runs only once the download finished whole, so a cut-off download never
+// runs half. For a bundle the body is a pinst_ token given to platypus-agent.
+// The URL is quoted for its shell also because zsh, the shell of macOS, stops
+// at a "?" that matches no file.
+
+// unixFetch is a tool's "fetch URL → stdout" command in its three
+// trust flavours. withCA is "" for a tool that cannot be given a CA
+// file (then a strict command with a CA falls back to the system roots).
+type unixFetch struct {
+	system   string // check with the system roots
+	insecure string // no check
+	withCA   string // check with the CA in the file "$c"
+}
+
+// assembleUnix turns a tool's fetch flavours into the pasteable one-liner for
+// opts. A bundle keeps the body as an argument to platypus-agent. A script
+// goes to a temporary file "$s" and runs only if the download succeeded; a
+// strict command with a CA writes it to "$c", tries the CA first and the
+// system roots second, so a renewed certificate keeps working and a wrong one
+// reaches nothing.
+func assembleUnix(f unixFetch, opts renderOpts) string {
+	if opts.asBundle {
+		body := f.system
+		if opts.insecure {
+			body = f.insecure
+		}
+		return `platypus-agent ` + agentFlags(opts) + `"$(` + body + `)"`
+	}
+	if opts.insecure {
+		return runFetchedScript(f.insecure)
+	}
+	if opts.caPEM != "" && f.withCA != "" {
+		ca := caPrintfArg(opts.caPEM)
+		return `c=$(mktemp) s=$(mktemp); printf %b ` + ca + ` >"$c" && { ` +
+			f.withCA + ` >"$s" || ` + f.system + ` >"$s"; } && sh "$s"; rm -f "$c" "$s"`
+	}
+	return runFetchedScript(f.system)
+}
+
+// runFetchedScript writes a fetch's output to a temporary file and runs it
+// only when the fetch succeeded whole.
+func runFetchedScript(fetch string) string {
+	return `s=$(mktemp) && ` + fetch + ` >"$s" && sh "$s"; rm -f "$s"`
+}
+
+// caPrintfArg quotes a CA (PEM) as the argument of `printf %b`, with "\n" for
+// each newline so the PEM survives on one line. Same shape as the install that
+// goes through another host (install_through.go).
+func caPrintfArg(caPEM string) string {
+	return shellquote.Sh(strings.ReplaceAll(strings.TrimSpace(caPEM), "\n", `\n`) + `\n`)
+}
 
 func renderCurl(url string, opts renderOpts) string {
 	// --tlsv1.2 sidesteps macOS LibreSSL curl's TLS 1.0 ClientHello
-	// downgrade on strict-1.2 servers regardless of trust mode; -k
-	// is added only when the operator opted into skip-verify.
-	flag := ""
-	if opts.insecure {
-		flag = "-k "
-	}
-	fetch := "curl -fsSL --tlsv1.2 " + flag + shellquote.Sh(url)
-	return wrapUnix(fetch, opts)
+	// downgrade on strict-1.2 servers regardless of trust mode.
+	q := shellquote.Sh(url)
+	return assembleUnix(unixFetch{
+		system:   "curl -fsSL --tlsv1.2 " + q,
+		insecure: "curl -fsSL --tlsv1.2 -k " + q,
+		withCA:   `curl -fsSL --tlsv1.2 --cacert "$c" ` + q,
+	}, opts)
 }
 
 func renderWget(url string, opts renderOpts) string {
-	flag := ""
-	if opts.insecure {
-		flag = "--no-check-certificate "
-	}
-	fetch := "wget -qO- " + flag + shellquote.Sh(url)
-	return wrapUnix(fetch, opts)
+	// The wget of BusyBox has no option for a CA and stops; the page
+	// says so beside wget and names curl.
+	q := shellquote.Sh(url)
+	return assembleUnix(unixFetch{
+		system:   "wget -qO- " + q,
+		insecure: "wget -qO- --no-check-certificate " + q,
+		withCA:   `wget -qO- --ca-certificate="$c" ` + q,
+	}, opts)
 }
 
 func renderPython3(url string, opts renderOpts) string {
-	// Here and in PHP and Ruby the URL is an argument, not part of the code.
-	code := `import sys,urllib.request as u;print(u.urlopen(sys.argv[1]).read().decode())`
-	if opts.insecure {
-		code = `import ssl,sys,urllib.request as u;print(u.urlopen(sys.argv[1],context=ssl._create_unverified_context()).read().decode())`
-	}
-	return wrapUnix("python3 -c "+shellquote.Sh(code)+" "+shellquote.Sh(url), opts)
+	// Here and in PHP and Ruby the URL is an argument, not part of the
+	// code; the CA file, when used, is the next argument.
+	q := shellquote.Sh(url)
+	return assembleUnix(unixFetch{
+		system:   "python3 -c " + shellquote.Sh(`import sys,urllib.request as u;print(u.urlopen(sys.argv[1]).read().decode())`) + " " + q,
+		insecure: "python3 -c " + shellquote.Sh(`import ssl,sys,urllib.request as u;print(u.urlopen(sys.argv[1],context=ssl._create_unverified_context()).read().decode())`) + " " + q,
+		withCA:   "python3 -c " + shellquote.Sh(`import ssl,sys,urllib.request as u;print(u.urlopen(sys.argv[1],context=ssl.create_default_context(cafile=sys.argv[2])).read().decode())`) + " " + q + ` "$c"`,
+	}, opts)
 }
 
 func renderPHP(url string, opts renderOpts) string {
-	code := `echo file_get_contents($argv[1]);`
-	if opts.insecure {
-		code = `echo file_get_contents($argv[1],false,stream_context_create(["ssl"=>["verify_peer"=>false,"verify_peer_name"=>false]]));`
-	}
-	return wrapUnix("php -r "+shellquote.Sh(code)+" "+shellquote.Sh(url), opts)
+	q := shellquote.Sh(url)
+	return assembleUnix(unixFetch{
+		system:   "php -r " + shellquote.Sh(`echo file_get_contents($argv[1]);`) + " " + q,
+		insecure: "php -r " + shellquote.Sh(`echo file_get_contents($argv[1],false,stream_context_create(["ssl"=>["verify_peer"=>false,"verify_peer_name"=>false]]));`) + " " + q,
+		withCA:   "php -r " + shellquote.Sh(`echo file_get_contents($argv[1],false,stream_context_create(["ssl"=>["cafile"=>$argv[2]]]));`) + " " + q + ` "$c"`,
+	}, opts)
 }
 
 func renderRuby(url string, opts renderOpts) string {
-	code := `puts URI.open(ARGV[0]).read`
-	if opts.insecure {
-		code = `puts URI.open(ARGV[0],ssl_verify_mode: 0).read`
-	}
-	return wrapUnix("ruby -ropen-uri -e "+shellquote.Sh(code)+" "+shellquote.Sh(url), opts)
+	q := shellquote.Sh(url)
+	return assembleUnix(unixFetch{
+		system:   "ruby -ropen-uri -e " + shellquote.Sh(`puts URI.open(ARGV[0]).read`) + " " + q,
+		insecure: "ruby -ropen-uri -e " + shellquote.Sh(`puts URI.open(ARGV[0],ssl_verify_mode: 0).read`) + " " + q,
+		withCA:   "ruby -ropen-uri -e " + shellquote.Sh(`puts URI.open(ARGV[0],ssl_ca_cert: ARGV[1]).read`) + " " + q + ` "$c"`,
+	}, opts)
 }
 
 // renderFetch is for FreeBSD.
 func renderFetch(url string, opts renderOpts) string {
-	flag := ""
-	if opts.insecure {
-		flag = "--no-verify-peer --no-verify-hostname "
-	}
-	return wrapUnix("fetch -qo - "+flag+shellquote.Sh(url), opts)
+	q := shellquote.Sh(url)
+	return assembleUnix(unixFetch{
+		system:   "fetch -qo - " + q,
+		insecure: "fetch -qo - --no-verify-peer --no-verify-hostname " + q,
+		withCA:   `fetch -qo - --ca-cert="$c" ` + q,
+	}, opts)
 }
 
 // The ftp of OpenBSD and that of NetBSD are different programs: they turn the
-// check of the certificate off in different ways.
+// check of the certificate off, and take a CA, in different ways.
 func renderFtpOpenBSD(url string, opts renderOpts) string {
-	flag := ""
-	if opts.insecure {
-		flag = "-S dont "
-	}
-	return wrapUnix("ftp -VMo - "+flag+shellquote.Sh(url), opts)
+	q := shellquote.Sh(url)
+	return assembleUnix(unixFetch{
+		system:   "ftp -VMo - " + q,
+		insecure: "ftp -VMo - -S dont " + q,
+		withCA:   `ftp -VMo - -S cafile="$c" ` + q,
+	}, opts)
 }
 
 func renderFtpNetBSD(url string, opts renderOpts) string {
-	env := ""
-	if opts.insecure {
-		env = "FTPSSLNOVERIFY=1 "
-	}
-	return wrapUnix(env+"ftp -Vo - "+shellquote.Sh(url), opts)
+	q := shellquote.Sh(url)
+	return assembleUnix(unixFetch{
+		system:   "ftp -Vo - " + q,
+		insecure: "FTPSSLNOVERIFY=1 ftp -Vo - " + q,
+		withCA:   `SSL_CERT_FILE="$c" ftp -Vo - ` + q,
+	}, opts)
 }
 
 func renderPowerShell(url string, opts renderOpts) string {
 	// Windows PowerShell 5.1 defaults SecurityProtocol to Ssl3|Tls
 	// (TLS 1.0), which the ingress listener rejects (MinVersion=
 	// TLS 1.2). Force Tls12 BEFORE the request regardless of trust
-	// mode so the protocol layer succeeds; ServerCertificateValidationCallback
-	// is added only when skipping verification.
+	// mode so the protocol layer succeeds.
 	setup := "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;"
-	if opts.insecure {
+	switch {
+	case opts.insecure:
 		setup += core.PS1AcceptAnyCert + ";"
+	case opts.caPEM != "":
+		// PowerShell 5.1 has no option for a CA; a small compiled class
+		// accepts the certificate only if the system or this CA vouches
+		// for it, and only for the right name. It stays without `$` and
+		// `"` so the command can be pasted into cmd.exe.
+		setup += core.PS1ServerCAInline(base64.StdEncoding.EncodeToString([]byte(opts.caPEM))) + ";"
 	}
 	if opts.asBundle {
 		// Invoke-RestMethod returns the body as a string; parens make
 		// it a positional arg to platypus-agent.exe. The whole thing
 		// runs in a script block so the SecurityProtocol override is
-		// scoped to this invocation only (defensive — we don't want
-		// to leave the runspace's TLS state mutated).
+		// scoped to this invocation only.
 		body := setup + "& platypus-agent.exe " + agentFlags(opts) + "(Invoke-RestMethod -UseBasicParsing -Uri " + shellquote.PowerShell(url) + ")"
 		return `powershell -ExecutionPolicy Bypass -Command "& { ` + body + ` }"`
 	}
@@ -236,10 +308,11 @@ func renderPowerShell(url string, opts renderOpts) string {
 
 func renderPwsh(url string, opts renderOpts) string {
 	// pwsh (PowerShell 7+) inherits system-default protocols (TLS
-	// 1.2/1.3) on every supported Windows; the SecurityProtocol
-	// force is defensive for hosts that disabled 1.2 at the OS
-	// level. -SkipCertificateCheck is the PS 7+ replacement for the
-	// callback hack.
+	// 1.2/1.3) on every supported Windows; the SecurityProtocol force
+	// is defensive for hosts that disabled 1.2. -SkipCertificateCheck
+	// is the PS 7+ replacement for the callback hack. PS 7 has no inline
+	// CA option, so a strict command relies on the system store; the
+	// page offers Windows PowerShell 5.1 as the trusted-CA way.
 	setup := "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;"
 	skip := ""
 	if opts.insecure {
@@ -251,13 +324,4 @@ func renderPwsh(url string, opts renderOpts) string {
 	}
 	body := setup + "iwr -useb " + skip + shellquote.PowerShell(url) + " | iex"
 	return `pwsh -ExecutionPolicy Bypass -Command "` + body + `"`
-}
-
-// wrapUnix takes a bare "fetch URL → stdout" command and wraps it in
-// either `| sh` (script) or `platypus-agent "$(...)"` (bundle).
-func wrapUnix(fetch string, opts renderOpts) string {
-	if opts.asBundle {
-		return `platypus-agent ` + agentFlags(opts) + `"$(` + fetch + `)"`
-	}
-	return fetch + " | sh"
 }

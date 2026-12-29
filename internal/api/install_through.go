@@ -1,7 +1,6 @@
 package api
 
 import (
-	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/core"
@@ -42,6 +41,6 @@ func renderThrough(through, endpoint, token, caPEM string) string {
 	if caPEM == "" {
 		return set + get + " " + url + " | sh"
 	}
-	ca := shellquote.Sh(strings.ReplaceAll(strings.TrimSpace(caPEM), "\n", `\n`) + `\n`)
+	ca := caPrintfArg(caPEM)
 	return set + "c=$(mktemp) && printf %b " + ca + " >\"$c\" && { " + get + " --cacert \"$c\" " + url + " || " + get + " " + url + "; } | sh; rm -f \"$c\""
 }

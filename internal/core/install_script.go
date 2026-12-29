@@ -478,6 +478,22 @@ func ps1ChecksumLines(platforms []ManifestArtifact) []string {
 // into cmd.exe too.
 const PS1AcceptAnyCert = "Add-Type 'public class PlatypusAnyCert{public static void On(){System.Net.ServicePointManager.ServerCertificateValidationCallback=delegate{return true;};}}';[PlatypusAnyCert]::On()"
 
+// ps1ServerCACmdSafe is the Windows PowerShell 5.1 class that accepts a
+// certificate only if the system or the given CA vouches for it, and only for
+// the right name. It is the one-liner form of ps1TLSValidation's compiled
+// class: on a single line and with neither `$` nor `"`, so the whole install
+// command can be pasted into cmd.exe. The class is compiled for the same
+// reason as PS1AcceptAnyCert (.NET calls the callback off the runspace).
+const ps1ServerCACmdSafe = "Add-Type 'using System;using System.Net;using System.Net.Security;using System.Security.Cryptography.X509Certificates;public class PlatypusServerCA{public static void On(byte[] pem){var ca=new X509Certificate2(pem);ServicePointManager.ServerCertificateValidationCallback=delegate(object s,X509Certificate cert,X509Chain chain,SslPolicyErrors err){if(err==SslPolicyErrors.None)return true;if(cert==null||(err&SslPolicyErrors.RemoteCertificateNameMismatch)!=0)return false;var ch=new X509Chain();ch.ChainPolicy.ExtraStore.Add(ca);ch.ChainPolicy.RevocationMode=X509RevocationMode.NoCheck;ch.ChainPolicy.VerificationFlags=X509VerificationFlags.AllowUnknownCertificateAuthority;if(!ch.Build(new X509Certificate2(cert)))return false;foreach(var e in ch.ChainElements){if(e.Certificate.Thumbprint==ca.Thumbprint)return true;}return false;};}}'"
+
+// PS1ServerCAInline returns the Windows PowerShell 5.1 snippet that trusts the
+// given CA (base64 DER-or-PEM bytes) for the server's certificate. It carries
+// no `$` and no `"`, so it survives a paste into cmd.exe. The CA is a base64
+// literal, which has only characters that need no quoting.
+func PS1ServerCAInline(base64CA string) string {
+	return ps1ServerCACmdSafe + ";[PlatypusServerCA]::On([Convert]::FromBase64String('" + base64CA + "'))"
+}
+
 // ps1TLSValidation sets how the download checks the certificate: not at all
 // when the operator chose that; with the server's own CA, by the system or
 // that CA, for the name asked for; else by the system alone. PowerShell 7 does

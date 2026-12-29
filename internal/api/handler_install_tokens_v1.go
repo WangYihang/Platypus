@@ -324,7 +324,10 @@ func renderInstallCommands(
 	} else {
 		insecureURL += "?download_tls=insecure"
 	}
-	return renderCommandsForURLs(insecureURL, url, targetOS, false, "")
+	// The strict commands carry the server's own CA, if it has one, so a
+	// host checks the server with it; a public certificate leaves caPEM
+	// empty and the system roots check it.
+	return renderCommandsForURLs(insecureURL, url, targetOS, false, "", core.InstallTLSCA())
 }
 
 // renderBundleCommands is the same for bundles: `?format=bundle` returns only

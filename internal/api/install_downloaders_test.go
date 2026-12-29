@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/base64"
 	"os"
 	"sort"
 	"strings"
@@ -10,10 +11,12 @@ import (
 )
 
 // Every downloader, for a script and a bundle: only the insecure one has the
-// option that skips the check of the certificate, a script is piped into a
-// shell, a bundle goes to platypus-agent, and Windows always forces TLS 1.2.
+// option that skips the check of the certificate, a unix script goes to a file
+// and is run once whole, a bundle goes to platypus-agent, and Windows always
+// forces TLS 1.2.
 func TestInstallDownloaders_RenderShape(t *testing.T) {
 	const url = "https://example.test:9443/api/v1/install/dl_abc.def"
+	const unixScriptSuffix = `sh "$s"; rm -f "$s"`
 	cases := []struct {
 		name           string
 		insecureMarker string // substring that MUST be present when insecure=true
@@ -24,14 +27,14 @@ func TestInstallDownloaders_RenderShape(t *testing.T) {
 		// force (independent of trust mode).
 		extraMarker string
 	}{
-		{name: "curl", insecureMarker: "-k ", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(curl `},
-		{name: "wget", insecureMarker: "--no-check-certificate", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(wget `},
-		{name: "python3", insecureMarker: "_create_unverified_context", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(python3 `},
-		{name: "php", insecureMarker: "verify_peer\"=>false", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(php `},
-		{name: "ruby", insecureMarker: "ssl_verify_mode: 0", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(ruby `},
-		{name: "fetch", insecureMarker: "--no-verify-peer --no-verify-hostname", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(fetch `},
-		{name: "ftp-openbsd", insecureMarker: "-S dont", scriptSuffix: "| sh", bundleMarker: `platypus-agent "$(ftp `},
-		{name: "ftp-netbsd", insecureMarker: "FTPSSLNOVERIFY=1", scriptSuffix: "| sh", bundleMarker: `ftp -Vo - `},
+		{name: "curl", insecureMarker: "-k ", scriptSuffix: unixScriptSuffix, bundleMarker: `platypus-agent "$(curl `},
+		{name: "wget", insecureMarker: "--no-check-certificate", scriptSuffix: unixScriptSuffix, bundleMarker: `platypus-agent "$(wget `},
+		{name: "python3", insecureMarker: "_create_unverified_context", scriptSuffix: unixScriptSuffix, bundleMarker: `platypus-agent "$(python3 `},
+		{name: "php", insecureMarker: "verify_peer\"=>false", scriptSuffix: unixScriptSuffix, bundleMarker: `platypus-agent "$(php `},
+		{name: "ruby", insecureMarker: "ssl_verify_mode: 0", scriptSuffix: unixScriptSuffix, bundleMarker: `platypus-agent "$(ruby `},
+		{name: "fetch", insecureMarker: "--no-verify-peer --no-verify-hostname", scriptSuffix: unixScriptSuffix, bundleMarker: `platypus-agent "$(fetch `},
+		{name: "ftp-openbsd", insecureMarker: "-S dont", scriptSuffix: unixScriptSuffix, bundleMarker: `platypus-agent "$(ftp `},
+		{name: "ftp-netbsd", insecureMarker: "FTPSSLNOVERIFY=1", scriptSuffix: unixScriptSuffix, bundleMarker: `ftp -Vo - `},
 		{name: "powershell", insecureMarker: "ServerCertificateValidationCallback", scriptSuffix: "| iex\"", bundleMarker: "& platypus-agent.exe (Invoke-RestMethod", extraMarker: "SecurityProtocolType]::Tls12"},
 		{name: "pwsh", insecureMarker: "-SkipCertificateCheck", scriptSuffix: "| iex\"", bundleMarker: "& platypus-agent.exe (Invoke-RestMethod", extraMarker: "SecurityProtocolType]::Tls12"},
 	}
@@ -123,14 +126,14 @@ func TestRenderInstallCommandsFor_FamilyFiltering(t *testing.T) {
 	const url = "https://example.test/api/v1/install/dl_abc.def"
 
 	t.Run("unix", func(t *testing.T) {
-		insecure, strict, insecureDef, strictDef := renderInstallCommandsFor(url, "linux")
+		insecure, strict, insecureDef, strictDef := renderInstallCommandsFor(url, "linux", "")
 		want := []string{"curl", "wget", "python3", "php", "ruby", "fetch", "ftp-openbsd", "ftp-netbsd"}
 		assertKeys(t, insecure, want)
 		assertKeys(t, strict, want)
-		if !strings.HasPrefix(insecureDef, "curl ") {
+		if !strings.Contains(insecureDef, "curl -fsSL") {
 			t.Errorf("expected curl to be the unix insecure default, got %q", insecureDef)
 		}
-		if !strings.HasPrefix(strictDef, "curl ") {
+		if !strings.Contains(strictDef, "curl -fsSL") {
 			t.Errorf("expected curl to be the unix strict default, got %q", strictDef)
 		}
 		if strings.Contains(strictDef, "-k ") {
@@ -142,7 +145,7 @@ func TestRenderInstallCommandsFor_FamilyFiltering(t *testing.T) {
 		// macOS targets are unix-family — the whole point of the
 		// downloader picker is to give macOS users an alternative
 		// when their LibreSSL curl is broken.
-		insecure, strict, _, _ := renderInstallCommandsFor(url, "darwin")
+		insecure, strict, _, _ := renderInstallCommandsFor(url, "darwin", "")
 		want := []string{"curl", "wget", "python3", "php", "ruby", "fetch", "ftp-openbsd", "ftp-netbsd"}
 		assertKeys(t, insecure, want)
 		assertKeys(t, strict, want)
@@ -152,14 +155,14 @@ func TestRenderInstallCommandsFor_FamilyFiltering(t *testing.T) {
 		// Empty target_os == "operator skipped the OS picker"; the
 		// distributor falls back to the auto-detecting POSIX script,
 		// so we surface unix downloaders.
-		insecure, strict, _, _ := renderInstallCommandsFor(url, "")
+		insecure, strict, _, _ := renderInstallCommandsFor(url, "", "")
 		want := []string{"curl", "wget", "python3", "php", "ruby", "fetch", "ftp-openbsd", "ftp-netbsd"}
 		assertKeys(t, insecure, want)
 		assertKeys(t, strict, want)
 	})
 
 	t.Run("windows", func(t *testing.T) {
-		insecure, strict, insecureDef, strictDef := renderInstallCommandsFor(url, "windows")
+		insecure, strict, insecureDef, strictDef := renderInstallCommandsFor(url, "windows", "")
 		assertKeys(t, insecure, []string{"powershell", "pwsh"})
 		assertKeys(t, strict, []string{"powershell", "pwsh"})
 		if !strings.HasPrefix(insecureDef, "powershell ") {
@@ -182,7 +185,7 @@ func TestRenderInstallCommandsFor_FamilyFiltering(t *testing.T) {
 func TestRenderBundleCommandsFor_KeysMatchScript(t *testing.T) {
 	const url = "https://example.test/api/v1/install/dl_abc.def"
 	for _, target := range []string{"linux", "darwin", "windows", ""} {
-		scriptInsecure, scriptStrict, _, _ := renderInstallCommandsFor(url, target)
+		scriptInsecure, scriptStrict, _, _ := renderInstallCommandsFor(url, target, "")
 		bundleInsecure, bundleStrict, _, _ := renderBundleCommandsFor(url, target, "")
 		assertKeys(t, bundleInsecure, mapKeys(scriptInsecure))
 		assertKeys(t, bundleStrict, mapKeys(scriptStrict))
@@ -245,12 +248,63 @@ func TestRenderBundleCommandsFor_PinServerKey(t *testing.T) {
 			assertContains(t, target+"/"+name+"/strict", cmd, flags)
 		}
 	}
-	scriptInsecure, _, _, _ := renderInstallCommandsFor(url, "linux")
+	scriptInsecure, _, _, _ := renderInstallCommandsFor(url, "linux", "")
 	for name, cmd := range scriptInsecure {
 		if strings.Contains(cmd, "--server-key") {
 			t.Errorf("script command %s carries --server-key: %q", name, cmd)
 		}
 	}
+}
+
+// With the server's own CA, the strict command carries it: it writes the CA to
+// a file, tries it first and the system roots second, writes the script to a
+// file and runs it only when whole, and never skips the check.
+func TestRenderInstallCommandsStrict_CarriesCA(t *testing.T) {
+	const url = "https://example.test/api/v1/install/dl_abc.def"
+	const caPEM = "-----BEGIN CERTIFICATE-----\nMIIBt=testdata=\n-----END CERTIFICATE-----"
+
+	t.Run("unix", func(t *testing.T) {
+		_, strict, _, _ := renderInstallCommandsFor(url, "linux", caPEM)
+		curl := strict["curl"]
+		for _, want := range []string{
+			`c=$(mktemp) s=$(mktemp)`,  // a file for the CA and one for the script
+			`printf %b `,               // the CA goes to its file
+			`--cacert "$c"`,            // curl checks with it
+			`|| curl -fsSL --tlsv1.2 `, // the system roots are the fallback
+			`&& sh "$s"`,               // run only once the download is whole
+			`rm -f "$c" "$s"`,          // and clean up
+		} {
+			assertContains(t, "curl/strict/ca", curl, want)
+		}
+		if strings.Contains(curl, "-k ") {
+			t.Errorf("strict curl carries -k: %q", curl)
+		}
+		// Each tool that takes a CA file names it.
+		for name, flag := range map[string]string{
+			"wget": `--ca-certificate="$c"`, "python3": "cafile=sys.argv[2]",
+			"php": `"cafile"=>$argv[2]`, "ruby": "ssl_ca_cert: ARGV[1]",
+			"fetch": `--ca-cert="$c"`, "ftp-openbsd": `-S cafile="$c"`, "ftp-netbsd": `SSL_CERT_FILE="$c"`,
+		} {
+			assertContains(t, name+"/strict/ca", strict[name], flag)
+		}
+	})
+
+	t.Run("windows", func(t *testing.T) {
+		_, strict, _, _ := renderInstallCommandsFor(url, "windows", caPEM)
+		ps := strict["powershell"]
+		assertContains(t, "powershell/strict/ca class", ps, "PlatypusServerCA")
+		assertContains(t, "powershell/strict/ca b64", ps, base64.StdEncoding.EncodeToString([]byte(caPEM)))
+		// The whole command is pasted into cmd.exe: no " or $ inside the
+		// -Command body, and well under cmd.exe's 8191-character limit.
+		_, body, _ := strings.Cut(ps, `"`)
+		body = strings.TrimSuffix(body, `"`)
+		if strings.ContainsAny(body, "$\"") {
+			t.Errorf("windows strict command does not survive cmd.exe: %q", ps)
+		}
+		if len(ps) > 8191 {
+			t.Errorf("windows strict command is %d chars, over cmd.exe's 8191", len(ps))
+		}
+	})
 }
 
 // The command is pasted in PowerShell too, which expands `$` inside the

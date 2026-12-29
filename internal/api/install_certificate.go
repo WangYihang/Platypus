@@ -7,8 +7,6 @@ import (
 	"errors"
 	"sync"
 	"time"
-
-	"github.com/WangYihang/Platypus/internal/core"
 )
 
 // What a new host will make of the certificate at the address in its install
@@ -89,12 +87,14 @@ func certStatus(err error) string {
 	}
 }
 
-// skipTLSVerify tells whether an install command should skip the check of the
-// certificate. Without an answer it does so only if the server makes its own
-// certificate: a needless check fails where one sees it, a needless skip does not.
+// skipTLSVerify tells whether an install command should start with the check
+// of the certificate turned off. It never does: the strict command now carries
+// the server's CA, so it checks the server whatever its certificate, and the
+// switch starts off for everybody. A person turns it on themselves for a
+// certificate that is expired or for another name, or a proxy whose CA the
+// server cannot get; the certificate status on the page says when that is
+// needed.
 func skipTLSVerify(status string) bool {
-	if status == certUnknown {
-		return core.InstallTLSCA() != ""
-	}
-	return status != certTrusted
+	_ = status
+	return false
 }

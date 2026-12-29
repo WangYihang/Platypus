@@ -100,9 +100,10 @@ func TestCertificateCheck_CancelledRequest(t *testing.T) {
 	}
 }
 
-// The default command follows the certificate; without an answer, whether the
-// server makes its own. The server connects to its own addresses only: another
-// port of one of its names is not looked at.
+// The default command is the strict one: it never skips the check, and it
+// carries the server's own CA when it has one. The status of the certificate
+// is reported all the same, for the page to show. The server connects to its
+// own addresses only: another port of one of its names is not looked at.
 func TestInstallIssue_FollowsCertificate(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db, err := storage.Open(":memory:")
@@ -126,12 +127,11 @@ func TestInstallIssue_FollowsCertificate(t *testing.T) {
 		roots *x509.CertPool
 		ownCA string
 		want  string
-		skip  bool
 	}{
-		{addr, roots, "ca", certTrusted, false},
-		{addr, x509.NewCertPool(), "", certUntrusted, true},
-		{otherPort, otherRoots, "ca", certUnknown, true},
-		{otherPort, otherRoots, "", certUnknown, false},
+		{addr, roots, "ca", certTrusted},
+		{addr, x509.NewCertPool(), "", certUntrusted},
+		{otherPort, otherRoots, "ca", certUnknown},
+		{otherPort, otherRoots, "", certUnknown},
 	} {
 		core.SetInstallTrust(core.InstallTrust{TLSCAPEM: c.ownCA})
 		h := NewInstallTokensHandler(db, enrollment.New(db), nil).WithSettings(reg).
@@ -146,8 +146,12 @@ func TestInstallIssue_FollowsCertificate(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 			t.Fatal(err)
 		}
-		if got.Certificate != c.want || got.SkipTLSVerify != c.skip || strings.Contains(got.InstallCommand, " -k ") != c.skip {
-			t.Errorf("%s: certificate %s, skip %v, %s; want %s, %v", w.Result().Status, got.Certificate, got.SkipTLSVerify, got.InstallCommand, c.want, c.skip)
+		wantCA := c.ownCA != ""
+		if got.Certificate != c.want || got.SkipTLSVerify ||
+			strings.Contains(got.InstallCommand, " -k ") ||
+			strings.Contains(got.InstallCommand, `--cacert "$c"`) != wantCA {
+			t.Errorf("%s: certificate %s, skip %v, %s; want status %s, skip false, carries-CA %v",
+				w.Result().Status, got.Certificate, got.SkipTLSVerify, got.InstallCommand, c.want, wantCA)
 		}
 	}
 }
