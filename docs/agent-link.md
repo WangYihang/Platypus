@@ -59,7 +59,9 @@ turn it on. You can always change it.
 - In the API, `certificate`, `carries_server_ca` and `skip_tls_verify` of a new install link have the
   answer, and `install_command` follows it.
 - Commands that go [through another host](hosts-behind-hosts.md#add-a-new-host) always check
-  the certificate: they carry the server's CA on the same terms as the direct command.
+  the certificate: they carry the server's own CA whenever the server has one — the gateway reaches
+  the server over its own link and ignores the command's address, so they try the carried CA first and
+  then the system's roots, both checking the name.
 
 ### One agent per data directory
 

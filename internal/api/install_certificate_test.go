@@ -93,6 +93,83 @@ func TestCertificateCheck(t *testing.T) {
 
 func anyAddress(context.Context, string) bool { return true }
 
+// A2: the command that goes through another host carries the server's own CA
+// whenever the server has one, even when the direct command carries nothing
+// because the address is a public proxy the system already trusts. The gateway
+// reaches the server over its own link and ignores the command's address, so
+// the certificate that arrives there is the server's own. This goes through the
+// handler, the seam the earlier unit tests (which called installThrough with a
+// CA directly) did not cover: before the fix the handler passed the direct
+// command's address-conditional CA — empty for a trusted address — so the
+// through-command carried nothing and the only try failed on the server's own
+// certificate.
+func TestInstallIssue_ThroughCarriesServerCA(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, err := storage.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := t.Context()
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	proj := seedProjectForAPITest(t, db, "prod", admin)
+	valid := time.Now().Add(24 * time.Hour)
+
+	// The address in the command is a public-certificate proxy the system
+	// trusts (status "trusted"); the server's own CA is a different one.
+	proxy, proxyRoots, _ := serveCert(t, "127.0.0.1", valid)
+	_, _, ownPEM := serveCert(t, "127.0.0.1", valid)
+	proxyAddr := proxy.Listener.Addr().String()
+
+	reg := settings.New(db, nil)
+	if err := reg.Set(ctx, settings.KeyServerAddresses, `["`+proxyAddr+`"]`, admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	// Relay on, both globally and for the project, with one approved host that
+	// carries others — so the issue gets a through-command.
+	if err := reg.Set(ctx, settings.KeyRelayEnabled, "true", admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Relay().SetEnabled(ctx, proj.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	seedHost(t, db, proj.ID, "gw", storage.HostApprovalApproved)
+	if err := db.Relay().SetReported(ctx, "gw", storage.RelayReport{Addrs: []string{"10.0.0.9:7420"}}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	core.SetInstallTrust(core.InstallTrust{TLSCAPEM: ownPEM})
+	t.Cleanup(func() { core.SetInstallTrust(core.InstallTrust{}) })
+
+	h := NewInstallTokensHandler(db, enrollment.New(db), nil).WithSettings(reg).
+		WithOwnHosts(func(host string) bool { return host == "127.0.0.1" }).WithCertificateCheck(reg.HasAddress)
+	h.cert.roots = proxyRoots // the proxy's certificate is trusted here
+	r := gin.New()
+	r.Use(func(c *gin.Context) { SetPrincipal(c, &Principal{UserID: admin.ID, Role: user.RoleAdmin}) })
+	r.POST("/projects/:pid/issue", h.Issue)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/projects/"+proj.ID+"/issue", strings.NewReader(`{"server_endpoint":"`+proxyAddr+`"}`)))
+	var got issueInstallResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatalf("%d: %s", w.Code, w.Body.String())
+	}
+	// The address is trusted and public, so the direct command carries no CA.
+	if got.Certificate != certTrusted {
+		t.Fatalf("address status %s, want %s (body: %s)", got.Certificate, certTrusted, w.Body.String())
+	}
+	if strings.Contains(got.InstallCommand, "--cacert") {
+		t.Errorf("direct command carries a CA for a trusted address: %s", got.InstallCommand)
+	}
+	// The through-command carries the server's own CA all the same.
+	if len(got.ThroughHosts) == 0 {
+		t.Fatalf("no through-command was issued (body: %s)", w.Body.String())
+	}
+	for _, g := range got.ThroughHosts {
+		if !strings.Contains(g.Command, `--cacert "$c"`) {
+			t.Errorf("through-command carries no CA though the server has one: %s", g.Command)
+		}
+	}
+}
+
 // freeLocalAddr binds a loopback port and releases it, so the address is a
 // well-formed one of the server's that nothing answers on.
 func freeLocalAddr(t *testing.T) string {

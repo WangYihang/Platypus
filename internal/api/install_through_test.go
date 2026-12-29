@@ -26,7 +26,7 @@ func TestInstallThrough(t *testing.T) {
 			{HostID: "1", Hostname: "g", Addrs: []string{"10.0.0.1:7420", "[fd00::1]:7420"}},
 		}},
 	}
-	// The through commands carry whatever CA the direct command carries (A): a
+	// The through commands carry the server's own CA when it has one (A2): a
 	// non-empty caPEM reaches each command, so it checks the server by that CA.
 	const caPEM = "-----BEGIN CERTIFICATE-----\nab+/=\n-----END CERTIFICATE-----\n"
 	l, until := installThrough(res, caPEM)

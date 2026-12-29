@@ -9,10 +9,13 @@ import (
 
 // installThrough returns the commands of an install link that go through other
 // hosts (#595), and until when: they begin with the link, which may end first.
-// caPEM is the CA the command carries, the same one the direct command carries
-// (nil when the certificate at the address is not the server's own), so a host
-// in between behind a public-certificate proxy does not get a CA that would
-// reject the proxy's certificate.
+// caPEM is the server's own CA (empty when the server has none). Unlike the
+// direct command, the through-command carries it whatever the address check
+// made of the address: the gateway reaches the server over its own link and
+// ignores the command's address, so the certificate that arrives is the
+// server's own even when the address is a public proxy. The command tries the
+// carried CA first, then the system roots, so a host in between behind a
+// public-certificate proxy still enrols on the second try.
 func installThrough(res *enrollment.InstallArtifact, caPEM string) ([]installThroughHost, *time.Time) {
 	if res.Through == nil || downloaderOSFamily(res.TargetOS) == osFamilyWindows {
 		return nil, nil

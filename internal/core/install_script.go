@@ -437,6 +437,19 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 		// since Windows 7) when IWR fails — useful when corporate
 		// proxies block IWR but allow BITS.
 		"$DownloadOk = $false",
+	)
+	if caPinned {
+		// Set the callback here, right before the download, and restore it in a
+		// finally below — so a script that stops earlier never leaves the
+		// session's certificate callback changed, and the restore runs whether
+		// the download succeeds, fails, or throws under $ErrorActionPreference
+		// 'Stop' (W1).
+		lines = append(lines,
+			"if ($PlatypusCAPinned) { [PlatypusServerCA]::On([Convert]::FromBase64String($env:PLATYPUS_TLS_CA)) }",
+			"try {",
+		)
+	}
+	lines = append(lines,
 		"try {",
 		"  Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Bin",
 		"  $DownloadOk = $true",
@@ -484,9 +497,14 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 	}
 	lines = append(lines, "}")
 	if caPinned {
-		// Leave the session's certificate callback as it was found, whichever
-		// path ran (W1).
-		lines = append(lines, "if ($PlatypusCAPinned) { [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $PlatypusPrevTLSCallback }")
+		// Close the outer try and restore the session's certificate callback in
+		// a finally, so it is left as it was found whichever path ran and even
+		// if the download block threw (W1).
+		lines = append(lines,
+			"} finally {",
+			"  if ($PlatypusCAPinned) { [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $PlatypusPrevTLSCallback }",
+			"}",
+		)
 	}
 	lines = append(lines,
 		"if (-not $DownloadOk) { Write-Error 'platypus: no working downloader on this Windows host'; exit 1 }",
@@ -568,16 +586,18 @@ func ps1TLSValidation(pins installPins, forceInsecureDownload bool) []string {
 			"if ($PSVersionTable.PSVersion.Major -ge 6) { $PSDefaultParameterValues['Invoke-WebRequest:SkipCertificateCheck'] = $true } else { " + PS1AcceptAnyCert + " }",
 		}
 	case pins.TLSCAPEM != "":
-		// Compiled for the same reason as PS1AcceptAnyCert. The previous
-		// callback is saved so the download block can restore it (to retry
-		// against the system roots, and to leave the session as it was found).
+		// Compiled for the same reason as PS1AcceptAnyCert. Define the class and
+		// save the previous callback here, but set the callback only just before
+		// the download (the download block calls On()), so a script that stops
+		// before the download never leaves the session's callback changed. The
+		// saved callback is what the download block restores — to retry against
+		// the system roots, and to leave the session as it was found.
 		return []string{
 			"if ($PSVersionTable.PSVersion.Major -lt 6) {",
 			"$PlatypusPrevTLSCallback = [System.Net.ServicePointManager]::ServerCertificateValidationCallback",
 			"Add-Type @'",
 			ps1ServerCAClass,
 			"'@",
-			"[PlatypusServerCA]::On([Convert]::FromBase64String($env:PLATYPUS_TLS_CA))",
 			"$PlatypusCAPinned = $true",
 			"}",
 		}

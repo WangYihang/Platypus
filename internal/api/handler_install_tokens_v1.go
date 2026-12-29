@@ -282,7 +282,13 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 	caPEM := h.cert.carriedCA(c.Request.Context(), res.ServerEndpoint)
 	scriptInsecure, scriptStrict, command, strictCommand := renderInstallCommands(res.ServerEndpoint, res.PlaintextDownloadToken, res.TargetOS, caPEM)
 	bundleInsecure, bundleStrict, _, _ := renderBundleCommands(c.Request.Context(), res.ServerEndpoint, res.PlaintextDownloadToken, res.TargetOS, caPEM)
-	through, throughUntil := installThrough(res, caPEM)
+	// The through-command's gateway reaches the server over its own link and
+	// ignores the command's address, so the certificate that arrives is the
+	// server's own (behind its CA) even when the address is a public proxy.
+	// Carry the server's own CA whenever there is one — the command tries it
+	// first, then the system roots — whatever the address check made of the
+	// direct command.
+	through, throughUntil := installThrough(res, core.InstallTLSCA())
 	out := issueInstallResponse{
 		ThroughHosts:          through,
 		ThroughExpiresAt:      throughUntil,
