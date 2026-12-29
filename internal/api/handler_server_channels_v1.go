@@ -214,7 +214,7 @@ func answerAccountEvents(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body operations.AnswerAccountEventsRequest
 		if err := c.ShouldBindJSON(&body); err != nil {
-			badRequest(c, "invalid body: %s", err)
+			writeUnparsed(c, ops.AnswerAccountEvents.Check(c.Request.Context(), restCaller(c), nil), "invalid body: %s", err)
 			return
 		}
 		res, err := ops.AnswerAccountEvents.Do(c.Request.Context(), restCaller(c), &body)
