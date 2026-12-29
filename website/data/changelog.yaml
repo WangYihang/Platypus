@@ -6,6 +6,20 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
+  - heading: Unreleased
+    slug: unreleased
+    en:
+      new:
+        - "The install command carries the server's own CA and is checked against it, so a host with the wrong address or a changed certificate downloads and runs nothing. A certificate renewed under the same CA keeps working."
+        - "There is no fallback to the public roots behind a carried CA, so no impostor — self-signed or publicly issued — slips through. The public roots check the server only when its certificate is from a public authority. *Skip TLS verification* starts off, folded away."
+      upgrade:
+        - "Install commands now check the server by default. Commands handed out before keep working, and nothing needs to change."
+    zh:
+      new:
+        - "安装命令带上服务器自己的 CA 并用它校验服务器，因此地址不对、或证书已更换的主机不会下载、也不会运行任何内容。在同一个 CA 下续期的证书仍然可用。"
+        - "带了 CA 时不会再回退到公共根证书，因此任何冒充者（无论自签名还是由公共机构签发）都无法蒙混过关。只有当证书由公共机构签发时，才用公共根证书校验服务器。“跳过 TLS 校验”默认关闭，并折叠收起。"
+      upgrade:
+        - "安装命令现在默认会校验服务器。之前发出的命令仍然可用，无需做任何改动。"
   - heading: v2.12.0
     slug: v2.12.0
     en:
@@ -17,7 +31,6 @@ versions:
         - "`platypus-cli terminal HOST --keep` opens a shell that goes on when you close the window or lose the connection."
         - "[Recordings of terminals](docs/object-storage.md#packed-recordings) take about a fifth to a ninth of the space. Old ones are packed over time."
         - "[The test message of a notification channel](docs/alerts.md#channels) says who sent it and what the channel receives."
-        - "The install command now carries the server's own CA and checks the server with it, so a host with the wrong address or certificate downloads and runs nothing. *Skip TLS verification* starts off, folded away."
       upgrade:
         - "v2.11.0 cannot play packed recordings, so go back only with the backup, and upgrade several replicas soon after each other."
         - "Upgrade `platypus-cli` too. The agents that you have go on working."
@@ -33,7 +46,6 @@ versions:
         - "用 `platypus-cli terminal HOST --keep` 打开的 shell，在关闭窗口或断线后继续运行。"
         - "[终端录像](docs/object-storage.md#packed-recordings)占用的空间约为原来的五分之一到九分之一。已有的录像会逐步压缩。"
         - "[通知渠道的测试消息](docs/alerts.md#channels)会写明由谁发送，以及这个渠道会接收哪些内容。"
-        - "安装命令现在带上服务器自己的 CA 并用它校验服务器，因此地址或证书不对的主机不会下载、也不会运行任何内容。“跳过 TLS 校验”默认关闭，并折叠收起。"
       upgrade:
         - "v2.11.0 不能播放压缩后的录像。因此退回旧版本时必须使用备份；有多个副本时，请尽快升级全部副本。"
         - "同时升级 `platypus-cli`。已有的 agent 可以继续使用。"

@@ -257,8 +257,9 @@ func TestRenderBundleCommandsFor_PinServerKey(t *testing.T) {
 }
 
 // With the server's own CA, the strict command carries it: it writes the CA to
-// a file, tries it first and the system roots second, writes the script to a
-// file and runs it only when whole, and never skips the check.
+// a file, checks the server only against it (no fallback to the system roots),
+// writes the script to a file and runs it only when whole, and never skips the
+// check.
 func TestRenderInstallCommandsStrict_CarriesCA(t *testing.T) {
 	const url = "https://example.test/api/v1/install/dl_abc.def"
 	const caPEM = "-----BEGIN CERTIFICATE-----\nMIIBt=testdata=\n-----END CERTIFICATE-----"
@@ -267,17 +268,22 @@ func TestRenderInstallCommandsStrict_CarriesCA(t *testing.T) {
 		_, strict, _, _ := renderInstallCommandsFor(url, "linux", caPEM)
 		curl := strict["curl"]
 		for _, want := range []string{
-			`c=$(mktemp) s=$(mktemp)`,  // a file for the CA and one for the script
-			`printf %b `,               // the CA goes to its file
-			`--cacert "$c"`,            // curl checks with it
-			`|| curl -fsSL --tlsv1.2 `, // the system roots are the fallback
-			`&& sh "$s"`,               // run only once the download is whole
-			`rm -f "$c" "$s"`,          // and clean up
+			`c=$(mktemp) s=$(mktemp)`, // a file for the CA and one for the script
+			`printf %b `,              // the CA goes to its file
+			`--cacert "$c"`,           // curl checks with it
+			`&& sh "$s"`,              // run only once the download is whole
+			`rm -f "$c" "$s"`,         // and clean up
 		} {
 			assertContains(t, "curl/strict/ca", curl, want)
 		}
 		if strings.Contains(curl, "-k ") {
 			t.Errorf("strict curl carries -k: %q", curl)
+		}
+		// A pinned CA has no fallback to the system roots: neither a
+		// self-signed nor a publicly issued impostor for the same name
+		// may slip through, and a stale command fails instead.
+		if strings.Contains(curl, "||") {
+			t.Errorf("strict curl with a CA falls back to the system roots: %q", curl)
 		}
 		// Each tool that takes a CA file names it.
 		for name, flag := range map[string]string{

@@ -177,10 +177,18 @@ func assembleUnix(f unixFetch, opts renderOpts) string {
 		return runFetchedScript(f.insecure)
 	}
 	if opts.caPEM != "" && f.withCA != "" {
+		// The server has its own CA: check the server only against it.
+		// There is no fallback to the system's public roots, so no other
+		// certificate — self-signed or publicly issued for the same name —
+		// is accepted, and a command whose CA no longer matches fails
+		// rather than reaching a server it should not trust.
 		ca := caPrintfArg(opts.caPEM)
-		return `c=$(mktemp) s=$(mktemp); printf %b ` + ca + ` >"$c" && { ` +
-			f.withCA + ` >"$s" || ` + f.system + ` >"$s"; } && sh "$s"; rm -f "$c" "$s"`
+		return `c=$(mktemp) s=$(mktemp); printf %b ` + ca + ` >"$c" && ` +
+			f.withCA + ` >"$s" && sh "$s"; rm -f "$c" "$s"`
 	}
+	// No CA to carry: the server's certificate is from a public authority,
+	// so the tool's default trust store (the system's public roots) is the
+	// only check.
 	return runFetchedScript(f.system)
 }
 
