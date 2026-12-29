@@ -39,6 +39,20 @@ interface Sent {
     between: readonly [number, number];
 }
 
+/** What the form starts with. The last search is there for a reload: not in the address, as
+ *  its text would get into logs of proxies. */
+function startOf(state: unknown, hosts: readonly string[], now: number): Sent {
+    return (state as { sent?: Sent } | null)?.sent ?? {
+        chosen: hosts,
+        which: hosts.length > 0 ? CHOSEN : "",
+        text: "",
+        source: "journal",
+        name: "",
+        hours: "1",
+        between: [now - 3_600_000, now],
+    };
+}
+
 interface Props {
     projectID: string;
     running: boolean;
@@ -51,18 +65,17 @@ export default function LogSearchForm({ projectID, running, start, stop }: Props
     const t = useT();
     const [params] = useSearchParams();
     const navigate = useNavigate();
-    // The last search, for a reload. Not in the address: its text would get into logs of proxies.
     const at = useLocation();
-    const last = (at.state as { sent?: Sent } | null)?.sent;
-    const [chosen, setChosen] = useState<readonly string[]>(() => last?.chosen ?? params.getAll("host"));
-    // "" is all hosts, tag:… those with a tag.
-    const [which, setWhich] = useState(last?.which ?? (chosen.length > 0 ? CHOSEN : ""));
-    const [text, setText] = useState(last?.text ?? "");
-    const [source, setSource] = useState<LogSearch["source"]>(last?.source ?? "journal");
-    const [name, setName] = useState(last?.name ?? "");
-    const [hours, setHours] = useState(last?.hours ?? "1");
     const [opened] = useState(Date.now);
-    const [between, setBetween] = useState(last?.between ?? ([opened - 3_600_000, opened] as const));
+    const [first] = useState(() => startOf(at.state, params.getAll("host"), opened));
+    const [chosen, setChosen] = useState(first.chosen);
+    // "" is all hosts, tag:… those with a tag.
+    const [which, setWhich] = useState(first.which);
+    const [text, setText] = useState(first.text);
+    const [source, setSource] = useState(first.source);
+    const [name, setName] = useState(first.name);
+    const [hours, setHours] = useState(first.hours);
+    const [between, setBetween] = useState(first.between);
     const { data: values } = useHostFilters(projectID);
     const picker = useHostFilter(projectID, chosen, { several: true });
 

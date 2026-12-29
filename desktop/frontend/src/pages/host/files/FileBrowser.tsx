@@ -64,11 +64,11 @@ import FilePreview, { SMALL_FILE_LIMIT } from "./FilePreview";
 import FilesChrome, { type FilesChromeHandle } from "./FilesChrome";
 import EmptyDirectoryState from "./EmptyDirectoryState";
 import IncompleteListingNotice from "./IncompleteListingNotice";
+import { useOpenFile } from "./useOpenFile";
 import { pickViewerKind } from "./viewerKind";
 import { copyText } from "@/lib/clipboard";
 import { hasControlChar } from "@/lib/shellWord";
 import StateView from "@/components/StateView";
-import { useUnsaved } from "@/components/unsaved";
 import { useIsPhone } from "@/lib/useMediaQuery";
 import { lazyDialog } from "@/components/lazyPart";
 import { useT, withTexts } from "@/i18n";
@@ -101,6 +101,8 @@ async function missingIn(projectID: string, transferID: string): Promise<string 
 }
 
 const previewed = (open: boolean, entry: FileEntryDTO | undefined) => (open && entry && !entry.isDir ? entry : null);
+const wantedEntry = (phone: boolean, entries: readonly FileEntryDTO[], opened: string, open: boolean, selected: FileEntryDTO | undefined) =>
+    phone ? previewed(true, entries.find((e) => e.name === opened)) : previewed(open, selected);
 
 // DirectoryError offers the ways out of a directory that does not open.
 function DirectoryError({ dir, root }: { dir: ReturnType<typeof useDirectory>; root: QuickPath }) {
@@ -168,26 +170,10 @@ export default function FileBrowser({
     const root = rootOf(host);
     const listed = useDirectory(projectID, sessionHash, view, asked.dir, active, root.path);
 
-    // While a file has changes, the editor stays on it, whatever is selected.
-    const [dirty, setDirty] = useState(false);
+    const { name: shownName, edition, setDirty, leaveFile, show: showFile } = useOpenFile();
     const phone = useIsPhone();
     // On a phone a file covers the list, so only opening one shows it.
     const [opened, setOpened] = useState("");
-    const [shown, setShown] = useState<FileEntryDTO | null>(null);
-    const [edition, setEdition] = useState(0);
-    const askFirst = useUnsaved(dirty, { file: shown?.name });
-    /** Goes on once the changes are saved or given up. */
-    const leaveFile = useCallback(
-        (then: () => void) => {
-            if (!dirty) return then();
-            askFirst(() => {
-                setDirty(false);
-                setEdition((n) => n + 1); // a new editor, without the changes
-                then();
-            });
-        },
-        [dirty, setDirty, askFirst],
-    );
     const dir = useMemo(
         () => ({
             ...listed,
@@ -247,11 +233,7 @@ export default function FileBrowser({
 
     const onlySelected = only(selectedEntries);
     // Reading a link reads the file it points to.
-    const wanted = phone
-        ? previewed(true, visibleEntries.find((e) => e.name === opened))
-        : previewed(preview.open, onlySelected);
-    const previewEntry = dirty ? shown : wanted;
-    if (previewEntry !== shown) setShown(previewEntry);
+    const previewEntry = showFile(wantedEntry(phone, visibleEntries, opened, preview.open, onlySelected));
 
     // Reset editMode whenever the previewed entry changes.
     useOnValueChange(previewEntry?.name, () => setEditMode(false));
@@ -270,7 +252,6 @@ export default function FileBrowser({
     const canToggleEdit = !!previewEntry && isEditableEntry(previewEntry);
 
     const setPreviewOpen = preview.setOpen;
-    const shownName = shown?.name;
     const show = useCallback(
         (entry: FileEntryDTO) => {
             const open = () => {
@@ -341,7 +322,7 @@ export default function FileBrowser({
 
 
     function editEntry(entry: FileEntryDTO) {
-        if (entry.name === shown?.name) return setEditMode(true);
+        if (entry.name === shownName) return setEditMode(true);
         leaveFile(() => {
             show(entry);
             setEditMode(true);
@@ -534,7 +515,7 @@ export default function FileBrowser({
 
     /** The file with changes may be one that is moved or deleted. */
     const leaving = (entries: readonly FileEntryDTO[], then: () => void) =>
-        entries.some((e) => e.name === shown?.name) ? leaveFile(then) : then();
+        entries.some((e) => e.name === shownName) ? leaveFile(then) : then();
 
     const change = allowedChanges(
         dir.path,
@@ -572,7 +553,7 @@ export default function FileBrowser({
         openPathInput: () => chromeRef.current?.openPathInput(),
         openEntry: (entry) => void openEntry(entry),
         togglePreview: (entry) => {
-            if (preview.open && entry.name === shown?.name) closePreview();
+            if (preview.open && entry.name === shownName) closePreview();
             else show(entry);
         },
         create: change.create,

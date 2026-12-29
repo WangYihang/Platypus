@@ -16,6 +16,9 @@ import { useT } from "@/i18n";
 
 const byteLength = (s: string) => new TextEncoder().encode(s).length;
 
+/** Whether a note that is being edited is another one than the stored. */
+const isChanged = (draft: string | null, stored = "") => draft !== null && draft !== stored;
+
 // HostNote is the free text people leave about a host. It is user content
 // and renders as text.
 export default function HostNote({ projectID, hostID }: { projectID: string; hostID: string }) {
@@ -28,7 +31,7 @@ export default function HostNote({ projectID, hostID }: { projectID: string; hos
         (note: string) => setHostNote(projectID, hostID, note),
         () => setDraft(null),
     );
-    useUnsaved(draft !== null && draft !== (query.data?.note.note ?? ""));
+    useUnsaved(isChanged(draft, query.data?.note.note));
     const data = query.data;
     if (!data) return <InlineError error={query.error} what={t("host:note.failed")} onRetry={query.refetch} />;
     const { note, can_edit: canEdit } = data;
