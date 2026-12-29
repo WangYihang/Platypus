@@ -38,6 +38,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (server) The check of all updates on hosts with dnf shows the packages that are replaced (#700).
 - (server) The time a Linux host started is kept up to date. It stayed the one of the enrollment, so an alert never said that such a host was restarted.
+- (server) The server now checks some arguments of two system plugins' list methods itself — the listing of file capabilities and of systemd units — whatever the age of the plugin on a host. Deployments whose own roles or tokens hold `rpc:invoke` without `hosts:exec` should upgrade.
 
 ## v2.11.0 (2026-12-29)
 

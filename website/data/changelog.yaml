@@ -22,6 +22,7 @@ versions:
         - "Upgrade `platypus-cli` too. The agents that you have go on working."
         - "Passkeys need a domain name and a certificate that browsers trust. Several replicas must all be new before the first one is added."
         - "Hosts that were updated but not restarted stay in the list of vulnerabilities, marked, if the update came from *Fix…*."
+        - "Upgrade if any of your own roles or tokens hold `rpc:invoke` without `hosts:exec`: the server now checks some arguments of two plugin list methods (file capabilities and systemd units) itself."
     zh:
       new:
         - "[使用 passkey 登录](docs/passkeys.md)：使用指纹、面容或设备 PIN 登录，无需输入密码和验证码。"
@@ -36,6 +37,7 @@ versions:
         - "同时升级 `platypus-cli`。已有的 agent 可以继续使用。"
         - "使用 passkey 需要域名和浏览器信任的证书。多副本部署时，所有副本升级后才能添加。"
         - "通过“修复…”更新但尚未重启的主机，会带有标记保留在漏洞列表中。"
+        - "如果你的某些角色或令牌拥有 `rpc:invoke` 但没有 `hosts:exec`，请升级：服务器现在会自行检查两个插件列表方法（文件能力和 systemd 单元）的部分参数。"
   - heading: v2.11.0
     slug: v2.11.0
     en:
