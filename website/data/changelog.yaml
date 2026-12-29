@@ -6,8 +6,8 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
-  - heading: Unreleased
-    slug: next
+  - heading: v2.12.0
+    slug: v2.12.0
     en:
       new:
         - "[Sign in with a passkey](docs/passkeys.md): a fingerprint, your face or the PIN of the device in place of the password and the code."
