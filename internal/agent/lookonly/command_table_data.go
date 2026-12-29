@@ -26,6 +26,26 @@ var commandTable = map[string]map[string][]commandRule{
 			programs: []string{"/usr/bin/systemctl", "/bin/systemctl"},
 			args:     matcherFunc(matchListUnits),
 		}},
+		// collect_services: systemctl show with the property list that never
+		// names ExecStart or Environment (they hold secrets), or OpenRC's
+		// rc-status. Both argument lists are fixed — no request value reaches
+		// them.
+		"collect_services": {
+			{
+				via:      ViaExec,
+				programs: []string{"/usr/bin/systemctl", "/bin/systemctl"},
+				args: fixedArgs{
+					"show", "--all", "--no-pager",
+					"--property=Id,LoadState,ActiveState,SubState,Result,NRestarts,ExecMainCode,ExecMainStatus,ExecMainExitTimestamp,StateChangeTimestamp,Unit,LastTriggerUSec",
+					"*.service", "*.timer",
+				},
+			},
+			{
+				via:      ViaExec,
+				programs: []string{"/bin/rc-status"},
+				args:     fixedArgs{"-f", "ini"},
+			},
+		},
 	},
 
 	// df -B 1 -T -P: fixed, no caller value.
@@ -62,6 +82,34 @@ var commandTable = map[string]map[string][]commandRule{
 			via:      ViaExec,
 			programs: []string{"/usr/bin/journalctl", "/bin/journalctl"},
 			args:     matcherFunc(matchJournaldQuery),
+		}},
+	},
+
+	// collect_auth_events: journalctl --reverse over the login journal. The line
+	// count and the --until timestamp are computed by the plugin (not request
+	// values); the field list and the match terms are fixed. The plugin also
+	// reads the journal header to find the boot time.
+	"com.platypus.sys-logins-linux": {
+		"collect_auth_events": {{
+			via:      ViaExec,
+			programs: []string{"/usr/bin/journalctl", "/bin/journalctl"},
+			args:     matcherFunc(matchAuthEvents),
+		}},
+	},
+
+	// collect_devtools: rpm -qa with a fixed query format, then the compile-time
+	// package patterns (never a request value). The gate pins the flags and the
+	// format and checks each trailing pattern is a package glob that cannot be
+	// read as an option.
+	"com.platypus.sys-devtools-linux": {
+		"collect_devtools": {{
+			via:      ViaExec,
+			programs: []string{"/usr/bin/rpm"},
+			args: fixedThenEach{
+				prefix: []string{"-qa", "--queryformat", `%{NAME}\t%{VERSION}-%{RELEASE}\t%{ARCH}\n`},
+				tail:   rePkgPattern,
+				min:    1,
+			},
 		}},
 	},
 }
@@ -109,7 +157,23 @@ var (
 	reSinceAbsolute = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$`)
 	// reSinceRelative is the relative form the plugin documents ("1 hour ago").
 	reSinceRelative = regexp.MustCompile(`^\d{1,9} (second|seconds|minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years) ago$`)
+	// rePkgPattern is an rpm query pattern: it begins with an alphanumeric (so it
+	// is never read as an option) and otherwise uses package-name characters and
+	// the glob the plugin builds from its compile-time list ("python[0-9]*").
+	rePkgPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+*\[\]-]*$`)
+	// reAuthCount is the plugin-computed -n value (it may be 0).
+	reAuthCount = regexp.MustCompile(`^[0-9]{1,9}$`)
+	// reAuthUntil is the plugin-computed --until=@<seconds>.<micros> cutoff.
+	reAuthUntil = regexp.MustCompile(`^--until=@[0-9]{1,19}\.[0-9]{6}$`)
 )
+
+// authTags are the syslog identifiers collect_auth_events matches on, in the
+// order the plugin lists them (crate::message::TAGS).
+var authTags = []string{"sshd", "sshd-session", "sshd-auth", "sudo", "sudo-rs", "su", "su-l"}
+
+// authFields is the --output-fields= value the plugin asks for (dropped only on
+// an old systemd that does not know the flag).
+const authFields = "--output-fields=MESSAGE,SYSLOG_IDENTIFIER,SYSLOG_PID,_PID,_UID,_EXE"
 
 // words makes a set from its arguments.
 func words(ws ...string) map[string]bool {
@@ -224,6 +288,53 @@ func matchJournaldQuery(args []string) bool {
 		i += 3
 	}
 	return i == len(rest)
+}
+
+// matchAuthEvents accepts the two journalctl shapes collect_auth_events issues:
+// the boot-header read (`--no-pager --header`), and the --reverse listing — the
+// fixed head, a plugin-computed line count and --until cutoff, the optional
+// field list, then no match term (any), the root term (_UID=0), or the login
+// terms (the two facilities and every tag, in order). Nothing else.
+func matchAuthEvents(args []string) bool {
+	if len(args) == 2 && args[0] == "--no-pager" && args[1] == "--header" {
+		return true
+	}
+	head := []string{"--no-pager", "-o", "json", "--reverse", "-n"}
+	if len(args) < len(head)+2 {
+		return false
+	}
+	for i, h := range head {
+		if args[i] != h {
+			return false
+		}
+	}
+	if !reAuthCount.MatchString(args[len(head)]) || !reAuthUntil.MatchString(args[len(head)+1]) {
+		return false
+	}
+	rest := args[len(head)+2:]
+	if len(rest) > 0 && rest[0] == authFields {
+		rest = rest[1:]
+	}
+	if len(rest) == 0 { // Matching::Any
+		return true
+	}
+	if len(rest) == 1 && rest[0] == "_UID=0" { // Matching::Root
+		return true
+	}
+	// Matching::Logins: both facilities, then a term per tag, in order.
+	want := []string{"SYSLOG_FACILITY=4", "SYSLOG_FACILITY=10"}
+	for _, t := range authTags {
+		want = append(want, "SYSLOG_IDENTIFIER="+t)
+	}
+	if len(rest) != len(want) {
+		return false
+	}
+	for i, w := range want {
+		if rest[i] != w {
+			return false
+		}
+	}
+	return true
 }
 
 // cutPrefix is strings.CutPrefix, inlined to keep this file's imports minimal.

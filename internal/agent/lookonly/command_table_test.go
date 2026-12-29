@@ -31,6 +31,23 @@ func TestCheckExecCommand_Allowed(t *testing.T) {
 			"/usr/bin/journalctl", []string{"--no-pager", "-o", "json", "-n", "10", "--since", "1 hour ago", "--grep", "fail.*auth"}},
 		{"journald before-cursor branch", "com.platypus.sys-journald-linux", "query",
 			"/usr/bin/journalctl", []string{"--no-pager", "-o", "json", "-n", "200", "--cursor", "s=abc;i=1;b=2;m=3", "-r"}},
+		{"collect_services systemctl show", "com.platypus.sys-systemd-linux", "collect_services",
+			"/usr/bin/systemctl", []string{"show", "--all", "--no-pager", "--property=Id,LoadState,ActiveState,SubState,Result,NRestarts,ExecMainCode,ExecMainStatus,ExecMainExitTimestamp,StateChangeTimestamp,Unit,LastTriggerUSec", "*.service", "*.timer"}},
+		{"collect_services openrc", "com.platypus.sys-systemd-linux", "collect_services",
+			"/bin/rc-status", []string{"-f", "ini"}},
+		{"collect_auth_events boot header", "com.platypus.sys-logins-linux", "collect_auth_events",
+			"/usr/bin/journalctl", []string{"--no-pager", "--header"}},
+		{"collect_auth_events any", "com.platypus.sys-logins-linux", "collect_auth_events",
+			"/usr/bin/journalctl", []string{"--no-pager", "-o", "json", "--reverse", "-n", "1", "--until=@4102444800.000000", authFields}},
+		{"collect_auth_events root, old systemd (no fields)", "com.platypus.sys-logins-linux", "collect_auth_events",
+			"/bin/journalctl", []string{"--no-pager", "-o", "json", "--reverse", "-n", "5000", "--until=@1700000000.123456", "_UID=0"}},
+		{"collect_auth_events logins", "com.platypus.sys-logins-linux", "collect_auth_events",
+			"/usr/bin/journalctl", []string{"--no-pager", "-o", "json", "--reverse", "-n", "5000", "--until=@1700000000.000000", authFields,
+				"SYSLOG_FACILITY=4", "SYSLOG_FACILITY=10",
+				"SYSLOG_IDENTIFIER=sshd", "SYSLOG_IDENTIFIER=sshd-session", "SYSLOG_IDENTIFIER=sshd-auth",
+				"SYSLOG_IDENTIFIER=sudo", "SYSLOG_IDENTIFIER=sudo-rs", "SYSLOG_IDENTIFIER=su", "SYSLOG_IDENTIFIER=su-l"}},
+		{"collect_devtools rpm", "com.platypus.sys-devtools-linux", "collect_devtools",
+			"/usr/bin/rpm", []string{"-qa", "--queryformat", `%{NAME}\t%{VERSION}-%{RELEASE}\t%{ARCH}\n`, "git", "python[0-9]*", "go"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -97,6 +114,35 @@ func TestCheckExecCommand_Refused(t *testing.T) {
 			"/usr/bin/journalctl", []string{"--no-pager", "-o", "json", "-n", "all"}},
 		{"journald extra trailing arg", "com.platypus.sys-journald-linux", "query",
 			"/usr/bin/journalctl", []string{"--no-pager", "-o", "json", "-n", "200", "/etc/shadow"}},
+
+		// collect_services tampering.
+		{"collect_services property list altered (ExecStart added)", "com.platypus.sys-systemd-linux", "collect_services",
+			"/usr/bin/systemctl", []string{"show", "--all", "--no-pager", "--property=Id,ExecStart,Environment", "*.service", "*.timer"}},
+		{"collect_services extra glob", "com.platypus.sys-systemd-linux", "collect_services",
+			"/usr/bin/systemctl", []string{"show", "--all", "--no-pager", "--property=Id,LoadState,ActiveState,SubState,Result,NRestarts,ExecMainCode,ExecMainStatus,ExecMainExitTimestamp,StateChangeTimestamp,Unit,LastTriggerUSec", "*.service", "*.timer", "*.socket"}},
+		{"rc-status with extra arg", "com.platypus.sys-systemd-linux", "collect_services",
+			"/bin/rc-status", []string{"-f", "ini", "--all"}},
+
+		// collect_auth_events tampering.
+		{"auth with a positional path appended", "com.platypus.sys-logins-linux", "collect_auth_events",
+			"/usr/bin/journalctl", []string{"--no-pager", "-o", "json", "--reverse", "-n", "1", "--until=@4102444800.000000", authFields, "/var/log"}},
+		{"auth until not an epoch", "com.platypus.sys-logins-linux", "collect_auth_events",
+			"/usr/bin/journalctl", []string{"--no-pager", "-o", "json", "--reverse", "-n", "1", "--until=yesterday"}},
+		{"auth logins list with a tag swapped", "com.platypus.sys-logins-linux", "collect_auth_events",
+			"/usr/bin/journalctl", []string{"--no-pager", "-o", "json", "--reverse", "-n", "5000", "--until=@1700000000.000000", authFields,
+				"SYSLOG_FACILITY=4", "SYSLOG_FACILITY=10", "SYSLOG_IDENTIFIER=evil"}},
+		{"auth header with extra arg", "com.platypus.sys-logins-linux", "collect_auth_events",
+			"/usr/bin/journalctl", []string{"--no-pager", "--header", "--file=/etc/shadow"}},
+
+		// collect_devtools tampering.
+		{"devtools pattern begins with dash", "com.platypus.sys-devtools-linux", "collect_devtools",
+			"/usr/bin/rpm", []string{"-qa", "--queryformat", `%{NAME}\t%{VERSION}-%{RELEASE}\t%{ARCH}\n`, "--eval=%{foo}"}},
+		{"devtools format altered", "com.platypus.sys-devtools-linux", "collect_devtools",
+			"/usr/bin/rpm", []string{"-qa", "--queryformat", `%{NAME} %{SUMMARY}`, "git"}},
+		{"devtools no pattern", "com.platypus.sys-devtools-linux", "collect_devtools",
+			"/usr/bin/rpm", []string{"-qa", "--queryformat", `%{NAME}\t%{VERSION}-%{RELEASE}\t%{ARCH}\n`}},
+		{"devtools wrong program", "com.platypus.sys-devtools-linux", "collect_devtools",
+			"/bin/rpm", []string{"-qa", "--queryformat", `%{NAME}\t%{VERSION}-%{RELEASE}\t%{ARCH}\n`, "git"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
