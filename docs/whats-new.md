@@ -19,13 +19,20 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 - **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
 - **Recordings of terminals are packed**, and v2.11.0 cannot play those. So go back only with the backup, and upgrade several replicas soon after each other.
-- **Upgrade `platypus-cli` too**, to come back to a terminal with it. The agents that you have go on working.
+- **Upgrade `platypus-cli` too**, to come back to a terminal with it.
+- **Then upgrade the agents.** The ones you have go on working.
 
 ## What is new since v2.11.0
 
 ### Sign in
 
 - [Sign in with a passkey](passkeys.md): a fingerprint, your face or the PIN of the device in place of the password and the code. It needs a domain name and a certificate that browsers trust.
+
+### Fix a vulnerability
+
+- **[Fix…](inventory/software.md#fix-a-vulnerability)** in the details of a known vulnerability updates its package on all hosts that have a repair, or on those you choose. First comes a check that installs nothing.
+- Afterwards the page says for each host whether the vulnerability is gone, whether the host or which services need a restart, or why the host cannot be updated.
+- A host that was updated with *Fix…* but not restarted stays in the list of vulnerabilities, marked, as it still runs the old version.
 
 ### Terminals
 
@@ -36,6 +43,11 @@ settings, is in the [changelog](../CHANGELOG.md).
 ### Recordings
 
 - [Recordings of terminals take much less space](object-storage.md#packed-recordings), about a fifth to a ninth. Old ones are packed over time. Playing and downloads stay as they were.
+
+### Repairs
+
+- The check of all updates on hosts with dnf did not show the packages that are replaced.
+- The time a Linux host started stayed the one from its enrollment, and an alert never said that such a host was restarted.
 
 ## Before you upgrade to 2.11.0
 

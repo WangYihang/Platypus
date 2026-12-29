@@ -47,9 +47,14 @@ func TestParseUpdateReport(t *testing.T) {
 				"plan               noarch  2-1  updates  1 k\nplan      replacing  other.noarch 1-1\nplan Removing dependent packages:\nplan  gone  i686  1-1  @updates  1 k\n" +
 				"plan Skipping packages with broken dependencies:\nplan  broken  x86_64  3-1  updates  1 k\n" +
 				"was a-very-long-name-of-a-package.noarch 1-1\nwas kernel-core.x86_64 6.1-1\n",
-			PackageUpdates{Manager: "dnf", Updated: 1, Added: 1, Removed: 1, Changes: []PackageChange{
-				{"a-very-long-name-of-a-package.noarch", "1-1", "2-1"}, {"gone.i686", "1-1", ""}, {"kernel-core.x86_64", "", "6.2-1"},
+			PackageUpdates{Manager: "dnf", Updated: 1, Added: 1, Removed: 2, Changes: []PackageChange{
+				{"a-very-long-name-of-a-package.noarch", "1-1", "2-1"}, {"gone.i686", "1-1", ""}, {"kernel-core.x86_64", "", "6.2-1"}, {"other.noarch", "1-1", ""},
 			}},
+		},
+		"dnf 5 replaces": {
+			"manager dnf\nplan Upgrading:\nplan  xz x86_64 2-1 updates 1 k\nplan    replacing xz x86_64 1-1 updates 1 k\nplan    replacing old-xz noarch 1-1 updates 1 k\n" +
+				"was old-xz.noarch 1-1\nwas xz.x86_64 1-1\n",
+			PackageUpdates{Manager: "dnf", Updated: 1, Removed: 1, Changes: []PackageChange{{"old-xz.noarch", "1-1", ""}, {"xz.x86_64", "1-1", "2-1"}}},
 		},
 		"install": {
 			"manager dnf\n- bash.x86_64 1\n+ bash.x86_64 2\n+ kernel-core.x86_64 6.2-1\n- gone.noarch 1\nkept /etc/b\nkept /etc/a\nkept /etc/b\n",

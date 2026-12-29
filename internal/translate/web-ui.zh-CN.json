@@ -150,13 +150,20 @@
   },
   "task_outcome": {
    "cancelled": "已取消",
+   "cannot_update": "无法更新",
    "failed": "失败",
    "needs_approval": "需要审批",
+   "needs_restart": "需要重启",
+   "needs_service_restart": "服务需要重启",
+   "not_known": "未能确认",
    "offline": "离线",
    "queued": "等待中",
+   "repaired": "已修复",
    "running": "运行中",
+   "still_there": "仍未修复",
    "succeeded": "成功",
-   "unknown": "结果未知"
+   "unknown": "结果未知",
+   "updatable": "可以更新"
   },
   "value_item": {
    "container": "容器",

@@ -7,7 +7,14 @@
         "offline": "Offline",
         "cancelled": "Cancelled",
         "running": "Running",
-        "queued": "Waiting"
+        "queued": "Waiting",
+        "updatable": "Can be updated",
+        "repaired": "Repaired",
+        "needs_restart": "Needs a restart",
+        "needs_service_restart": "Services need a restart",
+        "still_there": "Still there",
+        "not_known": "Not known",
+        "cannot_update": "Cannot be updated"
     },
     "counted": {
         "succeeded_one": "{{count}} succeeded",
@@ -25,7 +32,21 @@
         "running_one": "{{count}} running",
         "running_other": "{{count}} running",
         "queued_one": "{{count}} waiting",
-        "queued_other": "{{count}} waiting"
+        "queued_other": "{{count}} waiting",
+        "updatable_one": "{{count}} can be updated",
+        "updatable_other": "{{count}} can be updated",
+        "repaired_one": "{{count}} repaired",
+        "repaired_other": "{{count}} repaired",
+        "needs_restart_one": "{{count}} needs a restart",
+        "needs_restart_other": "{{count}} need a restart",
+        "needs_service_restart_one": "{{count}} needs a restart of services",
+        "needs_service_restart_other": "{{count}} need a restart of services",
+        "still_there_one": "{{count}} still has it",
+        "still_there_other": "{{count}} still have it",
+        "not_known_one": "{{count}} not known",
+        "not_known_other": "{{count}} not known",
+        "cannot_update_one": "{{count}} cannot be updated",
+        "cannot_update_other": "{{count}} cannot be updated"
     },
     "state": {
         "stopping": "Stopping",
@@ -76,7 +97,9 @@
         "some_file_trash": "Move {{n}} items to Trash: {{path}}",
         "host_report": "Make a host report",
         "inventory_read": "Collect: {{what}}",
-        "package_files": "Check of the installed files"
+        "package_files": "Check of the installed files",
+        "checkFix": "Fix {{id}}: check",
+        "installFix": "Fix {{id}}"
     },
     "unknown": {
         "report": "The report may not be there: make it again.",
@@ -143,7 +166,8 @@
         "submit_one": "Retry on {{count}} host",
         "submit_other": "Retry on {{count}} hosts",
         "choice": "{{hosts}} ({{n}})",
-        "open": "Retry…"
+        "open": "Retry…",
+        "cannotUpdate": "Those that cannot be updated"
     },
     "hostsDone": "Hosts done",
     "progress_one": "{{done}} of {{count}} host",
@@ -517,5 +541,33 @@
         "foundNone": "No problems found.",
         "waiting": "The agent is offline. It goes on when the agent is back.",
         "progress": "{{percent}}% done"
+    },
+    "fix": {
+        "how": "Only {{package}} is updated, and what it needs. No package is removed. Services that use it may restart.",
+        "update": "{{package}} {{from}} → {{to}}",
+        "packages_one": "{{count}} package",
+        "packages_other": "{{count}} packages",
+        "now": "{{package}} {{to}}",
+        "uses": "Still using the old version: {{names}}",
+        "held": "Held back on the host: {{names}}",
+        "blocked": "The update would have to remove {{names}}.",
+        "no_repair": "The repositories have {{to}}, the repair is in {{fixed}}.",
+        "still_there": "Installed is {{to}}, the repair is in {{fixed}}.",
+        "none": "The distribution has no repair yet.",
+        "needs_pro": "The repair needs Ubuntu Pro, which this host does not have.",
+        "no_kernel_package": "No installed package brings new kernels, such as linux-image-amd64.",
+        "not_known": "The packages could not be read or compared, so whether it is repaired is not known.",
+        "waiting_one": "{{count}} host needs a restart",
+        "waiting_other": "{{count}} hosts need a restart",
+        "left_one": "{{count}} host cannot be updated",
+        "left_other": "{{count}} hosts cannot be updated",
+        "check": "Result of the check",
+        "until": "The packages are updated, but the vulnerability lasts until the restart.",
+        "hosts_one": "{{count}} host has to be restarted.",
+        "hosts_other": "{{count}} hosts have to be restarted.",
+        "services_one": "On {{count}} host only the named services.",
+        "services_other": "On {{count}} hosts only the named services.",
+        "others_one": "{{count}} other host cannot be updated; the check says why.",
+        "others_other": "{{count}} other hosts cannot be updated; the check says why."
     }
 }

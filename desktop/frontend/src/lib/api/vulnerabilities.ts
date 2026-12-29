@@ -1,5 +1,5 @@
 import { authJSON } from "../auth";
-import { type PageOf, pagePath } from "./paging";
+import { MAX_PAGE_LIMIT, type PageOf, pagePath } from "./paging";
 import type { Refine } from "./refine";
 import { readNow } from "./reads";
 import type * as api from "./schema.gen";
@@ -52,10 +52,23 @@ export async function listVulnerabilityHosts(
     pid: string,
     of: { vulnerability: string; package: string; tag?: string },
     cursor?: string,
+    limit = 20,
 ): Promise<PageOf<api.VulnerableHosts, "hosts">> {
     const params = new URLSearchParams({ vulnerability: of.vulnerability, package: of.package, ...(of.tag && { tag: of.tag }) });
-    const { hosts, next_cursor } = await authJSON<api.VulnerableHosts>(pagePath(`${base(pid)}/vulnerabilities/hosts?${params}`, { cursor, limit: 20 }));
+    const { hosts, next_cursor } = await authJSON<api.VulnerableHosts>(pagePath(`${base(pid)}/vulnerabilities/hosts?${params}`, { cursor, limit }));
     return { items: hosts, next_cursor };
+}
+
+/** All of them. */
+export async function listAllVulnerabilityHosts(pid: string, of: { vulnerability: string; package: string; tag?: string }): Promise<VulnerableHost[]> {
+    const hosts: VulnerableHost[] = [];
+    let cursor: string | undefined;
+    do {
+        const page = await listVulnerabilityHosts(pid, of, cursor, MAX_PAGE_LIMIT);
+        hosts.push(...page.items);
+        cursor = page.next_cursor;
+    } while (cursor);
+    return hosts;
 }
 
 /** Reads the packages of the host now; the server compares them within a minute. */

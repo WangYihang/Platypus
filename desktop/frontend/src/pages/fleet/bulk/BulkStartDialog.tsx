@@ -41,6 +41,8 @@ interface Props extends BulkDialogProps {
     destructive?: boolean;
     /** Why a host cannot take part, if so. */
     unfit?: (host: Host) => string | undefined;
+    /** What is said of a host in the list, instead of its agent's version and its tags. */
+    about?: (host: Host) => string | undefined;
     start: (agentIDs: string[]) => Promise<{ id: string }>;
     extraActions?: ReactNode;
     children?: ReactNode;
@@ -63,6 +65,7 @@ export default function BulkStartDialog({
     confirm,
     destructive = confirm === "count",
     unfit,
+    about,
     start,
     extraActions,
     children,
@@ -117,7 +120,7 @@ export default function BulkStartDialog({
                 data-testid={testID}
             >
                 {children}
-                <BulkTargetList hosts={hosts} selected={selected} onChange={setSelected} unfit={unfit} />
+                <BulkTargetList hosts={hosts} selected={selected} onChange={setSelected} unfit={unfit} about={about} />
                 {tooMany > 0 && (
                     <p className="text-sm text-danger">
                         {t("hosts:bulk.tooMany", { max: MAX_BULK_AGENTS, n: tooMany })}

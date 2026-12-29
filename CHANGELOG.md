@@ -10,6 +10,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - A version before this one cannot play recordings of terminals that this one has packed. Upgrade all replicas soon after each other, and go back only with the backup.
 - Migration 000163 adds two columns to a small table and takes no time.
 - Migration 000164 adds three empty tables and 000165 a column; they take no time. Passkeys can be added when all replicas are new. Nothing changes for who has no passkey.
+- Migration 000166 adds three columns to `host_vulnerable_packages` and takes no time.
 
 ### Added (next)
 
@@ -19,6 +20,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web, server) When an administrator resets a password, the passkeys of the user can go with it, also with `platypus-server user set-password NAME --remove-passkeys` and `remove_passkeys` in the API.
 - (api) `GET`, `POST /account/passkeys` and the routes below it, `POST /auth/passkey/options`, `POST /auth/passkey` and `POST /users/{id}/passkeys/remove`. The own ones need a sign-in, not an access token.
 - (api) `passkey` in place of `account_password` and `code`; `passkeys` of a user and of `/auth/info?address=`; `passkey_hosts` when signing in with the password needs a passkey.
+- (web, server) **[Fix a known vulnerability from its page](docs/inventory/software.md#fix-a-vulnerability)** (#700): *Fix…* checks and then updates its package on the hosts that have a repair, and says where the vulnerability is gone, what needs a restart, and which hosts cannot be updated, with the reason.
+- (api) `POST …/package_updates/check` takes `vulnerability` and `packages`; the hosts of the task have `packages.fix`. The hosts of a vulnerability have `waits` (`host` or `services`) and `services`, the vulnerability `waiting`. The filter `state` of the hosts of a task takes several codes: `failed:held|blocked`, `failed:!held`.
 - (cli, server) **[Come back to a terminal from the command line](docs/command-line.md#leave-a-terminal-and-come-back)** (#701): `platypus-cli terminal list`, `attach` and `end` for your open terminals, also those of the web UI, and `terminal HOST --keep` for a shell that goes on without the command line.
 - (web) *Account → Command line* lists where `platypus-cli` is signed in for these terminals, and ends it.
 - (api) `POST /account/terminal-codes` and `POST /auth/terminal-codes/exchange` make that sign-in, which opens terminals and nothing else. `GET /terminals` has the name of the host, the title of the window, and whether this sign-in had it last.
@@ -29,6 +32,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server) **[Recordings of terminals are packed](docs/object-storage.md#packed-recordings)** (#702), on the disk and in S3, about 5 to 9 times smaller. Old ones are packed over time. Playing and both downloads give the same as before; the size on the *Recordings* page is that of the packed file.
 - (api) `download_url` of a recording answers 404 to a client whose `Accept-Encoding` has no `zstd`, once the recording is packed. `cast_with_input` works for all.
 - (cli) `logout` asks first if terminals end with it. `--yes` answers.
+
+### Fixed (next)
+
+- (server) The check of all updates on hosts with dnf shows the packages that are replaced (#700).
+- (server) The time a Linux host started is kept up to date. It stayed the one of the enrollment, so an alert never said that such a host was restarted.
 
 ## v2.11.0 (2026-12-29)
 

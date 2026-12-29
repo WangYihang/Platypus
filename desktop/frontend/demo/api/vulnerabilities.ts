@@ -32,6 +32,8 @@ interface Found extends Known {
     package: string;
     installed: string;
     expected?: api.ProblemExpected;
+    waits?: api.VulnerableHost["waits"];
+    services?: string[];
 }
 
 const SOURCES: Record<string, Source> = {
@@ -64,7 +66,26 @@ async function listOf(source: Source) {
     return list;
 }
 
-async function foundOn(host: Host): Promise<Found[]> {
+/** Repaired by an update, but in use until a restart, which the demo has not. */
+const waiting = new Map<string, Found[]>();
+
+/** The binary packages of a host that were built from the source packages. */
+export async function builtFrom(host: Host, sources: readonly string[]): Promise<Set<string>> {
+    const source = sourceOf(host);
+    const list = source ? await listOf(source) : [];
+    return new Set(list.filter((g) => sources.includes(g.source)).flatMap((g) => [...g.built.keys()]));
+}
+
+/** What a host has of a vulnerability, unless it was updated. */
+export const vulnerabilityOn = async (host: Host, id: string, packages: readonly string[]) =>
+    (await foundOn(host)).find((f) => f.id === id && packages.includes(f.package) && !f.waits);
+
+/** The update is installed, and services still use the old version of these. */
+export function waitFor(host: Host, before: Found[], services: string[]) {
+    waiting.set(host.id, [...(waiting.get(host.id) ?? []), ...before.map((f) => ({ ...f, waits: "services" as const, services }))]);
+}
+
+export async function foundOn(host: Host): Promise<Found[]> {
     const source = sourceOf(host);
     if (!source) return [];
     const list = await listOf(source);
@@ -74,7 +95,8 @@ async function foundOn(host: Host): Promise<Found[]> {
         const one = packages.find((p) => g.built.get(p.name) === p.version);
         return one ? [[g.source, { ...g, installed: one.version }] as const] : [];
     }));
-    return [...groups.values()].flatMap((g) => g.known.map((k) => ({ ...k, host, package: g.source, installed: g.installed, expected: expectedOn(host.project.id, { host_id: host.id, kind: "vulnerabilities", item: g.source, problem: k.id }) })));
+    const now = [...groups.values()].flatMap((g) => g.known.map((k) => ({ ...k, host, package: g.source, installed: g.installed, expected: expectedOn(host.project.id, { host_id: host.id, kind: "vulnerabilities", item: g.source, problem: k.id }) })));
+    return [...now, ...(waiting.get(host.id) ?? [])];
 }
 
 const distinct = (texts: (string | undefined)[]) => [...new Set(texts.filter((t) => t !== undefined))].sort();
@@ -86,7 +108,7 @@ function merged(all: [Found, ...Found[]], onHost: boolean): api.OperationsVulner
     const marks = all.filter((f) => f.expected);
     return {
         id, package: name, severity: RANKS[Math.min(...all.map((f) => RANKS.indexOf(f.severity)))], hosts: all.length, installed: versions.at(-1)!, versions: versions.length, fixed: fixes.at(-1), fixes: fixes.length,
-        unfixed: all.filter((f) => !f.fixed).length, pro: pros.at(-1), only_pro: all.filter((f) => !f.fixed && f.pro).length || undefined, expected_hosts: marks.length,
+        unfixed: all.filter((f) => !f.fixed).length, pro: pros.at(-1), only_pro: all.filter((f) => !f.fixed && f.pro).length || undefined, expected_hosts: marks.length, waiting: all.filter((f) => f.waits).length || undefined,
         expected: onHost ? marks[0]?.expected : expectedOn(host.project.id, { kind: "vulnerabilities", item: name, problem: id }),
     };
 }
@@ -128,7 +150,7 @@ export const vulnerabilityRoutes: Routes = {
     [`GET ${P}/vulnerabilities/hosts`]: async (c): Promise<api.VulnerableHosts> => {
         const wanted = (await inProject(c)).filter((f) => f.id === c.query.get("vulnerability") && f.package === c.query.get("package"));
         const { items, next_cursor } = page(wanted, c.query);
-        return { hosts: items.map(({ host, installed, fixed, pro, severity, expected }) => ({ host_id: host.id, hostname: host.facts.name, installed, fixed, pro, severity, expected })), next_cursor };
+        return { hosts: items.map(({ host, installed, fixed, pro, severity, expected, waits, services }) => ({ host_id: host.id, hostname: host.facts.name, installed, fixed, pro, severity, expected, waits, services })), next_cursor };
     },
     [`POST ${HOST}/vulnerabilities/refresh`]: readAgain,
 };

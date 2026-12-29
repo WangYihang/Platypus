@@ -9,8 +9,9 @@ import { qk } from "@/lib/queryKeys";
 import TypedCount, { countTyped } from "@/pages/fleet/bulk/TypedCount";
 
 import { OthersAtWork } from "@/pages/host/work/later";
+import { listWords } from "@/lib/listWords";
 
-import { hasUpdates } from "./packageUpdates";
+import { hasUpdates, isFix } from "./packageUpdates";
 import { useT } from "@/i18n";
 
 /** Installs what a check found, on every host where it found something. */
@@ -33,12 +34,14 @@ export default function InstallUpdatesDialog({
         queryFn: async () => (await listAllBulkTaskHosts(projectID, check.id, ["succeeded"])).filter(hasUpdates),
     });
     const n = hosts?.length ?? 0;
+    const { packages, security_only: security } = check.request ?? {};
+    const only = isFix(check) && !security && t("tasks:fix.how", { package: listWords(packages ?? []) });
     return (
         <FormDialog
             open
             onOpenChange={(open) => !open && onClose()}
-            title={t("tasks:updates.install.title", { count: n })}
-            description={t("tasks:updates.install.how")}
+            title={isFix(check) ? t("tasks:title.installFix", { id: check.title }) : t("tasks:updates.install.title", { count: n })}
+            description={[only, t("tasks:updates.install.how")].filter(Boolean).join(t("common:space"))}
             submitLabel={t("tasks:updates.install.submit", { count: n })}
             submitDisabled={n === 0 || !countTyped(n, typed)}
             destructive

@@ -40,7 +40,7 @@ import LastWayIn from "./LastWayIn";
 import RestoreDialog from "./RestoreDialog";
 import RetryDialog from "./RetryDialog";
 import ScopeApprovalGroups from "./ScopeApprovalGroups";
-import { checkIsOld, isPackageKind } from "./packageUpdates";
+import { checkIsOld, isFix, isPackageKind } from "./packageUpdates";
 import { canRestore, restoreLabel } from "./restore";
 import { isOnePlace, placeOf } from "./onePlace";
 import { folderView, isRemovalKind, remaining } from "./removed";
@@ -96,7 +96,7 @@ function Task({ project, task }: { project: Project; task: BulkTask }) {
     const { label, tone } = taskState(task);
     const openTask = useOpenTask();
     const state = useTableState(FILTERS);
-    const states = outcomeStates(state.filters.state);
+    const states = outcomeStates(state.filters.state, task);
     const page = usePagedList(
         // The state: read once more when the task ends.
         qk.bulkTaskHosts(project.id, task.id, { states, task: task.state }),
@@ -257,6 +257,7 @@ function Notices({ task }: { task: BulkTask }) {
                 <Alert>{t("tasks:cancel.stillRunning", { count: task.counts.running ?? 0 })}</Alert>
             )}
             <Warnings task={task} />
+            {isFix(task) && task.state === "finished" && <WaitsForRestart task={task} />}
             {task.kind === "package_check" && task.state === "finished" && checkIsOld(task) && (
                 <Alert>{t("tasks:updates.install.old")}</Alert>
             )}
@@ -267,6 +268,37 @@ function Notices({ task }: { task: BulkTask }) {
             )}
             {noRetry && <Alert>{noRetry}</Alert>}
         </>
+    );
+}
+
+// WaitsForRestart says that the new version alone is not enough, and on which
+// page the hosts are that did not get it.
+function WaitsForRestart({ task }: { task: BulkTask }) {
+    const project = useCurrentProject();
+    const checkID = task.request?.check_id ?? "";
+    const { data: check } = useBulkTask(project.id, checkID);
+    const [hosts, services] = [outcomeCount(task, "needs_restart"), outcomeCount(task, "needs_service_restart")];
+    const left = check ? outcomeCount(check, "cannot_update") : 0;
+    if (hosts + services + left === 0) return null;
+    return (
+        <Alert
+            tone="warning"
+            title={hosts + services > 0 ? t("tasks:fix.waiting", { count: hosts + services }) : t("tasks:fix.left", { count: left })}
+            action={
+                left > 0 && (
+                    <Button asChild size="sm" variant="outline">
+                        <Link to={taskHref(project.slug, checkID)}>{t("tasks:fix.check")}</Link>
+                    </Button>
+                )
+            }
+        >
+            {hosts + services > 0 && [
+                t("tasks:fix.until"),
+                hosts > 0 && t("tasks:fix.hosts", { count: hosts }),
+                services > 0 && t("tasks:fix.services", { count: services }),
+                left > 0 && t("tasks:fix.others", { count: left }),
+            ].filter(Boolean).join(t("common:space"))}
+        </Alert>
     );
 }
 
@@ -332,13 +364,16 @@ function requestFacts(task: BulkTask): DataListItem[] {
         ...fileFacts(task),
         [t("tasks:request.paths"), mono(r.paths?.join("\n"))],
         [t("tasks:request.includes"), [r.commands && t("tasks:request.commands"), r.values && t("tasks:request.values")].filter(Boolean).join(t("common:comma"))],
-        [t("tasks:request.updates"), isPackageKind(task.kind) && t(r.security_only ? "tasks:request.securityOnly" : "tasks:request.allUpdates")],
+        [t("tasks:request.updates"), isPackageKind(task.kind) && updatesOf(r)],
         [t("tasks:request.restart"), r.restart && t("tasks:request.restartIfNeeded")],
         [t("tasks:request.selector"), mono(task.selector)],
         [t("tasks:request.concurrency"), t("tasks:request.upTo", { count: task.max_concurrency })],
     ];
     return facts.flatMap(([label, value]) => (value ? [{ label, value }] : []));
 }
+
+const updatesOf = (r: NonNullable<BulkTask["request"]>) =>
+    r.security_only ? t("tasks:request.securityOnly") : r.packages ? mono(r.packages.join(", ")) : t("tasks:request.allUpdates");
 
 const FILTERS = ["state"] as const;
 
@@ -373,7 +408,7 @@ function hostColumns(t: T, task: BulkTask): ServerColumn<BulkTaskHost>[] {
             className: "w-full text-text-secondary md:max-w-0",
             cell: (h) => <Result kind={task.kind} host={h} />,
         },
-        { id: "took", header: t("common:column.took"), className: "text-text-secondary tabular-nums", cell: (h) => hostTook(h) ?? "—" },
+        { id: "took", header: t("common:column.took"), align: "right", className: "text-text-secondary tabular-nums", cell: (h) => hostTook(h) ?? "—" },
     ];
     return columns.filter((c) => c !== false);
 }
@@ -471,7 +506,7 @@ function CopyHosts({
     const n = filtered ? count : outcomeCount(task, "failed");
     const copy = useMutation({
         mutationFn: async () => {
-            const hosts = await listAllBulkTaskHosts(projectID, task.id, filtered ? states : outcomeStates(["failed"]));
+            const hosts = await listAllBulkTaskHosts(projectID, task.id, filtered ? states : outcomeStates(["failed"], task));
             await copyText(hosts.map((h) => h.hostname || h.agent_id).join("\n"), t("tasks:copy.done", { count: hosts.length }));
         },
     });

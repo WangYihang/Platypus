@@ -100,6 +100,9 @@ func (u *Updater) Sweep(ctx context.Context) error {
 		// Even without results: this server may have become the leader only now.
 		return errors.Join(err, os.RemoveAll(filepath.Join(u.dir, downloaded)))
 	}
+	if err := u.repo.EndWaits(ctx); err != nil {
+		return err
+	}
 	hosts, err := u.repo.ComparedHosts(ctx)
 	if err != nil {
 		return err
@@ -408,16 +411,9 @@ func (c *comparison) release(ctx context.Context, s *Source, name string) (*rele
 
 // packages compares the stored packages of a host.
 func (c *comparison) packages(ctx context.Context, d *releaseData, check *storage.VulnerabilityCheck) ([]*storage.VulnerablePackage, error) {
-	snap, err := c.lists.Get(ctx, storage.HostListPackages, check.HostID)
+	list, err := c.installed(ctx, check.HostID)
 	if err != nil {
 		return nil, err
-	}
-	var list struct {
-		Total int       `json:"total"`
-		Items []Package `json:"items"`
-	}
-	if err := json.Unmarshal(snap.Payload, &list); err != nil {
-		return nil, fmt.Errorf("stored packages: %w", err)
 	}
 	versions, unknown := d.judged(list.Items)
 	if err := c.load(ctx, d, versions); err != nil {
@@ -430,6 +426,24 @@ func (c *comparison) packages(ctx context.Context, d *releaseData, check *storag
 		check.State = storage.VulnerabilitiesOldPlugin
 	}
 	return d.match(versions), nil
+}
+
+type packageList struct {
+	Total int       `json:"total"`
+	Items []Package `json:"items"`
+}
+
+// installed is the stored list of a host.
+func (u *Updater) installed(ctx context.Context, hostID string) (*packageList, error) {
+	snap, err := u.lists.Get(ctx, storage.HostListPackages, hostID)
+	if err != nil {
+		return nil, err
+	}
+	var list packageList
+	if err := json.Unmarshal(snap.Payload, &list); err != nil {
+		return nil, fmt.Errorf("stored packages: %w", err)
+	}
+	return &list, nil
 }
 
 // load reads what is known of the packages that no host before had.

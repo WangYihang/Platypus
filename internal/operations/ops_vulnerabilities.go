@@ -64,6 +64,7 @@ type Vulnerability struct {
 	// Pro is a repair that only customers of Ubuntu Pro get.
 	Pro     string `json:"pro,omitempty" jsonschema:"A version that repairs it, but only with Ubuntu Pro."`
 	OnlyPro int    `json:"only_pro,omitempty" jsonschema:"How many of the unfixed have a repair with Ubuntu Pro."`
+	Waiting int    `json:"waiting,omitempty" jsonschema:"How many of the hosts have the repair installed, but need a restart for it to take effect."`
 	// SinceUnix is when the server learned of it, or of its repair.
 	SinceUnix int64 `json:"since_unix,omitempty" jsonschema:"Missing: it was known when the server first looked."`
 	// ExpectedHosts have it marked as expected; Expected is the mark for all, or
@@ -154,7 +155,7 @@ func (s *Service) listVulnerabilities(ctx context.Context, c *Call, req *Vulnera
 	for _, v := range found {
 		out.Vulnerabilities = append(out.Vulnerabilities, &Vulnerability{
 			ID: v.ID, Package: v.Package, Severity: v.Severity, Hosts: v.Hosts, Installed: v.Installed, Versions: v.Versions, Fixed: v.Fixed, Fixes: v.Fixes,
-			Unfixed: v.Unfixed, Pro: v.Pro, OnlyPro: v.OnlyPro, SinceUnix: v.Since, ExpectedHosts: v.Expected, Expected: expectedView(v.Mark),
+			Unfixed: v.Unfixed, Pro: v.Pro, OnlyPro: v.OnlyPro, Waiting: v.Waiting, SinceUnix: v.Since, ExpectedHosts: v.Expected, Expected: expectedView(v.Mark),
 		})
 	}
 	out.NextCursor = next
@@ -250,14 +251,17 @@ func (r *VulnerabilityHostsRequest) scope() Scope { return Scope{Project: r.Proj
 
 // VulnerableHost is a host with a vulnerability.
 type VulnerableHost struct {
-	HostID    string           `json:"host_id"`
-	Hostname  string           `json:"hostname"`
-	Installed string           `json:"installed"`
-	Fixed     string           `json:"fixed,omitempty" jsonschema:"The version that repairs it; missing: there is none yet."`
-	Pro       string           `json:"pro,omitempty" jsonschema:"The version that repairs it, but only with Ubuntu Pro."`
-	Severity  string           `json:"severity,omitempty" enums:"critical,high,medium,low"`
-	SinceUnix int64            `json:"since_unix,omitempty"`
-	Expected  *ProblemExpected `json:"expected,omitempty"`
+	HostID    string `json:"host_id"`
+	Hostname  string `json:"hostname"`
+	Installed string `json:"installed"`
+	Fixed     string `json:"fixed,omitempty" jsonschema:"The version that repairs it; missing: there is none yet."`
+	Pro       string `json:"pro,omitempty" jsonschema:"The version that repairs it, but only with Ubuntu Pro."`
+	Severity  string `json:"severity,omitempty" enums:"critical,high,medium,low"`
+	SinceUnix int64  `json:"since_unix,omitempty"`
+	// Waits: installed is the version before the update.
+	Waits    string           `json:"waits,omitempty" enums:"host,services" jsonschema:"The repair is installed and takes effect once this was restarted: the host, or the services that use the old version. installed is that old version."`
+	Services []string         `json:"services,omitempty" jsonschema:"With waits: the services, or other programs, that use the old version."`
+	Expected *ProblemExpected `json:"expected,omitempty"`
 }
 
 // VulnerableHosts is one page of them, by name.
@@ -285,7 +289,7 @@ func (s *Service) listVulnerabilityHosts(ctx context.Context, c *Call, req *Vuln
 	for i, h := range found {
 		out.Hosts[i] = VulnerableHost{
 			HostID: h.HostID, Hostname: h.Hostname, Installed: h.Installed, Fixed: h.Fixed, Pro: h.Pro, Severity: h.Severity, SinceUnix: h.Since,
-			Expected: expectedView(h.Expected),
+			Expected: expectedView(h.Expected), Waits: h.Wait.Waits, Services: h.Wait.Services,
 		}
 	}
 	c.setMeta("returned", len(found))

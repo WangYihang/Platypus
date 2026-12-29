@@ -12308,7 +12308,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these states, separated by commas; failed:needs_approval is failed with that code, failed:!needs_approval with any other",
+                        "description": "only these states, separated by commas; failed:needs_approval is failed with that code, failed:!needs_approval with any other, and | separates several codes",
                         "name": "state",
                         "in": "query"
                     },
@@ -26905,7 +26905,7 @@
         },
         "/api/v1/projects/{pid}/package_updates/check": {
             "post": {
-                "description": "Refreshes the package lists of each host and says what an update would change;\nit installs nothing. Linux hosts with apt or dnf, whose agent runs as root. The\nanswer is a bulk task of kind package_check: read its hosts for the packages. Needs hosts:exec.",
+                "description": "Refreshes the package lists of each host and says what an update would change;\nit installs nothing. Linux hosts with apt or dnf, whose agent runs as root. The\nanswer is a bulk task of kind package_check: read its hosts for the packages. For a known\nvulnerability a host has a code: updatable, repaired, needs_restart, needs_service_restart or\nnot_known; or it failed with held, blocked, needs_pro, no_repair, no_kernel_package,\nunsupported or not_root. Needs hosts:exec.",
                 "consumes": [
                     "application/json"
                 ],
@@ -26970,7 +26970,11 @@
                 "x-example": {
                     "agent_ids": [
                         "a81bc81b-dead-4e5d-abff-90865d1e13b1"
-                    ]
+                    ],
+                    "packages": [
+                        "openssl"
+                    ],
+                    "vulnerability": "CVE-2026-1234"
                 },
                 "x-permissions": [
                     "hosts:exec"
@@ -26979,7 +26983,7 @@
         },
         "/api/v1/projects/{pid}/package_updates/install": {
             "post": {
-                "description": "On the hosts where the check found updates: 5 at a time, and none is begun after\none failed. Each host works out again what to install, by the rule of the check, and\nits result has what changed. The answer is a bulk task of kind package_install. Needs hosts:exec.",
+                "description": "On the hosts where the check found updates: 5 at a time, and none is begun after\none failed. Each host works out again what to install, by the rule of the check, and\nits result has what changed. For a known vulnerability it says in code what became of it:\nrepaired, needs_restart, needs_service_restart, still_there or not_known. The answer is a\nbulk task of kind package_install. Needs hosts:exec.",
                 "consumes": [
                     "application/json"
                 ],
@@ -39216,7 +39220,7 @@
                     "type": "string"
                 },
                 "request": {
-                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart. For SSH keys:\nfingerprints and names (their comments), to add them user and keys, to\nremove them last_way_in, to restore files of (a task) and of_kind. For a\nfile: name, path, size, sha256, owner and mode, and to restore of. To\ndelete files or move them to the trash: paths and recursive. For a\nhost report, which has the id of its task: sections, commands and values.",
+                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, for a vulnerability that and its packages, and for an\ninstall check_id and restart. For SSH keys:\nfingerprints and names (their comments), to add them user and keys, to\nremove them last_way_in, to restore files of (a task) and of_kind. For a\nfile: name, path, size, sha256, owner and mode, and to restore of. To\ndelete files or move them to the trash: paths and recursive. For a\nhost report, which has the id of its task: sections, commands and values.",
                     "type": "object"
                 },
                 "retried_as": {
@@ -45096,6 +45100,49 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.PackageFix": {
+            "type": "object",
+            "required": [
+                "package",
+                "vulnerability"
+            ],
+            "properties": {
+                "fixed": {
+                    "description": "Fixed is the version that repairs it, when To does not.",
+                    "type": "string"
+                },
+                "from": {
+                    "type": "string"
+                },
+                "in_the_way": {
+                    "description": "InTheWay are the packages that keep it from being updated: held back, or to\nbe removed.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "package": {
+                    "description": "Package is what has it, From its version before.",
+                    "type": "string",
+                    "example": "openssl"
+                },
+                "services": {
+                    "description": "Services still use the old version, or other programs.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "to": {
+                    "description": "To is the version that the host would get, or has now.",
+                    "type": "string"
+                },
+                "vulnerability": {
+                    "type": "string",
+                    "example": "CVE-2026-1234"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.PackageUpdates": {
             "type": "object",
             "required": [
@@ -45113,6 +45160,14 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageChange"
                     }
+                },
+                "fix": {
+                    "description": "Fix is there when the task is for a vulnerability.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageFix"
+                        }
+                    ]
                 },
                 "held": {
                     "description": "Held are packages held back on the host, which are left as they are.",
@@ -48969,6 +49024,9 @@
                 },
                 "versions": {
                     "type": "integer"
+                },
+                "waiting": {
+                    "type": "integer"
                 }
             }
         },
@@ -49035,6 +49093,12 @@
                 "pro": {
                     "type": "string"
                 },
+                "services": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "severity": {
                     "type": "string",
                     "enum": [
@@ -49046,6 +49110,14 @@
                 },
                 "since_unix": {
                     "type": "integer"
+                },
+                "waits": {
+                    "description": "Waits: installed is the version before the update.",
+                    "type": "string",
+                    "enum": [
+                        "host",
+                        "services"
+                    ]
                 }
             }
         },
@@ -51298,6 +51370,15 @@
                         "type": "string"
                     }
                 },
+                "packages": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "openssl"
+                    ]
+                },
                 "security_only": {
                     "description": "SecurityOnly leaves out every update that is not for security.",
                     "type": "boolean"
@@ -51305,6 +51386,11 @@
                 "selector": {
                     "description": "Selector is how the hosts were chosen, such as \"tag:env=prod\". It is\nrecorded only.",
                     "type": "string"
+                },
+                "vulnerability": {
+                    "description": "Vulnerability is a known one that Packages have, by the names of\n/vulnerabilities. Unless security_only is set, only these packages are\nupdated and what they need, and none is removed. The result says for each\nhost whether that repairs it.",
+                    "type": "string",
+                    "example": "CVE-2026-1234"
                 }
             }
         },

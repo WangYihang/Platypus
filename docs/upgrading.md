@@ -187,7 +187,7 @@ stay, with a button for a new one.
 
 The [usual steps](#upgrading-the-server) are enough, also with several replicas.
 
-- **The database**: three migrations, 000163 to 000165. They add three columns to two small tables, and three empty tables. They take no time.
+- **The database**: four migrations, 000163 to 000166. They add columns to the tables of work on hosts, of links and of known vulnerabilities, and three empty tables. They take no time.
 - **Recordings of terminals are packed**, also old ones, from a minute after the start. v2.11.0 cannot play a packed one:
   the player shows an error picture, and the downloaded file is empty or unreadable. The recording itself stays as it is.
 - **With several replicas**, upgrade all of them soon after each other. While both versions run, a packed recording does not
@@ -199,7 +199,7 @@ The [usual steps](#upgrading-the-server) are enough, also with several replicas.
   packed one was removed. It is still there: it plays again after the next upgrade, or in v2.11.0 once you unpack it. On the disk,
   `zstd -d --rm recordings/*.cast.zst` in the data directory unpacks all.
 - **[Passkeys](passkeys.md)** can be added once all replicas are new. v2.11.0 does not offer them, so who goes back signs in with the password.
-- **The agents** can stay. `platypus-cli` needs the new version to [come back to a terminal](command-line.md#leave-a-terminal-and-come-back).
+- **Then upgrade the agents.** All of this works with the ones you have too. `platypus-cli` needs the new version to [come back to a terminal](command-line.md#leave-a-terminal-and-come-back).
 
 ## From v2.10.0 to v2.11.0
 

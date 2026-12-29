@@ -49,6 +49,10 @@ var packageUpdatesScript string
 // packageTask is the stored request of a package update task.
 type packageTask struct {
 	SecurityOnly bool `json:"security_only"`
+	// Vulnerability is what the update is for, and Packages has it. Without
+	// SecurityOnly only they are updated, and what they need.
+	Vulnerability string   `json:"vulnerability,omitempty"`
+	Packages      []string `json:"packages,omitempty"`
 	// Restart restarts a host after the install if it needs that.
 	Restart bool `json:"restart,omitempty"`
 	// CheckID is the check whose hosts it installs on.
@@ -142,6 +146,7 @@ type hostUpdate struct {
 	install  bool
 	progress func(string)
 	PackageUpdates
+	report updateReport
 }
 
 func (u *hostUpdate) result() string {
@@ -161,29 +166,37 @@ func (u *hostUpdate) in(phase string) {
 
 func (u *hostUpdate) do(ctx context.Context) bulkOutcome {
 	u.in("starting")
-	verb, what := "check", "all"
+	verb := "check"
 	if u.install {
 		verb = "install"
 	}
+	args := []string{"start", u.Run, verb, "all", packageUpdatesScript}
+	if u.req.Vulnerability != "" {
+		args[3] = "packages"
+		args = append(args, strings.Join(u.req.Packages, " "))
+		u.Fix = &PackageFix{Vulnerability: u.req.Vulnerability, Package: u.req.Packages[0]}
+	}
 	if u.req.SecurityOnly {
-		what = "security"
+		args[3] = "security"
 	}
 	limit := time.Now().Add(updateRunLimit)
 	// The host takes the same run once only, so it can be asked again.
-	started, failed := u.ask(ctx, limit, true, "start", u.Run, verb, what, packageUpdatesScript)
+	started, failed := u.ask(ctx, limit, true, args...)
 	switch {
 	case failed != nil:
 		return *failed
 	case started.ExitCode != 0:
 		return u.exited(int(started.ExitCode), string(started.Stderr))
 	}
-	if failed := u.follow(ctx, limit); failed != nil {
+	switch failed := u.follow(ctx, limit); {
+	case failed != nil && u.Fix != nil:
+		return u.fixFailed(*failed)
+	case failed != nil:
 		return *failed
-	}
-	if u.install {
-		if failed := u.finish(ctx); failed != nil {
-			return *failed
-		}
+	case u.install:
+		return u.finish(ctx)
+	case u.Fix != nil:
+		return u.fixChecked(ctx)
 	}
 	return bulkOutcome{state: storage.BulkSucceeded}
 }
@@ -198,9 +211,9 @@ func (u *hostUpdate) follow(ctx context.Context, limit time.Time) *bulkOutcome {
 		r := parseUpdateReport(string(ex.Stdout))
 		switch r.state {
 		case updateRunEnded, updateRunGone:
-			run, phase := u.Run, u.Phase
-			u.PackageUpdates = r.PackageUpdates
-			u.Run, u.Phase = run, phase
+			run, phase, fix := u.Run, u.Phase, u.Fix
+			u.PackageUpdates, u.report = r.PackageUpdates, r
+			u.Run, u.Phase, u.Fix = run, phase, fix
 			if r.state == updateRunGone {
 				out := updateFailed(bulkCodeInterrupted, "the run on the host ended without a result, as when the host restarts")
 				return &out
@@ -247,16 +260,27 @@ func (u *hostUpdate) exited(code int, wrote string) bulkOutcome {
 
 // finish collects the packages again, and restarts the host if that is wanted
 // and needed.
-func (u *hostUpdate) finish(ctx context.Context) *bulkOutcome {
+func (u *hostUpdate) finish(ctx context.Context) bulkOutcome {
 	u.in("collecting")
-	u.Restart = u.b.packages(ctx, u.host)
-	if !u.req.Restart || u.Restart != packageaudit.Needed {
-		return nil
+	done := bulkOutcome{state: storage.BulkSucceeded}
+	var before []*storage.VulnerablePackage
+	if u.Fix != nil {
+		before, _, _ = u.b.db.Vulnerabilities().HostPackages(ctx, u.host.ID, u.req.Packages)
+	}
+	look := func() (waits bool) {
+		u.Restart = u.b.packages(ctx, u.host)
+		if u.Fix != nil {
+			done.code, waits = u.fixInstalled(ctx, before)
+		}
+		return waits || u.Restart == packageaudit.Needed
+	}
+	if !look() || !u.req.Restart {
+		return done
 	}
 	limit := time.Now().Add(u.b.updateBack)
 	boot, failed := u.ask(ctx, limit, false, "booted")
 	if failed != nil {
-		return failed
+		return *failed
 	}
 	u.in("restarting")
 	told := u.b.tellWorkers(ctx, u.task, ActRestartHost, u.host)
@@ -264,22 +288,22 @@ func (u *hostUpdate) finish(ctx context.Context) *bulkOutcome {
 	ex, err := u.call(ctx, "restart")
 	if err == nil && ex.ExitCode != 0 {
 		told.ended(u.host.ID, ActFailed)
-		out := updateFailed(bulkCodeExitNonzero, "the updates are installed, but the host did not restart: "+TruncateForAudit(string(ex.Stderr), 300))
-		return &out
+		return updateFailed(bulkCodeExitNonzero, "the updates are installed, but the host did not restart: "+TruncateForAudit(string(ex.Stderr), 300))
 	}
 	for u.pause(ctx, limit) {
 		now, err := u.call(ctx, "booted")
 		if err == nil && now.ExitCode == 0 && string(now.Stdout) != string(boot.Stdout) {
 			told.ended(u.host.ID, ActDone)
 			u.in("collecting")
-			u.b.packages(ctx, u.host)
+			// Nothing of before runs any more, but it may be the old kernel.
+			u.report.uses, u.report.reboot = nil, false
+			look()
 			u.Restart = "done"
-			return nil
+			return done
 		}
 	}
 	told.ended(u.host.ID, ActUnknown)
-	out := updateFailed(bulkCodeNotBack, "the updates are installed, but the host was not back 10 minutes after its restart")
-	return &out
+	return updateFailed(bulkCodeNotBack, "the updates are installed, but the host was not back 10 minutes after its restart")
 }
 
 // collectPackages reads the packages of the host again and says whether it needs a

@@ -4789,7 +4789,8 @@ definitions:
           upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
           granted_capabilities (for an upgrade: beyond each host's own),
           confirm_scope_change and scope_digest. For package updates:
-          security_only, and for an install check_id and restart. For SSH keys:
+          security_only, for a vulnerability that and its packages, and for an
+          install check_id and restart. For SSH keys:
           fingerprints and names (their comments), to add them user and keys, to
           remove them last_way_in, to restore files of (a task) and of_kind. For a
           file: name, path, size, sha256, owner and mode, and to restore of. To
@@ -9246,6 +9247,39 @@ definitions:
     - manager
     - not_read
     type: object
+  github_com_WangYihang_Platypus_internal_operations.PackageFix:
+    properties:
+      fixed:
+        description: Fixed is the version that repairs it, when To does not.
+        type: string
+      from:
+        type: string
+      in_the_way:
+        description: |-
+          InTheWay are the packages that keep it from being updated: held back, or to
+          be removed.
+        items:
+          type: string
+        type: array
+      package:
+        description: Package is what has it, From its version before.
+        example: openssl
+        type: string
+      services:
+        description: Services still use the old version, or other programs.
+        items:
+          type: string
+        type: array
+      to:
+        description: To is the version that the host would get, or has now.
+        type: string
+      vulnerability:
+        example: CVE-2026-1234
+        type: string
+    required:
+    - package
+    - vulnerability
+    type: object
   github_com_WangYihang_Platypus_internal_operations.PackageUpdates:
     properties:
       added:
@@ -9255,6 +9289,10 @@ definitions:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageChange'
         type: array
+      fix:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageFix'
+        description: Fix is there when the task is for a vulnerability.
       held:
         description: Held are packages held back on the host, which are left as they
           are.
@@ -12191,6 +12229,8 @@ definitions:
         type: integer
       versions:
         type: integer
+      waiting:
+        type: integer
     required:
     - expected_hosts
     - fixes
@@ -12243,6 +12283,10 @@ definitions:
         type: string
       pro:
         type: string
+      services:
+        items:
+          type: string
+        type: array
       severity:
         enum:
         - critical
@@ -12252,6 +12296,12 @@ definitions:
         type: string
       since_unix:
         type: integer
+      waits:
+        description: 'Waits: installed is the version before the update.'
+        enum:
+        - host
+        - services
+        type: string
     required:
     - host_id
     - hostname
@@ -13976,6 +14026,12 @@ definitions:
         items:
           type: string
         type: array
+      packages:
+        example:
+        - openssl
+        items:
+          type: string
+        type: array
       security_only:
         description: SecurityOnly leaves out every update that is not for security.
         type: boolean
@@ -13983,6 +14039,14 @@ definitions:
         description: |-
           Selector is how the hosts were chosen, such as "tag:env=prod". It is
           recorded only.
+        type: string
+      vulnerability:
+        description: |-
+          Vulnerability is a known one that Packages have, by the names of
+          /vulnerabilities. Unless security_only is set, only these packages are
+          updated and what they need, and none is removed. The result says for each
+          host whether that repairs it.
+        example: CVE-2026-1234
         type: string
     required:
     - agent_ids
@@ -28544,7 +28608,8 @@ paths:
         type: string
         x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
       - description: only these states, separated by commas; failed:needs_approval
-          is failed with that code, failed:!needs_approval with any other
+          is failed with that code, failed:!needs_approval with any other, and | separates
+          several codes
         in: query
         name: state
         type: string
@@ -38814,7 +38879,10 @@ paths:
       description: |-
         Refreshes the package lists of each host and says what an update would change;
         it installs nothing. Linux hosts with apt or dnf, whose agent runs as root. The
-        answer is a bulk task of kind package_check: read its hosts for the packages. Needs hosts:exec.
+        answer is a bulk task of kind package_check: read its hosts for the packages. For a known
+        vulnerability a host has a code: updatable, repaired, needs_restart, needs_service_restart or
+        not_known; or it failed with held, blocked, needs_pro, no_repair, no_kernel_package,
+        unsupported or not_root. Needs hosts:exec.
       operationId: package_updates_check
       parameters:
       - description: Project ID
@@ -38856,6 +38924,9 @@ paths:
       x-example:
         agent_ids:
         - a81bc81b-dead-4e5d-abff-90865d1e13b1
+        packages:
+        - openssl
+        vulnerability: CVE-2026-1234
       x-permissions:
       - hosts:exec
   /api/v1/projects/{pid}/package_updates/install:
@@ -38865,7 +38936,9 @@ paths:
       description: |-
         On the hosts where the check found updates: 5 at a time, and none is begun after
         one failed. Each host works out again what to install, by the rule of the check, and
-        its result has what changed. The answer is a bulk task of kind package_install. Needs hosts:exec.
+        its result has what changed. For a known vulnerability it says in code what became of it:
+        repaired, needs_restart, needs_service_restart, still_there or not_known. The answer is a
+        bulk task of kind package_install. Needs hosts:exec.
       operationId: package_updates_install
       parameters:
       - description: Project ID

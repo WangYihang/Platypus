@@ -14,7 +14,7 @@ import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 import InstallUpdatesDialog from "./InstallUpdatesDialog";
 import PackageChanges from "./PackageChanges";
 import { checkIsOld } from "./packageUpdates";
-import { hostSentence, taskTitle } from "./tasks";
+import { hostOutcome, hostSentence, outcomeCounts, outcomeLabel, outcomeStates, taskState, taskTitle } from "./tasks";
 
 const host = (packages: Partial<PackageUpdates>, over: Partial<BulkTaskHost> = {}): BulkTaskHost => ({
     seq: 0,
@@ -53,6 +53,33 @@ describe("what is said of a host", () => {
     it("lets a check be used for a day", () => {
         expect(checkIsOld(check, 1000 + 23 * 3_600_000)).toBe(false);
         expect(checkIsOld(check, 1000 + 25 * 3_600_000)).toBe(true);
+    });
+});
+
+describe("an update for a vulnerability", () => {
+    const of = { vulnerability: "CVE-2026-1", package: "openssl" };
+    const fix = (more: object, over: Partial<BulkTaskHost>, updates: Partial<PackageUpdates> = {}) => host({ ...updates, fix: { ...of, ...more } }, over);
+    it.each([
+        ["Can be updated", "openssl 1 → 2 · 3 packages", fix({ from: "0:1", to: "0:2" }, { code: "updatable" }, { updated: 2, added: 1 })],
+        ["Repaired", "openssl 2", fix({ to: "2" }, { code: "repaired" })],
+        ["Needs a restart", "openssl 2 · The host needs a restart", fix({ to: "2" }, { code: "needs_restart" })],
+        ["Services need a restart", "openssl 2 · Still using the old version: nginx and ssh", fix({ to: "2", services: ["nginx", "ssh"] }, { code: "needs_service_restart" })],
+        ["Cannot be updated", "Held back on the host: libssl3", fix({ in_the_way: ["libssl3"] }, { state: "failed", code: "held", error: "x" })],
+        ["Cannot be updated", "The repositories have 1, the repair is in 2.", fix({ to: "1", fixed: "2" }, { state: "failed", code: "no_repair", error: "x" })],
+        ["Cannot be updated", "Only Linux hosts with apt or dnf can be updated here.", fix({}, { state: "failed", code: "unsupported", error: "x" })],
+        ["Failed", "exit status 100", fix({}, { state: "failed", code: "exit_nonzero", error: "exit status 100" })],
+    ])("%s: %s", (outcome, sentence, h) => {
+        expect([outcomeLabel(hostOutcome(h)), hostSentence("package_check", h)]).toEqual([outcome, sentence]);
+    });
+
+    it("counts what cannot be updated apart from what failed", () => {
+        const task = { ...check, title: "CVE-2026-1", counts: { succeeded: 3, failed: 3 }, codes: { repaired: 1, needs_service_restart: 2, held: 1, not_root: 1, timeout: 1 } } as unknown as BulkTask;
+        expect(outcomeCounts(task).map((c) => [c.outcome, c.count])).toEqual([["repaired", 1], ["needs_service_restart", 2], ["cannot_update", 2], ["failed", 1]]);
+        expect(outcomeStates(["cannot_update"], task)[0]).toMatch(/^failed:held\|/);
+        expect(outcomeStates(["failed"], task)[0]).toMatch(/^failed:!needs_approval\|held\|/);
+        expect(outcomeStates(["failed", "succeeded"], check)).toEqual(["failed:!needs_approval", "succeeded"]);
+        expect(taskState({ ...task, counts: { succeeded: 1 }, codes: { repaired: 1 } } as unknown as BulkTask).tone).not.toBe("warning");
+        expect(taskTitle(task)).toBe("Fix CVE-2026-1: check");
     });
 });
 

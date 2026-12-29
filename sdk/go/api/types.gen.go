@@ -1824,7 +1824,8 @@ type BulkTaskView struct {
 	// upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
 	// granted_capabilities (for an upgrade: beyond each host's own),
 	// confirm_scope_change and scope_digest. For package updates:
-	// security_only, and for an install check_id and restart. For SSH keys:
+	// security_only, for a vulnerability that and its packages, and for an
+	// install check_id and restart. For SSH keys:
 	// fingerprints and names (their comments), to add them user and keys, to
 	// remove them last_way_in, to restore files of (a task) and of_kind. For a
 	// file: name, path, size, sha256, owner and mode, and to restore of. To
@@ -5804,6 +5805,7 @@ type OperationsVulnerability struct {
 	SinceUnix int64 `json:"since_unix,omitzero"`
 	Unfixed   int64 `json:"unfixed"`
 	Versions  int64 `json:"versions"`
+	Waiting   int64 `json:"waiting,omitzero"`
 }
 
 type OwnPasskeys struct {
@@ -5834,11 +5836,17 @@ type PackageChange struct {
 
 type PackageCheck struct {
 	AgentIDs []string `json:"agent_ids"`
+	Packages []string `json:"packages,omitzero"`
 	// SecurityOnly leaves out every update that is not for security.
 	SecurityOnly *bool `json:"security_only,omitzero"`
 	// Selector is how the hosts were chosen, such as "tag:env=prod". It is
 	// recorded only.
 	Selector *string `json:"selector,omitzero"`
+	// Vulnerability is a known one that Packages have, by the names of
+	// /vulnerabilities. Unless security_only is set, only these packages are
+	// updated and what they need, and none is removed. The result says for each
+	// host whether that repairs it.
+	Vulnerability *string `json:"vulnerability,omitzero"`
 }
 
 type PackageFileCheck struct {
@@ -5846,6 +5854,22 @@ type PackageFileCheck struct {
 	CheckedAtUnix int64  `json:"checked_at_unix"`
 	Manager       string `json:"manager"`
 	NotRead       int64  `json:"not_read"`
+}
+
+type PackageFix struct {
+	// Fixed is the version that repairs it, when To does not.
+	Fixed string `json:"fixed,omitzero"`
+	From  string `json:"from,omitzero"`
+	// InTheWay are the packages that keep it from being updated: held back, or to
+	// be removed.
+	InTheWay []string `json:"in_the_way,omitzero"`
+	// Package is what has it, From its version before.
+	Package string `json:"package"`
+	// Services still use the old version, or other programs.
+	Services []string `json:"services,omitzero"`
+	// To is the version that the host would get, or has now.
+	To            string `json:"to,omitzero"`
+	Vulnerability string `json:"vulnerability"`
 }
 
 type PackageInstall struct {
@@ -5862,6 +5886,8 @@ type PackageUpdates struct {
 	Added int64 `json:"added"`
 	// Changes are the packages, on a single host only.
 	Changes []PackageChange `json:"changes,omitzero"`
+	// Fix is there when the task is for a vulnerability.
+	Fix *PackageFix `json:"fix,omitzero"`
 	// Held are packages held back on the host, which are left as they are.
 	Held []string `json:"held,omitzero"`
 	// KeptFiles are configuration files that were changed on the host and
@@ -8930,9 +8956,13 @@ type VulnerableHost struct {
 	Hostname  string           `json:"hostname"`
 	Installed string           `json:"installed"`
 	Pro       string           `json:"pro,omitzero"`
+	Services  []string         `json:"services,omitzero"`
 	// One of: critical, high, medium, low
 	Severity  string `json:"severity,omitzero"`
 	SinceUnix int64  `json:"since_unix,omitzero"`
+	// Waits: installed is the version before the update.
+	// One of: host, services
+	Waits string `json:"waits,omitzero"`
 }
 
 type VulnerableHosts struct {

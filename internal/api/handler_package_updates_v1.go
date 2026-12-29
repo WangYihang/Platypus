@@ -13,6 +13,12 @@ type PackageCheck struct {
 	AgentIDs []string `json:"agent_ids"`
 	// SecurityOnly leaves out every update that is not for security.
 	SecurityOnly bool `json:"security_only,omitempty"`
+	// Vulnerability is a known one that Packages have, by the names of
+	// /vulnerabilities. Unless security_only is set, only these packages are
+	// updated and what they need, and none is removed. The result says for each
+	// host whether that repairs it.
+	Vulnerability string   `json:"vulnerability,omitempty" example:"CVE-2026-1234"`
+	Packages      []string `json:"packages,omitempty" maxItems:"20" example:"openssl"`
 	// Selector is how the hosts were chosen, such as "tag:env=prod". It is
 	// recorded only.
 	Selector string `json:"selector,omitempty"`
@@ -34,7 +40,10 @@ type PackageInstall struct {
 // @Summary     Check for package updates
 // @Description Refreshes the package lists of each host and says what an update would change;
 // @Description it installs nothing. Linux hosts with apt or dnf, whose agent runs as root. The
-// @Description answer is a bulk task of kind package_check: read its hosts for the packages. Needs hosts:exec.
+// @Description answer is a bulk task of kind package_check: read its hosts for the packages. For a known
+// @Description vulnerability a host has a code: updatable, repaired, needs_restart, needs_service_restart or
+// @Description not_known; or it failed with held, blocked, needs_pro, no_repair, no_kernel_package,
+// @Description unsupported or not_root. Needs hosts:exec.
 // @ID          package_updates_check
 // @Tags        package-updates
 // @Accept      json
@@ -56,6 +65,7 @@ func checkPackageUpdates(ops *operations.Service) gin.HandlerFunc {
 		}
 		res, err := ops.CheckPackages.Do(c.Request.Context(), restCaller(c), &operations.CheckPackagesRequest{
 			BulkRequest: bulkTargets(c, body.AgentIDs, 0, body.Selector), SecurityOnly: body.SecurityOnly,
+			Vulnerability: body.Vulnerability, Packages: body.Packages,
 		})
 		writeOpResult(c, http.StatusAccepted, res, err)
 	}
@@ -66,7 +76,9 @@ func checkPackageUpdates(ops *operations.Service) gin.HandlerFunc {
 // @Summary     Install package updates
 // @Description On the hosts where the check found updates: 5 at a time, and none is begun after
 // @Description one failed. Each host works out again what to install, by the rule of the check, and
-// @Description its result has what changed. The answer is a bulk task of kind package_install. Needs hosts:exec.
+// @Description its result has what changed. For a known vulnerability it says in code what became of it:
+// @Description repaired, needs_restart, needs_service_restart, still_there or not_known. The answer is a
+// @Description bulk task of kind package_install. Needs hosts:exec.
 // @ID          package_updates_install
 // @Tags        package-updates
 // @Accept      json

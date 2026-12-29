@@ -166,7 +166,7 @@ func getBulkTask(ops *operations.Service) gin.HandlerFunc {
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
 // @Param       id     path  string true  "Task ID"
-// @Param       state  query string false "only these states, separated by commas; failed:needs_approval is failed with that code, failed:!needs_approval with any other"
+// @Param       state  query string false "only these states, separated by commas; failed:needs_approval is failed with that code, failed:!needs_approval with any other, and | separates several codes"
 // @Param       code   query string false "only these codes, separated by commas"
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"

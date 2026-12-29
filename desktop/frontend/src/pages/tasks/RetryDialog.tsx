@@ -52,7 +52,7 @@ export default function RetryDialog({
             submitDisabled={n === 0 || (command && !countTyped(n, typed))}
             destructive={command}
             onSubmit={async (here) => {
-                const states = outcomeStates(chosen.map((c) => c.outcome));
+                const states = outcomeStates(chosen.map((c) => c.outcome), task);
                 const next = await retryBulkTask(projectID, task.id, { states })
                     // Also when it is refused: somebody else may have retried it.
                     .finally(() => void qc.invalidateQueries({ queryKey: qk.bulkTask(projectID, task.id) }));
