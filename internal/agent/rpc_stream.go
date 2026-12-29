@@ -7,6 +7,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -153,6 +154,16 @@ func dispatchRPC(ctx context.Context, req *v2pb.RpcRequest, h AgentRPCHandlers) 
 // RpcResponse. Separated so unit tests can exercise the dispatch
 // logic without a real io.ReadWriteCloser.
 func dispatchRPCInner(ctx context.Context, req *v2pb.RpcRequest, h AgentRPCHandlers) *v2pb.RpcResponse {
+	// On a look-only host, an RPC that runs, writes or connects is refused by
+	// its method before any handler sees it (docs/design/look-only.md). The
+	// methods that only look are served; plugin_call is looked at by its plugin
+	// and method in its own case below.
+	if lookonly.Active() {
+		name := rpcMethodName(req)
+		if v, _ := lookonly.RPCMethodVerdict(name); v == lookonly.Refuse {
+			return &v2pb.RpcResponse{Error: lookonly.RefuseMessage()}
+		}
+	}
 	switch p := req.Payload.(type) {
 	case *v2pb.RpcRequest_Exec:
 		if h.Exec == nil {
@@ -227,6 +238,9 @@ func dispatchRPCInner(ctx context.Context, req *v2pb.RpcRequest, h AgentRPCHandl
 		if h.PluginCall == nil {
 			return unsupported("plugin_call")
 		}
+		if lookonly.Active() && !lookonly.PluginCallAllowed(p.PluginCall.GetPluginId(), p.PluginCall.GetMethod()) {
+			return &v2pb.RpcResponse{Error: lookonly.RefuseMessage()}
+		}
 		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_PluginCall{PluginCall: h.PluginCall(ctx, p.PluginCall)}}
 	default:
 		return &v2pb.RpcResponse{Error: "agent: unknown RPC payload type"}
@@ -249,4 +263,46 @@ func serveConnectCheck(ctx context.Context, req *v2pb.ConnectCheckRequest, h Age
 
 func unsupported(name string) *v2pb.RpcResponse {
 	return &v2pb.RpcResponse{Error: "agent: RPC not supported by this agent: " + name}
+}
+
+// rpcMethodName is the look-only name of an RPC request's method, matching the
+// payload types of dispatchRPCInner. An unrecognised payload returns "", which
+// RPCMethodVerdict refuses. Kept beside the switch so the two stay in step.
+func rpcMethodName(req *v2pb.RpcRequest) string {
+	switch req.Payload.(type) {
+	case *v2pb.RpcRequest_Exec:
+		return "exec"
+	case *v2pb.RpcRequest_ListDir:
+		return "list_dir"
+	case *v2pb.RpcRequest_Stat:
+		return "stat"
+	case *v2pb.RpcRequest_Delete:
+		return "delete"
+	case *v2pb.RpcRequest_Rename:
+		return "rename"
+	case *v2pb.RpcRequest_Mkdir:
+		return "mkdir"
+	case *v2pb.RpcRequest_Chmod:
+		return "chmod"
+	case *v2pb.RpcRequest_SysInfo:
+		return "sys_info"
+	case *v2pb.RpcRequest_ProcessList:
+		return "process_list"
+	case *v2pb.RpcRequest_SecurityScan:
+		return "security_scan"
+	case *v2pb.RpcRequest_ListSecurityChecks:
+		return "list_security_checks"
+	case *v2pb.RpcRequest_ConfigAudit:
+		return "config_audit"
+	case *v2pb.RpcRequest_ListConfigAuditors:
+		return "list_config_auditors"
+	case *v2pb.RpcRequest_Neighbours:
+		return "neighbours"
+	case *v2pb.RpcRequest_ConnectCheck:
+		return "connect_check"
+	case *v2pb.RpcRequest_PluginCall:
+		return "plugin_call"
+	default:
+		return ""
+	}
 }
