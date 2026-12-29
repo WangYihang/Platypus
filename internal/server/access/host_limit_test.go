@@ -351,7 +351,7 @@ var gone = []*regexp.Regexp{
 	regexp.MustCompile(`\d{4}-\d\d-\d\d \d\d:\d\d[0-9:.]*`),
 	regexp.MustCompile(`"(goroutines|duration_ms|mem_alloc_bytes|cpu_percent|size_bytes)":[0-9.]+`),
 	regexp.MustCompile(`\b\d{10}(\d{3}){0,2}\b`),
-	regexp.MustCompile(`"(token|token_id|ticket|secret)":"[^"]*"`),
+	regexp.MustCompile(`"(token|token_id|ticket|secret|confirmation)":"[^"]*"`),
 	regexp.MustCompile(`"id":\d+`),
 	regexp.MustCompile(`secret=\w+`),
 }
