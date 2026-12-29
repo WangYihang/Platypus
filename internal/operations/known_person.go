@@ -102,7 +102,7 @@ func (s *Service) SignInKnown(ctx context.Context, c *Call, p KnownPerson) (*New
 			return nil, err
 		}
 	}
-	out, err := s.sessionAfter(ctx, c, u, before)
+	out, err := s.sessionAfter(ctx, c, u, before, nil)
 	if err != nil {
 		return nil, err
 	}

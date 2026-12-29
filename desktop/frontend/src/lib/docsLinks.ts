@@ -11,6 +11,7 @@ export const GUIDES = {
     marketplace: "plugins/users/#setting-up-a-marketplace",
     marketplaceCopy: "plugins/users/#a-copy-without-internet",
     mcp: "mcp/",
+    passkeys: "passkeys/#what-it-needs",
     objectStorage: "object-storage/#settings",
     replicas: "deploy-kubernetes/#several-replicas",
     roleJSON: "permissions/#roles-as-json",

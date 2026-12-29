@@ -21,7 +21,7 @@ export function useSignInCode() {
         ready: !needed || code.trim() !== "",
         setCode,
         refused(this: void, err: unknown): boolean {
-            if (!codeRefused(err)) return false;
+            if (!codeRefused(err) || err.body.passkey_hosts) return false; // no code helps then
             setNeeded(true);
             setCode("");
             setError(err.body.reason === "missing" ? undefined : codeRefusedText(err));

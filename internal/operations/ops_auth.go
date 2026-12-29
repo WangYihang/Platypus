@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 
@@ -72,10 +73,16 @@ type AuthInfo struct {
 	// CanRestore is true while the server takes a backup instead of a first
 	// administrator.
 	CanRestore bool `json:"can_restore"`
+	// Passkeys is true if somebody can sign in with one at the address that the
+	// request names.
+	Passkeys bool `json:"passkeys"`
 }
 
 // AuthInfoRequest asks for AuthInfo.
-type AuthInfoRequest struct{}
+type AuthInfoRequest struct {
+	// Address is the host in the address bar, with its port; "" if unknown.
+	Address string
+}
 
 func (*AuthInfoRequest) scope() Scope { return Scope{} }
 
@@ -155,6 +162,10 @@ func (s *Service) registerAuth() {
 	s.Login = define(s, Spec{
 		Name: "login", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Additive, Audit: authAudit("user.login"),
 	}, s.login)
+	s.SignInOptions = define(s, Spec{Name: "passkey_sign_in_options", Action: authz.Public, Reach: ReachNoHosts}, s.signInOptions)
+	s.SignInWithPasskey = define(s, Spec{
+		Name: "passkey_sign_in", Action: authz.Public, Reach: ReachNoHosts, SideEffect: Additive, Audit: authAudit("user.login"),
+	}, s.signInWithPasskey)
 	s.Logout = define(s, Spec{
 		Name: "logout", ForTerminals: true, Action: authz.SignOut, Reach: ReachNoHosts, SideEffect: Destructive, Audit: authAudit("user.logout"),
 	}, s.logout)
@@ -167,12 +178,19 @@ func (s *Service) registerAuth() {
 	}, s.revokeAuthSession)
 }
 
-func (s *Service) authInfo(ctx context.Context, _ *Call, _ *AuthInfoRequest) (*AuthInfo, error) {
+func (s *Service) authInfo(ctx context.Context, _ *Call, req *AuthInfoRequest) (*AuthInfo, error) {
 	n, err := s.db.Users().Count(ctx)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count users", Err: err}
 	}
-	return &AuthInfo{Product: "platypus", AdminBootstrapped: n > 0, CanRestore: n == 0 && s.restores != nil && s.restores.Supported()}, nil
+	passkeys, err := s.passkeysAt(ctx, req.Address)
+	if err != nil {
+		return nil, err
+	}
+	return &AuthInfo{
+		Product: "platypus", AdminBootstrapped: n > 0, Passkeys: passkeys,
+		CanRestore: n == 0 && s.restores != nil && s.restores.Supported(),
+	}, nil
 }
 
 // maySetUp allows what is only for a server without accounts, and only with
@@ -254,7 +272,7 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 	if s.hooks.Bootstrapped != nil {
 		s.hooks.Bootstrapped()
 	}
-	return s.issueSession(ctx, c, u)
+	return s.issueSession(ctx, c, u, nil)
 }
 
 // loginDummyHash is a bcrypt hash of an unguessable password, built
@@ -330,7 +348,7 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	if factor != nil {
 		c.setMeta("method", factor.Method)
 	}
-	out, err := s.sessionAfter(ctx, c, u, before)
+	out, err := s.sessionAfter(ctx, c, u, before, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -351,9 +369,9 @@ func (s *Service) noteSignIn(ctx context.Context, userID, ip, username string, a
 }
 
 // sessionAfter is issueSession after a sign-in that began with the second
-// factor before.
-func (s *Service) sessionAfter(ctx context.Context, c *Call, u *user.User, before *storage.SecondFactor) (*NewSession, error) {
-	out, err := s.issueSession(ctx, c, u)
+// factor before, and with a passkey unless with is nil.
+func (s *Service) sessionAfter(ctx context.Context, c *Call, u *user.User, before *storage.SecondFactor, with *storage.PasskeyUse) (*NewSession, error) {
+	out, err := s.issueSession(ctx, c, u, with)
 	if err != nil {
 		return nil, err
 	}
@@ -381,11 +399,23 @@ func (s *Service) sameFactor(ctx context.Context, c *Call, userID string, before
 }
 
 // loginFactor asks for the second factor f, if any, of a user whose password was right.
-// It returns nil for a user without one, and whether they must set one up.
+// It returns nil for a user without one, and whether they must set one up. Where
+// one is required, a user with a passkey instead has to use that.
 func (s *Service) loginFactor(ctx context.Context, c *Call, u *user.User, f *storage.SecondFactor, code string) (*usedFactor, bool, error) {
 	if f == nil {
 		must, err := s.mustHaveSecondFactor(ctx, u)
-		return nil, must, err
+		if err != nil || !must {
+			return nil, false, err
+		}
+		hosts, err := s.passkeyHosts(ctx, u.ID)
+		if err != nil || len(hosts) == 0 {
+			return nil, true, err
+		}
+		c.skipAudit() // as below
+		return nil, false, &Error{
+			Kind: apierror.CodeSecondFactorRequired, Msg: "this account signs in with its passkey, at " + strings.Join(hosts, ", "),
+			Err: &SecondFactorRefused{Reason: CodeMissing, Methods: []string{FactorPasskey}, ServerTime: time.Now().UTC(), PasskeyHosts: hosts},
+		}
 	}
 	if code == "" {
 		c.skipAudit() // the usual first step, not a failure
@@ -419,16 +449,18 @@ func loginFailed(c *Call, reason, msg string) {
 	c.setOutcome(storage.OutcomeDenied, msg)
 }
 
-// issueSession mints a browser session for u.
-func (s *Service) issueSession(ctx context.Context, c *Call, u *user.User) (*NewSession, error) {
+// issueSession mints a browser session for u, who used a passkey unless with is
+// nil.
+func (s *Service) issueSession(ctx context.Context, c *Call, u *user.User, with *storage.PasskeyUse) (*NewSession, error) {
 	if err := s.hasAccess(ctx, c, u.ID); err != nil {
 		return nil, err
 	}
-	return s.storeSession(ctx, c, u, optoken.UserSessionPrefix, storage.UserSession{})
+	return s.storeSession(ctx, c, u, optoken.UserSessionPrefix, storage.UserSession{}, with)
 }
 
-// storeSession stores a session of u whose id begins with prefix.
-func (s *Service) storeSession(ctx context.Context, c *Call, u *user.User, prefix string, sess storage.UserSession) (*NewSession, error) {
+// storeSession stores a session of u whose id begins with prefix. They
+// used a passkey unless with is nil.
+func (s *Service) storeSession(ctx context.Context, c *Call, u *user.User, prefix string, sess storage.UserSession, with *storage.PasskeyUse) (*NewSession, error) {
 	id, _, hash, plaintext, err := optoken.Generate(prefix)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "generate session", Err: err}
@@ -436,7 +468,11 @@ func (s *Service) storeSession(ctx context.Context, c *Call, u *user.User, prefi
 	now := time.Now().UTC()
 	sess.TokenID, sess.SecretHash, sess.UserID, sess.UserAgent = id, hash, u.ID, c.Caller.UserAgent
 	sess.CreatedAt, sess.ExpiresAt, sess.IdleExpiresAt = now, now.Add(SessionHardTTL), now.Add(authn.SessionIdleWindow)
-	err = s.db.AuthTokens().CreateSessionIf(ctx, &sess, u.PasswordHash)
+	err = s.db.AuthTokens().CreateSessionWith(ctx, &sess, u.PasswordHash, with)
+	if isStalePasskey(err) {
+		loginFailed(c, "wrong_passkey", err.Error())
+		return nil, errPasskey(apierror.CodeUnauthenticated)
+	}
 	if errors.Is(err, storage.ErrPasswordChanged) {
 		loginFailed(c, "password_changed", "the password changed during the sign-in")
 		return nil, errInvalidCredentials()

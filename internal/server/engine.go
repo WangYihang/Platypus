@@ -161,16 +161,18 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	auth.SetOpaqueVerifier(tokenVerifier)
 	api.RequireSecondFactor(tokenVerifier, settingsReg)
 
+	passkeys := passkeyPlaces(cfg, settingsReg)
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret()).
 		OnBootstrapped(func() { removeBootstrapSecret(cfg) }).
 		WithRestores(restores).
-		WithCodes(auth.Codes())
+		WithCodes(auth.Codes()).
+		WithPasskeys(passkeys)
 	cl.sharedLogins(authH, db)
 	backups := operations.NewServerBackups(backup.NewJobs(cfg, db))
 	// Every user-level revocation (admin password reset, role change,
 	// user delete) clears that user's cached tokens before the
 	// response goes out.
-	usersH := api.NewUsersHandler(db).WithUserChangeHook(tokenVerifier.InvalidateUser).WithPasswords(authH.PasswordThrottle())
+	usersH := api.NewUsersHandler(db).WithUserChangeHook(tokenVerifier.InvalidateUser).WithPasswords(authH.PasswordThrottle(), passkeys)
 	// Agent log forwarding: agents' and plugins' lines land in
 	// the server's own log stream and a per-host recent window; a
 	// project's forwarding level is pushed to its agents on change.
@@ -196,7 +198,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	projectSecretsH := api.NewProjectSecretsHandler(db, agentLinkSvc)
 	accountPATH := api.NewAccountPATHandler(db, tokenVerifier)
 	accessDocumentsH := api.NewAccessDocumentsHandler(db)
-	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole).WithPasswords(authH.PasswordThrottle())
+	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole).WithPasswords(authH.PasswordThrottle(), passkeys)
 
 	ownHost := ownHostnames(cfg)
 	allowAgentHost := agentHostAllowlist(ownHost, settingsReg.Addresses)
@@ -238,7 +240,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	activitiesH := api.NewActivitiesHandler(db)
 	caH := api.NewCAHandler(db, pkiSvc).WithAgentLinks(agentLinkSvc)
 	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc, settingsReg)
-	rbac := api.NewRBAC(db, tokenVerifier).WithServer(settingsReg, systemBundle).WithTunnels(tunnels)
+	rbac := api.NewRBAC(db, tokenVerifier).WithServer(settingsReg, systemBundle).WithTunnels(tunnels).WithPasskeys(passkeys)
 
 	activityRec := activity.New(db)
 	activity.SetRecorder(activityRec)
@@ -265,7 +267,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterWebSocketRoutes(rest, auth, notifyHub)
 	api.RegisterV1Routes(rest, auth)
 	api.RegisterV1AuthRoutes(rest, authH, usersH, rbac)
-	api.RegisterV1ServerBackupRoutes(rest, backups, authH.PasswordThrottle(), rbac)
+	api.RegisterV1ServerBackupRoutes(rest, backups, authH.PasswordThrottle(), passkeys, rbac)
 	api.RegisterV1RestoreRoutes(rest, authH)
 	api.RegisterV1ProjectsRoutes(rest, projectsH, rbac)
 	api.RegisterV1HostsRoutes(rest, hostsH, rbac)

@@ -148,11 +148,11 @@ echo "$SERVER/account/tokens/new#$(jq -rn --arg d "$doc" '$d|@uri')"
 | `invalid_argument` | 400 | 请求的格式不对，或者有不允许的值。 | 否 |
 | `manifest_not_signed` | 400 | 插件的签名没有包括 `plugin.yaml`。 | 重新给插件签名后 |
 | `unauthenticated` | 401 | 没有有效的会话或访问令牌。 | 登录后 |
-| `second_factor_required` | 401 | 用密码登录时：密码正确，但还需要[第二步验证](hardening.md#第二步验证)的验证码。`reason` 是 `missing`、`wrong`、`used` 或 `locked`。 | 带上验证码；程序请使用访问令牌 |
+| `second_factor_required` | 401 | 用密码登录时：密码正确，但还需要[第二步验证](hardening.md#第二步验证)的验证码。`reason` 是 `missing`、`wrong`、`used` 或 `locked`。`methods` 为 `["passkey"]` 时，该用户没有设置验证器应用，但有 [passkey](passkeys.md)；`passkey_hosts` 是可以使用它的域名。 | 带上验证码，或使用 passkey；程序请使用访问令牌 |
 | `forbidden` | 403 | 角色或令牌不允许这样做。`permission` 写明缺少哪个权限。 | 否 |
 | `session_required` | 403 | 访问令牌不能执行此操作。涉及的操作有：修改令牌所有者的账号或第二步验证，修改必须使用第二步验证的用户范围，增减管理员，修改管理员的账号，备份服务端，以及创建[大屏](big-screen.md#墙上的大屏)的链接。 | 登录后 |
 | `display_ended` | 403 | [大屏](big-screen.md#墙上的大屏)的链接无效，或者已经失效。 | 换用新链接后 |
-| `confirmation_required` | 403 | 已登录的用户必须再次证明是本人：缺少 `account_password`（账号密码），或者密码不对。响应中有 `reason` 时，说的是 `code`，也就是第二步验证的验证码。[改动管理员](permissions.md)、改动自己的第二步验证和备份服务端之前都会要求。这两个字段放在请求体中；对于角色，请求体是 `{"document": …, "account_password": …, "code": …}`。 | 带上 `account_password`；响应中有 `reason` 时再带上 `code` |
+| `confirmation_required` | 403 | 已登录的用户必须再次证明是本人：缺少 `account_password`（账号密码），或者密码不对。响应中有 `reason` 时，说的是 `code`，也就是第二步验证的验证码。[改动管理员](permissions.md)、改动自己的第二步验证和备份服务端之前都会要求。这两个字段放在请求体中；对于角色，请求体是 `{"document": …, "account_password": …, "code": …}`。在浏览器中可以用 `passkey` 代替这两个字段，内容是浏览器对 `POST /account/passkeys/confirm` 返回的选项给出的结果。 | 带上 `account_password`；响应中有 `reason` 时再带上 `code` |
 | `second_factor_setup_required` | 403 | 服务端要求第二步验证，而登录的用户还没有设置。访问令牌不受影响。 | 在账号页面设置后 |
 | `not_found` | 404 | 不存在，或者调用者无权知道它存在。 | 否 |
 | `offline` | 404 | 主机的 agent 没有连接。 | 主机恢复在线后 |
@@ -237,6 +237,8 @@ done
 | 无效的[邀请链接或设置新密码的链接](permissions.md#邀请链接和设置新密码的链接)，以及用邀请链接时填写已被占用的用户名 | 和登录失败一样计算，按地址计数。最多同时有 200 个未使用的链接。 |
 | 修改密码时输错当前密码 | 每个会话每分钟 5 次 |
 | 输错第二步验证的验证码 | 每个用户可以连续输错 5 次。之后验证码会被锁定，开始是 30 秒，最长 24 小时。锁定期间仍然可以使用恢复代码，用了就会解除锁定；修改密码不会解除锁定。 |
+| 登录时使用无效的 passkey | 每个地址每分钟 60 次。不会锁定用户。 |
+| [passkey](passkeys.md) | 每个用户最多 20 个 |
 | 用[大屏](big-screen.md#墙上的大屏)的链接请求 `GET /api/v1/display` | 每个链接每分钟 30 次。每个项目最多 20 块大屏。 |
 | 一次批量调用的主机数 | 500 |
 | 新密码 | 至少 8 个字符，否则返回 400 `invalid_argument`。以前设置的密码仍然可以使用。 |

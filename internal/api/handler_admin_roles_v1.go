@@ -36,9 +36,9 @@ func (h *AdminRolesHandler) WithRoleChangeHook(fn func(slug string)) *AdminRoles
 }
 
 // WithPasswords sets the throttle for the password of the caller, the one that
-// a change of it uses too.
-func (h *AdminRolesHandler) WithPasswords(t operations.LoginThrottle) *AdminRolesHandler {
-	h.deps.PasswordThrottle = t
+// a change of it uses too, and what may take its place.
+func (h *AdminRolesHandler) WithPasswords(t operations.LoginThrottle, p *operations.Passkeys) *AdminRolesHandler {
+	h.deps.PasswordThrottle, h.deps.Passkeys = t, p
 	h.ops = operations.New(h.deps)
 	return h
 }

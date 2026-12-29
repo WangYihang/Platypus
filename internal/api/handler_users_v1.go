@@ -36,9 +36,9 @@ func (h *UsersHandler) WithUserChangeHook(fn func(userID string)) *UsersHandler 
 }
 
 // WithPasswords sets the throttle for the password of the caller, the one that
-// a change of it uses too.
-func (h *UsersHandler) WithPasswords(t operations.LoginThrottle) *UsersHandler {
-	h.deps.PasswordThrottle = t
+// a change of it uses too, and what may take its place.
+func (h *UsersHandler) WithPasswords(t operations.LoginThrottle, p *operations.Passkeys) *UsersHandler {
+	h.deps.PasswordThrottle, h.deps.Passkeys = t, p
 	h.ops = operations.New(h.deps)
 	return h
 }
@@ -72,6 +72,8 @@ type userListing struct {
 	OtherProjects int `json:"other_projects"`
 	// SecondFactor says whether signing in takes a code too.
 	SecondFactor bool `json:"second_factor"`
+	// Passkeys is how many the user has.
+	Passkeys int `json:"passkeys"`
 	// JoinedByLink is there for a user who joined with an invitation link.
 	JoinedByLink *joinedByLink `json:"joined_by_link,omitempty"`
 }
@@ -120,7 +122,7 @@ func (h *UsersHandler) List(c *gin.Context) {
 	}
 	out := make([]userListing, 0, len(res.Users))
 	for _, u := range res.Users {
-		row := userListing{userBody: toUserBody(u.User), Projects: make([]userProject, 0, len(u.Projects)), OtherProjects: u.OtherProjects, SecondFactor: u.SecondFactor}
+		row := userListing{userBody: toUserBody(u.User), Projects: make([]userProject, 0, len(u.Projects)), OtherProjects: u.OtherProjects, SecondFactor: u.SecondFactor, Passkeys: u.Passkeys}
 		if u.ByLink {
 			row.JoinedByLink = &joinedByLink{MadeBy: u.InvitedBy}
 		}
@@ -288,6 +290,7 @@ func RegisterV1UsersRoutes(engine *gin.Engine, h *UsersHandler, rbac *RBAC) {
 		g.PATCH("/:id", h.Update)
 		g.DELETE("/:id", h.Delete)
 		g.POST("/:id/second-factor/remove", h.RemoveSecondFactor)
+		g.POST("/:id/passkeys/remove", h.RemovePasskeys)
 		g.POST("/:id/password-link", h.PasswordLink)
 	}
 	links := engine.Group("/api/v1/account-links")

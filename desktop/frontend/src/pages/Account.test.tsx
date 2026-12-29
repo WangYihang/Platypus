@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 vi.mock("../lib/auth", () => ({
+    getSession: () => null,
     getSessionUser: () => ({
         id: "u-test",
         username: "ada",
@@ -23,6 +24,8 @@ vi.mock("../lib/api", () => ({
     revokeAccountPAT: (...args: unknown[]) => revokeAccountPAT(...args),
     getSecondFactor: () => Promise.resolve({ enabled: false, recovery_codes_left: 0, required: false }),
 }));
+
+vi.mock("../lib/api/passkeys", () => ({ listPasskeys: () => Promise.resolve({ passkeys: [], unavailable: "ip_address" }) }));
 
 // Only for the AI agents tab.
 vi.mock("../layout/ProjectShell", () => ({ useShell: () => ({ projects: [] }) }));

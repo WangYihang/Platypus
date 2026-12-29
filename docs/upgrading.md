@@ -187,7 +187,7 @@ stay, with a button for a new one.
 
 The [usual steps](#upgrading-the-server) are enough, also with several replicas.
 
-- **The database**: one migration, 000163. It adds two columns to a small table and takes no time.
+- **The database**: two migrations, 000163 and 000164. They add two columns to a small table and three empty tables, and take no time.
 - **Recordings of terminals are packed**, also old ones, from a minute after the start. v2.11.0 cannot play a packed one:
   the player shows an error picture, and the downloaded file is empty or unreadable. The recording itself stays as it is.
 - **With several replicas**, upgrade all of them soon after each other. While both versions run, a packed recording does not
@@ -198,6 +198,7 @@ The [usual steps](#upgrading-the-server) are enough, also with several replicas.
 - **Recordings after going back**: they are in a backup only with `--recordings`. Without it, v2.11.0 says that the file of a
   packed one was removed. It is still there: it plays again after the next upgrade, or in v2.11.0 once you unpack it. On the disk,
   `zstd -d --rm recordings/*.cast.zst` in the data directory unpacks all.
+- **[Passkeys](passkeys.md)** can be added once all replicas are new. v2.11.0 does not offer them, so who goes back signs in with the password.
 - **The agents** can stay. `platypus-cli` needs the new version to [come back to a terminal](command-line.md#leave-a-terminal-and-come-back).
 
 ## From v2.10.0 to v2.11.0
@@ -574,7 +575,8 @@ replica of a release without it runs. After going back to such a release, the
 password alone is enough to sign in, also for users who have one. The same holds for
 [access that ends](permissions.md#access-that-ends): no end can be set while such a
 replica runs, and an older release ignores the ends. Before going back to one, remove
-the members whose access should end.
+the members whose access should end. [Passkeys](passkeys.md) too can be added only once every
+replica knows them, and an older release does not offer them.
 
 **While you update several replicas to v2.2.0**, reset no passwords until all of them are new. An
 older replica does not end the [links](permissions.md#links-to-join-and-for-a-new-password) that the

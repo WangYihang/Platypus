@@ -50,6 +50,13 @@ func NewAuthHandler(db *storage.DB, verifier *TokenVerifier, bootstrapSecret str
 // PasswordThrottle limits the checks of the password of a signed-in user.
 func (h *AuthHandler) PasswordThrottle() operations.LoginThrottle { return h.deps.PasswordThrottle }
 
+// WithPasskeys says where people can sign in with a passkey.
+func (h *AuthHandler) WithPasskeys(p *operations.Passkeys) *AuthHandler {
+	h.deps.Passkeys = p
+	h.ops = operations.New(h.deps)
+	return h
+}
+
 // Wait waits, until ctx ends, for what sign-ins have still to store. Call it when
 // no request is left.
 func (h *AuthHandler) Wait(ctx context.Context) { h.deps.Later.Wait(ctx) }
@@ -160,15 +167,16 @@ func newLoginResponse(s *operations.NewSession) loginResponse {
 //
 // @Summary     Say whether the server is set up
 // @Description Needs no token. admin_bootstrapped is false until the first administrator
-// @Description exists.
+// @Description exists. passkeys is true if somebody can sign in with one at the address.
 // @ID          auth_info
 // @x-web-ui    true
 // @Tags        auth
 // @Produce     json
+// @Param       address query string false "The host in the address bar, with its port" example(platypus.example.com)
 // @Success     200 {object} operations.AuthInfo
 // @Router      /api/v1/auth/info [get]
 func (h *AuthHandler) PublicInfo(c *gin.Context) {
-	res, err := h.ops.AuthInfo.Do(c.Request.Context(), publicCaller(c), nil)
+	res, err := h.ops.AuthInfo.Do(c.Request.Context(), publicCaller(c), &operations.AuthInfoRequest{Address: c.Query("address")})
 	if err != nil {
 		writeError(c, err)
 		return

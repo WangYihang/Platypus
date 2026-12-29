@@ -34,6 +34,9 @@ type userCmd struct {
 	RemoveSecondFactor struct {
 		Name string `arg:"" help:"The user name."`
 	} `cmd:"" help:"Remove the second factor of a user who lost the phone and the recovery codes, and end their sessions."`
+	RemovePasskeys struct {
+		Name string `arg:"" help:"The user name."`
+	} `cmd:"" help:"Remove all passkeys of a user who lost a device, and end their sessions."`
 }
 
 // newPasswordFlag is where a new password comes from.
@@ -73,6 +76,8 @@ func runUser(cfg *config.Options, cmd userCmd, command string, out io.Writer) in
 		err = makeAdmin(ctx, db, cmd.MakeAdmin.Name, cmd.MakeAdmin.newPasswordFlag, out)
 	case "set-password":
 		err = setPassword(ctx, db, cmd.SetPassword.Name, cmd.SetPassword.newPasswordFlag, out)
+	case "remove-passkeys":
+		err = removePasskeys(ctx, db, cmd.RemovePasskeys.Name, out)
 	default:
 		err = removeSecondFactor(ctx, db, cmd.RemoveSecondFactor.Name, out)
 	}
@@ -176,6 +181,31 @@ func removeSecondFactor(ctx context.Context, db *storage.DB, name string, out io
 	}
 	fmt.Fprintf(out, "Removed the second factor of %s and ended %d session(s). %s now signs in with the password alone. A running server knows it within 30 seconds.\n", u.Username, n, u.Username)
 	return record(ctx, db, u, "user.second_factor_remove", map[string]any{"sessions_revoked": n})
+}
+
+func removePasskeys(ctx context.Context, db *storage.DB, name string, out io.Writer) error {
+	u, err := findUser(ctx, db, name)
+	if err != nil {
+		return err
+	}
+	has, err := db.Passkeys().OfUser(ctx, u.ID)
+	if err != nil {
+		return err
+	}
+	if len(has) == 0 {
+		return fmt.Errorf("%s has no passkey", u.Username)
+	}
+	// The passkeys first: one could sign in again between the two.
+	removed, err := db.Passkeys().RemoveAll(ctx, u.ID, nil)
+	if err != nil {
+		return fmt.Errorf("remove the passkeys: %w", err)
+	}
+	n, err := db.AuthTokens().RevokeAllSessionsForUser(ctx, u.ID, "", "passkeys removed", time.Now().UTC())
+	if err != nil {
+		return fmt.Errorf("the passkeys are removed, but not all sessions ended (platypus-server user set-password ends them): %w", err)
+	}
+	fmt.Fprintf(out, "Removed %d passkey(s) of %s and ended %d session(s). %s now signs in with the password. A running server knows it within 30 seconds.\n", removed, u.Username, n, u.Username)
+	return record(ctx, db, u, "user.passkeys_remove", map[string]any{"passkeys": removed, "sessions_revoked": n})
 }
 
 // record writes what was done to u into the activity log.

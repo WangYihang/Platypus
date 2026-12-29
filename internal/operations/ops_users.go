@@ -36,6 +36,8 @@ type UserListing struct {
 	Projects      []*storage.UserProject
 	OtherProjects int
 	SecondFactor  bool
+	// Passkeys is how many the user has.
+	Passkeys int
 	// ByLink: they joined with an invitation link, which InvitedBy made ("" when
 	// that user is not known any more).
 	ByLink    bool
@@ -144,6 +146,9 @@ func (s *Service) registerUsers() {
 	s.RemoveSecondFactor = define(s, Spec{
 		Name: "remove_second_factor", Action: authz.AdminUsers, Reach: ReachNoHosts, SideEffect: Destructive, Audit: userAudit("user.second_factor_remove"),
 	}, s.removeSecondFactor)
+	s.RemovePasskeys = define(s, Spec{
+		Name: "remove_passkeys", Action: authz.AdminUsers, Reach: ReachNoHosts, SideEffect: Destructive, Audit: userAudit("user.passkeys_remove"),
+	}, s.removePasskeys)
 }
 
 func (s *Service) userChanged(id string) {
@@ -173,10 +178,14 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list second factors", Err: err}
 	}
+	passkeys, err := s.db.Passkeys().PasskeyNames(ctx)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list passkeys", Err: err}
+	}
 	out := &Users{Users: make([]*UserListing, 0, len(users))}
 	byID := map[string]*UserListing{}
 	for _, u := range users {
-		l := &UserListing{User: u, SecondFactor: secondFactors[u.ID]}
+		l := &UserListing{User: u, SecondFactor: secondFactors[u.ID], Passkeys: len(passkeys[u.ID])}
 		byID[u.ID], out.Users = l, append(out.Users, l)
 	}
 	if err := s.addInviters(ctx, byID); err != nil {

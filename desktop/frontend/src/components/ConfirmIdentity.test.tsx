@@ -3,8 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/apiError";
-import { withProof } from "@/lib/proof";
+import { type Proof, withProof } from "@/lib/proof";
 import { renderWithQueryClient as render } from "@/testing/renderWithQueryClient";
+
+const passkey = vi.hoisted(() => ({ here: false, sign: vi.fn() }));
+vi.mock("@/lib/passkeysHere", () => ({ passkeysWorkHere: () => passkey.here }));
+vi.mock("@/lib/passkeyCeremony", () => ({ signWithPasskey: passkey.sign }));
+vi.mock("@/lib/api/passkeys", () => ({
+    listPasskeys: () => Promise.resolve({ passkeys: [{ id: "1", name: "Mac", host: location.hostname, usable: true, created_at: "" }], unavailable: "" }),
+    passkeyProof: () => Promise.resolve({ challenge: "x" }),
+}));
 
 import ConfirmIdentity from "./ConfirmIdentity";
 
@@ -12,8 +20,9 @@ const refused = (reason?: string) => new ApiError(403, JSON.stringify({ error: "
 
 /** The server: it wants "mine", and the code 111111 after 000000 was used. */
 const server = () =>
-    vi.fn(async (proof?: { account_password: string; code?: string }) => {
+    vi.fn(async (proof?: Proof) => {
         await Promise.resolve();
+        if (proof && "passkey" in proof) return "done";
         if (proof?.account_password !== "mine") throw refused();
         if (!proof.code) throw refused("missing");
         if (proof.code !== "111111") throw refused("used");
@@ -70,4 +79,17 @@ it("asks nothing when the server does not", async () => {
     expect(await withProof(() => Promise.resolve(1))).toBe(1);
     await expect(withProof(() => Promise.reject(new Error("x")))).rejects.toThrow("x");
     expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("takes a passkey in place of the password, also after a canceled try", async () => {
+    passkey.here = true;
+    passkey.sign.mockRejectedValueOnce(new Error("Canceled")).mockResolvedValue({ id: "signed" });
+    const send = server();
+    const { user, result } = start(send);
+    const button = await screen.findByRole("button", { name: "Use a passkey" });
+    await user.click(button);
+    await screen.findByText("Canceled");
+    await user.click(button);
+    expect(await result).toBe("done");
+    expect(send).toHaveBeenLastCalledWith({ passkey: { id: "signed" } });
 });

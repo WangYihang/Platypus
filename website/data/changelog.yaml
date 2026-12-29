@@ -10,20 +10,24 @@ versions:
     slug: next
     en:
       new:
+        - "[Sign in with a passkey](docs/passkeys.md): a fingerprint, your face or the PIN of the device in place of the password and the code."
         - "[Come back to a terminal from the command line](docs/command-line.md#leave-a-terminal-and-come-back). `platypus-cli terminal list` shows your open terminals, also those of the web UI, and `terminal attach` opens one with the screen as it is then."
         - "`platypus-cli terminal HOST --keep` opens a shell that goes on when you close the window or lose the connection."
         - "[Recordings of terminals](docs/object-storage.md#packed-recordings) take about a fifth to a ninth of the space. Old ones are packed over time."
       upgrade:
         - "v2.11.0 cannot play packed recordings, so go back only with the backup, and upgrade several replicas soon after each other."
         - "Upgrade `platypus-cli` too. The agents that you have go on working."
+        - "Passkeys need a domain name and a certificate that browsers trust. Several replicas must all be new before the first one is added."
     zh:
       new:
+        - "[使用 passkey 登录](docs/passkeys.md)：使用指纹、面容或设备 PIN 登录，无需输入密码和验证码。"
         - "[在命令行中继续使用已打开的终端](docs/command-line.md#leave-a-terminal-and-come-back)。`platypus-cli terminal list` 列出你打开的终端，包括在网页界面中打开的；`terminal attach` 接回其中一个，并显示当时的屏幕。"
         - "用 `platypus-cli terminal HOST --keep` 打开的 shell，在关闭窗口或断线后继续运行。"
         - "[终端录像](docs/object-storage.md#packed-recordings)占用的空间约为原来的五分之一到九分之一。已有的录像会逐步压缩。"
       upgrade:
         - "v2.11.0 不能播放压缩后的录像。因此退回旧版本时必须使用备份；有多个副本时，请尽快升级全部副本。"
         - "同时升级 `platypus-cli`。已有的 agent 可以继续使用。"
+        - "使用 passkey 需要域名和浏览器信任的证书。多副本部署时，所有副本升级后才能添加。"
   - heading: v2.11.0
     slug: v2.11.0
     en:

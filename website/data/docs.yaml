@@ -51,7 +51,7 @@ sidebar:
     pages: [host-inventory.md, inventory/health.md, inventory/access.md, inventory/software.md, inventory/network.md, inventory/changes.md, inventory/environment.md]
   - title: Security
     zh: 安全
-    pages: [hardening.md, agent-link.md, permissions.md]
+    pages: [hardening.md, passkeys.md, agent-link.md, permissions.md]
   - title: Plugins
     zh: 插件
     pages: [plugins/USERS.md, plugins/WEB_SERVERS.md, plugins/DATABASES.md, plugins/SECURITY.md]

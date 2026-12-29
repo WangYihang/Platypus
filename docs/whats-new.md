@@ -23,6 +23,10 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ## What is new since v2.11.0
 
+### Sign in
+
+- [Sign in with a passkey](passkeys.md): a fingerprint, your face or the PIN of the device in place of the password and the code. It needs a domain name and a certificate that browsers trust.
+
 ### Terminals
 
 - [Come back to a terminal from the command line](command-line.md#leave-a-terminal-and-come-back). `platypus-cli terminal list` shows your open terminals, also those of the web UI, and `terminal attach` opens one with the screen as it is then.

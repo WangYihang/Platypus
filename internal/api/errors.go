@@ -93,8 +93,11 @@ type secondFactorJSON struct {
 	// Reason is missing, wrong, used (wait for the next code), locked
 	// (Retry-After) or new_code_wrong (the first code of a new app).
 	Reason string `json:"reason" enums:"missing,wrong,used,locked,new_code_wrong"`
-	// Methods are the ways the user has: totp, recovery_code.
+	// Methods are the ways the user has: totp, recovery_code; or passkey, to sign
+	// in with that instead of the password.
 	Methods []string `json:"methods"`
+	// PasskeyHosts are the names of this server that the passkeys are for.
+	PasskeyHosts []string `json:"passkey_hosts,omitempty"`
 	// ServerTime is to compare the clock of the phone with.
 	ServerTime time.Time `json:"server_time"`
 	// ClockDifferenceSeconds is how far the phone is ahead, if the first code
@@ -153,7 +156,7 @@ func answerFor(err error, b errorJSON) apierror.Answer {
 		return problemsJSON{Body: b, Problems: problems.List}
 	case errors.As(err, &factor):
 		return secondFactorJSON{
-			Body: b, Reason: factor.Reason, Methods: factor.Methods, ServerTime: factor.ServerTime,
+			Body: b, Reason: factor.Reason, Methods: factor.Methods, PasskeyHosts: factor.PasskeyHosts, ServerTime: factor.ServerTime,
 			ClockDifferenceSeconds: int(factor.ClockDifference.Seconds()),
 		}
 	case errors.As(err, &supervised):

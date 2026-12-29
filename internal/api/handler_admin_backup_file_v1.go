@@ -19,10 +19,11 @@ type ServerBackupsHandler struct {
 }
 
 // RegisterV1ServerBackupRoutes mounts the backups of the web UI. passwords is
-// the throttle that a change of the password uses too.
-func RegisterV1ServerBackupRoutes(engine *gin.Engine, backups *operations.ServerBackups, passwords operations.LoginThrottle, rbac *RBAC) {
+// the throttle that a change of the password uses too, and keys may take the
+// place of one.
+func RegisterV1ServerBackupRoutes(engine *gin.Engine, backups *operations.ServerBackups, passwords operations.LoginThrottle, keys *operations.Passkeys, rbac *RBAC) {
 	h := &ServerBackupsHandler{ops: operations.New(operations.Deps{
-		DB: rbac.storage, Backups: backups, PasswordThrottle: passwords,
+		DB: rbac.storage, Backups: backups, PasswordThrottle: passwords, Passkeys: keys,
 		Refresh: refreshPrincipal(rbac.verifier), AccessRecheck: rbac.accessRecheck,
 	})}
 	grp := engine.Group("/api/v1/admin/backup/file", rbac.RequireAuth())

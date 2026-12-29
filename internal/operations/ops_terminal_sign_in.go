@@ -66,5 +66,5 @@ func (s *Service) exchangeTerminalCode(ctx context.Context, c *Call, req *Exchan
 	if err != nil {
 		return nil, userLookup(err, "lookup user")
 	}
-	return s.storeSession(ctx, c, u, optoken.TerminalsPrefix, storage.UserSession{Name: name, GivenBy: owner.TokenID})
+	return s.storeSession(ctx, c, u, optoken.TerminalsPrefix, storage.UserSession{Name: name, GivenBy: owner.TokenID}, nil)
 }

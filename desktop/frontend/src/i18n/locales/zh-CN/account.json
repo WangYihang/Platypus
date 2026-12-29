@@ -353,5 +353,52 @@
             "title": "先设置第二步验证",
             "why": "此服务端要求使用第二步验证，{{user}} 尚未设置。设置完成之前无法使用其他页面。"
         }
+    },
+    "passkeys": {
+        "title": "Passkey",
+        "what": "使用指纹、面容或设备 PIN 登录，无需输入密码和验证码。",
+        "add": "添加 passkey",
+        "name": "名称",
+        "addNote": "继续后，请按浏览器的提示选择保存位置并完成验证。",
+        "continue": "继续",
+        "done": "已添加 {{name}}",
+        "full": "最多可添加 {{count}} 个 passkey。如需添加，请先移除一个。",
+        "added": "添加于 {{time}}",
+        "used": "最后使用：",
+        "never": "从未使用",
+        "rename": "重命名 {{name}}",
+        "only": "仅限 {{host}}",
+        "gone": "仅限 {{host}}，服务端已不再使用此地址",
+        "remove": {
+            "title": "移除 {{name}}？",
+            "description": "移除后无法再用它登录，用它登录的其他会话也会失效。请同时在设备上删除它。",
+            "last": "此服务端要求使用第二步验证，这是最后一个可用的 passkey。移除后，下次登录时需要先设置验证器应用。",
+            "done": "已移除 {{name}}",
+            "button": "移除 {{name}}"
+        },
+        "cannot": {
+            "ip_address": "通过 IP 地址访问时无法使用 passkey",
+            "ip_address_todo": "请通过域名打开此页面，并使用浏览器信任的证书。",
+            "quick_tunnel": "通过快速隧道访问时无法使用 passkey",
+            "quick_tunnel_todo": "快速隧道的地址每次启动都会改变。请通过自有域名打开此页面。",
+            "unknown_address": "服务端没有登记当前地址，无法使用 passkey",
+            "unknown_address_todo": "请联系管理员将此地址添加到服务端的地址中。",
+            "certificate": "浏览器不信任当前证书，无法使用 passkey",
+            "certificate_todo": "请为服务端配置浏览器信任的证书。",
+            "insecure": "当前页面未加密，无法使用 passkey",
+            "insecure_todo": "请通过域名以 HTTPS 打开此页面。",
+            "browser": "此浏览器不支持 passkey",
+            "browser_todo": "请更新浏览器，或使用其他浏览器。",
+            "app": "只能在浏览器中使用 passkey",
+            "app_todo": "请在浏览器中打开此服务端的地址。"
+        },
+        "guide": "配置方法",
+        "use": "使用 passkey",
+        "error": {
+            "canceled": "操作已取消或超时，请重试。",
+            "exists": "此设备上已有这个账号的 passkey。",
+            "certificate": "浏览器不信任当前证书，无法使用 passkey。",
+            "unsupported": "此设备不支持通过指纹、面容或 PIN 验证的 passkey。"
+        }
     }
 }

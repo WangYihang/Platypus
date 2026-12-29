@@ -37,6 +37,8 @@ nothing
 	POST /api/v1/auth/link/account
 	POST /api/v1/auth/link/password
 	POST /api/v1/auth/login
+	POST /api/v1/auth/passkey
+	POST /api/v1/auth/passkey/options
 	POST /api/v1/auth/refresh
 	GET /api/v1/display
 	GET /api/v1/install/:token
@@ -103,6 +105,12 @@ a person
 	POST /api/v1/account/second-factor/new
 	POST /api/v1/account/second-factor/recovery-codes
 	POST /api/v1/account/second-factor/remove
+	GET /api/v1/account/passkeys
+	POST /api/v1/account/passkeys
+	POST /api/v1/account/passkeys/new
+	POST /api/v1/account/passkeys/confirm
+	PATCH /api/v1/account/passkeys/:id
+	POST /api/v1/account/passkeys/:id/remove
 a person projects:settings
 	POST /api/v1/projects/:pid/displays
 a person who is an administrator
@@ -112,6 +120,7 @@ a person who is an administrator
 	POST /api/v1/admin/backup/file/link
 a person admin:users
 	POST /api/v1/users/:id/second-factor/remove
+	POST /api/v1/users/:id/passkeys/remove
 everywhere activity:read
 	GET /api/v1/activities
 everywhere activity:export

@@ -18,7 +18,7 @@ const choices = (): { roles: api.RoleChoice[] } => ({ roles: ROLES.map(({ slug, 
 /** Somebody is an administrator of the server, the others only have a role in the project. */
 const everywhere = (r: string) => (r === "admin" ? r : "viewer");
 
-const users = (): api.UserListing[] => world.people.map((p) => ({ id: p.id, username: p.name, role: everywhere(p.role), second_factor: false, other_projects: 0, projects: world.projects.filter((x) => x.people.includes(p)).map(({ id, name }) => ({ id, name, role: p.role })) }));
+const users = (): api.UserListing[] => world.people.map((p) => ({ id: p.id, username: p.name, role: everywhere(p.role), second_factor: false, passkeys: 0, other_projects: 0, projects: world.projects.filter((x) => x.people.includes(p)).map(({ id, name }) => ({ id, name, role: p.role })) }));
 
 /** The visitor turned port forwarding and the comparison with known vulnerabilities on, and keeps recordings for a quarter. */
 const CHANGED: Record<string, unknown> = { "tunnels.enabled": true, "recordings.retention_days": 90, "vulnerabilities.enabled": true };
@@ -64,6 +64,7 @@ export const adminRoutes: Routes = {
     "GET /api/v1/admin/storage": storage,
     "GET /api/v1/admin/second-factor": (): api.SecondFactorCoverage => ({ everybody: without(users()), administrators: without(users().filter((u) => u.role === "admin")) }),
     "GET /api/v1/account/second-factor": (): api.SecondFactorStatus => ({ enabled: false, recovery_codes_left: 0, required: false }),
+    "GET /api/v1/account/passkeys": (): api.OwnPasskeys => ({ passkeys: [], unavailable: "" }),
     [`GET ${P}/direct_policy`]: (): api.DirectPolicy => ({ server_enabled: false, enabled: false }),
     [`GET ${P}/relay_policy`]: (): api.RelayPolicy => ({ server_enabled: false, enabled: false, never_hosts: [], refusing_hosts: [] }),
     "GET /api/v1/users": () => ({ users: users() }),

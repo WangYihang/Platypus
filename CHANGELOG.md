@@ -9,9 +9,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - A version before this one cannot play recordings of terminals that this one has packed. Upgrade all replicas soon after each other, and go back only with the backup.
 - Migration 000163 adds two columns to a small table and takes no time.
+- Migration 000164 adds three empty tables and takes no time. Passkeys can be added when all replicas are new. Nothing changes for who has no passkey.
 
 ### Added (next)
 
+- (web, server) **[Sign in with a passkey](docs/passkeys.md)** (#699): a fingerprint, your face or the PIN of the device in place of the password and the code. It needs a domain name and a certificate that browsers trust.
+- (web, server) A passkey counts as a second factor where one is required, and confirms who you are where the password is asked for again.
+- (web, server) *Remove passkeys* under *Admin → Users*, and `platypus-server user remove-passkeys NAME`, for somebody who lost a device.
+- (api) `GET`, `POST /account/passkeys` and the routes below it, `POST /auth/passkey/options`, `POST /auth/passkey` and `POST /users/{id}/passkeys/remove`. The own ones need a sign-in, not an access token.
+- (api) `passkey` in place of `account_password` and `code`; `passkeys` of a user and of `/auth/info?address=`; `passkey_hosts` when signing in with the password needs a passkey.
 - (cli, server) **[Come back to a terminal from the command line](docs/command-line.md#leave-a-terminal-and-come-back)** (#701): `platypus-cli terminal list`, `attach` and `end` for your open terminals, also those of the web UI, and `terminal HOST --keep` for a shell that goes on without the command line.
 - (web) *Account → Command line* lists where `platypus-cli` is signed in for these terminals, and ends it.
 - (api) `POST /account/terminal-codes` and `POST /auth/terminal-codes/exchange` make that sign-in, which opens terminals and nothing else. `GET /terminals` has the name of the host, the title of the window, and whether this sign-in had it last.

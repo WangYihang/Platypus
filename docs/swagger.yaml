@@ -4281,11 +4281,17 @@ definitions:
           CanRestore is true while the server takes a backup instead of a first
           administrator.
         type: boolean
+      passkeys:
+        description: |-
+          Passkeys is true if somebody can sign in with one at the address that the
+          request names.
+        type: boolean
       product:
         type: string
     required:
     - admin_bootstrapped
     - can_restore
+    - passkeys
     - product
     type: object
   github_com_WangYihang_Platypus_internal_operations.AuthLogin:
@@ -9192,6 +9198,27 @@ definitions:
     - at
     - count
     type: object
+  github_com_WangYihang_Platypus_internal_operations.OwnPasskeys:
+    properties:
+      passkeys:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PasskeyView'
+        type: array
+      unavailable:
+        description: |-
+          Unavailable is why none can be added at the address that the request
+          names; "" if one can.
+        enum:
+        - ""
+        - ip_address
+        - quick_tunnel
+        - unknown_address
+        - certificate
+        type: string
+    required:
+    - passkeys
+    - unavailable
+    type: object
   github_com_WangYihang_Platypus_internal_operations.PackageChange:
     properties:
       from:
@@ -9287,6 +9314,29 @@ definitions:
     - added
     - removed
     - updated
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PasskeyView:
+    properties:
+      created_at:
+        type: string
+      host:
+        description: Host is the name of the server that it works for.
+        type: string
+      id:
+        type: string
+      last_used_at:
+        type: string
+      name:
+        type: string
+      usable:
+        description: 'Usable: the server still has that name.'
+        type: boolean
+    required:
+    - created_at
+    - host
+    - id
+    - name
+    - usable
     type: object
   github_com_WangYihang_Platypus_internal_operations.PathFailure:
     properties:
@@ -11296,7 +11346,9 @@ definitions:
       users:
         type: integer
       without:
-        description: Without have no second factor.
+        description: |-
+          Without have neither an app nor a passkey that works at an address of the
+          server.
         type: integer
     required:
     - users
@@ -14563,6 +14615,18 @@ definitions:
     required:
     - role
     type: object
+  internal_api.addPasskeyRequest:
+    properties:
+      credential:
+        description: Credential is what the browser answered (PublicKeyCredential.toJSON).
+        type: object
+      name:
+        example: MacBook
+        type: string
+    required:
+    - credential
+    - name
+    type: object
   internal_api.agentSupportJSON:
     properties:
       features:
@@ -15130,6 +15194,11 @@ definitions:
         description: Code of the caller's second factor, or a recovery code, if they
           have one.
         type: string
+      passkey:
+        description: |-
+          Passkey is what the browser answered to the options of
+          /account/passkeys/confirm, in place of both.
+        type: object
       password:
         example: correct-horse-battery-staple
         minLength: 8
@@ -16917,6 +16986,11 @@ definitions:
         description: Code of the caller's second factor, or a recovery code, if they
           have one.
         type: string
+      passkey:
+        description: |-
+          Passkey is what the browser answered to the options of
+          /account/passkeys/confirm, in place of both.
+        type: object
     type: object
   internal_api.linkPasswordRequest:
     properties:
@@ -17320,6 +17394,27 @@ definitions:
     - id
     - secret
     type: object
+  internal_api.newPasskeyRequest:
+    properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      address:
+        description: Address is the host in the address bar, with its port.
+        example: platypus.example.com
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
+      passkey:
+        description: |-
+          Passkey is what the browser answered to the options of
+          /account/passkeys/confirm, in place of both.
+        type: object
+    required:
+    - address
+    type: object
   internal_api.newSecretRequest:
     properties:
       expires_in_days:
@@ -17430,6 +17525,23 @@ definitions:
     - code
     - expires_at
     - id
+    type: object
+  internal_api.passkeyAddressRequest:
+    properties:
+      address:
+        description: Address is the host in the address bar, with its port.
+        example: platypus.example.com
+        type: string
+    required:
+    - address
+    type: object
+  internal_api.passkeyAnswerRequest:
+    properties:
+      credential:
+        description: Credential is what the browser answered (PublicKeyCredential.toJSON).
+        type: object
+    required:
+    - credential
     type: object
   internal_api.pastBetter:
     properties:
@@ -17858,6 +17970,11 @@ definitions:
         description: Code of the caller's second factor, or a recovery code, if they
           have one.
         type: string
+      passkey:
+        description: |-
+          Passkey is what the browser answered to the options of
+          /account/passkeys/confirm, in place of both.
+        type: object
     type: object
   internal_api.publisherRefusedJSON:
     properties:
@@ -17914,6 +18031,14 @@ definitions:
         type: boolean
     required:
     - enabled
+    type: object
+  internal_api.renamePasskeyRequest:
+    properties:
+      name:
+        example: MacBook
+        type: string
+    required:
+    - name
     type: object
   internal_api.replaceHostRequest:
     properties:
@@ -18221,7 +18346,15 @@ definitions:
         description: Error says what went wrong, for people. It may change.
         type: string
       methods:
-        description: 'Methods are the ways the user has: totp, recovery_code.'
+        description: |-
+          Methods are the ways the user has: totp, recovery_code; or passkey, to sign
+          in with that instead of the password.
+        items:
+          type: string
+        type: array
+      passkey_hosts:
+        description: PasskeyHosts are the names of this server that the passkeys are
+          for.
         items:
           type: string
         type: array
@@ -18360,6 +18493,11 @@ definitions:
         description: CurrentCode, of the old app or a recovery code, is needed for
           another app.
         type: string
+      passkey:
+        description: |-
+          Passkey is what the browser answered to the options of
+          /account/passkeys/confirm, in place of both.
+        type: object
       secret:
         example: JBSWY3DPEHPK3PXP
         type: string
@@ -18396,6 +18534,11 @@ definitions:
         description: Code of the caller's second factor, or a recovery code, if they
           have one.
         type: string
+      passkey:
+        description: |-
+          Passkey is what the browser answered to the options of
+          /account/passkeys/confirm, in place of both.
+        type: object
       password:
         description: Password encrypts the backup. The server does not keep it.
         minLength: 12
@@ -19005,6 +19148,11 @@ definitions:
           everything, allowed for non-admin roles).
         example: Deployer
         type: string
+      passkey:
+        description: |-
+          Passkey is what the browser answered to the options of
+          /account/passkeys/confirm, in place of both.
+        type: object
       permissions:
         items:
           type: string
@@ -19019,6 +19167,11 @@ definitions:
         description: Code of the caller's second factor, or a recovery code, if they
           have one.
         type: string
+      passkey:
+        description: |-
+          Passkey is what the browser answered to the options of
+          /account/passkeys/confirm, in place of both.
+        type: object
       password:
         minLength: 8
         type: string
@@ -19179,6 +19332,9 @@ definitions:
       other_projects:
         description: OtherProjects counts the user's projects the caller cannot see.
         type: integer
+      passkeys:
+        description: Passkeys is how many the user has.
+        type: integer
       projects:
         description: Those the caller can see.
         items:
@@ -19194,6 +19350,7 @@ definitions:
     required:
     - id
     - other_projects
+    - passkeys
     - projects
     - role
     - second_factor
@@ -19962,6 +20119,252 @@ paths:
       summary: What this server offers AI agents over MCP
       tags:
       - account
+      x-web-ui: true
+  /api/v1/account/passkeys:
+    get:
+      description: |-
+        Needs a browser session, not a token. unavailable says why none can be added at
+        the address.
+      operationId: list_passkeys
+      parameters:
+      - description: The host in the address bar, with its port
+        example: platypus.example.com
+        in: query
+        name: address
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.OwnPasskeys'
+        "403":
+          description: called with a token
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: List your passkeys
+      tags:
+      - account
+      x-session-only: true
+      x-web-ui: true
+    post:
+      consumes:
+      - application/json
+      description: Needs the browser session that asked for the options.
+      operationId: add_passkey
+      parameters:
+      - description: Its name and the answer of the browser
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.addPasskeyRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PasskeyView'
+        "400":
+          description: invalid body, or the answer does not count
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: called with a token
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "409":
+          description: it was added already, or there are too many
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Add a passkey
+      tags:
+      - account
+      x-session-only: true
+      x-web-ui: true
+  /api/v1/account/passkeys/{id}:
+    patch:
+      consumes:
+      - application/json
+      operationId: rename_passkey
+      parameters:
+      - description: Passkey ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The new name
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.renamePasskeyRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: called with a token
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Rename a passkey
+      tags:
+      - account
+      x-session-only: true
+      x-web-ui: true
+  /api/v1/account/passkeys/{id}/remove:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Ends the sessions that were signed in with it, but for the one that asks. Needs
+        a browser session, not a token.
+      operationId: remove_passkey
+      parameters:
+      - description: Passkey ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The password of the account and a current code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.proofBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: confirmation_required, or called with a token
+          schema:
+            $ref: '#/definitions/internal_api.secondFactorJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong codes; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.secondFactorJSON'
+      security:
+      - BearerAuth: []
+      summary: Remove a passkey
+      tags:
+      - account
+      x-session-only: true
+      x-web-ui: true
+  /api/v1/account/passkeys/confirm:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Answers the options for navigator.credentials.get. What the browser answers goes
+        as passkey into a request that asks for the password again
+        (confirmation_required), once, within five minutes and in this session.
+      operationId: passkey_confirm_options
+      parameters:
+      - description: Where the page is
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.passkeyAddressRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: PublicKeyCredentialRequestOptionsJSON
+          schema:
+            type: object
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: called with a token
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "409":
+          description: there is no passkey for this address
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Use a passkey in place of the password
+      tags:
+      - account
+      x-session-only: true
+      x-web-ui: true
+  /api/v1/account/passkeys/new:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Answers the options for navigator.credentials.create, which work once, for five
+        minutes and in this session. Send what the browser answers to
+        /account/passkeys. Needs a browser session, not a token.
+      operationId: new_passkey
+      parameters:
+      - description: Where the page is, and the password of the account and a current
+          code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.newPasskeyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: PublicKeyCredentialCreationOptionsJSON
+          schema:
+            type: object
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: confirmation_required, or called with a token
+          schema:
+            $ref: '#/definitions/internal_api.secondFactorJSON'
+        "409":
+          description: passkeys do not work at this address, or there are too many
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong codes; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.secondFactorJSON'
+      security:
+      - BearerAuth: []
+      summary: Start adding a passkey
+      tags:
+      - account
+      x-session-only: true
       x-web-ui: true
   /api/v1/account/pat:
     get:
@@ -21926,8 +22329,14 @@ paths:
     get:
       description: |-
         Needs no token. admin_bootstrapped is false until the first administrator
-        exists.
+        exists. passkeys is true if somebody can sign in with one at the address.
       operationId: auth_info
+      parameters:
+      - description: The host in the address bar, with its port
+        example: platypus.example.com
+        in: query
+        name: address
+        type: string
       produces:
       - application/json
       responses:
@@ -22119,6 +22528,78 @@ paths:
       summary: Sign out
       tags:
       - auth
+  /api/v1/auth/passkey:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Takes the place of the password and the second factor. Only browsers can do
+        this; programs use a personal access token.
+      operationId: passkey_sign_in
+      parameters:
+      - description: The answer of the browser
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.passkeyAnswerRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.loginResponse'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "401":
+          description: the passkey does not work here
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Sign in with a passkey
+      tags:
+      - auth
+      x-web-ui: true
+  /api/v1/auth/passkey/options:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Answers the options for navigator.credentials.get, which work once and for five
+        minutes. Send what the browser answers to /auth/passkey.
+      operationId: passkey_sign_in_options
+      parameters:
+      - description: Where the page is
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.passkeyAddressRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: PublicKeyCredentialRequestOptionsJSON
+          schema:
+            type: object
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: passkeys do not work at this address
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Start signing in with a passkey
+      tags:
+      - auth
+      x-web-ui: true
   /api/v1/auth/password:
     patch:
       consumes:
@@ -42269,6 +42750,59 @@ paths:
         role: operator
       x-permissions:
       - admin:users
+  /api/v1/users/{id}/passkeys/remove:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        For somebody who lost a device. Signs them out everywhere; tokens stay. The
+        caller must hold every permission that the user has. Needs admin:users and a
+        signed-in session, for an administrator with account_password (and code).
+      operationId: remove_passkeys
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      - description: Empty but for an administrator
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.proofBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: confirmation_required, missing admin:users or a permission
+            of the user, or not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the caller's own
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Remove the passkeys of a user
+      tags:
+      - users
+      x-example: {}
+      x-permissions:
+      - admin:users
+      x-session-only: true
   /api/v1/users/{id}/password-link:
     post:
       consumes:

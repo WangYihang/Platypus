@@ -58,6 +58,8 @@ type bodyRule struct {
 // limit. TestEveryRouteLimitsItsBody holds it to the routes of the server.
 var bodyRules = map[string]bodyRule{
 	"POST /api/v1/auth/login":              {limit: signInBodyLimit},
+	"POST /api/v1/auth/passkey":            {limit: signInBodyLimit},
+	"POST /api/v1/auth/passkey/options":    {limit: signInBodyLimit},
 	"POST /api/v1/auth/bootstrap":          {limit: signInBodyLimit},
 	"POST /api/v1/auth/refresh":            {limit: signInBodyLimit},
 	"POST /api/v1/auth/cli-codes/exchange": {limit: signInBodyLimit},

@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { translated, useT, withTexts } from "@/i18n";
 
 import PasswordCard from "./account/signIn/PasswordCard";
+import PasskeyCard from "./account/signIn/PasskeyCard";
 import SecondFactorCard from "./account/signIn/SecondFactorCard";
 
 // The tabs with tables, which the page does not open with.
@@ -63,6 +64,7 @@ export default function Account() {
 
                     <TabsContent value="sign-in" className="space-y-4">
                         {edition.AccountCards && <edition.AccountCards />}
+                        <PasskeyCard />
                         <SecondFactorCard />
                         {edition.OwnPassword ? <edition.OwnPassword><PasswordCard /></edition.OwnPassword> : <PasswordCard />}
                     </TabsContent>

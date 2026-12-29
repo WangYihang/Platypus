@@ -222,6 +222,12 @@ type AddMemberRequest struct {
 	Username *string `json:"username,omitzero"`
 }
 
+type AddPasskeyRequest struct {
+	// Credential is what the browser answered (PublicKeyCredential.toJSON).
+	Credential map[string]any `json:"credential"`
+	Name       string         `json:"name"`
+}
+
 type Address struct {
 	Address      string `json:"address"`
 	LastSeenUnix int64  `json:"last_seen_unix"`
@@ -1131,8 +1137,11 @@ type AuthInfo struct {
 	AdminBootstrapped bool `json:"admin_bootstrapped"`
 	// CanRestore is true while the server takes a backup instead of a first
 	// administrator.
-	CanRestore bool   `json:"can_restore"`
-	Product    string `json:"product"`
+	CanRestore bool `json:"can_restore"`
+	// Passkeys is true if somebody can sign in with one at the address that the
+	// request names.
+	Passkeys bool   `json:"passkeys"`
+	Product  string `json:"product"`
 }
 
 type AuthLogin struct {
@@ -2430,8 +2439,11 @@ type CreateUserRequest struct {
 	// AccountPassword is that of the caller.
 	AccountPassword *string `json:"account_password,omitzero"`
 	// Code of the caller's second factor, or a recovery code, if they have one.
-	Code     *string `json:"code,omitzero"`
-	Password string  `json:"password"`
+	Code *string `json:"code,omitzero"`
+	// Passkey is what the browser answered to the options of
+	// /account/passkeys/confirm, in place of both.
+	Passkey  map[string]any `json:"passkey,omitzero"`
+	Password string         `json:"password"`
 	// Projects are the user's roles in single projects. The user is
 	// created with all of them or not at all.
 	Projects []UserProjectRole `json:"projects,omitzero"`
@@ -5217,6 +5229,9 @@ type LinkBackupRequest struct {
 	AccountPassword *string `json:"account_password,omitzero"`
 	// Code of the caller's second factor, or a recovery code, if they have one.
 	Code *string `json:"code,omitzero"`
+	// Passkey is what the browser answered to the options of
+	// /account/passkeys/confirm, in place of both.
+	Passkey map[string]any `json:"passkey,omitzero"`
 }
 
 type LinkPasswordRequest struct {
@@ -5661,6 +5676,18 @@ type NewLinkJSON struct {
 	Secret string `json:"secret"`
 }
 
+type NewPasskeyRequest struct {
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Address is the host in the address bar, with its port.
+	Address string `json:"address"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code *string `json:"code,omitzero"`
+	// Passkey is what the browser answered to the options of
+	// /account/passkeys/confirm, in place of both.
+	Passkey map[string]any `json:"passkey,omitzero"`
+}
+
 type NewSecondFactor struct {
 	Secret string `json:"secret"`
 	// URI is what the QR code holds.
@@ -5775,6 +5802,14 @@ type OperationsVulnerability struct {
 	SinceUnix int64 `json:"since_unix,omitzero"`
 	Unfixed   int64 `json:"unfixed"`
 	Versions  int64 `json:"versions"`
+}
+
+type OwnPasskeys struct {
+	Passkeys []PasskeyView `json:"passkeys"`
+	// Unavailable is why none can be added at the address that the request
+	// names; "" if one can.
+	// One of: , ip_address, quick_tunnel, unknown_address, certificate
+	Unavailable string `json:"unavailable"`
 }
 
 type PCI struct {
@@ -5945,6 +5980,27 @@ type Part struct {
 type Partition struct {
 	Name      string `json:"name"`
 	SizeBytes int64  `json:"size_bytes,omitzero"`
+}
+
+type PasskeyAddressRequest struct {
+	// Address is the host in the address bar, with its port.
+	Address string `json:"address"`
+}
+
+type PasskeyAnswerRequest struct {
+	// Credential is what the browser answered (PublicKeyCredential.toJSON).
+	Credential map[string]any `json:"credential"`
+}
+
+type PasskeyView struct {
+	CreatedAt string `json:"created_at"`
+	// Host is the name of the server that it works for.
+	Host       string `json:"host"`
+	ID         string `json:"id"`
+	LastUsedAt string `json:"last_used_at,omitzero"`
+	Name       string `json:"name"`
+	// Usable: the server still has that name.
+	Usable bool `json:"usable"`
 }
 
 type PastBetter struct {
@@ -6580,6 +6636,9 @@ type ProofBody struct {
 	AccountPassword *string `json:"account_password,omitzero"`
 	// Code of the caller's second factor, or a recovery code, if they have one.
 	Code *string `json:"code,omitzero"`
+	// Passkey is what the browser answered to the options of
+	// /account/passkeys/confirm, in place of both.
+	Passkey map[string]any `json:"passkey,omitzero"`
 }
 
 type PublicAddress struct {
@@ -6766,6 +6825,10 @@ type RemovedHost struct {
 	LeftMore int64           `json:"left_more,omitzero"`
 	// Supervisor still has to be told not to start the agent.
 	Supervisor *AgentSupervisor `json:"supervisor,omitzero"`
+}
+
+type RenamePasskeyRequest struct {
+	Name string `json:"name"`
 }
 
 type ReplaceHostRequest struct {
@@ -7581,7 +7644,8 @@ func (p *ScriptsPage) nextCursor() string { return p.NextCursor }
 
 type SecondFactorCount struct {
 	Users int64 `json:"users"`
-	// Without have no second factor.
+	// Without have neither an app nor a passkey that works at an address of the
+	// server.
 	Without int64 `json:"without"`
 }
 
@@ -7598,8 +7662,11 @@ type SecondFactorJSON struct {
 	Code Code `json:"code"`
 	// Error says what went wrong, for people. It may change.
 	Error string `json:"error"`
-	// Methods are the ways the user has: totp, recovery_code.
+	// Methods are the ways the user has: totp, recovery_code; or passkey, to sign
+	// in with that instead of the password.
 	Methods []string `json:"methods"`
+	// PasskeyHosts are the names of this server that the passkeys are for.
+	PasskeyHosts []string `json:"passkey_hosts,omitzero"`
 	// Reason is missing, wrong, used (wait for the next code), locked
 	// (Retry-After) or new_code_wrong (the first code of a new app).
 	// One of: missing, wrong, used, locked, new_code_wrong
@@ -7866,7 +7933,10 @@ type SetSecondFactorRequest struct {
 	Code string `json:"code"`
 	// CurrentCode, of the old app or a recovery code, is needed for another app.
 	CurrentCode *string `json:"current_code,omitzero"`
-	Secret      string  `json:"secret"`
+	// Passkey is what the browser answered to the options of
+	// /account/passkeys/confirm, in place of both.
+	Passkey map[string]any `json:"passkey,omitzero"`
+	Secret  string         `json:"secret"`
 }
 
 type SettingDescriptor struct {
@@ -7936,6 +8006,9 @@ type StartBackupRequest struct {
 	AccountPassword *string `json:"account_password,omitzero"`
 	// Code of the caller's second factor, or a recovery code, if they have one.
 	Code *string `json:"code,omitzero"`
+	// Passkey is what the browser answered to the options of
+	// /account/passkeys/confirm, in place of both.
+	Passkey map[string]any `json:"passkey,omitzero"`
 	// Password encrypts the backup. The server does not keep it.
 	Password   string `json:"password"`
 	Recordings *bool  `json:"recordings,omitzero"`
@@ -8524,17 +8597,23 @@ type UpdateRoleRequest struct {
 	// Pointer-typed so a missing field stays unchanged. The
 	// permissions slice is required if present (empty list = strip
 	// everything, allowed for non-admin roles).
-	Name        *string  `json:"name,omitzero"`
-	Permissions []string `json:"permissions,omitzero"`
+	Name *string `json:"name,omitzero"`
+	// Passkey is what the browser answered to the options of
+	// /account/passkeys/confirm, in place of both.
+	Passkey     map[string]any `json:"passkey,omitzero"`
+	Permissions []string       `json:"permissions,omitzero"`
 }
 
 type UpdateUserRequest struct {
 	// AccountPassword is that of the caller.
 	AccountPassword *string `json:"account_password,omitzero"`
 	// Code of the caller's second factor, or a recovery code, if they have one.
-	Code     *string `json:"code,omitzero"`
-	Password *string `json:"password,omitzero"`
-	Role     *string `json:"role,omitzero"`
+	Code *string `json:"code,omitzero"`
+	// Passkey is what the browser answered to the options of
+	// /account/passkeys/confirm, in place of both.
+	Passkey  map[string]any `json:"passkey,omitzero"`
+	Password *string        `json:"password,omitzero"`
+	Role     *string        `json:"role,omitzero"`
 }
 
 type Updates struct {
@@ -8738,6 +8817,8 @@ type UserListing struct {
 	JoinedByLink *JoinedByLink `json:"joined_by_link,omitzero"`
 	// OtherProjects counts the user's projects the caller cannot see.
 	OtherProjects int64 `json:"other_projects"`
+	// Passkeys is how many the user has.
+	Passkeys int64 `json:"passkeys"`
 	// Those the caller can see.
 	Projects []UserProject `json:"projects"`
 	Role     string        `json:"role"`

@@ -431,6 +431,366 @@
                 "x-web-ui": true
             }
         },
+        "/api/v1/account/passkeys": {
+            "get": {
+                "description": "Needs a browser session, not a token. unavailable says why none can be added at\nthe address.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "List your passkeys",
+                "operationId": "list_passkeys",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "example": "platypus.example.com",
+                        "description": "The host in the address bar, with its port",
+                        "name": "address",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.OwnPasskeys"
+                        }
+                    },
+                    "403": {
+                        "description": "called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-session-only": true,
+                "x-web-ui": true
+            },
+            "post": {
+                "description": "Needs the browser session that asked for the options.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Add a passkey",
+                "operationId": "add_passkey",
+                "parameters": [
+                    {
+                        "description": "Its name and the answer of the browser",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.addPasskeyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PasskeyView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, or the answer does not count",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "it was added already, or there are too many",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-session-only": true,
+                "x-web-ui": true
+            }
+        },
+        "/api/v1/account/passkeys/confirm": {
+            "post": {
+                "description": "Answers the options for navigator.credentials.get. What the browser answers goes\nas passkey into a request that asks for the password again\n(confirmation_required), once, within five minutes and in this session.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Use a passkey in place of the password",
+                "operationId": "passkey_confirm_options",
+                "parameters": [
+                    {
+                        "description": "Where the page is",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.passkeyAddressRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "PublicKeyCredentialRequestOptionsJSON",
+                        "schema": {
+                            "type": "object"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "there is no passkey for this address",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-session-only": true,
+                "x-web-ui": true
+            }
+        },
+        "/api/v1/account/passkeys/new": {
+            "post": {
+                "description": "Answers the options for navigator.credentials.create, which work once, for five\nminutes and in this session. Send what the browser answers to\n/account/passkeys. Needs a browser session, not a token.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Start adding a passkey",
+                "operationId": "new_passkey",
+                "parameters": [
+                    {
+                        "description": "Where the page is, and the password of the account and a current code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newPasskeyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "PublicKeyCredentialCreationOptionsJSON",
+                        "schema": {
+                            "type": "object"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "confirmation_required, or called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "passkeys do not work at this address, or there are too many",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong codes; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-session-only": true,
+                "x-web-ui": true
+            }
+        },
+        "/api/v1/account/passkeys/{id}": {
+            "patch": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Rename a passkey",
+                "operationId": "rename_passkey",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Passkey ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The new name",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.renamePasskeyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-session-only": true,
+                "x-web-ui": true
+            }
+        },
+        "/api/v1/account/passkeys/{id}/remove": {
+            "post": {
+                "description": "Ends the sessions that were signed in with it, but for the one that asks. Needs\na browser session, not a token.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Remove a passkey",
+                "operationId": "remove_passkey",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Passkey ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The password of the account and a current code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.proofBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "confirmation_required, or called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong codes; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-session-only": true,
+                "x-web-ui": true
+            }
+        },
         "/api/v1/account/pat": {
             "get": {
                 "description": "Without the tokens themselves.",
@@ -3271,7 +3631,7 @@
         },
         "/api/v1/auth/info": {
             "get": {
-                "description": "Needs no token. admin_bootstrapped is false until the first administrator\nexists.",
+                "description": "Needs no token. admin_bootstrapped is false until the first administrator\nexists. passkeys is true if somebody can sign in with one at the address.",
                 "produces": [
                     "application/json"
                 ],
@@ -3280,6 +3640,15 @@
                 ],
                 "summary": "Say whether the server is set up",
                 "operationId": "auth_info",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "example": "platypus.example.com",
+                        "description": "The host in the address bar, with its port",
+                        "name": "address",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -3546,6 +3915,108 @@
                         "BearerAuth": []
                     }
                 ]
+            }
+        },
+        "/api/v1/auth/passkey": {
+            "post": {
+                "description": "Takes the place of the password and the second factor. Only browsers can do\nthis; programs use a personal access token.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Sign in with a passkey",
+                "operationId": "passkey_sign_in",
+                "parameters": [
+                    {
+                        "description": "The answer of the browser",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.passkeyAnswerRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.loginResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "401": {
+                        "description": "the passkey does not work here",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many attempts; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            }
+        },
+        "/api/v1/auth/passkey/options": {
+            "post": {
+                "description": "Answers the options for navigator.credentials.get, which work once and for five\nminutes. Send what the browser answers to /auth/passkey.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Start signing in with a passkey",
+                "operationId": "passkey_sign_in_options",
+                "parameters": [
+                    {
+                        "description": "Where the page is",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.passkeyAddressRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "PublicKeyCredentialRequestOptionsJSON",
+                        "schema": {
+                            "type": "object"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "passkeys do not work at this address",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/auth/password": {
@@ -32166,6 +32637,80 @@
                 ]
             }
         },
+        "/api/v1/users/{id}/passkeys/remove": {
+            "post": {
+                "description": "For somebody who lost a device. Signs them out everywhere; tokens stay. The\ncaller must hold every permission that the user has. Needs admin:users and a\nsigned-in session, for an administrator with account_password (and code).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Remove the passkeys of a user",
+                "operationId": "remove_passkeys",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Empty but for an administrator",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.proofBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "confirmation_required, missing admin:users or a permission of the user, or not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the caller's own",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {},
+                "x-permissions": [
+                    "admin:users"
+                ],
+                "x-session-only": true
+            }
+        },
         "/api/v1/users/{id}/password-link": {
             "post": {
                 "description": "It works once, for 24 hours, and replaces an earlier one. Nothing changes until it\nis used; then the user is signed out everywhere and their tokens are revoked. A\nsecond factor stays. The rights needed are those of a new password by update_user;\nfor an administrator it takes a signed-in session, with account_password (and code).",
@@ -38011,6 +38556,7 @@
             "required": [
                 "admin_bootstrapped",
                 "can_restore",
+                "passkeys",
                 "product"
             ],
             "properties": {
@@ -38019,6 +38565,10 @@
                 },
                 "can_restore": {
                     "description": "CanRestore is true while the server takes a backup instead of a first\nadministrator.",
+                    "type": "boolean"
+                },
+                "passkeys": {
+                    "description": "Passkeys is true if somebody can sign in with one at the address that the\nrequest names.",
                     "type": "boolean"
                 },
                 "product": {
@@ -44474,6 +45024,32 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.OwnPasskeys": {
+            "type": "object",
+            "required": [
+                "passkeys",
+                "unavailable"
+            ],
+            "properties": {
+                "passkeys": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PasskeyView"
+                    }
+                },
+                "unavailable": {
+                    "description": "Unavailable is why none can be added at the address that the request\nnames; \"\" if one can.",
+                    "type": "string",
+                    "enum": [
+                        "",
+                        "ip_address",
+                        "quick_tunnel",
+                        "unknown_address",
+                        "certificate"
+                    ]
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.PackageChange": {
             "type": "object",
             "required": [
@@ -44595,6 +45171,38 @@
                 "updated": {
                     "description": "Updated, Added and Removed count the packages in Changes.",
                     "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PasskeyView": {
+            "type": "object",
+            "required": [
+                "created_at",
+                "host",
+                "id",
+                "name",
+                "usable"
+            ],
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "host": {
+                    "description": "Host is the name of the server that it works for.",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "last_used_at": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "usable": {
+                    "description": "Usable: the server still has that name.",
+                    "type": "boolean"
                 }
             }
         },
@@ -47251,7 +47859,7 @@
                     "type": "integer"
                 },
                 "without": {
-                    "description": "Without have no second factor.",
+                    "description": "Without have neither an app nor a passkey that works at an address of the\nserver.",
                     "type": "integer"
                 }
             }
@@ -51512,6 +52120,23 @@
                 }
             }
         },
+        "internal_api.addPasskeyRequest": {
+            "type": "object",
+            "required": [
+                "credential",
+                "name"
+            ],
+            "properties": {
+                "credential": {
+                    "description": "Credential is what the browser answered (PublicKeyCredential.toJSON).",
+                    "type": "object"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "MacBook"
+                }
+            }
+        },
         "internal_api.agentSupportJSON": {
             "type": "object",
             "required": [
@@ -52258,6 +52883,10 @@
                 "code": {
                     "description": "Code of the caller's second factor, or a recovery code, if they have one.",
                     "type": "string"
+                },
+                "passkey": {
+                    "description": "Passkey is what the browser answered to the options of\n/account/passkeys/confirm, in place of both.",
+                    "type": "object"
                 },
                 "password": {
                     "type": "string",
@@ -54582,6 +55211,10 @@
                 "code": {
                     "description": "Code of the caller's second factor, or a recovery code, if they have one.",
                     "type": "string"
+                },
+                "passkey": {
+                    "description": "Passkey is what the browser answered to the options of\n/account/passkeys/confirm, in place of both.",
+                    "type": "object"
                 }
             }
         },
@@ -55121,6 +55754,31 @@
                 }
             }
         },
+        "internal_api.newPasskeyRequest": {
+            "type": "object",
+            "required": [
+                "address"
+            ],
+            "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "address": {
+                    "description": "Address is the host in the address bar, with its port.",
+                    "type": "string",
+                    "example": "platypus.example.com"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                },
+                "passkey": {
+                    "description": "Passkey is what the browser answered to the options of\n/account/passkeys/confirm, in place of both.",
+                    "type": "object"
+                }
+            }
+        },
         "internal_api.newSecretRequest": {
             "type": "object",
             "properties": {
@@ -55266,6 +55924,31 @@
                 },
                 "id": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.passkeyAddressRequest": {
+            "type": "object",
+            "required": [
+                "address"
+            ],
+            "properties": {
+                "address": {
+                    "description": "Address is the host in the address bar, with its port.",
+                    "type": "string",
+                    "example": "platypus.example.com"
+                }
+            }
+        },
+        "internal_api.passkeyAnswerRequest": {
+            "type": "object",
+            "required": [
+                "credential"
+            ],
+            "properties": {
+                "credential": {
+                    "description": "Credential is what the browser answered (PublicKeyCredential.toJSON).",
+                    "type": "object"
                 }
             }
         },
@@ -55814,6 +56497,10 @@
                 "code": {
                     "description": "Code of the caller's second factor, or a recovery code, if they have one.",
                     "type": "string"
+                },
+                "passkey": {
+                    "description": "Passkey is what the browser answered to the options of\n/account/passkeys/confirm, in place of both.",
+                    "type": "object"
                 }
             }
         },
@@ -55898,6 +56585,18 @@
             "properties": {
                 "enabled": {
                     "type": "boolean"
+                }
+            }
+        },
+        "internal_api.renamePasskeyRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "example": "MacBook"
                 }
             }
         },
@@ -56322,7 +57021,14 @@
                     "type": "string"
                 },
                 "methods": {
-                    "description": "Methods are the ways the user has: totp, recovery_code.",
+                    "description": "Methods are the ways the user has: totp, recovery_code; or passkey, to sign\nin with that instead of the password.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "passkey_hosts": {
+                    "description": "PasskeyHosts are the names of this server that the passkeys are for.",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -56498,6 +57204,10 @@
                     "description": "CurrentCode, of the old app or a recovery code, is needed for another app.",
                     "type": "string"
                 },
+                "passkey": {
+                    "description": "Passkey is what the browser answered to the options of\n/account/passkeys/confirm, in place of both.",
+                    "type": "object"
+                },
                 "secret": {
                     "type": "string",
                     "example": "JBSWY3DPEHPK3PXP"
@@ -56544,6 +57254,10 @@
                 "code": {
                     "description": "Code of the caller's second factor, or a recovery code, if they have one.",
                     "type": "string"
+                },
+                "passkey": {
+                    "description": "Passkey is what the browser answered to the options of\n/account/passkeys/confirm, in place of both.",
+                    "type": "object"
                 },
                 "password": {
                     "description": "Password encrypts the backup. The server does not keep it.",
@@ -57370,6 +58084,10 @@
                     "type": "string",
                     "example": "Deployer"
                 },
+                "passkey": {
+                    "description": "Passkey is what the browser answered to the options of\n/account/passkeys/confirm, in place of both.",
+                    "type": "object"
+                },
                 "permissions": {
                     "type": "array",
                     "items": {
@@ -57388,6 +58106,10 @@
                 "code": {
                     "description": "Code of the caller's second factor, or a recovery code, if they have one.",
                     "type": "string"
+                },
+                "passkey": {
+                    "description": "Passkey is what the browser answered to the options of\n/account/passkeys/confirm, in place of both.",
+                    "type": "object"
                 },
                 "password": {
                     "type": "string",
@@ -57599,6 +58321,7 @@
             "required": [
                 "id",
                 "other_projects",
+                "passkeys",
                 "projects",
                 "role",
                 "second_factor",
@@ -57618,6 +58341,10 @@
                 },
                 "other_projects": {
                     "description": "OtherProjects counts the user's projects the caller cannot see.",
+                    "type": "integer"
+                },
+                "passkeys": {
+                    "description": "Passkeys is how many the user has.",
                     "type": "integer"
                 },
                 "projects": {

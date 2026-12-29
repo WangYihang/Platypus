@@ -782,7 +782,8 @@
             "codesLeft_other": "You used a recovery code. {{count}} are left",
             "newPhone": "If your phone is gone, set up the new one.",
             "open": "Open sign-in settings"
-        }
+        },
+        "passkey": "This server requires a second factor. Sign in with your passkey at {{hosts}}."
     },
     "removeNamed": "Remove {{name}}",
     "serverSettings": "Server settings",

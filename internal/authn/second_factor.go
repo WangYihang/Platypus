@@ -35,7 +35,7 @@ func (v *TokenVerifier) secondFactorRequired(ctx context.Context, u *user.User, 
 }
 
 // mustSetUp reports whether u must have a second factor and has none, in a
-// session where it was not asked for elsewhere.
+// session that is not from a passkey and where it was not asked for elsewhere.
 func (v *TokenVerifier) mustSetUp(ctx context.Context, u *user.User, sessionID string, permissions []string) (bool, error) {
 	required, err := v.secondFactorRequired(ctx, u, permissions)
 	if err != nil || !required {
@@ -50,6 +50,10 @@ func (v *TokenVerifier) mustSetUp(ctx context.Context, u *user.User, sessionID s
 				return true, err
 			}
 			sessionID = signIn.GivenBy
+		}
+		// A passkey is two factors itself.
+		if done, err := v.db.Passkeys().MadeSession(ctx, sessionID); done || err != nil {
+			return err != nil, err
 		}
 		done, err := signin.FactorDone(ctx, v.db, sessionID)
 		return !done || err != nil, err

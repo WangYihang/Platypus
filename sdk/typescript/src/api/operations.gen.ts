@@ -3142,6 +3142,16 @@ export class Operations {
     }
 
     /**
+     * Remove the passkeys of a user
+     * For somebody who lost a device. Signs them out everywhere; tokens stay. The
+     * caller must hold every permission that the user has. Needs admin:users and a
+     * signed-in session, for an administrator with account_password (and code).
+     */
+    removePasskeys(id: string, body: t.ProofBody): Promise<void> {
+        return this.#http.none("POST", `/api/v1/users/${encodeURIComponent(id)}/passkeys/remove`, { body });
+    }
+
+    /**
      * Remove a member
      * The caller must hold every permission of the role the member has. Needs
      * projects:settings.

@@ -37,5 +37,6 @@
         "dead": "This link does not work",
         "deadWhy": "It was used, taken back or is too old. Ask whoever sent it for a new one.",
         "toLogin": "To the login page"
-    }
+    },
+    "passkey": "Sign in with a passkey"
 }
