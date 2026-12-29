@@ -1,0 +1,163 @@
+# A host that can only be looked at (#710)
+
+**Status: proposed.** Nothing is built. The pictures are of the real web UI with made-up data and a throwaway change.
+
+**In short.** Whoever runs a host can set it to *look only*, on the host itself. The agent then answers what looks, and refuses all that runs,
+writes, connects or installs. The server cannot change that, so whoever takes over the server cannot run anything there either.
+It is one switch, off by default. Nothing changes for hosts that do not set it.
+
+## What a person sees
+
+| Picture | Shows |
+|---|---|
+| Host: [wide](look-only/1-host-1440.webp), [narrow](look-only/1-host-390.webp) | The mark *仅查看*, a sentence, and no button for a terminal. The views that would be refused are not in the menu |
+| Refused view: [wide](look-only/2-refused-1440.webp), [narrow](look-only/2-refused-390.webp) | An old link to such a view: why, and the command that lifts it on the host |
+| Many hosts: [wide](look-only/3-bulk-1440.webp), [narrow](look-only/3-bulk-390.webp) | They cannot be ticked, and are counted. The list of hosts behind has the mark too |
+| Installing: [wide](look-only/4-install-1440.webp), [narrow](look-only/4-install-390.webp) | A switch above the install command, which puts the option into it |
+
+The rest follows the same rule: do not offer it, and say why where one would look for it.
+
+| Place | What it does |
+|---|---|
+| Scripts, by hand and on a schedule | Leave such hosts out, and count them beside those with another system |
+| Repair of a vulnerability, installing updates | The host is in the list, cannot be ticked: *仅允许查看，请在主机上安装更新* |
+| Alerts and findings | Work as before. What they offer to do on the host is not offered; a text that says what to do stays |
+| Search in logs, logs of a container, SSH keys on many hosts | Not available, as the server runs a command for them today. The page *Logs* of the host works |
+| API, command line, AI clients | The error `host_look_only`. The server does not ask the agent first. If it asks all the same, the agent refuses with the same reason |
+
+## Every request to the agent
+
+From the code: `dispatchStream` in `internal/agent/serve_link.go`, and what stands behind it.
+A request that is not in the list of allowed ones is refused, also one that a later version adds.
+**?** marks what the owner decides; the word is my recommendation.
+
+| Request | | Why |
+|---|---|---|
+| `PROCESS_OPEN`: terminal, container terminal, container logs | refused | Runs anything |
+| `RPC` `exec`: command, script, package updates, container actions | refused | Runs anything |
+| `SSH` | refused | Terminal, commands and files |
+| `AS_USER` | refused | Only wraps the three above and files. Another user is no smaller danger here |
+| `FILE_WRITE`, `FILE_UPLOAD`; `RPC` `delete`, `rename`, `mkdir`, `chmod` | refused | Writes |
+| `FILE_READ`, `FILE_SCAN`, `FILE_ARCHIVE`: contents of files | refused **?** | The agent is root. SSH keys, passwords and its own key are files, and lead to other hosts |
+| `RPC` `list_dir`, `stat`; `DISK_SPACE` | allowed **?** | Names, sizes and owners |
+| `TCP_CONNECT`: ports, VPN, remote desktop | refused | Reaches services that trust the host. A desktop is a terminal |
+| `RPC` `connect_check` | refused | The host would try any address for the server |
+| `RELAY_HOSTS` | refused | Opens a port. As with `--no-relay`; the host may still connect through others |
+| `DIRECT` | refused | Only for copying files |
+| `DROP_PLACE` | refused | Only for a terminal or a desktop |
+| `PLUGIN_STREAM` | refused | No plugin on the list has one |
+| `RPC` `sys_info`, `process_list`, `security_scan`, `list_security_checks`, `config_audit`, `list_config_auditors` | allowed | What looking is for. Command lines of processes are in it |
+| `RPC` `neighbours` | allowed | Reads a table of the kernel, sends nothing |
+| `RPC` `plugin_call` | by the list below | |
+| `PLUGIN_MGMT` install | only the plugins of the list below | Without them there is nothing to see |
+| `PLUGIN_MGMT` list, get logs | allowed | |
+| `PLUGIN_MGMT` uninstall, enable, configure | refused | Not needed. Settings could change what a plugin does |
+| `AGENT_UPGRADE` | allowed **?** | See [upgrades](#upgrades) |
+| `AGENT_END`: stop, remove | refused **?** | Removing would lift the option. The host is archived in the web UI, and the agent removed on the host |
+| `LINK_DRAIN`, `LINK_ARRIVALS`, `SERVER_ADDRESSES` | allowed | About the connection only. The key of the server stays pinned |
+| Answers of the server to `HOST_METRICS`, `LOG_FORWARD`, `CERT_RENEW` | allowed | An interval of at least 10 s, a level, a certificate for the key that the agent has |
+
+### The plugins
+
+A list **in the agent**: plugin, method, lowest version. All others are refused, with whatever permissions they were installed.
+
+| | Methods |
+|---|---|
+| Allowed | Of the plugins of Platypus: `sys_info`, processes, services (lists only), packages, disks, mounts, users, network, firewall, containers, hardware, scheduled tasks, logins, autostart, databases, web servers, SSH and security audits, credential files (where, not what), development tools, repositories |
+| Allowed **?** | Logs of the system (`journald`, `log-darwin`, `log-windows`): they often hold more than one expects, but are the first thing one looks at |
+| Refused **?** | Environment variables and command history: the agent sends them as they are, and only the server masks them |
+| Refused | `sys-process`, `sys-files-write`, `unit_action`, `write_proof`, `install_reboot`, `file_contents` of `sys-files-read`. *File integrity* then says that a file changed, not what in it |
+| Refused | Every plugin of somebody else, and every plugin of one's own |
+
+Ways around it, and what stops them:
+
+| Way | Stop |
+|---|---|
+| A plugin of one's own that runs commands | Only the key of Platypus that is built into the agent counts. A new publisher is not accepted, nor one accepted earlier |
+| An old, signed version of a plugin with a hole | Never older than the installed one, nor than the lowest version on the list |
+| A plugin on the list that can do more than it should | A second barrier where plugins call the agent (`host_funcs.go`): no writing, no processes, no connections. Starting a program is only for the listed plugins that need one, such as `systemctl` or `rpm` |
+| A value in a request that ends up in a command | Before a method gets on the list, all its parameters are read: fixed values, or checked. A test sends each of them hostile values |
+| Plugins installed before | The same list applies to calls. They stay on the disk and are not started |
+
+### Upgrades
+
+The agent takes only a version that is signed with the key built into it and is newer than its own. A server that was taken over can choose when,
+not what. Without upgrades a hole in the agent would stay open on just the hosts that need care. So: allowed.
+Every later version has to keep the option; a test upgrades a host that has it.
+
+Who builds the agent with a key of their own trusts whoever holds that key.
+
+## Where it is kept
+
+A file `look-only` in the data directory of the agent, which only root (on Windows: administrators and SYSTEM) can write.
+**No request of the server writes there while it is set**, because none writes at all. If the file is there but cannot be read, it counts as set.
+
+| | Linux, macOS | Windows |
+|---|---|---|
+| When installing | The switch in the web UI puts `PLATYPUS_LOOK_ONLY=1` into the command | `$env:PLATYPUS_LOOK_ONLY = '1'` |
+| In an image, with a join key | `platypus-agent look-only on` before the first start | The same |
+| Later | `sudo platypus-agent look-only on` | The same, *as administrator* |
+| Lifting it | `sudo platypus-agent look-only off` | The same |
+| Asking | `platypus-agent look-only` says which it is, and since when | The same |
+
+- `on` and `off` restart the agent. Open terminals, commands and forwarded ports end.
+- It is kept through restarts, upgrades and a new install command. An install command without the option does not lift it.
+- **After a restart of a Linux host** the agent comes back through an entry in `/etc/cron.d`, which a plugin writes on request of the server today.
+  With the option the command on the host writes it.
+- Where the agent has a data directory of its own (`--data-dir`), the command takes the same option.
+- There is no command line option as `--no-forwarding` is one: it would have to be repeated wherever the agent starts, and be forgotten once.
+- The agent says at each connection that it is look only. The server shows it, and writes a change into the activity log.
+
+An older server does not know the mark. The agent refuses all the same, and the page shows the reason as an error.
+On an older agent the command does not exist, so nobody believes it is set.
+
+## What it does not protect from
+
+Goes into the guide, as plainly as here:
+
+- **Looking shows a lot**: software with its holes, users, open ports, command lines, logs. That helps an attack from elsewhere.
+- **A malicious version signed with our key**, of the agent or a plugin. The host trusts the maintainers, not the server.
+- **What was there before.** Who controlled the server before could have left something. Set it when installing.
+- **The install command itself** comes from the server. Who has taken it over gives out one without the option, or another program.
+  Check with `platypus-agent look-only` on the host, or put the agent there by other means first.
+- Other ways to the host: SSH, a host beside it, root on the host itself.
+- Wrong or missing answers in the web UI. A server that was taken over can show anything.
+- Load: the server can ask often. The limits of today stay.
+
+## One switch, no step in between
+
+A middle step would be a list on the host of commands that the server may run. It needs an editor or a file format, checks for parameters, and
+pages for "may run some". People would put `systemctl restart *` on it and believe they are safe.
+[Fixed commands](fixed-commands.md) of plugins exist already, for hosts without this option.
+If somebody asks, the list of methods in the agent is the place where a step could be added. Not now.
+
+`--no-forwarding`, `--no-relay` and `--no-direct` stay as they are. Look only includes all three.
+
+## Tests
+
+- For **each** row of the tables: the request goes to a real agent with the option, and is refused or answered. The test takes the kinds of
+  requests and the methods of the plugins from the code and fails for one that nobody has put into the table.
+- The refusal comes from the agent: the test speaks to it as a server that does not know the option.
+- Upgrade, install command, restart of the host and restart of the service keep it, on Linux and Windows.
+- The pages: nothing is offered that is refused, at 1440 and 390, in both languages.
+
+## Size
+
+| Part | Days |
+|---|---|
+| Agent: option, command, list, second barrier, entry for the restart | 3 |
+| Reading the parameters of about 45 methods, with tests | 2 |
+| Server: mark, errors, leaving hosts out | 2 |
+| Web UI in both languages | 2 |
+| Tests on Linux, Windows and macOS; guide | 2 |
+
+## Questions for the owner
+
+| | Recommendation |
+|---|---|
+| 1. Contents of files | Refuse. Names and sizes stay |
+| 2. Environment variables and command history | Refuse |
+| 3. Logs of the system | Allow |
+| 4. Upgrades of the agent | Allow, signed and newer only |
+| 5. Stop and remove from the web UI | Refuse |
+| 6. A middle step | No |
