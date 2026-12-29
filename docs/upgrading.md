@@ -187,7 +187,7 @@ stay, with a button for a new one.
 
 The [usual steps](#upgrading-the-server) are enough, also with several replicas.
 
-- **The database**: one migration, 000163. It adds three columns to the table of known vulnerabilities and takes no time.
+- **The database**: one migration, 000163. It adds three columns to the table of known vulnerabilities and takes no time. It also forgets when Linux hosts started, as that was the time of their enrollment; each host sends the right one when it connects again.
 - **Then upgrade the agents.** [Fix…](inventory/software.md#fix-a-vulnerability) works with the ones you have too.
 
 ## From v2.10.0 to v2.11.0

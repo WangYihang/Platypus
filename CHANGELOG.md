@@ -7,7 +7,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Upgrading (Unreleased)
 
-- Migration 000163 adds three columns to `host_vulnerable_packages` and takes no time. Several replicas can be upgraded one after another.
+- Migration 000163 adds three columns to `host_vulnerable_packages` and takes no time. It clears the boot time of Linux hosts, which was wrong; the right one comes when a host connects. Several replicas can be upgraded one after another.
 
 ### Added (Unreleased)
 

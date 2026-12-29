@@ -64,6 +64,21 @@ func TestHostMessageHasWhatIsKnown(t *testing.T) {
 	want("online", r.after(3*time.Minute, ids...), " 恢复在线", "离线 5 分钟", "主机已重启", "6.8.0-49 → 6.8.0-51", "198.51.100.7 → 198.51.100.23", "打开了终端")
 }
 
+// A host whose boot time was not known before was not restarted for all we know,
+// as every Linux host after the upgrade to 2.12.0.
+func TestHostMessageFirstBootTime(t *testing.T) {
+	r, ch, ids := hostWorld(t, 1)
+	r.knownHost(ids[0])
+	r.must(r.db.Alerts().UpdateChannel(t.Context(), ch, storage.ChannelSettings{SettingHostDetails: "true"}, "u-scale", r.now))
+	r.exec(`UPDATE hosts SET boot_time_unix = NULL WHERE id = ?`, ids[0])
+	r.after(2 * time.Minute)
+	r.exec(`UPDATE hosts SET boot_time_unix = ? WHERE id = ?`, r.now.Unix(), ids[0])
+	got := r.after(3*time.Minute, ids...)
+	if len(got) != 1 || got[0].body.Hosts[0].Details == nil || got[0].body.Hosts[0].Details.RestartedAt != nil {
+		t.Fatalf("online: %v", raws(got))
+	}
+}
+
 // The channels of one event have the same facts, and one that cannot be
 // read in time only leaves a message shorter.
 func TestHostFactsOnceAndInTime(t *testing.T) {
