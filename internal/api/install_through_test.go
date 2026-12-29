@@ -20,7 +20,10 @@ func TestInstallThrough(t *testing.T) {
 			{HostID: "1", Hostname: "g", Addrs: []string{"10.0.0.1:7420", "[fd00::1]:7420"}},
 		}},
 	}
-	l, until := installThrough(res)
+	// The through commands carry whatever CA the direct command carries (A): a
+	// non-empty caPEM reaches each command, so it checks the server by that CA.
+	const caPEM = "-----BEGIN CERTIFICATE-----\nab+/=\n-----END CERTIFICATE-----\n"
+	l, until := installThrough(res, caPEM)
 	if len(l) != 2 || until == nil || l[1].Address != "[fd00::1]:7420" || !strings.Contains(l[1].Command, relay.ProxyURL(l[1].Address, "T")) {
 		t.Fatalf("%+v", l)
 	}
@@ -31,12 +34,19 @@ func TestInstallThrough(t *testing.T) {
 		if strings.Contains(h.Command, " -k") || strings.Contains(h.Command, "download_tls") {
 			t.Errorf("does not check the server: %s", h.Command)
 		}
+		if !strings.Contains(h.Command, `--cacert "$c"`) {
+			t.Errorf("carries no CA though the server has one: %s", h.Command)
+		}
+	}
+	// With no carried CA, the command carries none (it checks by system roots).
+	if l0, _ := installThrough(res, ""); strings.Contains(l0[0].Command, "--cacert") {
+		t.Errorf("carries a CA though none was given: %s", l0[0].Command)
 	}
 	res.TargetOS = "windows"
-	if l, _ := installThrough(res); l != nil {
+	if l, _ := installThrough(res, caPEM); l != nil {
 		t.Errorf("for Windows: %v", l)
 	}
-	if l, _ := installThrough(&enrollment.InstallArtifact{}); l != nil {
+	if l, _ := installThrough(&enrollment.InstallArtifact{}, caPEM); l != nil {
 		t.Errorf("without a host to go through: %v", l)
 	}
 }
@@ -84,9 +94,14 @@ func TestRenderThrough_NoFallback(t *testing.T) {
 	ca := "-----BEGIN CERTIFICATE-----\nab+/=\n-----END CERTIFICATE-----\n"
 	cmd := exec.Command("sh", "-c", renderThrough("https://join:T@10.0.0.1:7420", "server:9443", "dl_a.b", ca))
 	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "OUT="+out)
-	got, _ := cmd.CombinedOutput()
+	got, err := cmd.CombinedOutput()
 	if strings.Contains(string(got), "ran ") {
 		t.Errorf("ran a script despite a wrong certificate: %q", got)
+	}
+	// The failed fetch sets the exit code (F): piping curl into sh would have
+	// returned sh's 0 and hidden the failure from Ansible and the like.
+	if err == nil {
+		t.Errorf("exited 0 though the fetch failed; output: %q", got)
 	}
 	if b, _ := os.ReadFile(filepath.Join(out, "calls")); strings.Count(string(b), "x") != 1 {
 		t.Errorf("want exactly one curl call (no fallback), got %q", b)

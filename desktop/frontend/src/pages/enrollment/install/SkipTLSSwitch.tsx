@@ -14,7 +14,10 @@ interface Props {
 // name, or a proxy whose CA the server cannot get. It starts off.
 export default function SkipTLSSwitch({ result, checked, onChange }: Props) {
     const t = useT();
-    const unknown = result.skip_tls_verify ? "unknownSkip" : "unknown";
+    // When the server could not check the address but carries its own CA, say
+    // so and warn about a public-certificate proxy in front, rather than lead
+    // with the skip switch.
+    const unknown = result.carries_server_ca ? "unknownCarries" : result.skip_tls_verify ? "unknownSkip" : "unknown";
     return (
         <>
             <p className="basis-full text-xs text-text-muted" data-testid="server-certificate">

@@ -37,15 +37,25 @@ turn it on. You can always change it.
 | The server's own | Carries the server's CA, so a new host trusts the server through it |
 | From a public authority, valid, names the address | Checks it with the system's roots |
 | Expired, for another name, or one the server cannot hand over here | The check would fail — turn the switch on, or fix the certificate |
-| The server does not reach the address itself, or it is not one of [its addresses](#the-server-gets-a-new-address) | The page says so; turn the switch on if the command reports a certificate error |
+| The server cannot reach the address to look, but it is one of [its own](#the-server-gets-a-new-address) | Carries the server's CA if it has one, so a host that can reach the address still trusts the server; the status is `unknown` |
+| Not one of the server's own addresses | Carries nothing; the page says so |
 
-- The command carries the server's CA only when the certificate at the address is the server's own.
-  Behind a public-certificate proxy, or a plaintext listener, it carries nothing and checks the server
-  with the system's roots — it does not promise a CA that a new host would not be given.
-- In the API, `certificate` and `skip_tls_verify` of a new install link have the answer, and
-  `install_command` follows it.
+- The command carries the server's CA when the certificate at the address is the server's own, and
+  also when the server cannot reach the address to look but has a CA of its own — so a new host that
+  can reach the address still trusts the server. Behind a public-certificate proxy, or a plaintext
+  listener, it carries nothing and checks the server with the system's roots.
+- When the command carries the CA in the `unknown` case and a public-certificate proxy is in fact in
+  front, the download checks against the carried CA and fails: fix how the server reaches the address,
+  or its certificate, rather than reaching for the skip switch.
+- The command checks the server by whichever CA it carries **alone**, with no fallback to the system's
+  roots — on Windows PowerShell too, so a certificate the system happens to trust is not accepted in
+  place of the server's own.
+- A BusyBox `wget` cannot verify TLS (and does not know `--ca-certificate`), so the `wget` command
+  refuses it and names `curl`; use the `curl` command on a host that has only BusyBox.
+- In the API, `certificate`, `carries_server_ca` and `skip_tls_verify` of a new install link have the
+  answer, and `install_command` follows it.
 - Commands that go [through another host](hosts-behind-hosts.md#add-a-new-host) always check
-  the certificate: they carry the server's CA when it has one.
+  the certificate: they carry the server's CA on the same terms as the direct command.
 
 ### One agent per data directory
 

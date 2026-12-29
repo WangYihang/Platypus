@@ -5369,6 +5369,14 @@ export interface IssueInstallResponse {
      */
     bundle_url: string;
     /**
+     * CarriesServerCA is whether the strict commands carry the server's own CA.
+     * It is true for "carried_ca", and also for "unknown" when the server could
+     * not reach the address to check but has a CA of its own: the command then
+     * carries it so a new host still trusts the server, which the page says so a
+     * host behind a public-certificate proxy knows the download may fail there.
+     */
+    carries_server_ca: boolean;
+    /**
      * Certificate is how the server saw the certificate at the address in the
      * commands. "carried_ca": it is the server's own, so the commands carry the
      * server's CA. "unknown": it does not reach that address itself, or it is

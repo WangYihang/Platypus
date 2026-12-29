@@ -132,7 +132,8 @@
         "untrusted": "The server's certificate is not from a public authority and is not one the server can hand over here, for example self-signed, a private CA the server does not have, or an incomplete chain. The check would fail: if a proxy with a trusted certificate is in front, turn this on.",
         "wrong_name": "The server's certificate does not name the address in the command, so the check would fail.",
         "expired": "The server's certificate has expired or is not valid yet, so the check would fail.",
-        "unknown": "The server cannot check the certificate at the address in the command. If the command reports a certificate error, turn this on.",
+        "unknown": "The server cannot check the certificate at the address in the command, and has no CA of its own to carry, so the command checks the server with the system's roots. If it reports a certificate error, fix the server's certificate or how the server reaches the address; turning this on is a last resort.",
+        "unknownCarries": "The server cannot reach the address to check the certificate, so the command carries the server's own CA: a new host that reaches the address and finds the server's own certificate trusts it through the CA. If a proxy with a public certificate is in front instead, the download checks against the carried CA and fails — fix how the server reaches the address, or its certificate, rather than turning this on.",
         "unknownSkip": "The server cannot check the certificate at the address in the command. Its own is not from a public authority: if a proxy with a trusted certificate is in front, turn this off."
     },
     "through": {

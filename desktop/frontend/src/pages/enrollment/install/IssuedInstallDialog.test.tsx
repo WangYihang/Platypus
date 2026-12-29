@@ -7,9 +7,9 @@ import type { IssueInstallResponse } from "@/lib/api";
 
 import IssuedInstallDialog from "./IssuedInstallDialog";
 
-const issued = (certificate: IssueInstallResponse["certificate"], skip: boolean): IssueInstallResponse => ({
+const issued = (certificate: IssueInstallResponse["certificate"], skip: boolean, carries = false): IssueInstallResponse => ({
     download_id: "d", download_token: "dl_d.s", expires_at: "2026-12-27T00:00:00Z", max_uses: 1, uses: 0,
-    server_endpoint: "srv.example:443", certificate, skip_tls_verify: skip, bundle_url: "https://srv.example/d",
+    server_endpoint: "srv.example:443", certificate, skip_tls_verify: skip, carries_server_ca: carries, bundle_url: "https://srv.example/d",
     install_command: "", install_commands: { curl: "loose" }, install_commands_strict: { curl: "strict" },
     bundle_commands: { curl: "bundle-loose" }, bundle_commands_strict: { curl: "bundle-strict" },
 });
@@ -25,13 +25,21 @@ it.each([
     ["untrusted", true, "loose", /not from a public authority/],
     ["wrong_name", true, "loose", /does not name the address/],
     ["expired", true, "loose", /has expired/],
-    ["unknown", false, "strict", /turn this on/],
+    ["unknown", false, "strict", /last resort/],
     ["unknown", true, "loose", /turn this off/],
 ] as const)("%s certificate, skip advised: %s", (certificate, skip, command, why) => {
     render(dialog(issued(certificate, skip)));
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", String(skip));
     expect(screen.getByText(command)).toBeInTheDocument();
     expect(screen.getByTestId("server-certificate")).toHaveTextContent(why);
+});
+
+// Unknown but the command carries the server's CA: the copy says so and warns
+// about a public-certificate proxy, instead of leading with the skip switch.
+it("unknown certificate that carries the server's CA warns about a public proxy", () => {
+    render(dialog(issued("unknown", false, true)));
+    expect(screen.getByTestId("server-certificate")).toHaveTextContent(/public certificate/);
+    expect(screen.getByTestId("server-certificate")).not.toHaveTextContent(/last resort/);
 });
 
 it("warns about macOS curl only when the command carries a CA", () => {

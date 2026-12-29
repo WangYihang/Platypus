@@ -54928,6 +54928,7 @@
                 "bundle_commands",
                 "bundle_commands_strict",
                 "bundle_url",
+                "carries_server_ca",
                 "certificate",
                 "download_id",
                 "download_token",
@@ -54957,6 +54958,10 @@
                 "bundle_url": {
                     "description": "BundleURL is the alternative single-string bootstrap form.\n`curl -fsSL \u003cbundle_url\u003e` returns a `pinst_\u003cbase64\u003e` token the\noperator pastes straight into `platypus-agent`. Use when the\ntarget machine can't pipe to a shell or when the operator\nwants to inspect the bundle before running it. Same install\ntoken underneath — choosing the script path or the bundle\npath consumes it identically.",
                     "type": "string"
+                },
+                "carries_server_ca": {
+                    "description": "CarriesServerCA is whether the strict commands carry the server's own CA.\nIt is true for \"carried_ca\", and also for \"unknown\" when the server could\nnot reach the address to check but has a CA of its own: the command then\ncarries it so a new host still trusts the server, which the page says so a\nhost behind a public-certificate proxy knows the download may fail there.",
+                    "type": "boolean"
                 },
                 "certificate": {
                     "description": "Certificate is how the server saw the certificate at the address in the\ncommands. \"carried_ca\": it is the server's own, so the commands carry the\nserver's CA. \"unknown\": it does not reach that address itself, or it is\nnone of its own.",

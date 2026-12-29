@@ -119,6 +119,12 @@ type issueInstallResponse struct {
 	// server's CA. "unknown": it does not reach that address itself, or it is
 	// none of its own.
 	Certificate string `json:"certificate" enums:"trusted,untrusted,wrong_name,expired,unknown,carried_ca"`
+	// CarriesServerCA is whether the strict commands carry the server's own CA.
+	// It is true for "carried_ca", and also for "unknown" when the server could
+	// not reach the address to check but has a CA of its own: the command then
+	// carries it so a new host still trusts the server, which the page says so a
+	// host behind a public-certificate proxy knows the download may fail there.
+	CarriesServerCA bool `json:"carries_server_ca"`
 	// SkipTLSVerify is whether to use the commands that do not check the
 	// certificate: only where the check would fail.
 	SkipTLSVerify bool `json:"skip_tls_verify"`
@@ -276,7 +282,7 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 	caPEM := h.cert.carriedCA(c.Request.Context(), res.ServerEndpoint)
 	scriptInsecure, scriptStrict, command, strictCommand := renderInstallCommands(res.ServerEndpoint, res.PlaintextDownloadToken, res.TargetOS, caPEM)
 	bundleInsecure, bundleStrict, _, _ := renderBundleCommands(c.Request.Context(), res.ServerEndpoint, res.PlaintextDownloadToken, res.TargetOS, caPEM)
-	through, throughUntil := installThrough(res)
+	through, throughUntil := installThrough(res, caPEM)
 	out := issueInstallResponse{
 		ThroughHosts:          through,
 		ThroughExpiresAt:      throughUntil,
@@ -295,6 +301,7 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		BundleURL:             installURL(res.ServerEndpoint, res.PlaintextDownloadToken) + "?format=bundle",
 	}
 	out.Certificate = certificate
+	out.CarriesServerCA = caPEM != ""
 	out.SkipTLSVerify = skipTLSVerify(out.Certificate)
 	if out.InstallCommand = strictCommand; out.SkipTLSVerify {
 		out.InstallCommand = command

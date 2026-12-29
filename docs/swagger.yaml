@@ -16767,6 +16767,14 @@ definitions:
           token underneath — choosing the script path or the bundle
           path consumes it identically.
         type: string
+      carries_server_ca:
+        description: |-
+          CarriesServerCA is whether the strict commands carry the server's own CA.
+          It is true for "carried_ca", and also for "unknown" when the server could
+          not reach the address to check but has a CA of its own: the command then
+          carries it so a new host still trusts the server, which the page says so a
+          host behind a public-certificate proxy knows the download may fail there.
+        type: boolean
       certificate:
         description: |-
           Certificate is how the server saw the certificate at the address in the
@@ -16840,6 +16848,7 @@ definitions:
     - bundle_commands
     - bundle_commands_strict
     - bundle_url
+    - carries_server_ca
     - certificate
     - download_id
     - download_token

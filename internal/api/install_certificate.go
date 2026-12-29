@@ -88,7 +88,8 @@ func (c *certificateCheck) carriedCA(ctx context.Context, addr string) string {
 func (c *certificateCheck) look(ctx context.Context, addr string) (string, bool) {
 	ctx, cancel := context.WithTimeout(ctx, certCheckTimeout)
 	defer cancel()
-	status := certStatus(c.dial(ctx, addr, c.roots))
+	sysErr := c.dial(ctx, addr, c.roots)
+	status := certStatus(sysErr)
 	if c.ownCA != nil {
 		if pem := c.ownCA(); pem != "" {
 			pool := x509.NewCertPool()
@@ -98,9 +99,31 @@ func (c *certificateCheck) look(ctx context.Context, addr string) (string, bool)
 				// public roots think.
 				return certCarriedCA, true
 			}
+			// No certificate was seen at all — the server cannot reach its own
+			// address to look (loopback, a firewall), as against seeing a
+			// certificate it cannot vouch for (a public proxy, an impostor).
+			// A new host can reach the address, so carry the CA: if the address
+			// is in fact the server's own, the host trusts it; the status stays
+			// unknown and the page warns that a public-certificate proxy in
+			// front would make the download fail, so skipping the check is not
+			// the first thing to reach for.
+			if !sawCertificate(sysErr) {
+				return certUnknown, true
+			}
 		}
 	}
 	return status, false
+}
+
+// sawCertificate reports whether the dial reached TLS and the server presented
+// a certificate (accepted, or rejected on verification) — as against failing to
+// connect at all, where no certificate was seen.
+func sawCertificate(err error) bool {
+	if err == nil {
+		return true
+	}
+	var seen *tls.CertificateVerificationError
+	return errors.As(err, &seen)
 }
 
 // dial opens a TLS connection to addr, verifying against roots (nil: system's),

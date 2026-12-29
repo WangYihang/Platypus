@@ -189,12 +189,6 @@ func caArg(caPEM string) string {
 	return strings.ReplaceAll(strings.TrimSpace(caPEM), "\n", `\n`) + `\n`
 }
 
-// caPrintfArg is caArg already quoted for the shell, for a command that writes
-// the CA inline rather than through a positional parameter (install_through.go).
-func caPrintfArg(caPEM string) string {
-	return shellquote.Sh(caArg(caPEM))
-}
-
 // assembleUnix builds the pasteable one-liner for opts from a tool's fetch
 // flavours (see the block comment above).
 func assembleUnix(url string, f unixFetch, opts renderOpts) string {

@@ -93,6 +93,21 @@ func TestCertificateCheck(t *testing.T) {
 
 func anyAddress(context.Context, string) bool { return true }
 
+// freeLocalAddr binds a loopback port and releases it, so the address is a
+// well-formed one of the server's that nothing answers on.
+func freeLocalAddr(t *testing.T) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return addr
+}
+
 // A request that is given up must not leave its failure to the others.
 func TestCertificateCheck_CancelledRequest(t *testing.T) {
 	srv, roots, _ := serveCert(t, "127.0.0.1", time.Now().Add(24*time.Hour))
@@ -123,8 +138,13 @@ func TestInstallIssue_FollowsCertificate(t *testing.T) {
 	proxy, proxyRoots, _ := serveCert(t, "127.0.0.1", valid) // a different CA, as a public proxy has
 	ownAddr, proxyAddr := own.Listener.Addr().String(), proxy.Listener.Addr().String()
 
+	// deadAddr is an address of the server's that nothing answers on, so the
+	// server cannot reach it to look at the certificate (as behind NAT or a
+	// firewall): a bound-and-released port refuses the connection at once.
+	deadAddr := freeLocalAddr(t)
+
 	reg := settings.New(db, nil)
-	if err := reg.Set(t.Context(), settings.KeyServerAddresses, `["`+ownAddr+`","`+proxyAddr+`"]`, admin.ID); err != nil {
+	if err := reg.Set(t.Context(), settings.KeyServerAddresses, `["`+ownAddr+`","`+proxyAddr+`","`+deadAddr+`"]`, admin.ID); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { core.SetInstallTrust(core.InstallTrust{}) })
@@ -136,15 +156,34 @@ func TestInstallIssue_FollowsCertificate(t *testing.T) {
 		wantCert  string
 		wantCarry bool
 	}{
-		// The server's own certificate: carry the server's CA, and say so.
-		"own CA": {ownAddr, ownRoots, ownPEM, certCarriedCA, true},
-		// No own CA (a public certificate, not trusted by this host here):
-		// carry nothing; the status is what the system roots make of it.
-		"public, untrusted here": {ownAddr, x509.NewCertPool(), "", certUntrusted, false},
-		// A public-certificate proxy in front: the server has its own CA, but
-		// the address does not present it, so carry nothing and do not claim to.
-		"proxy with another certificate": {proxyAddr, proxyRoots, ownPEM, certTrusted, false},
-		// A valid address, but not one the server knows as its own.
+		// cert own × front none: the server's own certificate at the address.
+		// Carry the server's CA, and say so.
+		"own CA, own certificate": {ownAddr, ownRoots, ownPEM, certCarriedCA, true},
+		// cert own × front proxy-public: a public-certificate proxy the system
+		// trusts. The address does not present the own certificate, so carry
+		// nothing and do not claim to; the system roots check it.
+		"own CA, public proxy": {proxyAddr, proxyRoots, ownPEM, certTrusted, false},
+		// cert own × front proxy-private: a proxy with a private certificate the
+		// system does not trust. A certificate was seen but it is not the
+		// server's own, so carry nothing — the person turns the switch on or
+		// fixes the certificate.
+		"own CA, private proxy": {proxyAddr, x509.NewCertPool(), ownPEM, certUntrusted, false},
+		// cert own × front unreachable: the server cannot reach the address to
+		// look. No certificate was seen, so carry the CA so a new host (which
+		// can reach the address) still trusts the server; the status stays
+		// unknown. This is the case the old code left carrying nothing.
+		"own CA, unreachable": {deadAddr, ownRoots, ownPEM, certUnknown, true},
+		// cert public × front none: a public certificate, not trusted by this
+		// host here. Carry nothing; the status is what the system roots make of
+		// it.
+		"public cert, own certificate": {ownAddr, x509.NewCertPool(), "", certUntrusted, false},
+		// cert public × front proxy-public: trusted by the system, no own CA to
+		// carry.
+		"public cert, public proxy": {proxyAddr, proxyRoots, "", certTrusted, false},
+		// cert public × front unreachable: unknown, and no own CA to carry.
+		"public cert, unreachable": {deadAddr, ownRoots, "", certUnknown, false},
+		// A valid address, but not one the server knows as its own: nothing is
+		// carried whatever the server has.
 		"unknown address": {"127.0.0.1:1", ownRoots, ownPEM, certUnknown, false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -161,11 +200,16 @@ func TestInstallIssue_FollowsCertificate(t *testing.T) {
 			if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
 				t.Fatal(err)
 			}
-			carries := strings.Contains(got.InstallCommand, `--cacert "$c"`)
+			// The direct command and the strict bundle carry the CA together,
+			// and the response's flag agrees — so every command kind the page
+			// offers checks the server the same way.
+			direct := strings.Contains(got.InstallCommand, `--cacert "$c"`)
+			bundle := strings.Contains(got.BundleCommandsStrict["curl"], `--cacert "$c"`)
 			if got.Certificate != c.wantCert || got.SkipTLSVerify ||
-				strings.Contains(got.InstallCommand, " -k ") || carries != c.wantCarry {
-				t.Errorf("status %s (want %s), skip %v, carries-CA %v (want %v)\n  %s",
-					got.Certificate, c.wantCert, got.SkipTLSVerify, carries, c.wantCarry, got.InstallCommand)
+				strings.Contains(got.InstallCommand, " -k ") ||
+				direct != c.wantCarry || bundle != c.wantCarry || got.CarriesServerCA != c.wantCarry {
+				t.Errorf("status %s (want %s), skip %v, carries direct=%v bundle=%v flag=%v (want %v)\n  %s",
+					got.Certificate, c.wantCert, got.SkipTLSVerify, direct, bundle, got.CarriesServerCA, c.wantCarry, got.InstallCommand)
 			}
 		})
 	}
