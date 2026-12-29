@@ -7107,6 +7107,10 @@ export interface RecordingView {
     project_id: string;
     rows: number;
     shell?: string;
+    /**
+     * SizeBytes is what is stored. A terminal is packed soon after it ended, so
+     * its download is larger.
+     */
     size_bytes: number;
     started_at: string;
     status: "recording" | "completed" | "failed" | (string & {});

@@ -88,9 +88,16 @@ type Store interface {
 // Presigner is implemented by backends that can hand out time-limited
 // URLs a browser can download an object from directly.
 type Presigner interface {
-	// PresignGet returns a GET URL for key valid for ttl. filename,
-	// when not empty, is sent back as an attachment Content-Disposition.
-	PresignGet(ctx context.Context, key string, ttl time.Duration, filename string) (string, error)
+	// PresignGet returns a GET URL for key valid for ttl.
+	PresignGet(ctx context.Context, key string, ttl time.Duration, as SentAs) (string, error)
+}
+
+// SentAs are the headers that a presigned GET is answered with. An empty field
+// leaves that of the object.
+type SentAs struct {
+	Filename string // for saving it: an attachment
+	Type     string
+	Encoding string
 }
 
 // CheckKey accepts a relative path with slashes, without empty segments,

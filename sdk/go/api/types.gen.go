@@ -6679,6 +6679,8 @@ type RecordingView struct {
 	ProjectID string `json:"project_id"`
 	Rows      int64  `json:"rows"`
 	Shell     string `json:"shell,omitzero"`
+	// SizeBytes is what is stored. A terminal is packed soon after it ended, so
+	// its download is larger.
 	SizeBytes int64  `json:"size_bytes"`
 	StartedAt string `json:"started_at"`
 	// One of: recording, completed, failed

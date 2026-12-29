@@ -187,6 +187,8 @@ func Run(cfg *config.Options) {
 	cl.elector.Add("activity-reaper", activity.NewReaper(db, settingsReg, log.L).Run)
 	cl.elector.Add("inventory-gc", inventory.NewGC(db, settingsReg, log.L).Run)
 	cl.elector.Add("recording-retention", recording.NewReaper(recMgr, log.L).Run)
+	cl.elector.Add("recording-packing", recMgr.RunOldPacker)
+	go recMgr.RunPacker(ctx)
 	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress) // checked by config.Options.Check
 	cl.elector.Add("vulnerabilities", vulnerabilities.NewUpdater(db, settingsReg, notify.NewFetchClient("", allowed, 30*time.Minute),
 		filepath.Join(cfg.DataDir, "vulnerabilities"), log.L).Run)

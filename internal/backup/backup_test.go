@@ -343,6 +343,31 @@ func TestBackupWhileTheServerWrites(t *testing.T) {
 	}
 }
 
+// A recording that is packed while the backup is made is in it.
+func TestBackupWhileARecordingIsPacked(t *testing.T) {
+	first := strings.Repeat("a", 4321)
+	src := newServer(t, kekA, map[string]string{
+		"recordings/a.cast": first, "recordings/b.cast": "b", "recordings/c.cast": "c", "recordings/c.cast.zst": "packed c",
+	})
+	dir := filepath.Join(src.DataDir, "recordings")
+	var changed error
+	data := create(t, src, backup.CreateOptions{Password: password, Recordings: true, Progress: func(n int64) {
+		if n == int64(len(first)) { // the names in the folder are read
+			changed = errors.Join(os.Rename(filepath.Join(dir, "b.cast"), filepath.Join(dir, "b.cast.zst")), os.Remove(filepath.Join(dir, "c.cast")))
+		}
+	}})
+	if changed != nil {
+		t.Fatal(changed)
+	}
+	dst := &config.Options{DataDir: t.TempDir(), CAKEK: kekA}
+	if err := restore(dst, false, data); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, files(t, dst.DataDir), map[string]string{
+		"recordings/a.cast": first, "recordings/b.cast.zst": "b", "recordings/c.cast.zst": "packed c",
+	})
+}
+
 // With systemd's DynamicUser the data directory is a link.
 func TestBackupOfALinkedDataDirectory(t *testing.T) {
 	src := newServer(t, kekA, map[string]string{"plugin-artifacts/p.wasm": "wasm"})

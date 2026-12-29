@@ -27980,7 +27980,7 @@
         },
         "/api/v1/projects/{pid}/recordings/{id}/download_url": {
             "get": {
-                "description": "The link is to the complete file, with what was typed. It needs no token and\nexpires. It exists only on servers that are set up for it (option\nobjects-presign-ttl). Each link is in the activity log. Needs recordings:read and\nrecordings:read-input.",
+                "description": "The link is to the complete file, with what was typed. It needs no token and\nexpires. It exists only on servers that are set up for it (option\nobjects-presign-ttl), and only for a client whose Accept-Encoding has zstd, as browsers\nsend it: the file is packed in the store. Each link is in the activity log. Needs recordings:read and\nrecordings:read-input.",
                 "produces": [
                     "application/json"
                 ],
@@ -45514,6 +45514,7 @@
                     "type": "string"
                 },
                 "size_bytes": {
+                    "description": "SizeBytes is what is stored. A terminal is packed soon after it ended, so\nits download is larger.",
                     "type": "integer"
                 },
                 "started_at": {

@@ -110,7 +110,7 @@ func (f *sessionFixture) call(name string, c *Caller, h *storage.Host) error {
 	case "open_desktop_recording_input":
 		_, err = f.svc.OpenDesktopRecordingInput.Do(ctx, c, &rec)
 	case "recording_download_url":
-		_, err = f.svc.RecordingDownloadURL.Do(ctx, c, &rec)
+		_, err = f.svc.RecordingDownloadURL.Do(ctx, c, &RecordingURLRequest{RecordingRequest: rec})
 	case "update_recording":
 		title := "t"
 		_, err = f.svc.UpdateRecording.Do(ctx, c, &UpdateRecordingRequest{RecordingRequest: rec, Title: &title})

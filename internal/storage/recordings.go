@@ -160,6 +160,30 @@ func (r *RecordingsRepo) Measured(ctx context.Context, id string, sizeBytes, dur
 	return err
 }
 
+// ListUnpacked returns the ids of recordings of terminals that ended before
+// ended and whose file is not packed, in the order of the ids, from the one
+// behind after on.
+func (r *RecordingsRepo) ListUnpacked(ctx context.Context, ended time.Time, after string, limit int) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id FROM terminal_recordings
+		 WHERE id > ? AND kind = ? AND status <> ? AND ended_at < ? AND file_path LIKE '%.cast'
+		 ORDER BY id LIMIT ?`, after, RecordingOfTerminal, RecordingStatusRecording, ended.UTC(), limit)
+	if err != nil {
+		return nil, err
+	}
+	return scanStrings(rows)
+}
+
+// Packed sets the packed file of a recording and its size, or returns
+// ErrNotFound.
+func (r *RecordingsRepo) Packed(ctx context.Context, id, file string, sizeBytes int64) error {
+	res, err := r.db.ExecContext(ctx, "UPDATE terminal_recordings SET file_path = ?, size_bytes = ? WHERE id = ?", file, sizeBytes, id)
+	if err != nil {
+		return err
+	}
+	return expectOneRow(res)
+}
+
 // SetTitle updates the operator-editable label on a row. Idempotent;
 // no-op when the row is missing.
 func (r *RecordingsRepo) SetTitle(ctx context.Context, id, title string) error {

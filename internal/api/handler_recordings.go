@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/httpgzip"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/recording"
 )
@@ -295,13 +296,14 @@ func writeDesktopInput(c *gin.Context, input *operations.DesktopRecordingInput, 
 type downloadURLResponse = operations.RecordingURL
 
 // DownloadURL handles GET /projects/:pid/recordings/:id/download_url. Without
-// --objects-presign-ttl and an S3 store it is a 404, and the client uses
+// --objects-presign-ttl and an S3 store, or for a client that does not unpack zstd, it is a 404, and the client uses
 // cast_with_input.
 //
 // @Summary     Get a link to a recording in the object store
 // @Description The link is to the complete file, with what was typed. It needs no token and
 // @Description expires. It exists only on servers that are set up for it (option
-// @Description objects-presign-ttl). Each link is in the activity log. Needs recordings:read and
+// @Description objects-presign-ttl), and only for a client whose Accept-Encoding has zstd, as browsers
+// @Description send it: the file is packed in the store. Each link is in the activity log. Needs recordings:read and
 // @Description recordings:read-input.
 // @ID          recording_download_url
 // @x-web-ui    true
@@ -318,7 +320,9 @@ type downloadURLResponse = operations.RecordingURL
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/recordings/{id}/download_url [get]
 func (h *RecordingsHandler) DownloadURL(c *gin.Context) {
-	req := recordingReq(c)
+	req := operations.RecordingURLRequest{
+		RecordingRequest: recordingReq(c), Unpacks: httpgzip.Accepts(c.GetHeader("Accept-Encoding"), "zstd"),
+	}
 	res, err := h.ops.RecordingDownloadURL.Do(c.Request.Context(), restCaller(c), &req)
 	if err != nil {
 		writeError(c, err)

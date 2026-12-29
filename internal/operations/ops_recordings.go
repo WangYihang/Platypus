@@ -59,6 +59,13 @@ func (r *RecordingRequest) scope() Scope {
 	return Scope{Project: r.Project, Object: &ObjectRef{Kind: ObjectRecording, ID: r.ID}}
 }
 
+// RecordingURLRequest asks for a link to the file of a recording.
+type RecordingURLRequest struct {
+	RecordingRequest
+	// Unpacks says that who opens the link takes the Content-Encoding zstd.
+	Unpacks bool `json:"-"`
+}
+
 // UpdateRecordingRequest changes a recording's editable fields. Only
 // the title is editable; nil leaves it as it is.
 type UpdateRecordingRequest struct {
@@ -80,11 +87,13 @@ type RecordingView struct {
 	Username     string `json:"username,omitempty"`
 	// HostUser is the user of the host that the shell ran as, because of the
 	// role; absent for that of the agent.
-	HostUser     string     `json:"host_user,omitempty"`
-	Cols         int        `json:"cols"`
-	Rows         int        `json:"rows"`
-	Shell        string     `json:"shell,omitempty"`
-	Title        string     `json:"title,omitempty"`
+	HostUser string `json:"host_user,omitempty"`
+	Cols     int    `json:"cols"`
+	Rows     int    `json:"rows"`
+	Shell    string `json:"shell,omitempty"`
+	Title    string `json:"title,omitempty"`
+	// SizeBytes is what is stored. A terminal is packed soon after it ended, so
+	// its download is larger.
 	SizeBytes    int64      `json:"size_bytes"`
 	DurationMs   int64      `json:"duration_ms"`
 	FrameCount   int64      `json:"frame_count"`
@@ -284,18 +293,18 @@ func (s *Service) openRecordingCastWithInput(ctx context.Context, c *Call, _ *Re
 	return &RecordingFile{Filename: castFilename(rec), ModTime: info.ModTime, Body: body}, nil
 }
 
-func (s *Service) recordingDownloadURL(ctx context.Context, c *Call, _ *RecordingRequest) (*RecordingURL, error) {
+func (s *Service) recordingDownloadURL(ctx context.Context, c *Call, req *RecordingURLRequest) (*RecordingURL, error) {
 	rec, err := s.recordingWithInput(ctx, c, storage.RecordingOfTerminal)
 	if err != nil {
 		return nil, err
 	}
 	u, err := "", recording.ErrNoLinks
 	if s.presignTTL > 0 {
-		u, err = s.recordings.LinkWithInput(ctx, rec, s.presignTTL, castFilename(rec))
+		u, err = s.recordings.LinkWithInput(ctx, rec, s.presignTTL, castFilename(rec), req.Unpacks)
 	}
 	if errors.Is(err, recording.ErrNoLinks) {
 		c.skipAudit() // nobody saw anything
-		return nil, Errorf(apierror.CodeNotFound, "presigned downloads are off on this server")
+		return nil, Errorf(apierror.CodeNotFound, "this server makes no link to this file")
 	}
 	if err != nil {
 		return nil, castError(err)

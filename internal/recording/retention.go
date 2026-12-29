@@ -46,10 +46,7 @@ func (m *Manager) DeleteFinishedBefore(ctx context.Context, cutoff time.Time) (E
 			return res, err
 		}
 		for _, rec := range recs {
-			if err := m.DeleteFile(ctx, rec); err != nil {
-				return res, err
-			}
-			if err := repo.Delete(ctx, rec.ID); err != nil {
+			if err := m.expire(ctx, rec); err != nil {
 				return res, err
 			}
 			res.add(rec)
@@ -58,6 +55,17 @@ func (m *Manager) DeleteFinishedBefore(ctx context.Context, cutoff time.Time) (E
 			return res, nil
 		}
 	}
+}
+
+func (m *Manager) expire(ctx context.Context, rec *storage.TerminalRecording) error {
+	err := m.DeleteFile(ctx, rec)
+	if err == nil {
+		err = m.db.TerminalRecordings().Delete(ctx, rec.ID)
+	}
+	if err == nil && !isPacked(rec.FilePath) {
+		return m.DeleteFile(ctx, rec) // it may have been packed between the two
+	}
+	return err
 }
 
 // Reaper deletes recordings older than the retention window,

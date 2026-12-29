@@ -10047,6 +10047,9 @@ definitions:
       shell:
         type: string
       size_bytes:
+        description: |-
+          SizeBytes is what is stored. A terminal is packed soon after it ended, so
+          its download is larger.
         type: integer
       started_at:
         type: string
@@ -39324,7 +39327,8 @@ paths:
       description: |-
         The link is to the complete file, with what was typed. It needs no token and
         expires. It exists only on servers that are set up for it (option
-        objects-presign-ttl). Each link is in the activity log. Needs recordings:read and
+        objects-presign-ttl), and only for a client whose Accept-Encoding has zstd, as browsers
+        send it: the file is packed in the store. Each link is in the activity log. Needs recordings:read and
         recordings:read-input.
       operationId: recording_download_url
       parameters:

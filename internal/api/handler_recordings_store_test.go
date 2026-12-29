@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/klauspost/compress/zstd"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/WangYihang/Platypus/internal/objstore"
@@ -47,9 +48,9 @@ const (
 )
 
 // recordingsServer serves the recording routes over a recording
-// stored in store, and returns the server and an admin's session
-// token.
-func recordingsServer(t *testing.T, store objstore.Store, presign time.Duration) (*httptest.Server, string) {
+// stored in store, plain or packed, and returns the server and an
+// admin's session token.
+func recordingsServer(t *testing.T, store objstore.Store, presign time.Duration, packed bool) (*httptest.Server, string) {
 	t.Helper()
 	db, err := storage.Open(":memory:")
 	if err != nil {
@@ -79,6 +80,11 @@ func recordingsServer(t *testing.T, store objstore.Store, presign time.Duration)
 		t.Fatal(err)
 	}
 	mgr := recording.NewWithStore(db, store, "recordings/", t.TempDir(), true)
+	if packed {
+		if err := mgr.Pack(ctx, "r1"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	h := NewRecordingsHandler(mgr).WithPresignedDownloads(presign)
 	gin.SetMode(gin.TestMode)
 	e := gin.New()
@@ -108,8 +114,12 @@ func fetch(t *testing.T, method, url string, hdr map[string]string) (*http.Respo
 	return resp, string(b)
 }
 
-func testRecordingDownloads(t *testing.T, store objstore.Store) {
-	srv, tok := recordingsServer(t, store, 0)
+func testRecordingDownloads(t *testing.T, store objstore.Store, packed bool) {
+	srv, tok := recordingsServer(t, store, 0, packed)
+	stored := "recordings/r1.cast"
+	if packed {
+		stored += ".zst"
+	}
 	auth := map[string]string{"Authorization": "Bearer " + tok}
 	resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/cast"), auth)
 	if resp.StatusCode != http.StatusOK || body != testCastShown {
@@ -151,31 +161,34 @@ func testRecordingDownloads(t *testing.T, store objstore.Store) {
 	if resp, _ := fetch(t, http.MethodDelete, recordingURL(srv, "other", "r1", ""), auth); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("cross-project delete = %d", resp.StatusCode)
 	}
-	if _, err := store.Stat(context.Background(), "recordings/r1.cast"); err != nil {
+	if _, err := store.Stat(context.Background(), stored); err != nil {
 		t.Fatalf("cross-project delete removed the cast: %v", err)
 	}
 	if resp, _ := fetch(t, http.MethodDelete, recordingURL(srv, "p1", "r1", ""), auth); resp.StatusCode != http.StatusNoContent {
 		t.Fatalf("delete = %d", resp.StatusCode)
 	}
-	if _, err := store.Stat(context.Background(), "recordings/r1.cast"); err == nil {
+	if _, err := store.Stat(context.Background(), stored); err == nil {
 		t.Error("delete left the cast in the store")
 	}
 }
 
 func TestRecordingDownloadsLocal(t *testing.T) {
-	l, err := objstore.NewLocal(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
+	for _, packed := range []bool{false, true} {
+		l, err := objstore.NewLocal(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		testRecordingDownloads(t, objstore.Instrument(l), packed)
 	}
-	testRecordingDownloads(t, objstore.Instrument(l))
 }
 
 func TestRecordingDownloadsS3(t *testing.T) {
-	testRecordingDownloads(t, objstore.Instrument(objstoretest.S3(t)))
+	testRecordingDownloads(t, objstore.Instrument(objstoretest.S3(t)), false)
+	testRecordingDownloads(t, objstore.Instrument(objstoretest.S3(t)), true)
 }
 
 func TestRecordingPresignedDownloadURL(t *testing.T) {
-	srv, tok := recordingsServer(t, objstore.Instrument(objstoretest.S3(t)), 5*time.Minute)
+	srv, tok := recordingsServer(t, objstore.Instrument(objstoretest.S3(t)), 5*time.Minute, false)
 	resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/download_url"), map[string]string{"Authorization": "Bearer " + tok})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("download_url = %d %s", resp.StatusCode, body)
@@ -192,10 +205,39 @@ func TestRecordingPresignedDownloadURL(t *testing.T) {
 	}
 }
 
+// The link to a packed recording gives the cast too, to who unpacks it.
+func TestRecordingPresignedDownloadURLOfAPackedFile(t *testing.T) {
+	srv, tok := recordingsServer(t, objstore.Instrument(objstoretest.S3(t)), 5*time.Minute, true)
+	ask := func(accepts string) (int, downloadURLResponse) {
+		resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/download_url"),
+			map[string]string{"Authorization": "Bearer " + tok, "Accept-Encoding": accepts})
+		var out downloadURLResponse
+		_ = json.Unmarshal([]byte(body), &out)
+		return resp.StatusCode, out
+	}
+	if status, _ := ask("gzip"); status != http.StatusNotFound {
+		t.Errorf("without zstd = %d, want 404", status)
+	}
+	status, out := ask("gzip, deflate, br, zstd")
+	if status != http.StatusOK {
+		t.Fatalf("with zstd = %d", status)
+	}
+	resp, packed := fetch(t, http.MethodGet, out.URL, nil)
+	unpack, err := zstd.NewReader(strings.NewReader(packed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unpack.Close()
+	if cast, err := io.ReadAll(unpack); err != nil || string(cast) != testCast || resp.Header.Get("Content-Encoding") != "zstd" ||
+		!strings.Contains(resp.Header.Get("Content-Disposition"), "recording-r1.cast\"") {
+		t.Errorf("presigned GET = %q, %v, %v", cast, err, resp.Header)
+	}
+}
+
 // presigningLocal is a local store that says it can presign.
 type presigningLocal struct{ *objstore.Local }
 
-func (presigningLocal) PresignGet(_ context.Context, key string, _ time.Duration, _ string) (string, error) {
+func (presigningLocal) PresignGet(_ context.Context, key string, _ time.Duration, _ objstore.SentAs) (string, error) {
 	return "https://bucket.example.com/" + key, nil
 }
 
@@ -204,7 +246,7 @@ func TestRecordingDownloadURLOfRemovedFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, tok := recordingsServer(t, presigningLocal{l}, 5*time.Minute)
+	srv, tok := recordingsServer(t, presigningLocal{l}, 5*time.Minute, false)
 	auth := map[string]string{"Authorization": "Bearer " + tok}
 	if resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/download_url"), auth); resp.StatusCode != http.StatusOK {
 		t.Errorf("download_url = %d %s", resp.StatusCode, body)

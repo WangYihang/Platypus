@@ -28,6 +28,7 @@ const castFile = ".cast"
 // contentTypes are the media types stored with every object, by its ending.
 var contentTypes = map[string]string{
 	castFile:                  "application/x-asciicast",
+	packedEnding:              "application/zstd",
 	desktoprec.PicturesEnding: "application/octet-stream",
 	desktoprec.InputEnding:    "application/x-ndjson",
 }
@@ -66,6 +67,11 @@ type Manager struct {
 	// shutdown.
 	sem chan struct{}
 	wg  sync.WaitGroup
+
+	// toPack has the recordings that ended here, and packing is held by the
+	// one that is packed: see pack.go.
+	toPack  chan string
+	packing sync.Mutex
 }
 
 // New constructs a Manager storing casts as files in dir (a Local
@@ -92,6 +98,7 @@ func NewWithStore(db *storage.DB, store objstore.Store, prefix, spoolDir string,
 		disabled: !enabled || db == nil || store == nil || spoolDir == "",
 		llm:      llm.FromEnv(),
 		sem:      make(chan struct{}, maxConcurrentSummaries),
+		toPack:   make(chan string, packWaiting),
 	}
 }
 
@@ -332,6 +339,7 @@ func (s *Session) Finish(ctx context.Context, errMsg string) {
 		s.manager.retryUpload(s.id, s.absPath, summarise)
 		return
 	}
+	s.manager.packLater(s.id)
 	if summarise {
 		s.manager.summarise(s.id)
 	}
@@ -380,6 +388,7 @@ func (m *Manager) retryUpload(id, spoolPath string, summarise bool) {
 			time.Sleep(delay)
 			delay *= 2
 			if m.upload(id, spoolPath) == nil {
+				m.packLater(id)
 				if summarise {
 					m.summarise(id)
 				}
@@ -426,6 +435,7 @@ func (m *Manager) RecoverSpool() (int, error) {
 			errs = append(errs, err)
 			continue
 		}
+		m.packLater(id)
 		n++
 	}
 	return n, errors.Join(errs...)
@@ -441,7 +451,7 @@ func (s *Session) SpoolPath() string {
 }
 
 // Key returns the object key of a recording's cast. Rows store the
-// file name (<id>.cast); older rows may hold an absolute path under
+// file name (<id>.cast, or <id>.cast.zst once it is packed); older rows may hold an absolute path under
 // the old recordings directory, of which only the name is kept.
 func (m *Manager) Key(rec *storage.TerminalRecording) (string, error) {
 	if rec == nil || rec.FilePath == "" {
@@ -467,7 +477,9 @@ func (m *Manager) DeleteFile(ctx context.Context, rec *storage.TerminalRecording
 		return err
 	}
 	if !strings.HasSuffix(rec.FilePath, "/") {
-		return m.objects.Delete(ctx, key)
+		// Both, as it may be packed just now, or have been when it was copied to a bucket.
+		plain := strings.TrimSuffix(key, packedEnding)
+		return errors.Join(m.objects.Delete(ctx, plain), m.objects.Delete(ctx, plain+packedEnding))
 	}
 	files, err := m.filesOf(ctx, rec)
 	for _, file := range files {

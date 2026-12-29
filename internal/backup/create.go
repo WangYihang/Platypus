@@ -213,6 +213,8 @@ type packer struct {
 	parts []Part
 
 	progress func(bytes int64)
+
+	last string // the name of the last entry
 }
 
 func (p *packer) count(name string, size int64) {
@@ -308,13 +310,21 @@ func (l layout) walk(leftOut []string, add func(name, path string) error) error 
 // file adds a file, or what a link to a file points to. One that is gone is
 // left out: the server deletes files while this runs.
 func (p *packer) file(name, path string) error {
+	if name == p.last {
+		return nil
+	}
 	// Before it is opened: opening a named pipe would wait for ever.
 	if st, err := os.Stat(path); err == nil && !st.Mode().IsRegular() {
 		return fmt.Errorf("%s is not a file, or a link to a folder; move it out of the data directory", path)
 	}
 	f, err := os.Open(path) //nolint:gosec // G304: in the data directory
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+		if !strings.HasSuffix(name, ".cast") {
+			return nil
+		}
+		// A recording that was packed meanwhile. If the packed file was there
+		// already, it comes next once more.
+		return p.file(name+".zst", path+".zst")
 	}
 	if err != nil {
 		return err
@@ -356,6 +366,7 @@ func (p *packer) entry(name string, size int64, at time.Time, r io.Reader) error
 	}
 	fmt.Fprintf(&p.sums, "%s  %s\n", hex.EncodeToString(sum.Sum(nil)), name)
 	p.count(name, size)
+	p.last = name
 	return nil
 }
 

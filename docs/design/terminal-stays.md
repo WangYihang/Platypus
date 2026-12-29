@@ -64,7 +64,7 @@ A program that asks its terminal something (where is the cursor?) gets the answe
 - **The server** lets the new connection replace the old one at once, dead or not. So a dead one is never waited for. By itself it notices after 1 minute without an answer to its pings (today 5), as losing a browser costs nothing any more.
 - **A slow browser** holds the output back, as today, so that `cat` of a large file arrives whole. If it takes nothing for 10 seconds it is detached and the shell goes on.
 - **While nobody is there** a program may print 256 MB at full speed, then 1 MB/s, and 64 KB/s after 4 GB, which no build prints. So a long build is not held up and the recording stays complete.
-  A forgotten `yes` then prints about 10 GB in the 24 hours until its shell ends. On disk that is **about 16 GB**: a recording is not compressed, and escapes the end of each line (measured: 1.67 bytes for each byte of `yes`, 1.04 for the output of a build). Without the third step it would be about 150 GB.
+  A forgotten `yes` then prints about 10 GB in the 24 hours until its shell ends. On disk that is **about 16 GB** until the shell ends and the recording is [packed](../object-storage.md#packed-recordings): it escapes the end of each line (measured: 1.67 bytes for each byte of `yes`, 1.04 for the output of a build). Without the third step it would be about 150 GB.
 
 ## Two devices, and the size
 

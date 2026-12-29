@@ -281,14 +281,20 @@ func (s *S3) List(ctx context.Context, prefix string, fn func(Info) error) error
 }
 
 // PresignGet signs a GET URL for key.
-func (s *S3) PresignGet(ctx context.Context, key string, ttl time.Duration, filename string) (string, error) {
+func (s *S3) PresignGet(ctx context.Context, key string, ttl time.Duration, as SentAs) (string, error) {
 	name, err := s.name(key)
 	if err != nil {
 		return "", err
 	}
 	params := url.Values{}
-	if filename != "" {
-		params.Set("response-content-disposition", `attachment; filename="`+strings.ReplaceAll(filename, `"`, "")+`"`)
+	if as.Filename != "" {
+		params.Set("response-content-disposition", `attachment; filename="`+strings.ReplaceAll(as.Filename, `"`, "")+`"`)
+	}
+	if as.Type != "" {
+		params.Set("response-content-type", as.Type)
+	}
+	if as.Encoding != "" {
+		params.Set("response-content-encoding", as.Encoding)
 	}
 	u, err := s.client.PresignedGetObject(ctx, s.bucket, name, ttl, params)
 	if err != nil {

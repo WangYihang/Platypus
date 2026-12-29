@@ -619,7 +619,7 @@ type Service struct {
 	OpenDesktopRecording        *Op[RecordingRequest, RecordingFile]
 	OpenDesktopRecordingPointer *Op[RecordingRequest, DesktopRecordingInput]
 	OpenDesktopRecordingInput   *Op[RecordingRequest, DesktopRecordingInput]
-	RecordingDownloadURL        *Op[RecordingRequest, RecordingURL]
+	RecordingDownloadURL        *Op[RecordingURLRequest, RecordingURL]
 	UpdateRecording             *Op[UpdateRecordingRequest, RecordingView]
 	DeleteRecording             *Op[RecordingRequest, Done]
 

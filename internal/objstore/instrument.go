@@ -91,8 +91,8 @@ type instrumentedPresigner struct {
 	p Presigner
 }
 
-func (i *instrumentedPresigner) PresignGet(ctx context.Context, key string, ttl time.Duration, filename string) (string, error) {
-	return i.p.PresignGet(ctx, key, ttl, filename)
+func (i *instrumentedPresigner) PresignGet(ctx context.Context, key string, ttl time.Duration, as SentAs) (string, error) {
+	return i.p.PresignGet(ctx, key, ttl, as)
 }
 
 // op is one in-flight observed operation.
