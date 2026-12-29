@@ -75,8 +75,9 @@ says once more who they are, so that nobody can do it with a stolen session:
 
 1. `POST /api/v1/account/confirm` with `account_password`, and `code` if the user
    has a [second factor](hardening.md#a-second-factor). The answer has `confirmation`,
-   which counts for this session and for 5 minutes. `POST /api/v1/auth/login` answers
-   with one too, so right after signing in this step is not needed.
+   which counts for this session and for 5 minutes, or until the password or a second factor changes. `POST /api/v1/auth/login` answers
+   with one too, so right after signing in this step is not needed. With `for`, such as `new_token`, the
+   activity log says what a refused try was for.
 2. Send it as the header `X-Platypus-Confirmation` with `POST /api/v1/account/pat`.
 
 Without it the answer is 403 `confirmation_required`. The same holds for a new secret

@@ -12,8 +12,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (next)
 
-- (web, server) **[A new access token asks who you are](docs/hardening.md#a-second-factor)** (#706), with a passkey, or the password and the code: also a new secret, more rights for a token, and the code for `platypus-cli login` and its terminals. So a stolen session cannot leave behind a token that works for a year. The page asks once in 5 minutes, and not right after signing in.
-- (api) `POST /account/confirm` takes `account_password` and `code`, or `passkey`, and answers with `confirmation`. The calls that make a token or widen one take it in the header `X-Platypus-Confirmation`. Signing in answers with `confirmation` too.
+- (web, server) **[A new access token asks who you are](docs/hardening.md#a-second-factor)** (#706), with a passkey, or the password and the code: also a new secret, more rights for a token, and the code for `platypus-cli login` and its terminals. So a stolen session is not enough to make a token that works on without it. An administrator's stolen session can still [create ordinary users or set their passwords](docs/hardening.md#a-second-factor). The page asks once in 5 minutes, and not right after signing in.
+- (api) `POST /account/confirm` takes `account_password` and `code`, or `passkey`, and answers with `confirmation`. `for` says what it is for, for the activity log. The calls that make a token or widen one take it in the header `X-Platypus-Confirmation`. Signing in answers with `confirmation` too.
+- (server) The names of new access tokens and codes cannot have line breaks or control characters.
 - (server) The activity log has `confirmed_with` for a new token, a new secret, more rights, a sign-in for terminals, a backup and a change to an administrator.
 
 ### Changed (next)

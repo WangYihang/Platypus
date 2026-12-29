@@ -59,7 +59,8 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 也可以用 API 创建：`POST /api/v1/account/pat`，带上 `name`、`scopes` 和 `ttl_seconds`。这需要用户登录后的会话，并且用户要再次确认身份，以防他人用窃取的会话创建令牌：
 
 1. 调用 `POST /api/v1/account/confirm`，带上 `account_password`；如果用户设置了[第二步验证](hardening.md#第二步验证)，还要带上 `code`。
-   响应中的 `confirmation` 只对这个会话有效，有效期 5 分钟。`POST /api/v1/auth/login` 的响应中也有这个字段，所以刚登录时可以跳过这一步。
+   响应中的 `confirmation` 只对这个会话有效，有效期 5 分钟；密码或第二步验证变更后立即失效。`POST /api/v1/auth/login` 的响应中也有这个字段，所以刚登录时可以跳过这一步。
+   加上 `for`（例如 `new_token`）后，活动记录会显示被拒绝的确认是为了什么操作。
 2. 调用 `POST /api/v1/account/pat` 时，把它放在请求头 `X-Platypus-Confirmation` 中。
 
 缺少时返回 403 `confirmation_required`。更换令牌的密钥、扩大令牌的权限（增加权限、项目或地址），以及获取下面的代码时，也是如此。

@@ -189,7 +189,8 @@ The [usual steps](#upgrading-the-server) are enough, also with several replicas.
 
 - **Existing access tokens go on working**, and so do the programs and AI clients that use them. So does the `platypus-cli` that you have, also to sign in again.
 - **Making a token asks who you are**: with a [passkey](passkeys.md), or the password and the code of a second factor. A page that was open during
-  the upgrade shows an error at a new token until you reload it. With several replicas, a new token may take a second try until the last one is upgraded.
+  the upgrade shows an error at a new token until you reload it. With several replicas, a new token may take a second try until the last one is upgraded,
+  and a replica that is not upgraded yet still makes tokens without asking.
 - **A script that signs in with a password and makes a token** needs the answer of the sign-in, or one more call:
 
   ```bash

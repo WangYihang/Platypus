@@ -72,6 +72,8 @@ sign-in page.
 - **A new access token asks as well**, and so do a new secret, more rights for a token and the code for
   [`platypus-cli`](command-line.md). A token works on when the session has ended, up to a year. The page asks once
   in 5 minutes, and not right after signing in. This needs no second factor: without one it is the password.
+  An administrator's stolen session can still create or invite an ordinary user, or set the password of one, without this question.
+  *Admin → Activity* shows it: look there, and at the list of users, if a session may have been stolen.
 - **If somebody may know your password**, change it. That revokes your access tokens and links
   too, unless you tick *Keep these tokens and links*.
 - **Be told**: a channel under *Admin → Server channels* can tell of [new administrators, removed second factors, tokens with wide

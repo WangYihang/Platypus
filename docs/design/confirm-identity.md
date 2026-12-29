@@ -57,9 +57,9 @@ The bodies of the token calls do not change. Backups, administrators, the second
 | Question | Answer |
 |---|---|
 | How long | 5 minutes from the answer. Using it does not extend it |
-| What it is | The session, the way and the end, with a MAC. The key comes from the KEK, as for the challenges of passkeys; without a KEK it is a random one of the process |
+| What it is | The way and the end, with a MAC that also covers the session, the password hash and which second factors there are. The key comes from the KEK, as for the challenges of passkeys; without a KEK it is a random one of the process |
 | Where it is kept | In the memory of the page. Not in `localStorage`, where the session token is, and not in the database |
-| What it is good for | The actions in the table above, with this one session. It ends with the session |
+| What it is good for | The actions in the table above, with this one session. It ends with the session, with a new password, and when an app or a passkey is added or removed |
 | Several replicas | Any of them can check it |
 | Reloading, another tab | Asks again |
 | Signing in on the page | Gives one too, so `platypus-cli login` right after signing in does not ask twice. A sign-in of an edition gives none; its hook decides |
@@ -93,7 +93,7 @@ This holds for every server after the upgrade, without a setting: nothing that r
 
 - `confirmed_with` on a new token, a new secret, wider rights and a sign-in for terminals: `passkey`, `password`,
   `password_and_code`, `password_and_recovery_code` or what an edition calls its own. Before, only passkeys and editions were written there; backups and administrators have the others too.
-- A refused answer is a row of its own, `user.confirm`. It does not say for what: the page asks before it sends its request again. The first answer 403, which every new token gets, leaves no row.
+- A refused answer is a row of its own, `user.confirm`. With `for` it says what for: `new_token`, `new_secret`, `wider_token`, `cli_code` or `terminal_code`. The page sends that with the answer; it is what the client says, not what the receipt is good for. The right password without the code of the second factor is the same row, as at sign-in. The first answer 403, which every new token gets, leaves no row.
 
 ## Texts that changed with it
 
@@ -112,14 +112,15 @@ the CLI, passkeys, tokens and upgrades, in both languages.
 
 ## What stays open
 
-With a stolen session one can still run commands, make schedules and enrollment tokens, and, as an administrator, invite an
-ordinary user. Some of this lasts longer than the session too. The activity log has all of it. A question at each would come
-many times a day.
+With a stolen session one can still run commands, make schedules and enrollment tokens. With that of an administrator one can also
+get lasting access as an ordinary user, with a role in any project: create one with a password, invite one, set the password of one, or
+make a link for a new password. Only what concerns an administrator asks. Some of this lasts longer than the session, so the
+receipt does not close every way to stay; it closes the one by a token of the user themselves. The activity log has all of it.
 
 ## Tests
 
 - Each action in the left column without an answer, with a wrong one, and with each right one. Each in the right column without.
-- The receipt with another session, after 5 minutes, changed, after signing out, on a second replica, for a backup: refused, except on the replica.
+- The receipt with another session, after a new password or second factor, after 5 minutes, changed, after signing out, on a second replica, for a backup: refused, except on the replica.
 - Wider rights: each kind, and two changes at the same moment.
 - An older CLI signs in. A new password with and without the box, and by the API without the field.
 - One browser test makes two tokens and is asked once.
