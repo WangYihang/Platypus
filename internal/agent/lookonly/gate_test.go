@@ -67,8 +67,9 @@ func TestStreamVerdict_UnknownRefuses(t *testing.T) {
 }
 
 func TestRPCMethodVerdict(t *testing.T) {
-	allow := []string{"list_dir", "stat", "sys_info", "process_list", "security_scan", "list_security_checks", "config_audit", "list_config_auditors", "neighbours"}
-	refuse := []string{"exec", "delete", "rename", "mkdir", "chmod", "connect_check"}
+	allow := []string{"list_dir", "stat", "sys_info", "process_list", "security_scan", "list_security_checks", "list_config_auditors", "neighbours"}
+	// config_audit leaks fragments of the secrets it finds (its match field).
+	refuse := []string{"exec", "delete", "rename", "mkdir", "chmod", "connect_check", "config_audit"}
 	for _, m := range allow {
 		if v, known := RPCMethodVerdict(m); !known || v != Allow {
 			t.Errorf("RPCMethodVerdict(%q) = (%v, known=%v), want (Allow, true)", m, v, known)
@@ -97,6 +98,8 @@ func TestPluginCallAllowed_KeyRows(t *testing.T) {
 		{"com.platypus.sys-journald-linux", "query"},
 		{"com.platypus.sys-ssh-audit-linux", "collect_ssh_keys"},
 		{"com.platypus.sys-credential-files-linux", "collect_credential_files"},
+		{"com.platypus.sys-config-audit", "list_config_auditors"},
+		{"com.platypus.sys-mounts-darwin", "list_mounts"},
 	}
 	refuse := [][2]string{
 		{"com.platypus.sys-process", "exec"},
@@ -110,6 +113,10 @@ func TestPluginCallAllowed_KeyRows(t *testing.T) {
 		{"com.platypus.sys-systemd-linux", "unit_action"},
 		// show_unit runs `systemctl show`, whose Environment= carries secrets.
 		{"com.platypus.sys-systemd-linux", "show_unit"},
+		// config_audit's match field returns fragments of the secrets it finds.
+		{"com.platypus.sys-config-audit", "config_audit"},
+		// list_mounts returns fstab options verbatim (CIFS/SMB password=).
+		{"com.platypus.sys-mounts-linux", "list_mounts"},
 		{"com.platypus.sys-home-proof", "write_proof"},
 		{"com.platypus.sys-cron-reboot-linux", "install_reboot"},
 		// A plugin of somebody else is refused whole.

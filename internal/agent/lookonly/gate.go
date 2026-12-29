@@ -111,9 +111,13 @@ var rpcMethodVerdicts = map[string]Verdict{
 	"process_list":         Allow,
 	"security_scan":        Allow,
 	"list_security_checks": Allow,
-	"config_audit":         Allow,
 	"list_config_auditors": Allow,
 	"neighbours":           Allow, // reads a kernel table, sends nothing
+
+	// config_audit leaks: its match field returns the first and last four
+	// characters of every secret it finds. Refused here as well as on the
+	// plugin, because this RPC method runs the same auditor.
+	"config_audit": Refuse,
 
 	// Runs or writes.
 	"exec":   Refuse,
@@ -173,11 +177,14 @@ var allowedPluginMethods = map[string]map[string]bool{
 	"com.platypus.sys-pkg-audit-linux":   {"collect_package_audit": true},
 	"com.platypus.sys-pkg-audit-windows": {"collect_package_audit": true},
 
-	// Disks, mounts, free space.
+	// Disks, mounts, free space. list_mounts is off the list on Linux: its
+	// fstab options are returned verbatim, and a CIFS/SMB line carries
+	// password=/credentials= there. darwin and windows have no fstab (the
+	// field is always empty) and take their options from the kernel mount
+	// list, so they stay.
 	"com.platypus.sys-disk-linux":     {"list_filesystems": true},
 	"com.platypus.sys-disk-darwin":    {"list_filesystems": true},
 	"com.platypus.sys-disk-windows":   {"list_filesystems": true},
-	"com.platypus.sys-mounts-linux":   {"list_mounts": true},
 	"com.platypus.sys-mounts-darwin":  {"list_mounts": true},
 	"com.platypus.sys-mounts-windows": {"list_mounts": true},
 
@@ -213,7 +220,11 @@ var allowedPluginMethods = map[string]map[string]bool{
 	"com.platypus.sys-ssh-audit-linux":  {"collect_ssh_config": true, "collect_ssh_keys": true},
 	"com.platypus.sys-security":         {"security_scan": true, "list_security_checks": true},
 	"com.platypus.sys-security-windows": {"security_scan": true, "list_security_checks": true},
-	"com.platypus.sys-config-audit":     {"config_audit": true, "list_config_auditors": true},
+	// config_audit is off the list: its "match" field returns the first and
+	// last four characters of every secret it finds (in credential files, db
+	// configs, shell history and process environments), which for a short or
+	// middling value is most of it. list_config_auditors is static metadata.
+	"com.platypus.sys-config-audit": {"list_config_auditors": true},
 
 	// Credential files: where, not what. Development tools, repositories.
 	"com.platypus.sys-credential-files-linux": {"collect_credential_files": true},
@@ -254,6 +265,8 @@ var refusedPluginMethods = map[string]map[string]string{
 	"com.platypus.sys-command-history-darwin":  {"collect_history": "command history"},
 	"com.platypus.sys-command-history-windows": {"collect_history": "command history"},
 	"com.platypus.sys-file-caps-linux":         {"list_file_caps": "stays off the list"},
+	"com.platypus.sys-config-audit":            {"config_audit": "its match field returns the first and last four characters of every secret it finds"},
+	"com.platypus.sys-mounts-linux":            {"list_mounts": "fstab options are returned verbatim; a CIFS/SMB line carries password= there"},
 }
 
 // PluginCallAllowed reports whether a look-only host answers method on the

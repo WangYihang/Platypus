@@ -46,7 +46,8 @@ A request that is not in the list of allowed ones is refused, also one that a la
 | `DIRECT` | refused | Only for copying files |
 | `DROP_PLACE` | refused | Only for a terminal or a desktop |
 | `PLUGIN_STREAM` | refused | No plugin on the list has one |
-| `RPC` `sys_info`, `process_list`, `security_scan`, `list_security_checks`, `config_audit`, `list_config_auditors` | allowed | What looking is for. Command lines of processes are in it |
+| `RPC` `sys_info`, `process_list`, `security_scan`, `list_security_checks`, `list_config_auditors` | allowed | What looking is for. Command lines of processes are in it |
+| `RPC` `config_audit` | refused | Its `match` field returns the first and last four characters of every secret it finds |
 | `RPC` `neighbours` | allowed | Reads a table of the kernel, sends nothing |
 | `RPC` `plugin_call` | by the list below | |
 | `PLUGIN_MGMT` install | only the plugins of the list below | Without them there is nothing to see |
@@ -63,10 +64,12 @@ A list **in the agent**: plugin, method, lowest version. All others are refused,
 
 | | Methods |
 |---|---|
-| Allowed | Of the plugins of Platypus: `sys_info`, processes, services (lists only), packages, disks, mounts, users, network, firewall, containers, hardware, scheduled tasks, logins, autostart, databases, web servers, SSH and security audits, credential files (where, not what), development tools, repositories |
-| Allowed **?** | Logs of the system (`journald`, `log-darwin`, `log-windows`): they often hold more than one expects, but are the first thing one looks at |
+| Allowed | Of the plugins of Platypus: `sys_info`, processes, services (lists only), packages, disks, mounts (not Linux: see below), users, network, firewall, containers, hardware, scheduled tasks, logins, autostart, databases, web servers, SSH and security audits, credential files (where, not what), development tools, repositories |
+| Allowed **?** | Logs of the system (`journald`, `log-darwin`, `log-windows`): they often hold more than one expects, but are the first thing one looks at. Their `message` is the verbatim log body, so it can carry whatever an application logged |
 | Refused **?** | Environment variables and command history: the agent sends them as they are, and only the server masks them |
-| Refused | `sys-process`, `sys-files-write`, `unit_action`, `write_proof`, `install_reboot`, `file_contents` of `sys-files-read`. *File integrity* then says that a file changed, not what in it |
+| Refused | `config_audit` (`sys-config-audit`): its `match` field returns fragments of the secrets it finds. `list_config_auditors` stays |
+| Refused | `list_mounts` on Linux (`sys-mounts-linux`): its fstab options are returned verbatim, and a CIFS/SMB line carries `password=` there. darwin and windows have no fstab, so they stay |
+| Refused | `sys-process`, `sys-files-write`, `unit_action`, `show_unit`, `write_proof`, `install_reboot`, `file_contents` of `sys-files-read`. *File integrity* then says that a file changed, not what in it |
 | Refused | Every plugin of somebody else, and every plugin of one's own |
 
 Ways around it, and what stops them:
@@ -76,7 +79,7 @@ Ways around it, and what stops them:
 | A plugin of one's own that runs commands | Only the key of Platypus that is built into the agent counts. A new publisher is not accepted, nor one accepted earlier |
 | An old, signed version of a plugin with a hole | Never older than the installed one, nor than the lowest version on the list |
 | A plugin on the list that can do more than it should | A second barrier where plugins call the agent (`host_funcs.go`): no writing, no processes, no connections. Starting a program is only for the listed plugins that need one, such as `systemctl` or `rpm` |
-| A value in a request that ends up in a command | Before a method gets on the list, all its parameters are read: fixed values, or checked. A test sends each of them hostile values |
+| A value in a request that ends up in a command | A method's parameters are opaque bytes to the agent's gate, so the defence is the second barrier above (a plugin cannot run, write or connect whatever its parameters say) and the answer audit: each method on the list was read to confirm its answer carries no file contents, environment values or secrets whatever its parameters, and the methods whose answer could were refused |
 | Plugins installed before | The same list applies to calls. They stay on the disk and are not started |
 
 ### Upgrades
