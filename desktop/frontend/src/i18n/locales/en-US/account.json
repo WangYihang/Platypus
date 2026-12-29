@@ -141,12 +141,12 @@
         "end": "platypus-cli stays signed in for {{days}} days, also after you sign out here. Under <tokens>Tokens</tokens> you can revoke it at any time.",
         "warning": "Paste this code only into a terminal where you started the sign-in yourself. Whoever has the code can do all of this as you.",
         "terminals": {
-            "title": "Come back to your terminals",
-            "what": "platypus-cli asks for a code before it opens your terminals that go on without a browser. With it, it can list, open and end such terminals, new ones too, and do nothing else.",
+            "title": "Use terminals from the command line",
+            "what": "Paste the code into platypus-cli to come back to your open terminals from the command line, or to open new ones.",
             "name": "Name of this command line",
-            "warning": "Paste this code only into a terminal where platypus-cli asked you for it. Whoever has the code can run commands on your hosts as you.",
-            "list": "Signed in for your terminals",
-            "about": "These can open your terminals that go on without a browser. A sign-in ends when it is not used for a day.",
+            "warning": "Give this code to nobody. Whoever has it can run commands on your hosts.",
+            "list": "Signed-in command lines",
+            "about": "Signed out by itself after 24 hours without use.",
             "ended": "Sign-in ended",
             "end": {
                 "title": "End this sign-in?",

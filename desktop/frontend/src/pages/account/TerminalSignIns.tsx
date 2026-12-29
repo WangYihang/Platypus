@@ -36,6 +36,7 @@ export default function TerminalSignIns() {
             <p className="text-sm text-text-secondary">{t("account:cli.terminals.about")}</p>
             <DataTable<Session>
                 mode="complete"
+                bare
                 id="terminal-sign-ins"
                 noun="session"
                 state={FIXED_TABLE}
@@ -67,10 +68,11 @@ const signInColumns = (t: T, end: (session: Session) => void): CompleteColumn<Se
         phone: "left",
         className: "text-text-secondary",
         cell: (s) => (
-            <>
+            // As high as a row of the access tokens.
+            <div className="py-0.5">
                 <RelativeTime value={s.last_used_at ?? s.created_at} />
                 {s.last_used_ip && <div className="font-mono text-xs">{s.last_used_ip}</div>}
-            </>
+            </div>
         ),
     },
     {

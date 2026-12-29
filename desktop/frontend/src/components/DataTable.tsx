@@ -142,6 +142,8 @@ interface CommonProps<T> {
     selection?: TableSelection<T>;
     /** The start of the toolbar, also there without any rows. */
     leading?: ReactNode;
+    /** No toolbar and no count: a short list right below its own heading. */
+    bare?: boolean;
     /** Below the toolbar, above the table. */
     notice?: ReactNode;
     /** More filters or menus, after the column filters. */
@@ -238,7 +240,7 @@ export default function DataTable<T extends object>(props: DataTableProps<T>) {
         <div className={STACK} data-testid={`${id}-table`} onKeyDown={searchToRows}>
             {selection && selected.rows.length > 0 ? (
                 <SelectionBar noun={noun} selection={selection} selected={selected} rows={rows} {...data.beyond} />
-            ) : (
+            ) : !props.bare && (
                 <DataTableToolbar
                     id={id}
                     state={state}
