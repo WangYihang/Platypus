@@ -211,6 +211,9 @@ It is not asked before terminals, deleting something else or making a token. Who
 commands on the hosts, and one more question at a few buttons does not change
 that; it only teaches people to type codes without thinking ([decision 3](#decisions)).
 
+**Proposed for v2.13.0 (#706): a new token asks too.** A token lives on when the session has ended, so this reason does not hold
+for it. See [the design](confirm-identity.md), which has the new text for this page.
+
 ## Storage
 
 Migration **000116**, new tables only, the same SQL for SQLite and PostgreSQL:
