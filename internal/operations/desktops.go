@@ -225,12 +225,30 @@ func (d *Desktop) Serve(ctx context.Context, browser io.ReadWriter, to Guests) e
 	if err != nil {
 		return d.end(err, host.ended())
 	}
-	err = s.Run()
-	ended := host.ended()
-	_ = conn.Close() // before over, as the input of a guest may wait for it
-	over(err)
+	err, ended := runToTheEnd(s, host, over)
 	return d.end(err, ended)
 }
+
+// runToTheEnd runs s and calls over with how that ended, also when it panics:
+// the shutdown waits for a recording until then. ended is how the host ended
+// before that closed the connection to it.
+func runToTheEnd(s interface{ Run() error }, host hostEnd, over func(error)) (err, ended error) { //nolint:staticcheck,revive // two ends, neither is the error of this function
+	err = errCrashed
+	defer func() {
+		_ = host.Close() // before over, as the input of a guest may wait for it
+		over(err)
+	}()
+	err = s.Run()
+	return err, host.ended()
+}
+
+type hostEnd interface {
+	io.Closer
+	ended() error
+}
+
+// errCrashed is how a session ended that did not return.
+var errCrashed = errors.New("the server had an error")
 
 func (d *Desktop) newSession(browser io.ReadWriter, host io.ReadWriteCloser) desktopSession {
 	if d.protocol == DesktopRDP {
@@ -295,6 +313,8 @@ func (d *Desktop) record(ctx context.Context, s desktopSession, screen rfb.Scree
 		failure := ""
 		if bad, ok := errors.AsType[*rfb.Error](err); ok {
 			failure = bad.Error()
+		} else if errors.Is(err, errCrashed) {
+			failure = err.Error()
 		}
 		rec.Finish(failure)
 	}, nil
