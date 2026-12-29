@@ -31,7 +31,8 @@ func (s *Service) renamePasskey(ctx context.Context, c *Call, req *RenamePasskey
 	return &Done{}, nil
 }
 
-// removePasskey also ends the sessions made with it: the device may be lost.
+// removePasskey also ends the sessions made with it, and what they gave: the
+// device may be lost.
 func (s *Service) removePasskey(ctx context.Context, c *Call, req *RemovePasskeyRequest) (*Done, error) {
 	p, err := s.ownPasskey(ctx, c, req.ID)
 	if err != nil {

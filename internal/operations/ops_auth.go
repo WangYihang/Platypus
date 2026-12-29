@@ -473,6 +473,10 @@ func (s *Service) storeSession(ctx context.Context, c *Call, u *user.User, prefi
 		loginFailed(c, "wrong_passkey", err.Error())
 		return nil, errPasskey(apierror.CodeUnauthenticated)
 	}
+	if errors.Is(err, storage.ErrGiverEnded) {
+		c.setOutcome(storage.OutcomeDenied, err.Error())
+		return nil, errWrongCode()
+	}
 	if errors.Is(err, storage.ErrPasswordChanged) {
 		loginFailed(c, "password_changed", "the password changed during the sign-in")
 		return nil, errInvalidCredentials()

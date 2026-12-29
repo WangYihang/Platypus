@@ -16,7 +16,8 @@ The sign-in page then has *Sign in with a passkey*. Nobody types a user name the
 server asks [once more who you are](permissions.md), a passkey does as well.
 
 - **Add a second one** on another device, or keep the password at hand. You can have 20.
-- Remove it on the page and on the device. The sessions made with it end.
+- Remove it on the page and on the device. The sessions made with it end, and so do
+  [terminals of the command line](command-line.md#leave-a-terminal-and-come-back) that were signed in from them.
 
 ## What it needs
 

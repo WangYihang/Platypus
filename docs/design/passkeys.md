@@ -66,7 +66,7 @@ The relying party ID is **the host name in the address bar**, without the port. 
 - Both ask for password and code again, as [changing the app](second-factor.md#sessions-tokens-and-other-ways-in) does. A
   passkey answers that question too, here and everywhere it is asked. Renaming does not ask.
 - Only a browser session can do it, no access token. Somebody who must set up a second factor first gets the page with the app, as today.
-- Removing one ends the sessions made with it, except the present one. A new password ends sessions, as today; passkeys
+- Removing one ends the sessions made with it, except the present one, and every [sign-in for terminals](terminal-cli.md) that they gave, also after they ended. A new password ends sessions, as today; passkeys
   stay, and the page lists them.
 - **Administrator**: *Admin → Users → Remove passkeys*, with the rules and the reminder of *Remove second factor*. It removes all of a user and ends their
   sessions. For the last administrator: `platypus-server user remove-passkeys NAME`. Deleting a user deletes them.

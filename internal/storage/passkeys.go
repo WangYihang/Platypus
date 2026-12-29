@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/optoken"
 )
 
 // FormatPasskeys: a session may come from a passkey. An older server would send
@@ -195,8 +197,10 @@ func (r *PasskeyRepo) Rename(ctx context.Context, userID, id, name string) error
 }
 
 // Remove deletes a passkey of the user and ends the sessions made with it but
-// keep. It returns their ids.
+// keep. It also ends every sign-in for terminals that one of them gave, even one
+// that has ended since, and keep too. It returns their ids.
 func (r *PasskeyRepo) Remove(ctx context.Context, userID, id, keep string, at time.Time) (ended []string, err error) {
+	const made = `(SELECT token_id FROM passkey_sessions WHERE passkey_id = ?)`
 	err = r.inTx(ctx, func(tx *sql.Tx) error {
 		// First, so that a sign-in with it at the same moment is refused or seen.
 		n, err := execCount(ctx, tx, `DELETE FROM user_passkeys WHERE id = ? AND user_id = ?`, id, userID)
@@ -206,25 +210,42 @@ func (r *PasskeyRepo) Remove(ctx context.Context, userID, id, keep string, at ti
 		if n == 0 {
 			return ErrNotFound
 		}
-		rows, err := tx.QueryContext(ctx, `
-			UPDATE auth_tokens SET revoked_at = ?, revoked_by_user = ?, revoked_reason = 'passkey removed'
-			 WHERE token_id IN (SELECT token_id FROM passkey_sessions WHERE passkey_id = ?)
-			   AND token_id <> ? AND revoked_at IS NULL
-			RETURNING token_id`, at.UTC(), userID, id, keep)
-		if err != nil {
+		end := func(which string, args ...any) error {
+			ids, err := revokeWhere(ctx, tx, userID, "passkey removed", at, which, args...)
+			ended = append(ended, ids...)
 			return err
 		}
-		defer func() { _ = rows.Close() }()
-		for rows.Next() {
-			var token string
-			if err := rows.Scan(&token); err != nil {
-				return err
-			}
-			ended = append(ended, token)
+		if err := end(`token_id IN `+made+` AND token_id <> ?`, id, keep); err != nil {
+			return err
 		}
-		return rows.Err()
+		// After the sessions: one that is giving a sign-in holds its row until
+		// that can be seen here (CreateSessionWith).
+		return end(`kind = 'user_session' AND user_id = ? AND substr(token_id, 1, ?) = ? AND description IN `+made,
+			userID, len(optoken.TerminalsPrefix), optoken.TerminalsPrefix, id)
 	})
 	return ended, err
+}
+
+// revokeWhere revokes the live tokens that match and returns their ids.
+func revokeWhere(ctx context.Context, tx *sql.Tx, byUser, reason string, at time.Time, which string, args ...any) ([]string, error) {
+	//nolint:gosec // G202: constant fragments, values bound
+	rows, err := tx.QueryContext(ctx, `
+		UPDATE auth_tokens SET revoked_at = ?, revoked_by_user = ?, revoked_reason = ?
+		 WHERE revoked_at IS NULL AND `+which+`
+		RETURNING token_id`, append([]any{at.UTC(), byUser, reason}, args...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 // RemoveAll deletes the passkeys of a user, of a role that check allows, and

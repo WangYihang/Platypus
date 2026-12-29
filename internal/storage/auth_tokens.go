@@ -202,8 +202,13 @@ func (r *AuthTokenRepo) CreateSessionIf(ctx context.Context, s *UserSession, pas
 	return r.CreateSessionWith(ctx, s, passwordHash, nil)
 }
 
+// ErrGiverEnded says that the session that gives a sign-in (UserSession.GivenBy)
+// has been revoked.
+var ErrGiverEnded = errors.New("storage: the session that gave the sign-in has ended")
+
 // CreateSessionWith is CreateSessionIf for a user who has signed in with a
-// passkey, unless with is nil. Its errors are those of PasskeyRepo.Use too.
+// passkey, unless with is nil. Its errors are those of PasskeyRepo.Use too, and
+// ErrGiverEnded.
 func (r *AuthTokenRepo) CreateSessionWith(ctx context.Context, s *UserSession, passwordHash string, with *PasskeyUse) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -216,6 +221,16 @@ func (r *AuthTokenRepo) CreateSessionWith(ctx context.Context, s *UserSession, p
 	}
 	if same == 0 {
 		return ErrPasswordChanged
+	}
+	if s.GivenBy != "" {
+		// Its row is held until the end, so that who ends it sees s.
+		live, err := execCount(ctx, tx, `UPDATE auth_tokens SET revoked_at = NULL WHERE token_id = ? AND revoked_at IS NULL`, s.GivenBy)
+		if err != nil {
+			return err
+		}
+		if live == 0 {
+			return ErrGiverEnded
+		}
 	}
 	if err := insertSession(ctx, tx, s); err != nil {
 		return err

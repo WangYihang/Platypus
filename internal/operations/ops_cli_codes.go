@@ -108,7 +108,7 @@ func (s *Service) redeemCode(ctx context.Context, c *Call, code string, wanted f
 	if !ok || session == nil || !wanted(data) {
 		end(LoginFailed)
 		c.setOutcome(storage.OutcomeDenied, "wrong code")
-		return nil, Errorf(apierror.CodeUnauthenticated, "the code is wrong, too old or was used before")
+		return nil, errWrongCode()
 	}
 	end(LoginSucceeded)
 	owner := &authz.Principal{UserID: session.UserID, TokenID: session.TokenID}
@@ -123,4 +123,8 @@ func (s *Service) redeemCode(ctx context.Context, c *Call, code string, wanted f
 		return nil, fromAuthz(err)
 	}
 	return owner, nil
+}
+
+func errWrongCode() error {
+	return Errorf(apierror.CodeUnauthenticated, "the code is wrong, too old or was used before")
 }
