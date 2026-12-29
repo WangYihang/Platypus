@@ -142,7 +142,7 @@ func TestServerChannelAddressNeedsWhatItTells(t *testing.T) {
 	caller := f.roleCaller(t, "other", authz.AlertsManage, authz.HostsRead, authz.InventoryRead, authz.ActivityRead)
 	caller.Role = "settings"
 	for what, tells := range map[string]AlertChannelFields{
-		"hosts": {HostEvents: new(true)}, "alerts": {LeastSeverity: new("high")}, "events": {Events: &[]string{storage.EventTerminalOpened}}, "nothing": {},
+		"hosts": {HostEvents: new(true)}, "alerts": {LeastSeverity: new("high")}, "events": {Events: &[]string{storage.EventTerminalOpened}}, "accounts": {}, "nothing": {Events: &[]string{storage.EventServerDiskLow}},
 	} {
 		tells.Name, tells.Settings = new("x"), map[string]string{"url": "https://hooks.example/x"}
 		ch, err := f.svc.CreateServerChannel.Do(t.Context(), f.callers["global-admin"], &ServerWide[CreateAlertChannelRequest]{CreateAlertChannelRequest{Kind: "slack", AlertChannelFields: tells}})

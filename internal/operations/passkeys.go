@@ -389,6 +389,7 @@ func (s *Service) signInWithPasskey(ctx context.Context, c *Call, req *PasskeySi
 	}
 	s.noteSignIn(ctx, u.ID, "", "", time.Now())
 	c.setActorUser(u.ID)
+	s.tellNewNetwork(ctx, c, u, FactorPasskey)
 	return out, s.justConfirmed(out, FactorPasskey)
 }
 

@@ -40,7 +40,8 @@ type message struct {
 	// hostsAbout has the hosts when the message is about one or two of them and nothing
 	// else, or is nil.
 	hostsAbout []hostMessage
-	template   *hostTemplate // of the channel, nil for the built-in words
+	account    *accountMessage // when the message is about one event of an account and nothing else
+	template   *hostTemplate   // of the channel, nil for the built-in words
 }
 
 // alerts counts the alerts of the message, listed or not.
@@ -67,6 +68,10 @@ func (m message) link() (href, label string) {
 		return m.web + "/overview", openOverview.In(m.language)
 	case len(m.hostsAbout) == 1:
 		return m.hostsAbout[0].href, openHost.In(m.language)
+	case m.account != nil:
+		return m.account.href, viewActivity.In(m.language)
+	case m.onlyAccounts():
+		return m.activityURL(), viewActivity.In(m.language)
 	case m.count() == 1 && len(m.events) == 1:
 		return m.eventURL(m.events[0]), openDetails.In(m.language)
 	case m.server && len(m.projects) != 1:
@@ -98,6 +103,9 @@ func (m message) title() string {
 	}
 	if len(m.hostsAbout) == 1 {
 		return m.hostsAbout[0].title
+	}
+	if m.account != nil {
+		return m.account.title
 	}
 	name := shorten(m.project.Name, 200, plain)
 	if news := m.news(); news != "" {
@@ -143,6 +151,9 @@ func (m message) text(limit int, clean func(string) string) string {
 	}
 	if m.hostsAbout != nil {
 		return m.aboutText(limit, clean)
+	}
+	if m.account != nil {
+		return shorten(strings.Join(m.account.lines(), "\n"), limit, clean)
 	}
 	lines, rest := m.told(limit, clean)
 	if rest != "" {

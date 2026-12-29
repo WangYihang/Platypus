@@ -32,8 +32,9 @@ func TestChannelEventsNeedTheirSource(t *testing.T) {
 		{only, []string{storage.EventHostPending, storage.EventTerminalOpened}, apierror.CodeForbidden},
 		{only, []string{storage.EventEnrollmentTokenCreated}, apierror.CodeForbidden},
 		{f.callers["admin"], []string{"host.renamed"}, apierror.CodeInvalidArgument},
-		{f.callers["admin"], storage.ChannelEvents, apierror.CodeInvalidArgument}, // the disk of the server
-		{f.callers["admin"], slices.DeleteFunc(slices.Clone(storage.ChannelEvents), func(e string) bool { return e == storage.EventServerDiskLow }), ""},
+		{f.callers["admin"], storage.ChannelEvents, apierror.CodeInvalidArgument}, // some are only for the server
+		{f.callers["admin"], slices.DeleteFunc(slices.Clone(storage.ChannelEvents), storage.ServerEvent), ""},
+		{f.callers["admin"], []string{storage.EventNewAdmin}, apierror.CodeInvalidArgument},
 		{only, []string{}, ""},
 		{only, []string{storage.EventHostPending}, apierror.CodeForbidden},
 	} {

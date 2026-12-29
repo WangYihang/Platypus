@@ -20,6 +20,11 @@ const (
 	// StateDisksTold is how little room the disks of the server had, by path,
 	// when its channels were last told.
 	StateDisksTold = "disks_told"
+	// StateFailuresTold is failuresTold.
+	StateFailuresTold = "failed_sign_ins_told"
+	// StateAccountEventsAnswered says that an administrator chose whether channels
+	// are told of AccountEvents.
+	StateAccountEventsAnswered = "account_events_answered"
 )
 
 // NewVersion is the value of StateNewVersion: what the last check found.

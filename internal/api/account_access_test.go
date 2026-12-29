@@ -52,8 +52,10 @@ func TestAccountAccess(t *testing.T) {
 			held, not      []string
 		}{
 			"global admin":           {mintSessionForTest(t, db, root), p.ID, []string{"hosts:exec", "files:delete", "admin:users", "projects:create"}, nil},
-			"global admin, server":   {mintSessionForTest(t, db, root), "", []string{"admin:users"}, []string{"hosts:exec"}},
+			"global admin, server":   {mintSessionForTest(t, db, root), "", []string{"admin:users", "activity:read"}, []string{"hosts:exec"}},
 			"global admin, no such":  {mintSessionForTest(t, db, root), "nope", []string{"admin:users"}, []string{"hosts:exec"}},
+			"a token, server":        {mintPATForTest(t, db, root, []string{"hosts:read"}), "", nil, []string{"activity:read"}},
+			"project admin, server":  {mintSessionForTest(t, db, lead), "", nil, []string{"activity:read"}},
 			"project admin":          {mintSessionForTest(t, db, lead), p.ID, []string{"projects:settings", "files:delete"}, []string{"projects:delete", "admin:users"}},
 			"project admin, another": {mintSessionForTest(t, db, lead), other.ID, nil, []string{"hosts:read", "projects:settings"}},
 			"custom role":            {mintSessionForTest(t, db, shell), p.ID, []string{"hosts:exec"}, []string{"files:delete", "files:write"}},

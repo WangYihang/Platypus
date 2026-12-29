@@ -67,7 +67,7 @@ func TestTestMessageNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, err := f.svc.TestServerChannel.Do(ctx, f.callers["global-admin"], &ServerWide[AlertChannelRequest]{AlertChannelRequest{ID: server.ID}})
-	if err != nil || !res.OK || !strings.Contains(said, "This channel receives: disk of the server almost full.") || !strings.Contains(said, "/admin/channels") {
+	if err != nil || !res.OK || !strings.Contains(said, "This channel receives: accounts and rights, disk of the server almost full.") || !strings.Contains(said, "/admin/channels") {
 		t.Errorf("%+v %v: %s", res, err, said)
 	}
 }

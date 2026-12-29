@@ -317,6 +317,7 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
 	c.setMeta("role", string(u.Role))
+	s.tellNewAdmin(ctx, c, u, "")
 	for _, m := range memberships {
 		s.recordNewMember(c, u, m)
 	}
@@ -401,12 +402,14 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 			return nil, err
 		}
 		c.rightsUsed = u.ID == c.Caller.UserID // their own password may follow
+		before := u.Role
 		u.Role = role
 		c.setMeta("role", string(role))
+		s.tellNewAdmin(ctx, c, u, before)
 	}
 	if req.Password != nil {
 		set := func(now bool) error {
-			return s.resetPassword(ctx, c, storage.PasswordReset{UserID: u.ID, Hash: hashed, RemovePasskeys: req.RemovePasskeys}, roleCheck(confirmed || now))
+			return s.resetPassword(ctx, c, u, storage.PasswordReset{UserID: u.ID, Hash: hashed, RemovePasskeys: req.RemovePasskeys}, roleCheck(confirmed || now))
 		}
 		if err := s.withConfirmation(ctx, c, req.Proof, insteadOfReset, set); err != nil {
 			return nil, err
@@ -462,7 +465,7 @@ func (s *Service) setUserRole(ctx context.Context, id string, role user.Role, ch
 // user: the account may be in the wrong hands, and a token would outlive the
 // reset. The hook runs before the operation returns, so they are refused at
 // once.
-func (s *Service) resetPassword(ctx context.Context, c *Call, p storage.PasswordReset, check storage.RoleCheck) error {
+func (s *Service) resetPassword(ctx context.Context, c *Call, u *user.User, p storage.PasswordReset, check storage.RoleCheck) error {
 	p.By, p.Reason, p.At = c.Caller.UserID, "admin password reset", time.Now()
 	done, err := s.db.Users().ResetPassword(ctx, p, check)
 	if err != nil {
@@ -471,13 +474,17 @@ func (s *Service) resetPassword(ctx context.Context, c *Call, p storage.Password
 		}
 		return userLookup(err, "update password")
 	}
-	return s.accessEnded(ctx, c, p, done)
+	return s.accessEnded(ctx, c, u, p, done, "")
 }
 
-// accessEnded is endAccess after p, with what p itself took away.
-func (s *Service) accessEnded(ctx context.Context, c *Call, p storage.PasswordReset, done storage.ResetDone) error {
+// accessEnded is endAccess after p, with what p itself took away. by is who gave
+// the link for p, "" without one.
+func (s *Service) accessEnded(ctx context.Context, c *Call, u *user.User, p storage.PasswordReset, done storage.ResetDone, by string) error {
 	if p.RemovePasskeys {
 		c.setMeta("passkeys_removed", done.Passkeys)
+	}
+	if done.Passkeys > 0 {
+		s.tellRemoved(ctx, c, u, by, storage.RemovedPasskeys)
 	}
 	err := s.endAccess(ctx, c, p.UserID, p.By, p.Reason)
 	if n, ok := c.Meta["sessions_revoked"].(int); ok {

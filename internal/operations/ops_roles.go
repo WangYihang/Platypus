@@ -305,6 +305,7 @@ func (s *Service) updateRole(ctx context.Context, c *Call, req *UpdateRoleReques
 	if s.hooks.RoleChanged != nil {
 		s.hooks.RoleChanged(req.Slug)
 	}
+	s.tellAdminRole(ctx, c, before, role)
 	c.setMeta("permissions", role.Permissions)
 	c.setChange("", before.Permissions, role.Permissions)
 	if role.HostUser != "" || before.HostUser != "" {

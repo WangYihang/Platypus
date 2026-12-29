@@ -65,6 +65,7 @@ func (s *Service) removeSecondFactor(ctx context.Context, c *Call, req *RemoveSe
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "remove the second factor", Err: err}
 	}
+	s.tellRemoved(ctx, c, u, "", storage.RemovedSecondFactor)
 	// The lost phone may be signed in.
 	n, err := s.db.AuthTokens().RevokeAllSessionsForUser(ctx, u.ID, c.Caller.UserID, "second factor removed", time.Now().UTC())
 	s.userChanged(u.ID)

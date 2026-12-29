@@ -505,7 +505,7 @@ func auditInterceptor(next Handler) Handler {
 	return func(ctx context.Context, c *Call) (any, error) {
 		out, err := next(ctx, c)
 		a := c.Spec.Audit
-		if a == nil || c.noAudit || (a.Reads && !c.Caller.Origin.auditsReads()) || (a.FailuresOnly && err == nil) {
+		if a == nil || c.noAudit && len(c.tells) == 0 || (a.Reads && !c.Caller.Origin.auditsReads()) || (a.FailuresOnly && err == nil) {
 			return out, err
 		}
 		activity.Record(auditRow(c, err))
@@ -521,6 +521,7 @@ func auditRow(c *Call, err error) activity.Input {
 		DurationMs: &dur,
 		At:         c.Start.UTC(),
 		Outcome:    storage.OutcomeSuccess,
+		Tells:      c.tells,
 	}
 	if c.action != "" {
 		in.Action = c.action

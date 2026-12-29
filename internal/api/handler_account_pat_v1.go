@@ -368,7 +368,8 @@ type accessResponse struct {
 // @Summary     Say what you may do
 // @Description Every permission, and whether the caller holds it on the server or in the
 // @Description project. A project the caller is not in answers like one that does not
-// @Description exist: nothing in it is held.
+// @Description exist: nothing in it is held. Without a project, activity:read is about the
+// @Description activity log of the whole server.
 // @ID          get_access
 // @Tags        account
 // @Produce     json

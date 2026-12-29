@@ -160,6 +160,7 @@ admin:settings
 	DELETE /api/v1/admin/alert_channels/:id
 	PATCH /api/v1/admin/alert_channels/:id
 	GET /api/v1/admin/alert_channels/:id/deliveries
+	POST /api/v1/admin/alert_channels/account_events
 	POST /api/v1/admin/alert_channels/preview
 	POST /api/v1/admin/alert_channels/:id/test
 	POST /api/v1/admin/alert_deliveries/:id/retry

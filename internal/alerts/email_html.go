@@ -82,6 +82,9 @@ func (m message) emailHTML() (string, error) {
 		m.summaryPage(&p)
 	case m.hostsAbout != nil:
 		m.hostsPage(&p)
+	case m.account != nil:
+		a := m.account
+		p.Heading, p.Period, p.Notes = a.title, a.line, a.lines()[1:]
 	default:
 		if p.Heading = m.news(); p.Heading == "" {
 			p.Heading = deletedWord.In(l)

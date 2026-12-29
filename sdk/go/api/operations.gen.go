@@ -54,6 +54,15 @@ func (c *Client) AgentSysinfo(ctx context.Context, pid string, agentID string) (
 	return call[SysInfoResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/sys"})
 }
 
+// AnswerAccountEvents: Choose whether the server's channels are told of accounts and rights
+// Needs admin:settings, and activity:read to turn it on. It answers ask_account_events of the list of the channels, once
+// for the server. With on, every channel of the server is told of a new administrator, of a second factor or passkeys that
+// somebody else removed, of access tokens with wide rights, of administrators who sign in from a new network and of many
+// failed sign-ins. A channel can leave out any of them afterwards.
+func (c *Client) AnswerAccountEvents(ctx context.Context, body *AnswerAccountEventsRequest) (*AnsweredAccountEvents, error) {
+	return call[AnsweredAccountEvents](ctx, c, request{method: "POST", path: "/api/v1/admin/alert_channels/account_events", body: body})
+}
+
 // ApproveHostAnswer is the answer of ApproveHost.
 type ApproveHostAnswer struct {
 	Status string `json:"status,omitzero"`
@@ -643,8 +652,9 @@ func (c *Client) CreateRole(ctx context.Context, body *CreateRoleRequest) (*Role
 
 // CreateServerChannel: Create an alert channel of the server
 // Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but
-// rules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.
-// What it tells needs the permission in all projects. It has no weekly summary. There may be 20.
+// rules cannot name it: least_severity says which alerts it gets. Without it, host_events and with events: [] it is told nothing.
+// What it tells needs the permission in all projects. It has no weekly summary. There may be 20. Without events
+// it is told of full disks of the server and, if the caller has activity:read, of accounts and rights.
 func (c *Client) CreateServerChannel(ctx context.Context, body *AlertChannelCreateRequest) (*AlertChannelView, error) {
 	return call[AlertChannelView](ctx, c, request{method: "POST", path: "/api/v1/admin/alert_channels", body: body})
 }
@@ -1390,7 +1400,8 @@ type GetAccessQuery struct {
 // GetAccess: Say what you may do
 // Every permission, and whether the caller holds it on the server or in the
 // project. A project the caller is not in answers like one that does not
-// exist: nothing in it is held.
+// exist: nothing in it is held. Without a project, activity:read is about the
+// activity log of the whole server.
 func (c *Client) GetAccess(ctx context.Context, q *GetAccessQuery) (*AccessResponse, error) {
 	return call[AccessResponse](ctx, c, request{method: "GET", path: "/api/v1/account/access", query: query(q)})
 }
@@ -2267,6 +2278,8 @@ type ListAllActivitiesQuery struct {
 	Cursor string `url:"cursor"`
 	// Include a total count (capped at 10,000)
 	IncludeTotal *bool `url:"include_total"`
+	// Only this entry
+	ID int64 `url:"id"`
 	// global (project-less rows only) | project (with project_id)
 	Scope string `url:"scope"`
 	// Project ID, with scope=project

@@ -73,6 +73,12 @@ var eventWords = map[string]eventWord{
 		translate.Both("disk of the server almost full", "服务端磁盘空间不足"),
 		amount{"%d disk almost full", "%d disks almost full", "%d 个磁盘空间不足"},
 	},
+	// A title counts these together.
+	storage.EventNewAdmin:          {label: translate.Both("new administrator", "新的管理员")},
+	storage.EventProtectionRemoved: {label: translate.Both("second factor removed", "移除第二步验证")},
+	storage.EventWideToken:         {label: translate.Both("token with wide rights", "权限较大的令牌")},
+	storage.EventNewNetwork:        {label: translate.Both("sign-in from a new network", "从新的网络登录")},
+	storage.EventFailedSignIns:     {label: translate.Both("many failed sign-ins", "多次登录失败")},
 }
 
 // Titles, links and the frame of a text.

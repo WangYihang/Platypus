@@ -29,7 +29,7 @@ type ServerChannelView struct {
 	Kind          string   `json:"kind" enums:"json,slack,feishu,telegram,wecom,dingtalk,email,ntfy,gotify,bark,discord"`
 	LeastSeverity string   `json:"least_severity,omitempty" enums:"critical,high,medium,low,info"`
 	HostEvents    bool     `json:"host_events"`
-	Events        []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended,server.disk_low"`
+	Events        []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended,server.disk_low,account.new_admin,account.protection_removed,account.wide_token,account.new_network,account.failed_sign_ins"`
 }
 
 // SameAddress is another channel that sends to the same address.
@@ -58,6 +58,9 @@ func (s *Service) registerServerChannels() {
 	s.TestServerChannel = define(s, Spec{
 		Name: "test_server_channel", Action: authz.AdminSettings, Reach: ReachNoHosts, SideEffect: Additive, Audit: audit("server_channel.test"),
 	}, ofServerChannel(s, channelID, s.testAlertChannel))
+	s.AnswerAccountEvents = define(s, Spec{
+		Name: "answer_account_events", Action: authz.AdminSettings, Reach: ReachNoHosts, SideEffect: Destructive, Audit: audit("server_channel.account_events"),
+	}, s.answerAccountEvents)
 	s.PreviewServerHostMessage = define(s, Spec{Name: "preview_server_host_message", Action: authz.AdminSettings, Reach: ReachNoHosts}, serverWide(s.previewHostMessage))
 	s.RetryServerDelivery = define(s, Spec{
 		Name: "retry_server_delivery", Action: authz.AdminSettings, Reach: ReachNoHosts, SideEffect: Additive, Audit: audit("server_delivery.retry"),

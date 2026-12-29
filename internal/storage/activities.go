@@ -51,6 +51,9 @@ type Activity struct {
 	// ActorName is what a reader calls the actor. It is not stored:
 	// internal/operations fills it in for the rows it returns.
 	ActorName string
+
+	// Tells are for the channels of the server, when the row is stored.
+	Tells []AccountEvent `json:"-"`
 }
 
 // actor type constants.
@@ -161,8 +164,7 @@ func recordMixed(ctx context.Context, tx *sql.Tx, es []*Activity) error {
 
 // notPlain reports whether e takes more than its row.
 func notPlain(e *Activity) bool {
-	event, _, _ := activityEvent(e)
-	return event != "" || coalescible(e)
+	return tells(e) || coalescible(e)
 }
 
 func recordOther(ctx context.Context, tx *sql.Tx, e *Activity) error {
@@ -181,7 +183,7 @@ func recordOther(ctx context.Context, tx *sql.Tx, e *Activity) error {
 // for the caller to try again. If only the channels can never be told, the row
 // is stored alone.
 func (r *ActivityRepo) recordWithEvent(ctx context.Context, e *Activity) error {
-	if event, _, _ := activityEvent(e); event == "" {
+	if !tells(e) {
 		return insertActivity(ctx, r.db, e, "")
 	}
 	err := inTx(ctx, r.db, func(tx *sql.Tx) error {
@@ -351,6 +353,7 @@ func (r *ActivityRepo) Complete(ctx context.Context, id int64, outcome, meta str
 // pointer to "" (only global events, project_id IS NULL), pointer to a
 // specific id (that project; optionally merge global via IncludeGlobal).
 type ActivityFilter struct {
+	ID            int64 // only this row
 	ProjectID     *string
 	IncludeGlobal bool // when ProjectID is set, also include project_id IS NULL rows
 	// GlobalActor, when set with IncludeGlobal, limits the merged

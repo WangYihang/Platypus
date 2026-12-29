@@ -218,6 +218,7 @@ func (w *Channels) post(ctx context.Context, ch *storage.AlertChannel, m message
 		return &notify.SendError{Reason: "the project could not be read", Retry: true}
 	}
 	m.now, m.channel, m.language, m.zone = w.now(), ch.Name, ch.Language, zoneOf(ch)
+	m.aboutAccount(settings)
 	if len(m.hosts) > 0 && ch.Kind != ChannelJSON {
 		w.aboutHosts(ctx, ch, settings, &m)
 	}

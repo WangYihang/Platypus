@@ -161,7 +161,7 @@ func (s *Service) usePasswordLink(ctx context.Context, c *Call, req *UsePassword
 	}
 	c.setActorUser(u.ID)
 	c.setMeta("password_changed", true)
-	return &UserRow{User: u}, s.accessEnded(ctx, c, p, done)
+	return &UserRow{User: u}, s.accessEnded(ctx, c, u, p, done, l.MadeBy)
 }
 
 // linkUsed is the answer to err of the transaction that uses a link: another

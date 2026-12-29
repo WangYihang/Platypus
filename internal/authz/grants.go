@@ -93,13 +93,18 @@ func outlasts(end, own time.Time) bool {
 }
 
 // HeldIn returns which of perms p may use: a server permission anywhere,
-// any other in the project, so none of those without one. It is what
+// any other in the project, so none of those without one but ActivityRead,
+// which without one is about the log of the whole server. It is what
 // Authorize says of each, for a UI that offers only what will work.
 func (a *Authorizer) HeldIn(ctx context.Context, p *Principal, projectID string, perms []string) ([]string, error) {
 	var held []string
 	for _, perm := range perms {
 		action := Action(perm)
-		ok, err := a.Can(ctx, p, action, Resource{ProjectID: projectID, Server: serverAction(action)})
+		res := Resource{ProjectID: projectID, Server: serverAction(action)}
+		if projectID == "" && action == ActivityRead {
+			res = Resource{Global: true}
+		}
+		ok, err := a.Can(ctx, p, action, res)
 		if err != nil {
 			return nil, err
 		}

@@ -731,6 +731,7 @@ type Service struct {
 	PreviewHostMessage          *Op[PreviewHostMessageRequest, alerts.HostPreview]
 	PreviewServerHostMessage    *Op[ServerWide[PreviewHostMessageRequest], alerts.HostPreview]
 	RetryServerDelivery         *Op[ServerWide[RetryAlertDeliveryRequest], RetriedAlertDelivery]
+	AnswerAccountEvents         *Op[AnswerAccountEventsRequest, AnsweredAccountEvents]
 
 	ListScripts  *Op[ListScriptsRequest, ScriptsPage]
 	ReadyScripts *Op[ReadyScriptsRequest, ReadyScripts]

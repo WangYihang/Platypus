@@ -82,6 +82,9 @@ func (s *Service) removePasskeys(ctx context.Context, c *Call, req *RemovePasske
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "remove the passkeys", Err: err}
 	}
 	c.setMeta("passkeys", removed)
+	if removed > 0 {
+		s.tellRemoved(ctx, c, u, "", storage.RemovedPasskeys)
+	}
 	n, err := s.db.AuthTokens().RevokeAllSessionsForUser(ctx, u.ID, c.Caller.UserID, "passkeys removed", time.Now().UTC())
 	s.userChanged(u.ID)
 	if err != nil {

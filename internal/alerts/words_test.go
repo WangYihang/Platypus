@@ -189,6 +189,10 @@ func bothExamples(t *testing.T) []oneMessage {
 			{Disk: &storage.EventDisk{Path: "/data", Level: "critical", FreeBytes: 180 << 20, TotalBytes: 40 << 30}},
 		},
 	}
+	for _, e := range accountExamples() {
+		add("one event, "+e.name, message{events: []storage.ChannelEvent{e.event}})
+		events[e.event.Event] = append(events[e.event.Event], e.event.EventData)
+	}
 	for _, event := range storage.ChannelEvents {
 		m := message{}
 		for _, data := range events[event] {
@@ -236,6 +240,7 @@ func TestWordsInBothLanguages(t *testing.T) {
 		for _, l := range []translate.Language{translate.English, translate.Chinese} {
 			m := e.message
 			m.language = l
+			m.aboutAccount(nil)
 			_, label := m.link()
 			text := m.text(5_000, plain)
 			fmt.Fprintf(&b, "\n%s\n%s\n(%s)\n", m.title(), text, label)

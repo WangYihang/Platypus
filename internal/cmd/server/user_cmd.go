@@ -115,7 +115,7 @@ func makeAdmin(ctx context.Context, db *storage.DB, name string, password newPas
 		return fmt.Errorf("change the role: %w", err)
 	}
 	fmt.Fprintf(out, "%s is a global administrator now. A running server knows it within 30 seconds.\n", u.Username)
-	return record(ctx, db, u, "user.update", map[string]any{"role": user.RoleAdmin})
+	return record(ctx, db, u, "user.update", map[string]any{"role": user.RoleAdmin}, newAdmin(u))
 }
 
 func createAdmin(ctx context.Context, db *storage.DB, name string, password newPasswordFlag, out io.Writer) error {
@@ -132,7 +132,7 @@ func createAdmin(ctx context.Context, db *storage.DB, name string, password newP
 		return fmt.Errorf("create %s: %w", name, err)
 	}
 	fmt.Fprintf(out, "Created the global administrator %s.\n", name)
-	return record(ctx, db, u, "user.create", map[string]any{"role": user.RoleAdmin})
+	return record(ctx, db, u, "user.create", map[string]any{"role": user.RoleAdmin}, newAdmin(u))
 }
 
 func setPassword(ctx context.Context, db *storage.DB, name string, password newPasswordFlag, passkeys bool, out io.Writer) error {
@@ -161,12 +161,15 @@ func setPassword(ctx context.Context, db *storage.DB, name string, password newP
 	}
 	sessions += done.Sessions
 	about := map[string]any{"password_changed": true, "sessions_revoked": sessions, "tokens_revoked": len(tokens)}
-	removed := ""
+	gone := ""
 	if passkeys {
 		about["passkeys_removed"] = done.Passkeys
-		removed = fmt.Sprintf("Removed %d passkey(s). ", done.Passkeys)
+		gone = fmt.Sprintf("Removed %d passkey(s). ", done.Passkeys)
 	}
-	fmt.Fprintf(out, "%s has the new password. %sEnded %d session(s) and %d access token(s). A running server knows it within 30 seconds.\n", u.Username, removed, sessions, len(tokens))
+	fmt.Fprintf(out, "%s has the new password. %sEnded %d session(s) and %d access token(s). A running server knows it within 30 seconds.\n", u.Username, gone, sessions, len(tokens))
+	if done.Passkeys > 0 {
+		return record(ctx, db, u, "user.update", about, removed(ctx, db, u, storage.RemovedPasskeys))
+	}
 	return record(ctx, db, u, "user.update", about)
 }
 
@@ -191,7 +194,7 @@ func removeSecondFactor(ctx context.Context, db *storage.DB, name string, out io
 		return fmt.Errorf("remove the second factor: %w", err)
 	}
 	fmt.Fprintf(out, "Removed the second factor of %s and ended %d session(s). %s now signs in with the password alone. A running server knows it within 30 seconds.\n", u.Username, n, u.Username)
-	return record(ctx, db, u, "user.second_factor_remove", map[string]any{"sessions_revoked": n})
+	return record(ctx, db, u, "user.second_factor_remove", map[string]any{"sessions_revoked": n}, removed(ctx, db, u, storage.RemovedSecondFactor))
 }
 
 func removePasskeys(ctx context.Context, db *storage.DB, name string, out io.Writer) error {
@@ -207,7 +210,7 @@ func removePasskeys(ctx context.Context, db *storage.DB, name string, out io.Wri
 		return fmt.Errorf("%s has no passkey", u.Username)
 	}
 	// The passkeys first: one could sign in again between the two.
-	removed, err := db.Passkeys().RemoveAll(ctx, u.ID, nil)
+	all, err := db.Passkeys().RemoveAll(ctx, u.ID, nil)
 	if err != nil {
 		return fmt.Errorf("remove the passkeys: %w", err)
 	}
@@ -215,18 +218,33 @@ func removePasskeys(ctx context.Context, db *storage.DB, name string, out io.Wri
 	if err != nil {
 		return fmt.Errorf("the passkeys are removed, but not all sessions ended (platypus-server user set-password ends them): %w", err)
 	}
-	fmt.Fprintf(out, "Removed %d passkey(s) of %s and ended %d session(s). %s now signs in with the password. A running server knows it within 30 seconds.\n", removed, u.Username, n, u.Username)
-	return record(ctx, db, u, "user.passkeys_remove", map[string]any{"passkeys": removed, "sessions_revoked": n})
+	fmt.Fprintf(out, "Removed %d passkey(s) of %s and ended %d session(s). %s now signs in with the password. A running server knows it within 30 seconds.\n", all, u.Username, n, u.Username)
+	return record(ctx, db, u, "user.passkeys_remove", map[string]any{"passkeys": all, "sessions_revoked": n}, removed(ctx, db, u, storage.RemovedPasskeys))
 }
 
-// record writes what was done to u into the activity log.
-func record(ctx context.Context, db *storage.DB, u *user.User, action string, about map[string]any) error {
+// newAdmin tells the channels of the server that u is an administrator now.
+func newAdmin(u *user.User) storage.AccountEvent {
+	return storage.AccountEvent{Event: storage.EventNewAdmin, Account: storage.EventAccount{User: u.Username}}
+}
+
+// removed tells them what was taken away from u.
+func removed(ctx context.Context, db *storage.DB, u *user.User, what string) storage.AccountEvent {
+	e, err := operations.ProtectionRemoved(ctx, db, u, what)
+	if err != nil { // it is told without what is left
+		fmt.Fprintln(os.Stderr, "platypus-server: read what protects the account:", err)
+	}
+	return e
+}
+
+// record writes what was done to u into the activity log, and tells the channels
+// of the server.
+func record(ctx context.Context, db *storage.DB, u *user.User, action string, about map[string]any, tells ...storage.AccountEvent) error {
 	meta, err := json.Marshal(about)
 	if err == nil {
 		err = db.Activities().Record(ctx, &storage.Activity{
 			At: time.Now().UTC(), ActorType: storage.ActorTypeSystem, ActorUser: "system:command-line",
 			Category: storage.CategoryUser, Action: action, Outcome: storage.OutcomeSuccess,
-			TargetType: "user", TargetID: u.ID, TargetLabel: u.Username, Meta: string(meta),
+			TargetType: "user", TargetID: u.ID, TargetLabel: u.Username, Meta: string(meta), Tells: tells,
 		})
 	}
 	if err != nil {

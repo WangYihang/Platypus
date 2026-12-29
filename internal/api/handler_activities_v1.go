@@ -136,6 +136,7 @@ func (h *ActivitiesHandler) ListProject(c *gin.Context) {
 // @Param       limit          query int    false "Default 50, max 200"
 // @Param       cursor         query string false "Opaque keyset cursor"
 // @Param       include_total  query bool   false "Include a total count (capped at 10,000)"
+// @Param       id             query int    false "Only this entry"
 // @Param       scope          query string false "global (project-less rows only) | project (with project_id)"
 // @Param       project_id     query string false "Project ID, with scope=project"
 // @Success     200 {object} listActivitiesResponse
@@ -147,6 +148,12 @@ func (h *ActivitiesHandler) ListGlobal(c *gin.Context) {
 	if err != nil {
 		badRequest(c, "%s", err)
 		return
+	}
+	if raw := c.Query("id"); raw != "" {
+		if filter.ID, err = strconv.ParseInt(raw, 10, 64); err != nil || filter.ID <= 0 {
+			badRequest(c, "id must be the id of an entry")
+			return
+		}
 	}
 	// No ProjectID filter → every row. A caller who wants only global
 	// rows passes ?scope=global.

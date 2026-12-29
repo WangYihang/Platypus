@@ -66,6 +66,17 @@ export class Operations {
     }
 
     /**
+     * Choose whether the server's channels are told of accounts and rights
+     * Needs admin:settings, and activity:read to turn it on. It answers ask_account_events of the list of the channels, once
+     * for the server. With on, every channel of the server is told of a new administrator, of a second factor or passkeys that
+     * somebody else removed, of access tokens with wide rights, of administrators who sign in from a new network and of many
+     * failed sign-ins. A channel can leave out any of them afterwards.
+     */
+    answerAccountEvents(body: t.AnswerAccountEventsRequest): Promise<t.AnsweredAccountEvents> {
+        return this.#http.json("POST", `/api/v1/admin/alert_channels/account_events`, { body });
+    }
+
+    /**
      * Approve a host
      * Its agent may connect from now on. A rejected host can be approved too.
      * Needs hosts:manage.
@@ -578,8 +589,9 @@ export class Operations {
     /**
      * Create an alert channel of the server
      * Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but
-     * rules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.
-     * What it tells needs the permission in all projects. It has no weekly summary. There may be 20.
+     * rules cannot name it: least_severity says which alerts it gets. Without it, host_events and with events: [] it is told nothing.
+     * What it tells needs the permission in all projects. It has no weekly summary. There may be 20. Without events
+     * it is told of full disks of the server and, if the caller has activity:read, of accounts and rights.
      */
     createServerChannel(body: t.AlertChannelCreateRequest): Promise<t.AlertChannelView> {
         return this.#http.json("POST", `/api/v1/admin/alert_channels`, { body });
@@ -1143,7 +1155,8 @@ export class Operations {
      * Say what you may do
      * Every permission, and whether the caller holds it on the server or in the
      * project. A project the caller is not in answers like one that does not
-     * exist: nothing in it is held.
+     * exist: nothing in it is held. Without a project, activity:read is about the
+     * activity log of the whole server.
      */
     getAccess(query?: GetAccessQuery): Promise<t.AccessResponse> {
         return this.#http.json("GET", `/api/v1/account/access`, { query });
@@ -4489,6 +4502,8 @@ export interface ListAllActivitiesQuery {
     cursor?: string;
     /** Include a total count (capped at 10,000) */
     include_total?: boolean;
+    /** Only this entry */
+    id?: number;
     /** global (project-less rows only) | project (with project_id) */
     scope?: string;
     /** Project ID, with scope=project */

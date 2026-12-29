@@ -303,10 +303,11 @@ type AlertChannelCreateRequest struct {
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
 	// messages with the addresses, tags and system of their hosts, which also
-	// needs hosts:read. All may have people and note, and all but json addresses:
-	// "true" for messages about a host with the names of the people who worked
-	// on it, its note and its IP addresses; people needs activity:read, the
-	// others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
+	// needs hosts:read. All may have people, note and addresses: "true" for
+	// messages about a host with the names of the people who worked on it, its
+	// note and its IP addresses, and about a sign-in with the address it came
+	// from; people needs activity:read, the others hosts:read. In json people
+	// and note add to host_details. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
 	// bark device_key, and email recipients, separated by commas. email may
 	// have weekly_report, "true" for a weekly summary with a PDF that names
@@ -382,10 +383,11 @@ type AlertChannelFields struct {
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
 	// messages with the addresses, tags and system of their hosts, which also
-	// needs hosts:read. All may have people and note, and all but json addresses:
-	// "true" for messages about a host with the names of the people who worked
-	// on it, its note and its IP addresses; people needs activity:read, the
-	// others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
+	// needs hosts:read. All may have people, note and addresses: "true" for
+	// messages about a host with the names of the people who worked on it, its
+	// note and its IP addresses, and about a sign-in with the address it came
+	// from; people needs activity:read, the others hosts:read. In json people
+	// and note add to host_details. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
 	// bark device_key, and email recipients, separated by commas. email may
 	// have weekly_report, "true" for a weekly summary with a PDF that names
@@ -458,8 +460,11 @@ type AlertChannelView struct {
 }
 
 type AlertChannelsPage struct {
-	Channels   []AlertChannelView `json:"channels"`
-	NextCursor string             `json:"next_cursor,omitzero"`
+	// AskAccountEvents, in the list of the server's: no channel is told of accounts
+	// and rights, and nobody has answered yet whether one should be.
+	AskAccountEvents bool               `json:"ask_account_events,omitzero"`
+	Channels         []AlertChannelView `json:"channels"`
+	NextCursor       string             `json:"next_cursor,omitzero"`
 	// OldBotSettings, in the list of the server's: these settings of the Feishu
 	// bot that v2.8.0 removed are still there. They do nothing.
 	OldBotSettings []string `json:"old_bot_settings,omitzero"`
@@ -735,6 +740,14 @@ type AlertsSummary struct {
 	// message did not arrive.
 	FailingChannels int64 `json:"failing_channels"`
 	Open            int64 `json:"open"`
+}
+
+type AnswerAccountEventsRequest struct {
+	On bool `json:"on"`
+}
+
+type AnsweredAccountEvents struct {
+	Changed int64 `json:"changed"`
 }
 
 type ApprovalDecisionRequest struct {

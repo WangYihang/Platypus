@@ -335,7 +335,7 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	if !user.VerifyPassword(hash, req.Password) || !u.HasPassword() {
 		end(LoginFailed)
 		c.setTarget("user", u.ID, u.Username)
-		loginFailed(c, "bad_password", "invalid password")
+		signInFailed(c, u, wrongPassword, "invalid password")
 		return nil, errInvalidCredentials()
 	}
 	c.setTarget("user", u.ID, u.Username)
@@ -361,12 +361,13 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 		return nil, err
 	}
 	out.Factor, out.MustSetUp = factor, mustSetUp
-	if mustSetUp {
-		return out, nil
-	}
 	with := "password"
 	if factor != nil {
 		with = passwordAnd(factor.Method)
+	}
+	s.tellNewNetwork(ctx, c, u, with)
+	if mustSetUp {
+		return out, nil
 	}
 	return out, s.justConfirmed(out, with)
 }
@@ -440,7 +441,7 @@ func (s *Service) loginFactor(ctx context.Context, c *Call, u *user.User, f *sto
 	used, err := s.useCode(ctx, u.ID, code, apierror.CodeSecondFactorRequired, nil)
 	if refused, ok := errors.AsType[*SecondFactorRefused](err); ok {
 		reason := map[string]string{CodeLocked: "code_locked"}[refused.Reason]
-		loginFailed(c, cmp.Or(reason, "wrong_code"), "the code of the second factor: "+refused.Reason)
+		signInFailed(c, u, cmp.Or(reason, wrongCode), "the code of the second factor: "+refused.Reason)
 	}
 	return used, false, err
 }

@@ -364,6 +364,186 @@ Production：1 条新告警，1 台主机离线，1 台主机上线
 [上线] Lab · ci-01，上线时间：05:12
 (查看告警)
 
+## one event, new administrator
+
+bob is now an administrator
+By alice, today 05:12 (UTC)
+bob can now manage this server and all hosts.
+If this was not expected, take the role away in Admin → Users and make sure that alice is the one using the account of alice.
+(View activity)
+
+bob 成为管理员
+由 alice 操作，今天 05:12（UTC）
+bob 现在可以管理此服务端及所有主机。
+如果这不是预期的操作，请在“管理 → 用户”中撤销该角色，并确认 alice 的账号是否由本人使用。
+(查看活动)
+
+## one event, new administrator by the command
+
+bob is now an administrator
+By a command on the server, today 05:12 (UTC)
+bob can now manage this server and all hosts.
+If this was not expected, take the role away in Admin → Users.
+(View activity)
+
+bob 成为管理员
+由服务端上的命令操作，今天 05:12（UTC）
+bob 现在可以管理此服务端及所有主机。
+如果这不是预期的操作，请在“管理 → 用户”中撤销该角色。
+(查看活动)
+
+## one event, a role with rights over the server
+
+bob is now an administrator
+By alice, today 05:12 (UTC)
+bob now has the role “auditor”, which can manage parts of this server.
+If this was not expected, take the role away in Admin → Users and make sure that alice is the one using the account of alice.
+(View activity)
+
+bob 成为管理员
+由 alice 操作，今天 05:12（UTC）
+bob 现在拥有角色“auditor”，可以管理此服务端的部分功能。
+如果这不是预期的操作，请在“管理 → 用户”中撤销该角色，并确认 alice 的账号是否由本人使用。
+(查看活动)
+
+## one event, a role in use got rights
+
+The role “ops” can now manage parts of this server
+By alice, today 05:12 (UTC)
+12 users have it: bob, lina and 10 more.
+If this was not expected, change the role back in Admin → Roles and make sure that alice is the one using the account of alice.
+(View activity)
+
+角色“ops”现在可以管理此服务端的部分功能
+由 alice 操作，今天 05:12（UTC）
+12 个用户拥有该角色：bob、lina 等。
+如果这不是预期的操作，请在“管理 → 角色”中改回该角色的权限，并确认 alice 的账号是否由本人使用。
+(查看活动)
+
+## one event, second factor removed
+
+The second factor of bob was removed
+By alice, today 05:12 (UTC)
+bob now signs in with the password alone.
+If bob did not ask for this, reset the password of bob.
+(View activity)
+
+bob 的第二步验证已被移除
+由 alice 操作，今天 05:12（UTC）
+bob 现在仅凭密码即可登录。
+如果 bob 没有提出此请求，请重置 bob 的密码。
+(查看活动)
+
+## one event, passkeys removed
+
+The passkeys of bob were removed
+By a command on the server, today 05:12 (UTC)
+If bob did not ask for this, reset the password of bob.
+(View activity)
+
+bob 的 passkey 已被移除
+由服务端上的命令操作，今天 05:12（UTC）
+如果 bob 没有提出此请求，请重置 bob 的密码。
+(查看活动)
+
+## one event, token with wide rights
+
+alice created an access token with wide rights
+Token “deploy”, valid until 2027-03-29 · today 05:12 (UTC)
+It can manage this server. It can run commands on the hosts of all projects.
+If this was not alice, reset the password of alice. That also revokes the sessions and tokens of alice.
+(View activity)
+
+alice 创建了权限较大的访问令牌
+令牌“deploy”，有效期至 2027-03-29 · 今天 05:12（UTC）
+该令牌可管理此服务端。该令牌可在所有项目的主机上执行命令。
+如果这不是 alice 本人的操作，请重置 alice 的密码。该操作会同时吊销其会话和令牌。
+(查看活动)
+
+## one event, token widened
+
+alice gave an access token wide rights
+Token “deploy”, valid until 2027-03-29 · today 05:12 (UTC)
+It can run commands on the hosts of all projects.
+If this was not alice, reset the password of alice. That also revokes the sessions and tokens of alice.
+(View activity)
+
+alice 为访问令牌授予了较大的权限
+令牌“deploy”，有效期至 2027-03-29 · 今天 05:12（UTC）
+该令牌可在所有项目的主机上执行命令。
+如果这不是 alice 本人的操作，请重置 alice 的密码。该操作会同时吊销其会话和令牌。
+(查看活动)
+
+## one event, new network
+
+alice signed in from a new network
+Zhejiang, China Telecom · today 05:12 (UTC)
+alice is an administrator and has not signed in from this network in the last 90 days. Signed in with: password and code.
+If this was not alice, reset the password of alice. That also revokes the sessions and tokens of alice.
+(View activity)
+
+alice 从新的网络登录
+Zhejiang，China Telecom · 今天 05:12（UTC）
+alice 是管理员，过去 90 天内未从此网络登录。登录方式：密码和验证码。
+如果这不是 alice 本人的操作，请重置 alice 的密码。该操作会同时吊销其会话和令牌。
+(查看活动)
+
+## one event, new network that is not known
+
+alice signed in from a new network
+today 05:12 (UTC)
+alice is an administrator and has not signed in from this network in the last 30 days. Signed in with: passkey.
+If this was not alice, reset the password of alice. That also revokes the sessions and tokens of alice.
+(View activity)
+
+alice 从新的网络登录
+今天 05:12（UTC）
+alice 是管理员，过去 30 天内未从此网络登录。登录方式：passkey。
+如果这不是 alice 本人的操作，请重置 alice 的密码。该操作会同时吊销其会话和令牌。
+(查看活动)
+
+## one event, wrong passwords
+
+10 failed sign-ins in a row for bob
+The last from Zhejiang, China Telecom · today 05:12 (UTC)
+The password was wrong. The server now limits how often a password can be tried for this account.
+If bob has not forgotten the password, somebody may be guessing it. A second factor or a passkey protects the account.
+(View activity)
+
+bob 的账号连续 10 次登录失败
+最近一次来自 Zhejiang，China Telecom · 今天 05:12（UTC）
+密码不正确。服务端已限制此账号的密码登录频率。
+如果 bob 没有忘记密码，则可能有人在猜测密码。建议 bob 启用第二步验证或 passkey。
+(查看活动)
+
+## one event, wrong passwords, the last message of the day
+
+10 failed sign-ins in a row for bob
+The last today 05:12 (UTC)
+The password was wrong. The server now limits how often a password can be tried for this account.
+If bob has not forgotten the password, somebody may be guessing it. A second factor or a passkey protects the account. There are no more messages about failed sign-ins today; see the activity log.
+(View activity)
+
+bob 的账号连续 10 次登录失败
+最近一次：今天 05:12（UTC）
+密码不正确。服务端已限制此账号的密码登录频率。
+如果 bob 没有忘记密码，则可能有人在猜测密码。建议 bob 启用第二步验证或 passkey。今天不再发送此类登录失败的消息，后续记录请查看活动。
+(查看活动)
+
+## one event, wrong codes
+
+Somebody may know the password of bob
+The last from Zhejiang, China Telecom · today 05:12 (UTC)
+The password was right, but 5 codes in a row were wrong.
+Ask bob. If it was somebody else, reset the password of bob.
+(View activity)
+
+bob 的密码可能已泄露
+最近一次来自 Zhejiang，China Telecom · 今天 05:12（UTC）
+有人输入了正确的密码，但连续 5 次输入了错误的验证码。
+请联系 bob 确认。如果不是本人的操作，请重置 bob 的密码。
+(查看活动)
+
 ## event host.pending
 
 2 hosts wait for approval in Production
@@ -464,6 +644,72 @@ Production：2 次巡检已结束
 Production：2 个磁盘空间不足
 [服务端磁盘空间不足] /data 剩余 3.0 GB，共 40.0 GB，05:12（UTC）
 [服务端磁盘空间不足] /data 剩余 180 MB，共 40.0 GB，05:12
+(查看活动)
+
+## event account.new_admin
+
+4 events about accounts and rights in Production
+[new administrator] bob, by alice, 05:12 (UTC)
+[new administrator] bob, by a command on the server, 05:12
+[new administrator] bob, by alice, 05:12
+[new administrator] the role “ops”, 12 users, by alice, 05:12
+(View activity)
+
+Production：4 个账号和权限事件
+[新的管理员] bob，操作人：alice，05:12（UTC）
+[新的管理员] bob，由服务端上的命令操作，05:12
+[新的管理员] bob，操作人：alice，05:12
+[新的管理员] 角色“ops”，12 个用户，操作人：alice，05:12
+(查看活动)
+
+## event account.protection_removed
+
+2 events about accounts and rights in Production
+[second factor removed] bob, by alice, 05:12 (UTC)
+[passkeys removed] bob, by a command on the server, 05:12
+(View activity)
+
+Production：2 个账号和权限事件
+[移除第二步验证] bob，操作人：alice，05:12（UTC）
+[移除 passkey] bob，由服务端上的命令操作，05:12
+(查看活动)
+
+## event account.wide_token
+
+2 events about accounts and rights in Production
+[token with wide rights] “deploy” of alice, 05:12 (UTC)
+[token with wide rights] “deploy” of alice, 05:12
+(View activity)
+
+Production：2 个账号和权限事件
+[权限较大的令牌] alice 的“deploy”，05:12（UTC）
+[权限较大的令牌] alice 的“deploy”，05:12
+(查看活动)
+
+## event account.new_network
+
+2 events about accounts and rights in Production
+[sign-in from a new network] alice, Zhejiang, China Telecom, 05:12 (UTC)
+[sign-in from a new network] alice, 05:12
+(View activity)
+
+Production：2 个账号和权限事件
+[从新的网络登录] alice，Zhejiang，China Telecom，05:12（UTC）
+[从新的网络登录] alice，05:12
+(查看活动)
+
+## event account.failed_sign_ins
+
+3 events about accounts and rights in Production
+[many failed sign-ins] bob, 10 in a row, Zhejiang, China Telecom, 05:12 (UTC)
+[many failed sign-ins] bob, 10 in a row, 05:12
+[many failed sign-ins] bob, right password, wrong codes, Zhejiang, China Telecom, 05:12
+(View activity)
+
+Production：3 个账号和权限事件
+[多次登录失败] bob，连续 10 次，Zhejiang，China Telecom，05:12（UTC）
+[多次登录失败] bob，连续 10 次，05:12
+[多次登录失败] bob，密码正确，验证码错误，Zhejiang，China Telecom，05:12
 (查看活动)
 
 ## weekly summary
@@ -603,11 +849,11 @@ Sent by alice. This channel receives: hosts going online and offline, alerts of 
 ## test, server, everything
 
 Test message: the channel “Ops” works
-Sent by alice. This channel receives: hosts going online and offline, 9 other events (host waits for approval, host approved, task ended, …), all alerts.
+Sent by alice. This channel receives: hosts going online and offline, accounts and rights, 9 other events (host waits for approval, host approved, task ended, …), all alerts.
 (Open channel settings)
 
 测试消息：渠道“Ops”可以正常接收
-由 alice 发送。这个渠道会接收：主机上线和离线、9 种其他事件（主机等待批准、主机已批准、任务已结束等）、全部告警。
+由 alice 发送。这个渠道会接收：主机上线和离线、账号和权限、9 种其他事件（主机等待批准、主机已批准、任务已结束等）、全部告警。
 (查看渠道设置)
 
 ## test, server, only the worst

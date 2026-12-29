@@ -65,9 +65,9 @@ func (p priority[T]) of(m message) T {
 	switch {
 	case worst == storage.SeverityCritical:
 		return p.critical
-	case worst == storage.SeverityHigh:
+	case worst == storage.SeverityHigh, m.urgentAccount():
 		return p.high
-	case worst == storage.SeverityMedium, m.hostsAll.Offline > 0, m.has(storage.EventTerminalOpened), m.test != nil:
+	case worst == storage.SeverityMedium, m.hostsAll.Offline > 0, m.has(storage.EventTerminalOpened), m.accounts() > 0, m.test != nil:
 		return p.medium
 	}
 	return p.low

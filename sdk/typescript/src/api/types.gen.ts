@@ -314,7 +314,7 @@ export interface AlertChannelCreateRequest {
      * add one also needs activity:read, and enrollment_token.created
      * hosts:enroll.
      */
-    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | (string & {}))[];
+    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | "account.new_admin" | "account.protection_removed" | "account.wide_token" | "account.new_network" | "account.failed_sign_ins" | (string & {}))[];
     /**
      * HostEvents has the channel told of hosts that go online or offline, with
      * what is known of them. To turn it on also needs hosts:read and
@@ -345,10 +345,11 @@ export interface AlertChannelCreateRequest {
      * json, feishu and dingtalk may have signing_key: the key of the HMAC,
      * and the bot's signing secret. json may have host_details, "true" for
      * messages with the addresses, tags and system of their hosts, which also
-     * needs hosts:read. All may have people and note, and all but json addresses:
-     * "true" for messages about a host with the names of the people who worked
-     * on it, its note and its IP addresses; people needs activity:read, the
-     * others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
+     * needs hosts:read. All may have people, note and addresses: "true" for
+     * messages about a host with the names of the people who worked on it, its
+     * note and its IP addresses, and about a sign-in with the address it came
+     * from; people needs activity:read, the others hosts:read. In json people
+     * and note add to host_details. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
      * bark device_key, and email recipients, separated by commas. email may
      * have weekly_report, "true" for a weekly summary with a PDF that names
@@ -407,7 +408,7 @@ export interface AlertChannelFields {
      * add one also needs activity:read, and enrollment_token.created
      * hosts:enroll.
      */
-    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | (string & {}))[];
+    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | "account.new_admin" | "account.protection_removed" | "account.wide_token" | "account.new_network" | "account.failed_sign_ins" | (string & {}))[];
     /**
      * HostEvents has the channel told of hosts that go online or offline, with
      * what is known of them. To turn it on also needs hosts:read and
@@ -437,10 +438,11 @@ export interface AlertChannelFields {
      * json, feishu and dingtalk may have signing_key: the key of the HMAC,
      * and the bot's signing secret. json may have host_details, "true" for
      * messages with the addresses, tags and system of their hosts, which also
-     * needs hosts:read. All may have people and note, and all but json addresses:
-     * "true" for messages about a host with the names of the people who worked
-     * on it, its note and its IP addresses; people needs activity:read, the
-     * others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
+     * needs hosts:read. All may have people, note and addresses: "true" for
+     * messages about a host with the names of the people who worked on it, its
+     * note and its IP addresses, and about a sign-in with the address it came
+     * from; people needs activity:read, the others hosts:read. In json people
+     * and note add to host_details. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
      * bark device_key, and email recipients, separated by commas. email may
      * have weekly_report, "true" for a weekly summary with a PDF that names
@@ -473,7 +475,7 @@ export interface AlertChannelView {
     created_at_ms: number;
     enabled: boolean;
     /** Events are the other events it is told of. */
-    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | (string & {}))[];
+    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | "account.new_admin" | "account.protection_removed" | "account.wide_token" | "account.new_network" | "account.failed_sign_ins" | (string & {}))[];
     /** HostEvents: it is told of hosts that go online or offline. */
     host_events: boolean;
     /**
@@ -531,6 +533,11 @@ export interface AlertChannelView {
 }
 
 export interface AlertChannelsPage {
+    /**
+     * AskAccountEvents, in the list of the server's: no channel is told of accounts
+     * and rights, and nobody has answered yet whether one should be.
+     */
+    ask_account_events?: boolean;
     channels: AlertChannelView[];
     next_cursor?: string;
     /**
@@ -833,6 +840,14 @@ export interface AlertsSummary {
      */
     failing_channels: number;
     open: number;
+}
+
+export interface AnswerAccountEventsRequest {
+    on: boolean;
+}
+
+export interface AnsweredAccountEvents {
+    changed: number;
 }
 
 export interface ApprovalDecisionRequest {
@@ -8247,7 +8262,7 @@ export interface ServerBackupJSON {
 }
 
 export interface ServerChannelView {
-    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | (string & {}))[];
+    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | "server.disk_low" | "account.new_admin" | "account.protection_removed" | "account.wide_token" | "account.new_network" | "account.failed_sign_ins" | (string & {}))[];
     host_events: boolean;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord" | (string & {});
     least_severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});

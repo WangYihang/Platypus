@@ -68,9 +68,18 @@ func exampleMessages() map[string]jsonBody {
 		}},
 		storage.EventServerDiskLow: {Actor: storage.EventActor{Type: "system"}, Disk: &storage.EventDisk{Path: "/data", Level: "low", FreeBytes: 3 << 30, TotalBytes: 40 << 30}},
 	}
+	for _, e := range accountExamples() {
+		if _, ok := data[e.event.Event]; !ok {
+			data[e.event.Event] = e.event.EventData
+		}
+	}
 	for _, event := range storage.ChannelEvents {
 		m = base
 		m.events = []storage.ChannelEvent{{ID: id, Event: event, At: since, EventData: data[event]}}
+		if data[event].Account != nil {
+			m.project, m.web, m.root, m.server = nil, "https://platypus.example.com/projects", "https://platypus.example.com/projects", true
+			m.aboutAccount(nil)
+		}
 		out[event] = m.json()
 	}
 	return out

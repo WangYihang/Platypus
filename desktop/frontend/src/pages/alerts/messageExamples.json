@@ -1,4 +1,170 @@
 {
+  "account.failed_sign_ins": {
+    "version": 1,
+    "event": "events",
+    "delivery_id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+    "sent_at": "2026-12-22T05:12:09Z",
+    "text": "10 failed sign-ins in a row for bob",
+    "url": "https://platypus.example.com/admin/activity?entry=4182",
+    "total": 0,
+    "opened": 0,
+    "resolved": 0,
+    "alerts": [],
+    "events": [
+      {
+        "id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+        "event": "account.failed_sign_ins",
+        "at": "2026-12-22T05:12:06Z",
+        "url": "https://platypus.example.com/admin/activity?entry=4182",
+        "actor": {
+          "type": "system"
+        },
+        "account": {
+          "activity_id": 4182,
+          "user": "bob",
+          "failures": 10,
+          "network": {
+            "country": "China",
+            "province": "Zhejiang",
+            "provider": "China Telecom"
+          }
+        }
+      }
+    ]
+  },
+  "account.new_admin": {
+    "version": 1,
+    "event": "events",
+    "delivery_id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+    "sent_at": "2026-12-22T05:12:09Z",
+    "text": "bob is now an administrator",
+    "url": "https://platypus.example.com/admin/activity?entry=4182",
+    "total": 0,
+    "opened": 0,
+    "resolved": 0,
+    "alerts": [],
+    "events": [
+      {
+        "id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+        "event": "account.new_admin",
+        "at": "2026-12-22T05:12:06Z",
+        "url": "https://platypus.example.com/admin/activity?entry=4182",
+        "actor": {
+          "type": "user",
+          "id": "0197a1b1-22d3-7e4f-8a5b-6c7d8e9f0a1b",
+          "name": "alice"
+        },
+        "account": {
+          "activity_id": 4182,
+          "user": "bob"
+        }
+      }
+    ]
+  },
+  "account.new_network": {
+    "version": 1,
+    "event": "events",
+    "delivery_id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+    "sent_at": "2026-12-22T05:12:09Z",
+    "text": "alice signed in from a new network",
+    "url": "https://platypus.example.com/admin/activity?entry=4182",
+    "total": 0,
+    "opened": 0,
+    "resolved": 0,
+    "alerts": [],
+    "events": [
+      {
+        "id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+        "event": "account.new_network",
+        "at": "2026-12-22T05:12:06Z",
+        "url": "https://platypus.example.com/admin/activity?entry=4182",
+        "actor": {
+          "type": "user",
+          "id": "0197a1b1-22d3-7e4f-8a5b-6c7d8e9f0a1b",
+          "name": "alice"
+        },
+        "account": {
+          "activity_id": 4182,
+          "user": "alice",
+          "method": "password_and_code",
+          "days": 90,
+          "network": {
+            "country": "China",
+            "province": "Zhejiang",
+            "provider": "China Telecom"
+          }
+        }
+      }
+    ]
+  },
+  "account.protection_removed": {
+    "version": 1,
+    "event": "events",
+    "delivery_id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+    "sent_at": "2026-12-22T05:12:09Z",
+    "text": "The second factor of bob was removed",
+    "url": "https://platypus.example.com/admin/activity?entry=4182",
+    "total": 0,
+    "opened": 0,
+    "resolved": 0,
+    "alerts": [],
+    "events": [
+      {
+        "id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+        "event": "account.protection_removed",
+        "at": "2026-12-22T05:12:06Z",
+        "url": "https://platypus.example.com/admin/activity?entry=4182",
+        "actor": {
+          "type": "user",
+          "id": "0197a1b1-22d3-7e4f-8a5b-6c7d8e9f0a1b",
+          "name": "alice"
+        },
+        "account": {
+          "activity_id": 4182,
+          "user": "bob",
+          "removed": [
+            "second_factor"
+          ],
+          "password_alone": true
+        }
+      }
+    ]
+  },
+  "account.wide_token": {
+    "version": 1,
+    "event": "events",
+    "delivery_id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+    "sent_at": "2026-12-22T05:12:09Z",
+    "text": "alice created an access token with wide rights",
+    "url": "https://platypus.example.com/admin/activity?entry=4182",
+    "total": 0,
+    "opened": 0,
+    "resolved": 0,
+    "alerts": [],
+    "events": [
+      {
+        "id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+        "event": "account.wide_token",
+        "at": "2026-12-22T05:12:06Z",
+        "url": "https://platypus.example.com/admin/activity?entry=4182",
+        "actor": {
+          "type": "user",
+          "id": "0197a1b1-22d3-7e4f-8a5b-6c7d8e9f0a1b",
+          "name": "alice"
+        },
+        "account": {
+          "activity_id": 4182,
+          "user": "alice",
+          "token_name": "deploy",
+          "token_ends": "2027-03-29",
+          "can": [
+            "manage_server",
+            "run_commands"
+          ]
+        }
+      }
+    ]
+  },
   "alerts": {
     "version": 1,
     "event": "alerts",

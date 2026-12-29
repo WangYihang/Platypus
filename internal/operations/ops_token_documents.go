@@ -111,6 +111,7 @@ func (s *Service) updatePAT(ctx context.Context, c *Call, req *UpdatePATRequest)
 	case err != nil:
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store pat", Err: err}
 	}
+	s.tellWideToken(c, now, &next)
 	s.tokenRevoked(req.TokenID) // what was cached of it, and what it has open
 	c.setMeta("name", next.Name)
 	c.setMeta("scopes", next.Scopes)

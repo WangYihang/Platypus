@@ -278,7 +278,7 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 		return cmp.Or(err, ErrTooManyAlertChannels)
 	}
 	w.ID = id.String()
-	return nil
+	return noteAccountEventsChosen(ctx, r.db, w)
 }
 
 // UpdateChannel stores the name, target, Enabled, Language, TimeZone,
@@ -308,6 +308,9 @@ func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change 
 			return err
 		}
 		if err := changeSettings(ctx, tx, w.ID, change); err != nil {
+			return err
+		}
+		if err := noteAccountEventsChosen(ctx, tx, w); err != nil {
 			return err
 		}
 		return dropUnwanted(ctx, tx, w, ms)

@@ -48,7 +48,7 @@ type AlertChannelView struct {
 	// HostEvents: it is told of hosts that go online or offline.
 	HostEvents bool `json:"host_events"`
 	// Events are the other events it is told of.
-	Events []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended,server.disk_low"`
+	Events []string `json:"events" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended,server.disk_low,account.new_admin,account.protection_removed,account.wide_token,account.new_network,account.failed_sign_ins"`
 	// HostTemplate has its words for the message about one host, absent for the
 	// built-in ones.
 	HostTemplate *storage.HostTemplate `json:"host_template,omitempty"`
@@ -85,6 +85,9 @@ type AlertChannelsPage struct {
 	// OldBotSettings, in the list of the server's: these settings of the Feishu
 	// bot that v2.8.0 removed are still there. They do nothing.
 	OldBotSettings []string `json:"old_bot_settings,omitempty"`
+	// AskAccountEvents, in the list of the server's: no channel is told of accounts
+	// and rights, and nobody has answered yet whether one should be.
+	AskAccountEvents bool `json:"ask_account_events,omitempty"`
 	// TimeZone is that of a new channel that names none, absent when nobody
 	// chose one for the server; then it is UTC.
 	TimeZone string `json:"time_zone,omitempty"`
@@ -182,7 +185,7 @@ type AlertChannelFields struct {
 	// Events are the other events the channel is told of, [] for none. To
 	// add one also needs activity:read, and enrollment_token.created
 	// hosts:enroll.
-	Events *[]string `json:"events,omitempty" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended,server.disk_low"`
+	Events *[]string `json:"events,omitempty" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended,server.disk_low,account.new_admin,account.protection_removed,account.wide_token,account.new_network,account.failed_sign_ins"`
 	// HostTemplate has the words of messages about one or two hosts that went
 	// online or offline, in place of the built-in ones; {} for those. Title and
 	// text are templates as in Go, with fields, if, and, or, not, eq and ne; the
@@ -197,10 +200,11 @@ type AlertChannelFields struct {
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
 	// messages with the addresses, tags and system of their hosts, which also
-	// needs hosts:read. All may have people and note, and all but json addresses:
-	// "true" for messages about a host with the names of the people who worked
-	// on it, its note and its IP addresses; people needs activity:read, the
-	// others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
+	// needs hosts:read. All may have people, note and addresses: "true" for
+	// messages about a host with the names of the people who worked on it, its
+	// note and its IP addresses, and about a sign-in with the address it came
+	// from; people needs activity:read, the others hosts:read. In json people
+	// and note add to host_details. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
 	// bark device_key, and email recipients, separated by commas. email may
 	// have weekly_report, "true" for a weekly summary with a PDF that names
@@ -351,10 +355,15 @@ func (s *Service) listAlertChannels(ctx context.Context, c *Call, req *ListAlert
 	}
 	if c.Resource.ProjectID != "" {
 		out.ServerChannels, err = s.serverChannels(ctx)
-	} else if s.channels != nil {
+		return out, err
+	}
+	if s.channels != nil {
 		out.OldBotSettings = s.channels.OldBot
 	}
-	return out, err
+	if out.AskAccountEvents, err = s.db.Alerts().AccountEventsUnasked(ctx); err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read what the channels are told", Err: err}
+	}
+	return out, nil
 }
 
 func (s *Service) listAlertChannelDeliveries(ctx context.Context, c *Call, req *ListAlertChannelDeliveriesRequest) (*AlertChannelDeliveriesPage, error) {
@@ -481,7 +490,7 @@ func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelField
 		if !slices.Contains(storage.ChannelEvents, event) {
 			return Errorf(apierror.CodeInvalidArgument, "events: no such event; there are %s", strings.Join(storage.ChannelEvents, ", "))
 		}
-		if event == storage.EventServerDiskLow && !c.Resource.Server {
+		if storage.ServerEvent(event) && !c.Resource.Server {
 			return Errorf(apierror.CodeInvalidArgument, "events: %s is only for the channels of the server", event)
 		}
 		if err := s.mayTell(ctx, c, "the event "+event, eventNeeds(event)); err != nil {
@@ -565,8 +574,11 @@ func channelStoreError(err error, msg string) error {
 func (s *Service) createAlertChannel(ctx context.Context, c *Call, req *CreateAlertChannelRequest) (*AlertChannelView, error) {
 	w := &storage.AlertChannel{ProjectID: c.Resource.ProjectID, Kind: req.Kind, Enabled: true, Language: translate.English}
 	if c.Resource.Server && req.Events == nil {
-		// Few messages, and nothing works any more once the disk is full.
-		req.Events = &[]string{storage.EventServerDiskLow}
+		events, err := s.usualServerEvents(ctx, c)
+		if err != nil {
+			return nil, err
+		}
+		req.Events = &events
 	}
 	if err := s.applyChannel(ctx, &req.AlertChannelFields, w); err != nil {
 		return nil, err

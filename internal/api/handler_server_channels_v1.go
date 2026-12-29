@@ -17,6 +17,7 @@ func registerServerChannels(engine *gin.Engine, rbac *RBAC, ops *operations.Serv
 	g.PATCH("/alert_channels/:id", updateServerChannel(ops))
 	g.DELETE("/alert_channels/:id", deleteServerChannel(ops))
 	g.GET("/alert_channels/:id/deliveries", listServerChannelDeliveries(ops))
+	g.POST("/alert_channels/account_events", answerAccountEvents(ops))
 	g.POST("/alert_channels/preview", previewServerHostMessage(ops))
 	g.POST("/alert_channels/:id/test", testServerChannel(ops))
 	g.POST("/alert_deliveries/:id/retry", retryServerDelivery(ops))
@@ -48,8 +49,9 @@ func listServerChannels(ops *operations.Service) gin.HandlerFunc {
 //
 // @Summary     Create an alert channel of the server
 // @Description Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but
-// @Description rules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.
-// @Description What it tells needs the permission in all projects. It has no weekly summary. There may be 20.
+// @Description rules cannot name it: least_severity says which alerts it gets. Without it, host_events and with events: [] it is told nothing.
+// @Description What it tells needs the permission in all projects. It has no weekly summary. There may be 20. Without events
+// @Description it is told of full disks of the server and, if the caller has activity:read, of accounts and rights.
 // @ID          create_server_channel
 // @Tags        alerts
 // @Accept      json
@@ -186,6 +188,36 @@ func testServerChannel(ops *operations.Service) gin.HandlerFunc {
 func retryServerDelivery(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		res, err := ops.RetryServerDelivery.Do(c.Request.Context(), restCaller(c), &operations.ServerWide[operations.RetryAlertDeliveryRequest]{Of: operations.RetryAlertDeliveryRequest{ID: c.Param("id")}})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}
+
+// answerAccountEvents is for all channels of the whole server.
+//
+// @Summary     Choose whether the server's channels are told of accounts and rights
+// @Description Needs admin:settings, and activity:read to turn it on. It answers ask_account_events of the list of the channels, once
+// @Description for the server. With on, every channel of the server is told of a new administrator, of a second factor or passkeys that
+// @Description somebody else removed, of access tokens with wide rights, of administrators who sign in from a new network and of many
+// @Description failed sign-ins. A channel can leave out any of them afterwards.
+// @ID          answer_account_events
+// @Tags        alerts
+// @Accept      json
+// @Produce     json
+// @Param       body body operations.AnswerAccountEventsRequest true "The answer"
+// @Success     200 {object} operations.AnsweredAccountEvents
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON "missing admin:settings or activity:read"
+// @Security    BearerAuth
+// @x-example   {"on": true}
+// @Router      /api/v1/admin/alert_channels/account_events [post]
+func answerAccountEvents(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var body operations.AnswerAccountEventsRequest
+		if err := c.ShouldBindJSON(&body); err != nil {
+			badRequest(c, "invalid body: %s", err)
+			return
+		}
+		res, err := ops.AnswerAccountEvents.Do(c.Request.Context(), restCaller(c), &body)
 		writeOpResult(c, http.StatusOK, res, err)
 	}
 }

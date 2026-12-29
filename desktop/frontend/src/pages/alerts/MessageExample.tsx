@@ -14,8 +14,9 @@ import { useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
 // A message of a channel of the server names the project with each thing.
-function withProjects({ project, ...message }: { project: object }) {
-    return Object.fromEntries(Object.entries(message).map(([key, v]) => [key, Array.isArray(v) ? v.map((one: object) => ({ ...one, project })) : v]));
+function withProjects(of: object) {
+    const { project, ...message } = of as { project?: object };
+    return Object.fromEntries(Object.entries(message).map(([key, v]) => [key, project && Array.isArray(v) ? v.map((one: object) => ({ ...one, project })) : v]));
 }
 
 // MessageExample shows a webhook's message about each thing that the

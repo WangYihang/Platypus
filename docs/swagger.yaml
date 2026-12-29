@@ -2811,6 +2811,11 @@ definitions:
           - enrollment_token.created
           - inspection.ended
           - server.disk_low
+          - account.new_admin
+          - account.protection_removed
+          - account.wide_token
+          - account.new_network
+          - account.failed_sign_ins
           type: string
         type: array
       host_events:
@@ -2856,10 +2861,11 @@ definitions:
           json, feishu and dingtalk may have signing_key: the key of the HMAC,
           and the bot's signing secret. json may have host_details, "true" for
           messages with the addresses, tags and system of their hosts, which also
-          needs hosts:read. All may have people and note, and all but json addresses:
-          "true" for messages about a host with the names of the people who worked
-          on it, its note and its IP addresses; people needs activity:read, the
-          others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
+          needs hosts:read. All may have people, note and addresses: "true" for
+          messages about a host with the names of the people who worked on it, its
+          note and its IP addresses, and about a sign-in with the address it came
+          from; people needs activity:read, the others hosts:read. In json people
+          and note add to host_details. telegram has bot_token, chat_id and
           optionally topic_id, ntfy topic and optionally token, gotify token,
           bark device_key, and email recipients, separated by commas. email may
           have weekly_report, "true" for a weekly summary with a PDF that names
@@ -2910,6 +2916,11 @@ definitions:
           - enrollment_token.created
           - inspection.ended
           - server.disk_low
+          - account.new_admin
+          - account.protection_removed
+          - account.wide_token
+          - account.new_network
+          - account.failed_sign_ins
           type: string
         type: array
       host_events:
@@ -3021,6 +3032,11 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertChannelsPage:
     properties:
+      ask_account_events:
+        description: |-
+          AskAccountEvents, in the list of the server's: no channel is told of accounts
+          and rights, and nobody has answered yet whether one should be.
+        type: boolean
       channels:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertChannelView'
@@ -3572,6 +3588,20 @@ definitions:
     - by_severity
     - failing_channels
     - open
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AnswerAccountEventsRequest:
+    properties:
+      "on":
+        type: boolean
+    required:
+    - "on"
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AnsweredAccountEvents:
+    properties:
+      changed:
+        type: integer
+    required:
+    - changed
     type: object
   github_com_WangYihang_Platypus_internal_operations.AuditItems-credentialfiles_File:
     properties:
@@ -11433,6 +11463,11 @@ definitions:
           - enrollment_token.created
           - inspection.ended
           - server.disk_low
+          - account.new_admin
+          - account.protection_removed
+          - account.wide_token
+          - account.new_network
+          - account.failed_sign_ins
           type: string
         type: array
       host_events:
@@ -13414,6 +13449,11 @@ definitions:
           - enrollment_token.created
           - inspection.ended
           - server.disk_low
+          - account.new_admin
+          - account.protection_removed
+          - account.wide_token
+          - account.new_network
+          - account.failed_sign_ins
           type: string
         type: array
       host_events:
@@ -13473,10 +13513,11 @@ definitions:
           json, feishu and dingtalk may have signing_key: the key of the HMAC,
           and the bot's signing secret. json may have host_details, "true" for
           messages with the addresses, tags and system of their hosts, which also
-          needs hosts:read. All may have people and note, and all but json addresses:
-          "true" for messages about a host with the names of the people who worked
-          on it, its note and its IP addresses; people needs activity:read, the
-          others hosts:read. In json they add to host_details. telegram has bot_token, chat_id and
+          needs hosts:read. All may have people, note and addresses: "true" for
+          messages about a host with the names of the people who worked on it, its
+          note and its IP addresses, and about a sign-in with the address it came
+          from; people needs activity:read, the others hosts:read. In json people
+          and note add to host_details. telegram has bot_token, chat_id and
           optionally topic_id, ntfy topic and optionally token, gotify token,
           bark device_key, and email recipients, separated by commas. email may
           have weekly_report, "true" for a weekly summary with a PDF that names
@@ -20147,7 +20188,8 @@ paths:
       description: |-
         Every permission, and whether the caller holds it on the server or in the
         project. A project the caller is not in answers like one that does not
-        exist: nothing in it is held.
+        exist: nothing in it is held. Without a project, activity:read is about the
+        activity log of the whole server.
       operationId: get_access
       parameters:
       - description: Project ID; only the server without it
@@ -20703,7 +20745,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.problemsJSON'
         "403":
-          description: confirmation_required, not a session
+          description: confirmation_required, or not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -20798,7 +20840,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: confirmation_required, not a session
+          description: confirmation_required, or not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -21066,7 +21108,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: confirmation_required, not a session
+          description: confirmation_required, or not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
       security:
@@ -21147,6 +21189,10 @@ paths:
         in: query
         name: include_total
         type: boolean
+      - description: Only this entry
+        in: query
+        name: id
+        type: integer
       - description: global (project-less rows only) | project (with project_id)
         in: query
         name: scope
@@ -21308,8 +21354,9 @@ paths:
       - application/json
       description: |-
         Needs admin:settings. It is told of all projects, also of those made later. It is as a channel of a project, but
-        rules cannot name it: least_severity says which alerts it gets. Without it, host_events and events it is told nothing.
-        What it tells needs the permission in all projects. It has no weekly summary. There may be 20.
+        rules cannot name it: least_severity says which alerts it gets. Without it, host_events and with events: [] it is told nothing.
+        What it tells needs the permission in all projects. It has no weekly summary. There may be 20. Without events
+        it is told of full disks of the server and, if the caller has activity:read, of accounts and rights.
       operationId: create_server_channel
       parameters:
       - description: The channel
@@ -21519,6 +21566,47 @@ paths:
       summary: Send a test message to an alert channel of the server
       tags:
       - alerts
+      x-permissions:
+      - admin:settings
+  /api/v1/admin/alert_channels/account_events:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs admin:settings, and activity:read to turn it on. It answers ask_account_events of the list of the channels, once
+        for the server. With on, every channel of the server is told of a new administrator, of a second factor or passkeys that
+        somebody else removed, of access tokens with wide rights, of administrators who sign in from a new network and of many
+        failed sign-ins. A channel can leave out any of them afterwards.
+      operationId: answer_account_events
+      parameters:
+      - description: The answer
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AnswerAccountEventsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AnsweredAccountEvents'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing admin:settings or activity:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: Choose whether the server's channels are told of accounts and rights
+      tags:
+      - alerts
+      x-example:
+        "on": true
       x-permissions:
       - admin:settings
   /api/v1/admin/alert_channels/preview:

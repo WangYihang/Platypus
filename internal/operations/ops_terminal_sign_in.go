@@ -24,6 +24,9 @@ const terminalCode = "terminals:"
 // confirmedBy is between the name and how the user confirmed who they are.
 const confirmedBy = "\n"
 
+// signedInByCode is how a command line signs in.
+const signedInByCode = "command_line_code"
+
 // TerminalCodeRequest asks for a code for the command line called Name.
 type TerminalCodeRequest struct{ Name string }
 
@@ -77,5 +80,9 @@ func (s *Service) exchangeTerminalCode(ctx context.Context, c *Call, req *Exchan
 	if err != nil {
 		return nil, userLookup(err, "lookup user")
 	}
-	return s.storeSession(ctx, c, u, optoken.TerminalsPrefix, storage.UserSession{Name: name, GivenBy: owner.TokenID}, nil)
+	out, err := s.storeSession(ctx, c, u, optoken.TerminalsPrefix, storage.UserSession{Name: name, GivenBy: owner.TokenID}, nil)
+	if err == nil {
+		s.tellNewNetwork(ctx, c, u, signedInByCode)
+	}
+	return out, err
 }

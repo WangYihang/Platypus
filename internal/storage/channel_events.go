@@ -31,6 +31,7 @@ var ChannelEvents = []string{
 	EventHostPending, EventHostApproved, EventBulkTaskEnded, EventTerminalOpened,
 	EventPluginInstalled, EventPluginUpgraded, EventEnrollmentTokenCreated, EventInspectionEnded,
 	EventServerDiskLow,
+	EventNewAdmin, EventProtectionRemoved, EventWideToken, EventNewNetwork, EventFailedSignIns,
 }
 
 // maxMessageEvents is how many events a message has. The next ones follow
@@ -64,6 +65,7 @@ type EventData struct {
 
 	Inspection *EventInspection `json:"inspection,omitempty"`
 	Disk       *EventDisk       `json:"disk,omitempty"`
+	Account    *EventAccount    `json:"account,omitempty"`
 }
 
 // EventActor is who did it: a "user", also with an access token, an
@@ -71,7 +73,8 @@ type EventData struct {
 type EventActor struct {
 	Type string `json:"type"`
 	ID   string `json:"id,omitempty"`
-	// Name is absent when it may be an e-mail address.
+	// Name is absent when it may be an e-mail address. In an event about an
+	// account it is there, as AccountName has it.
 	Name string `json:"name,omitempty"`
 }
 
@@ -199,8 +202,19 @@ func pluginEvent(a *Activity) (string, *EventPlugin) {
 	return EventPluginUpgraded, p
 }
 
+// tells reports whether a may be of interest to channels.
+func tells(a *Activity) bool {
+	event, _, _ := activityEvent(a)
+	return event != "" || len(a.Tells) > 0
+}
+
 // noteActivityEvent tells the channels of the event that a stands for.
 func noteActivityEvent(ctx context.Context, tx *sql.Tx, a *Activity) error {
+	for _, e := range a.Tells {
+		if err := noteAccountEvent(ctx, tx, a, e); err != nil {
+			return err
+		}
+	}
 	event, data, agentID := activityEvent(a)
 	if event == "" {
 		return nil
@@ -247,6 +261,9 @@ func userActor(ctx context.Context, tx *sql.Tx, id string) (EventActor, error) {
 	return actor, err
 }
 
+// errNotTold is from the data of an event that is not to be told after all.
+var errNotTold = errors.New("not told")
+
 // noteEvent writes a notice for each channel of the project, or of the server,
 // that wants to know. It asks for the data only if there is one.
 func noteEvent(ctx context.Context, tx *sql.Tx, projectID, event string, at time.Time, data func() (EventData, error)) error {
@@ -260,6 +277,9 @@ func noteEvent(ctx context.Context, tx *sql.Tx, projectID, event string, at time
 		return err
 	}
 	d, err := data()
+	if errors.Is(err, errNotTold) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}

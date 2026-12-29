@@ -76,8 +76,11 @@ func (m message) receives() []string {
 		out = append(out, hostsOnOff.In(l))
 	}
 	var events []string
+	if m.server && slices.ContainsFunc(storage.AccountEvents, func(e string) bool { return slices.Contains(ch.Events, e) }) {
+		out = append(out, accountsWord.In(l))
+	}
 	for _, e := range storage.ChannelEvents {
-		if slices.Contains(ch.Events, e) && (m.server || e != storage.EventServerDiskLow) {
+		if slices.Contains(ch.Events, e) && !slices.Contains(storage.AccountEvents, e) && (m.server || !storage.ServerEvent(e)) {
 			events = append(events, eventWords[e].label.In(l))
 		}
 	}

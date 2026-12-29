@@ -14,8 +14,11 @@ import (
 func (m message) countedEvents(parts []string) []string {
 	n := map[string]int{}
 	for _, e := range m.events {
-		n[e.Event]++
+		if e.Account == nil {
+			n[e.Event]++
+		}
 	}
+	parts = m.counted(parts, m.accounts(), accountEvents)
 	for _, event := range storage.ChannelEvents {
 		parts = m.counted(parts, n[event], eventWords[event].number)
 	}
@@ -28,8 +31,19 @@ func (m message) has(event string) bool {
 
 // eventLine is such as "[terminal opened] web-1, by alice, 16:40 (UTC+8)".
 func (m message) eventLine(e storage.ChannelEvent) string {
+	label, about := eventWords[e.Event].label.In(m.language), []string(nil)
+	if e.Account != nil {
+		label, about = m.accountLine(e)
+	} else {
+		about = m.eventWords(e)
+	}
+	about = append(slices.DeleteFunc(about, func(s string) bool { return s == "" }), m.clock.at(time.UnixMilli(e.At)))
+	return "[" + label + "] " + strings.Join(about, comma.In(m.language))
+}
+
+// eventWords is what e is about and who did it.
+func (m message) eventWords(e storage.ChannelEvent) (about []string) {
 	l := m.language
-	var about []string
 	if t := e.Task; t != nil {
 		about = append(about, l.Word("task_kind", t.Kind, t.Kind)+colon.In(l)+taskResult(l, t.Result))
 		for _, state := range storage.BulkStates {
@@ -65,8 +79,7 @@ func (m message) eventLine(e storage.ChannelEvent) string {
 	case e.Actor.Type == "user":
 		about = append(about, byUser.In(l, cmp.Or(e.Actor.Name, e.Actor.ID)))
 	}
-	about = append(slices.DeleteFunc(about, func(s string) bool { return s == "" }), m.clock.at(time.UnixMilli(e.At)))
-	return "[" + eventWords[e.Event].label.In(l) + "] " + strings.Join(about, comma.In(l))
+	return about
 }
 
 func (m message) inspectionWords(words []string, i *storage.EventInspection) []string {
@@ -87,6 +100,9 @@ func size(bytes uint64) string {
 
 // eventURL is the page of the web UI that shows more.
 func (m message) eventURL(e storage.ChannelEvent) string {
+	if e.Account != nil {
+		return m.entryURL(e.Account)
+	}
 	if e.Disk != nil {
 		return strings.TrimSuffix(m.root, "/projects") + "/admin/server"
 	}

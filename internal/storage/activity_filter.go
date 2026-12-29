@@ -14,6 +14,9 @@ func activityWhere(reach HostReach, f ActivityFilter, dialect string) ([]string,
 	w := &whereBuilder{dialect: dialect}
 	w.reach(reach, f.Viewer)
 	w.project(f.ProjectID, f.IncludeGlobal, f.GlobalActor)
+	if f.ID != 0 {
+		w.add(`id = ?`, f.ID)
+	}
 	w.in("category", f.Categories)
 	w.in("action", f.Actions)
 	if len(f.NotActions) > 0 {

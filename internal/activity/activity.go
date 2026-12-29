@@ -60,6 +60,7 @@ type Input struct {
 	SessionID    string
 	Meta         any // marshalled to JSON; pass a string to skip re-marshalling
 	FullCommand  string
+	Tells        []storage.AccountEvent
 
 	At time.Time
 }
@@ -386,6 +387,7 @@ func buildActivity(in Input) *storage.Activity {
 		SessionID:    in.SessionID,
 		Meta:         marshalMeta(in.Meta),
 		FullCommand:  in.FullCommand,
+		Tells:        in.Tells,
 	}
 }
 

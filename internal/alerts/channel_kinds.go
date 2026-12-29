@@ -67,7 +67,7 @@ type channelKind struct {
 }
 
 var channelKinds = map[string]channelKind{
-	ChannelJSON:     {map[string]bool{settingURL: true, settingSigningKey: false, SettingHostDetails: false, SettingPeople: false, SettingNote: false}, 30 * time.Second, checkURL(ChannelJSON), sendJSON},
+	ChannelJSON:     {withAbout(map[string]bool{settingURL: true, settingSigningKey: false, SettingHostDetails: false}), 30 * time.Second, checkURL(ChannelJSON), sendJSON},
 	ChannelSlack:    {withAbout(map[string]bool{settingURL: true}), 30 * time.Second, checkURL(ChannelSlack), sendSlack},
 	ChannelFeishu:   {withAbout(map[string]bool{settingURL: true, settingSigningKey: false}), 30 * time.Second, checkURL(ChannelFeishu), sendFeishu},
 	ChannelTelegram: {withAbout(map[string]bool{settingBotToken: true, settingChatID: true, settingTopicID: false}), 30 * time.Second, checkTelegram, sendTelegram},
@@ -253,8 +253,11 @@ func (m message) slack(host string) string {
 
 func sendFeishu(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
 	card := m.feishu()
-	if m.hostsAbout != nil {
+	switch {
+	case m.hostsAbout != nil:
 		card = m.aboutFeishu()
+	case m.account != nil:
+		card = m.account.feishu(viewActivity.In(m.language))
 	}
 	body, err := card.Encode(settings[settingSigningKey], m.now)
 	if err != nil {

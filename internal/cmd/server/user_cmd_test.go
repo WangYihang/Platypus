@@ -176,3 +176,68 @@ func TestSetPasswordRemovesPasskeys(t *testing.T) {
 		}
 	}
 }
+
+// The commands tell the channels of the server too: they are a way to become an
+// administrator that no page shows.
+func TestCommandsTellTheChannels(t *testing.T) {
+	t.Setenv("PLATYPUS_CA_KEK", strings.Repeat("ab", 32))
+	ctx, db, now := t.Context(), storagetest.OpenDB(t), time.Now().UTC()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	ch := &storage.AlertChannel{Name: "Ops", Kind: "json", Enabled: true, Language: "en-US", TimeZone: "UTC", Events: storage.AccountEvents}
+	must(db.Alerts().CreateChannel(ctx, ch, storage.ChannelSettings{"url": "https://x.example"}, 20, "", now))
+	for _, name := range []string{"lee", "bob"} {
+		must(db.Users().Create(ctx, &user.User{ID: "id-" + name, Username: name, PasswordHash: "h", Role: user.RoleViewer, CreatedAt: now}))
+	}
+	n := 0
+	addPasskey := func() {
+		n++
+		must(db.Passkeys().Add(ctx, &storage.Passkey{ID: "p", UserID: "id-lee", RPID: "platypus.example.com", Name: "Phone", Credential: "{}", CreatedAt: now},
+			storage.Challenge{Hash: strings.Repeat("c", n), Ends: now.Add(time.Minute)}, 1))
+	}
+	pw := newPasswordFlag{PasswordFile: filepath.Join(t.TempDir(), "pw")}
+	must(os.WriteFile(pw.PasswordFile, []byte("long enough"), 0o600))
+	var out bytes.Buffer
+	seen := 0
+	told := func(what string, want ...string) {
+		t.Helper()
+		rows, err := db.QueryContext(ctx, `SELECT event || ' ' || data FROM event_notices ORDER BY id`)
+		must(err)
+		defer func() { _ = rows.Close() }()
+		var got []string
+		for rows.Next() {
+			var s string
+			must(rows.Scan(&s))
+			got = append(got, s)
+		}
+		got, seen = got[seen:], len(got)
+		if len(want) == 0 != (len(got) == 0) || len(got) > 1 {
+			t.Errorf("%s: told %q", what, got)
+			return
+		}
+		for _, w := range want {
+			if !strings.Contains(got[0], w) || !strings.Contains(got[0], `"type":"system"`) || strings.Contains(got[0], "long enough") {
+				t.Errorf("%s: no %s in %s", what, w, got[0])
+			}
+		}
+	}
+	must(makeAdmin(ctx, db, "lee", newPasswordFlag{}, &out))
+	told("a user who was there", storage.EventNewAdmin, `"user":"lee"`)
+	must(makeAdmin(ctx, db, "ann", pw, &out))
+	told("a new one", storage.EventNewAdmin, `"user":"ann"`)
+	must(setPassword(ctx, db, "lee", pw, false, &out))
+	told("a password")
+	addPasskey()
+	must(setPassword(ctx, db, "lee", pw, true, &out))
+	told("a password and the passkeys", storage.EventProtectionRemoved, `["passkeys"]`, `"password_alone":true`)
+	addPasskey()
+	must(removePasskeys(ctx, db, "lee", &out))
+	told("the passkeys", storage.EventProtectionRemoved, `["passkeys"]`)
+	must(db.SecondFactors().Change(ctx, "id-bob", func(f *storage.SecondFactorTx) error { return f.Set("JBSWY3DPEHPK3PXP", 1, nil, now) }))
+	must(removeSecondFactor(ctx, db, "bob", &out))
+	told("the second factor", storage.EventProtectionRemoved, `["second_factor"]`)
+}
