@@ -623,7 +623,7 @@ Sent by alice. This channel receives: disk of the server almost full, alerts of 
 ## test, server, receives nothing
 
 Test message: the channel “Ops” works
-Sent by alice. This channel receives nothing yet. Choose in its settings what it is told of.
+Sent by alice. This channel receives nothing yet. Choose what it receives in its settings.
 (Open channel settings)
 
 测试消息：渠道“Ops”可以正常接收
@@ -663,7 +663,7 @@ Sent by alice. This channel of the project “Production” receives: alerts of 
 ## test, project, receives nothing
 
 Test message: the channel “Ops” works
-Sent by alice. This channel of the project “Production” receives nothing yet. Choose it in a rule for alerts, or choose other events in its settings.
+Sent by alice. This channel of the project “Production” receives nothing yet. Choose it in an alert rule, or choose other events in its settings.
 (Open channel settings)
 
 测试消息：渠道“Ops”可以正常接收
@@ -672,12 +672,12 @@ Sent by alice. This channel of the project “Production” receives nothing yet
 
 ## test, project, off
 
-Test message: the channel “Ops” works
-Sent by alice. This channel of the project “Production” is off and receives nothing until you turn it on.
+Test message: the channel “Ops” is off
+Sent by alice. Its settings work, but it receives nothing until you turn it on.
 (Open channel settings)
 
-测试消息：渠道“Ops”可以正常接收
-由 alice 发送。项目“Production”的这个渠道已停用，启用后才会接收消息。
+测试消息：渠道“Ops”已停用
+由 alice 发送。发送设置没有问题，但启用后才会接收消息。
 (查看渠道设置)
 
 ## a mail that is late

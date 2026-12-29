@@ -33,7 +33,12 @@ const (
 	ruleInTest = 40
 )
 
-func (m message) testTitle() string { return titleTest.In(m.language, value(m.channel)) }
+func (m message) testTitle() string {
+	if !m.test.channel.Enabled {
+		return titleTestOff.In(m.language, value(m.channel))
+	}
+	return titleTest.In(m.language, value(m.channel))
+}
 
 // testLink is the page that has the channel.
 func (m message) testLink() (href, label string) {
@@ -54,7 +59,7 @@ func (m message) testText() string {
 	told := m.receives()
 	switch {
 	case !m.test.channel.Enabled:
-		return by + channelOff.In(l, channel)
+		return by + channelOff.In(l)
 	case len(told) > 0:
 		return by + channelTold.In(l, channel, strings.Join(told, betweens.In(l)))
 	case m.server:

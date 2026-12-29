@@ -94,15 +94,16 @@ var (
 // What only a test says.
 var (
 	titleTest    = translate.Both("Test message: the channel “%s” works", "测试消息：渠道“%s”可以正常接收")
+	titleTestOff = translate.Both("Test message: the channel “%s” is off", "测试消息：渠道“%s”已停用")
 	openChannels = translate.Both("Open channel settings", "查看渠道设置")
 	testBy       = translate.Both("Sent by %s. ", "由 %s 发送。")
 	thisChannel  = translate.Both("This channel", "这个渠道")
 	channelOf    = translate.Both("This channel of the project “%s”", "项目“%s”的这个渠道")
 	channelTold  = translate.Both("%s receives: %s.", "%s会接收：%s。")
-	channelOff   = translate.Both("%s is off and receives nothing until you turn it on.", "%s已停用，启用后才会接收消息。")
-	channelIdle  = translate.Both("%s receives nothing yet. Choose it in a rule for alerts, or choose other events in its settings.",
+	channelOff   = translate.Both("Its settings work, but it receives nothing until you turn it on.", "发送设置没有问题，但启用后才会接收消息。")
+	channelIdle  = translate.Both("%s receives nothing yet. Choose it in an alert rule, or choose other events in its settings.",
 		"%s目前不会接收任何消息。请在告警规则中选择它，或在渠道设置中选择其他事件。")
-	serverChannelIdle = translate.Both("%s receives nothing yet. Choose in its settings what it is told of.", "%s目前不会接收任何消息。请在渠道设置中选择要接收的内容。")
+	serverChannelIdle = translate.Both("%s receives nothing yet. Choose what it receives in its settings.", "%s目前不会接收任何消息。请在渠道设置中选择要接收的内容。")
 
 	hostsOnOff    = translate.Both("hosts going online and offline", "主机上线和离线")
 	otherEvents   = translate.Both("%d other events (%s, …)", "%d 种其他事件（%s等）")
