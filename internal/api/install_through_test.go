@@ -8,10 +8,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/relay"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
+
+// throughScript is what a fake curl prints for a whole, runnable download: a
+// one-line script that echoes "ran <proxy>" and carries the end marker so the
+// command's completeness check passes.
+const throughScript = `echo 'echo ran "$PLATYPUS_ENROLL_THROUGH" ` + core.InstallScriptEndMarker + `'`
 
 func TestInstallThrough(t *testing.T) {
 	res := &enrollment.InstallArtifact{
@@ -51,15 +57,15 @@ func TestInstallThrough(t *testing.T) {
 	}
 }
 
-// curl gets the server's CA when it has one, and that is the only check — there
-// is just one curl call, no second one that goes by the system's roots.
+// When the first fetch succeeds, that is the only curl call: the carried-CA try
+// runs the whole script and the system-roots try is never reached. With no
+// carried CA, the single try uses the system's roots.
 func TestRenderThrough_Runs(t *testing.T) {
 	bin := t.TempDir()
-	curl := `#!/bin/sh
-echo x >>"$OUT/calls"
-while [ $# -gt 0 ]; do [ "$1" = --cacert ] && cat "$2" >"$OUT/ca"; shift; done
-echo 'echo ran "$PLATYPUS_ENROLL_THROUGH"'
-`
+	curl := "#!/bin/sh\n" +
+		`echo x >>"$OUT/calls"` + "\n" +
+		`while [ $# -gt 0 ]; do [ "$1" = --cacert ] && cat "$2" >"$OUT/ca"; shift; done` + "\n" +
+		throughScript + "\n"
 	if err := os.WriteFile(filepath.Join(bin, "curl"), []byte(curl), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -81,12 +87,38 @@ echo 'echo ran "$PLATYPUS_ENROLL_THROUGH"'
 	}
 }
 
-// With a carried CA and a certificate that does not match it, curl fails and the
-// command runs nothing — there is no fallback to the system's roots.
-func TestRenderThrough_NoFallback(t *testing.T) {
+// A2: the gateway's path can hand back a public certificate that the carried CA
+// rejects. The command then tries again against the system's roots, and runs
+// the whole script — both tries check the name. Here the fake curl fails
+// whenever it is given --cacert and succeeds without it.
+func TestRenderThrough_FallsBackToSystemRoots(t *testing.T) {
 	bin := t.TempDir()
-	// A curl that always fails (a wrong certificate) and prints no script.
-	curl := "#!/bin/sh\necho x >>\"$OUT/calls\"\nexit 60\n"
+	curl := "#!/bin/sh\n" +
+		`echo x >>"$OUT/calls"` + "\n" +
+		`for a in "$@"; do [ "$a" = --cacert ] && exit 60; done` + "\n" +
+		throughScript + "\n"
+	if err := os.WriteFile(filepath.Join(bin, "curl"), []byte(curl), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	ca := "-----BEGIN CERTIFICATE-----\nab+/=\n-----END CERTIFICATE-----\n"
+	cmd := exec.Command("sh", "-c", renderThrough("https://join:T@10.0.0.1:7420", "server:9443", "dl_a.b", ca))
+	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "OUT="+out)
+	got, err := cmd.CombinedOutput()
+	if err != nil || strings.TrimSpace(string(got)) != "ran https://join:T@10.0.0.1:7420" {
+		t.Errorf("the system-roots fallback did not run the script: %s, %v", got, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(out, "calls")); strings.Count(string(b), "x") != 2 {
+		t.Errorf("want two curl calls (CA then system roots), got %q", b)
+	}
+}
+
+// When both tries fail, the command runs nothing, prints the failure and exits
+// non-zero (F): piping curl into sh would have returned sh's 0 and hidden the
+// failure from Ansible and the like.
+func TestRenderThrough_BothTriesFail(t *testing.T) {
+	bin := t.TempDir()
+	curl := "#!/bin/sh\necho x >>\"$OUT/calls\"\nexit 60\n" // always a wrong certificate
 	if err := os.WriteFile(filepath.Join(bin, "curl"), []byte(curl), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -96,14 +128,15 @@ func TestRenderThrough_NoFallback(t *testing.T) {
 	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "OUT="+out)
 	got, err := cmd.CombinedOutput()
 	if strings.Contains(string(got), "ran ") {
-		t.Errorf("ran a script despite a wrong certificate: %q", got)
+		t.Errorf("ran a script despite both tries failing: %q", got)
 	}
-	// The failed fetch sets the exit code (F): piping curl into sh would have
-	// returned sh's 0 and hidden the failure from Ansible and the like.
 	if err == nil {
-		t.Errorf("exited 0 though the fetch failed; output: %q", got)
+		t.Errorf("exited 0 though both fetches failed; output: %q", got)
 	}
-	if b, _ := os.ReadFile(filepath.Join(out, "calls")); strings.Count(string(b), "x") != 1 {
-		t.Errorf("want exactly one curl call (no fallback), got %q", b)
+	if !strings.Contains(string(got), dlFailed) {
+		t.Errorf("did not print the failure message; output: %q", got)
+	}
+	if b, _ := os.ReadFile(filepath.Join(out, "calls")); strings.Count(string(b), "x") != 2 {
+		t.Errorf("want two curl calls before giving up, got %q", b)
 	}
 }

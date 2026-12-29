@@ -160,6 +160,13 @@ func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle boo
 // exit code is not swallowed by a trailing cleanup. Neutral on purpose.
 const dlFailed = "platypus: the download did not finish; check the address and its certificate. Nothing was run."
 
+// markerCheck is the shell test that a fetched script arrived whole: its end
+// marker is present. The marker is double-quoted so its leading "#" is a
+// literal, not the start of a shell comment; the whole test has no single
+// quote, so it rides inside a shcWrap body. grep -F keeps the marker a fixed
+// string.
+var markerCheck = `grep -qF "` + core.InstallScriptEndMarker + `" "$s"`
+
 // unixFetch is a tool's "fetch $1 to stdout" command in its three trust
 // flavours, each written without a single quote. withCA names the CA file as
 // "$c" and is "" for a tool that cannot take one. guard, when set, runs first
@@ -205,14 +212,21 @@ func assembleUnix(url string, f unixFetch, opts renderOpts) string {
 		b.WriteString(`c=$(mktemp) || exit 1; printf %b "$2" >"$c"; `)
 	}
 	if opts.asBundle {
+		// A bundle download must not be empty: a tool that reports success on a
+		// zero-length answer (no Content-Length, a cut connection) would
+		// otherwise feed platypus-agent an empty token.
 		b.WriteString(`t=$(` + fetch + `); r=$?; `)
 		if withCA {
 			b.WriteString(`rm -f "$c"; `)
 		}
-		b.WriteString(`[ "$r" -eq 0 ] || { echo "` + dlFailed + `" >&2; exit 1; }; `)
+		b.WriteString(`{ [ "$r" -eq 0 ] && [ -n "$t" ]; } || { echo "` + dlFailed + `" >&2; exit 1; }; `)
 		b.WriteString(`exec platypus-agent ` + agentFlags(opts) + `"$t"`)
 	} else {
-		b.WriteString(`s=$(mktemp) || exit 1; if ` + fetch + ` >"$s"; then sh "$s"; r=$?; else echo "` + dlFailed + `" >&2; r=1; fi; `)
+		// A script download must carry its end marker: the served script ends
+		// with it, so a tool that reports success on an empty or cut answer is
+		// caught here for every tool in one place, not just the few that check
+		// inside their own fetch.
+		b.WriteString(`s=$(mktemp) || exit 1; if ` + fetch + ` >"$s" && ` + markerCheck + `; then sh "$s"; r=$?; else echo "` + dlFailed + `" >&2; r=1; fi; `)
 		if withCA {
 			b.WriteString(`rm -f "$c" "$s"; `)
 		} else {
@@ -268,12 +282,10 @@ func renderPHP(url string, opts renderOpts) string {
 	// $argv must reach PHP, not the shell: in the body it is \$argv, which the
 	// body's outer single quotes keep literal and sh then unescapes. $d is the
 	// fetched body, which file_get_contents returns false for on a failed
-	// request (an impostor, an expired certificate, a 410). The command refuses
-	// a false or empty body, and for a script also one that lost its last line,
-	// so a failed or cut download never runs a half script nor starts
-	// platypus-agent with an empty or truncated token.
-	check := phpCompleteness(opts.asBundle)
-	fetch := func(arg string) string { return `php -r "\$d=` + arg + `;` + check + `echo \$d;"` }
+	// request (an impostor, an expired certificate, a 410); false prints as the
+	// empty string, so assembleUnix's completeness check then refuses it along
+	// with every other tool's empty or cut answer.
+	fetch := func(arg string) string { return `php -r "\$d=` + arg + `;echo \$d;"` }
 	return assembleUnix(url, unixFetch{
 		system:   fetch(`file_get_contents(\$argv[1])`) + ` "$1"`,
 		insecure: fetch(`file_get_contents(\$argv[1],false,stream_context_create([\"ssl\"=>[\"verify_peer\"=>false,\"verify_peer_name\"=>false]]))`) + ` "$1"`,
@@ -281,33 +293,16 @@ func renderPHP(url string, opts renderOpts) string {
 	}, opts)
 }
 
-// phpCompleteness is the PHP that refuses an incomplete download: a false or
-// empty body always, and for a script also one missing the end marker.
-func phpCompleteness(asBundle bool) string {
-	if asBundle {
-		return `if(\$d===false||\$d===\"\"){exit(1);}`
-	}
-	return `if(\$d===false||strpos(\$d,\"` + core.InstallScriptEndMarker + `\")===false){exit(1);}`
-}
-
 func renderRuby(url string, opts renderOpts) string {
-	// Same completeness check as PHP: refuse an empty body, and for a script one
-	// that lost its last line, so a cut download does not pass as success.
-	check := rubyCompleteness(opts.asBundle)
-	fetch := func(arg string) string { return `ruby -ropen-uri -e "d=` + arg + `.read;` + check + `print d"` }
+	// URI.open raises on a failed request (a non-zero exit, which assembleUnix
+	// treats as a failed fetch); a cut body that still reads is caught by the
+	// shared completeness check.
+	fetch := func(arg string) string { return `ruby -ropen-uri -e "print ` + arg + `.read"` }
 	return assembleUnix(url, unixFetch{
 		system:   fetch(`URI.open(ARGV[0])`) + ` "$1"`,
 		insecure: fetch(`URI.open(ARGV[0],ssl_verify_mode: 0)`) + ` "$1"`,
 		withCA:   fetch(`URI.open(ARGV[0],ssl_ca_cert: ARGV[1])`) + ` "$1" "$c"`,
 	}, opts)
-}
-
-// rubyCompleteness mirrors phpCompleteness for Ruby.
-func rubyCompleteness(asBundle bool) string {
-	if asBundle {
-		return `exit(1) if d.nil?||d.empty?;`
-	}
-	return `exit(1) unless d&&d.include?(\"` + core.InstallScriptEndMarker + `\");`
 }
 
 // renderFetch is for FreeBSD.

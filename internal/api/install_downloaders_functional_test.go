@@ -199,19 +199,19 @@ func TestInstallCommand_PastesInEveryShell(t *testing.T) {
 	}
 }
 
-// TestInstallPHPRuby_RefuseIncomplete: php and ruby read the whole body before
-// they run anything, so a download cut short does not fail the pipe the way it
-// does for curl or wget. They must refuse a body that is empty, or that (as a
-// script) is missing its last line, rather than run a half script or start the
-// agent with a truncated token. A complete body still runs.
-func TestInstallPHPRuby_RefuseIncomplete(t *testing.T) {
+// TestInstall_RefuseIncomplete: a tool that reports success on an empty or cut
+// answer (no Content-Length, a reset connection) must not run a half script.
+// S1 moved the completeness check into assembleUnix, so every unix tool — not
+// just php and ruby, which read the whole body before running — refuses a body
+// that is empty or (as a script) missing its end marker. A complete body runs.
+func TestInstall_RefuseIncomplete(t *testing.T) {
 	caCert, caKey, caPEM := makeTestCA(t)
 	leaf := leafUnder(t, caCert, caKey, time.Now().Add(-time.Hour), time.Now().Add(24*time.Hour))
 
 	for _, tool := range []struct {
 		name   string
 		render func(url string, opts renderOpts) string
-	}{{"php", renderPHP}, {"ruby", renderRuby}} {
+	}{{"curl", renderCurl}, {"wget", renderWget}, {"python3", renderPython3}, {"php", renderPHP}, {"ruby", renderRuby}} {
 		if _, err := exec.LookPath(tool.name); err != nil {
 			t.Logf("skip %s: not installed", tool.name)
 			continue

@@ -419,6 +419,14 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 			"$env:PLATYPUS_TLS_CA = "+shellquote.PowerShell(base64.StdEncoding.EncodeToString([]byte(pins.TLSCAPEM))),
 		)
 	}
+	// caPinned: a server CA is carried and the download is verified, so Windows
+	// PowerShell 5.1 sets the callback and the download block gains a fallback
+	// to the system roots (W1). $PlatypusCAPinned drives that fallback at run
+	// time; it stays false on PowerShell 7, which does not set the callback.
+	caPinned := pins.TLSCAPEM != "" && !forceInsecureDownload
+	if caPinned {
+		lines = append(lines, "$PlatypusCAPinned = $false")
+	}
 	lines = append(lines, ps1TLSValidation(pins, forceInsecureDownload)...)
 	lines = append(lines, ps1PlatformDetectionLines(resolveSupportedTargets(platforms))...)
 	lines = append(lines,
@@ -441,19 +449,46 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 		lines = append(lines,
 			"  Write-Error \"Invoke-WebRequest failed in force-insecure mode: $($_.Exception.Message)\"; exit 1",
 		)
+	} else if caPinned {
+		// A proxy in front may serve a public certificate the pinned CA does not
+		// vouch for, so on PS 5.1 Invoke-WebRequest fails through the callback
+		// though the system roots would accept it. Rather than lean on BITS
+		// (which locked-down WinRM/Ansible sessions often block), restore the
+		// previous callback — the default .NET validation, which checks the name
+		// against the system roots — and try once more; the carried CA stays the
+		// first choice, as on Unix. BITS (system trust store) is the last resort.
+		// The sha256 is checked whichever path ran. The callback is always put
+		// back as it was found.
+		lines = append(lines,
+			"  $FirstErr = $_.Exception.Message",
+			"  if ($PlatypusCAPinned) {",
+			"    Write-Warning \"Invoke-WebRequest failed with the pinned CA: $FirstErr. Retrying against the system roots...\"",
+			"    [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $PlatypusPrevTLSCallback",
+			"    try { Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Bin; $DownloadOk = $true } catch { $FirstErr = $_.Exception.Message }",
+			"  }",
+			"  if (-not $DownloadOk) {",
+			"    Write-Warning \"Invoke-WebRequest failed: $FirstErr. Trying Start-BitsTransfer...\"",
+			"    try { Start-BitsTransfer -Source $Url -Destination $Bin -ErrorAction Stop; $DownloadOk = $true }",
+			"    catch { Write-Error \"Start-BitsTransfer also failed: $($_.Exception.Message)\" }",
+			"  }",
+		)
 	} else {
-		// Verified mode: IWR honours the SPM callback so the only
-		// reasons it fails here are network-level. BITS (system
-		// trust store) is a useful escape hatch on locked-down hosts
-		// that block IWR but allow background transfers.
+		// Verified against the system roots already (a public certificate, or
+		// PowerShell 7's own store): the only reasons IWR fails here are
+		// network-level, so BITS is the one fallback.
 		lines = append(lines,
 			"  Write-Warning \"Invoke-WebRequest failed: $($_.Exception.Message). Trying Start-BitsTransfer...\"",
 			"  try { Start-BitsTransfer -Source $Url -Destination $Bin -ErrorAction Stop; $DownloadOk = $true }",
-			"  catch { Write-Error \"Start-BitsTransfer also failed: $($_.Exception.Message)\"; exit 1 }",
+			"  catch { Write-Error \"Start-BitsTransfer also failed: $($_.Exception.Message)\" }",
 		)
 	}
+	lines = append(lines, "}")
+	if caPinned {
+		// Leave the session's certificate callback as it was found, whichever
+		// path ran (W1).
+		lines = append(lines, "if ($PlatypusCAPinned) { [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $PlatypusPrevTLSCallback }")
+	}
 	lines = append(lines,
-		"}",
 		"if (-not $DownloadOk) { Write-Error 'platypus: no working downloader on this Windows host'; exit 1 }",
 	)
 	lines = append(lines, ps1ChecksumLines(platforms)...)
@@ -533,13 +568,17 @@ func ps1TLSValidation(pins installPins, forceInsecureDownload bool) []string {
 			"if ($PSVersionTable.PSVersion.Major -ge 6) { $PSDefaultParameterValues['Invoke-WebRequest:SkipCertificateCheck'] = $true } else { " + PS1AcceptAnyCert + " }",
 		}
 	case pins.TLSCAPEM != "":
-		// Compiled for the same reason as PS1AcceptAnyCert.
+		// Compiled for the same reason as PS1AcceptAnyCert. The previous
+		// callback is saved so the download block can restore it (to retry
+		// against the system roots, and to leave the session as it was found).
 		return []string{
 			"if ($PSVersionTable.PSVersion.Major -lt 6) {",
+			"$PlatypusPrevTLSCallback = [System.Net.ServicePointManager]::ServerCertificateValidationCallback",
 			"Add-Type @'",
 			ps1ServerCAClass,
 			"'@",
 			"[PlatypusServerCA]::On([Convert]::FromBase64String($env:PLATYPUS_TLS_CA))",
+			"$PlatypusCAPinned = $true",
 			"}",
 		}
 	default:

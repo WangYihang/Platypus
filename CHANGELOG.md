@@ -7,11 +7,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Upgrading
 
-- Install commands now check the server by default and, when the server has its own CA, carry it: the command is checked against that CA alone, with no fallback to the public roots. Commands handed out before keep working, and nothing needs to change.
+- Install commands now check the server by default and, when the server has its own CA, carry it, so a host behind a private CA still trusts the server. The carried CA is added to the trust and the name is always checked; on most systems (Debian's curl and wget among them) the public roots stay in play alongside it, while Windows PowerShell 5.1 trusts the carried CA alone. Commands handed out before keep working, and nothing needs to change.
 
 ### Changed
 
-- (web, server) **The install command checks the server** (#709): the command a new host runs carries the server's own CA and is checked against it, so a wrong or changed certificate downloads and runs nothing, while a certificate renewed under the same CA keeps working. The server's public roots check it only when the certificate is from a public authority; there is no fallback behind a carried CA, so no impostor — self-signed or publicly issued — slips through. The fetched script goes to a file and runs only once it is whole. *Skip TLS verification* starts off and is folded away; turn it on for a certificate that is expired or for another name, or a proxy whose CA the server cannot get.
+- (web, server) **The install command checks the server** (#709): the command a new host runs carries the server's own CA and checks the server against it, with the name always checked, so a certificate for the wrong name — or one that neither the carried CA nor the system roots vouch for — downloads and runs nothing, while a certificate renewed under the same CA keeps working. On most systems the system roots stay in play alongside the carried CA, so a publicly-issued certificate for the right name is also accepted; Windows PowerShell 5.1 trusts the carried CA alone. The "through another host" command tries the carried CA first and then the system roots, both checking the name, so a gateway that reaches the server by a different path still enrolls. The fetched script goes to a file and runs only once it arrived whole (its end marker present), for every download tool. *Skip TLS verification* starts off and is folded away; turn it on for a certificate that is expired or for another name, or a proxy whose CA the server cannot get.
 
 ## v2.12.0 (2026-12-29)
 

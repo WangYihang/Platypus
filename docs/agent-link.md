@@ -45,11 +45,15 @@ turn it on. You can always change it.
   can reach the address still trusts the server. Behind a public-certificate proxy, or a plaintext
   listener, it carries nothing and checks the server with the system's roots.
 - When the command carries the CA in the `unknown` case and a public-certificate proxy is in fact in
-  front, the download checks against the carried CA and fails: fix how the server reaches the address,
-  or its certificate, rather than reaching for the skip switch.
-- The command checks the server by whichever CA it carries **alone**, with no fallback to the system's
-  roots — on Windows PowerShell too, so a certificate the system happens to trust is not accepted in
-  place of the server's own.
+  front, the download may fail, because the carried CA does not vouch for the proxy's certificate. Fix
+  how the server reaches the address, or its certificate, rather than reaching for the skip switch; the
+  quick way out is to let the server reach its own address and then make a **new** link after a minute —
+  the look is kept that long. The "through another host" command needs no such fix: it tries the carried
+  CA first and then the system's roots, both checking the name.
+- The carried CA is added to what checks the server, and the name is always checked. On many systems
+  (Debian's curl and wget among them, which keep the system store alongside `--cacert`/`--ca-certificate`)
+  the system's roots stay in play as well, so a certificate under a public authority is also accepted;
+  on Windows PowerShell 5.1 the carried CA alone is trusted.
 - A BusyBox `wget` cannot verify TLS (and does not know `--ca-certificate`), so the `wget` command
   refuses it and names `curl`; use the `curl` command on a host that has only BusyBox.
 - In the API, `certificate`, `carries_server_ca` and `skip_tls_verify` of a new install link have the
