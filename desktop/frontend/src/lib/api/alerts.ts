@@ -210,6 +210,11 @@ export function updateAlertChannel(pid: string, id: string, change: AlertChannel
     });
 }
 
+/** Answers ask_account_events: whether all channels of the server are told of accounts and rights. */
+export function answerAccountEvents(on: boolean): Promise<api.AnsweredAccountEvents> {
+    return postJSON(`${channelBase(ALL_PROJECTS)}/alert_channels/account_events`, { on });
+}
+
 export function deleteAlertChannel(pid: string, id: string): Promise<{ deleted: boolean }> {
     return authJSON(channelPath(pid, id), { method: "DELETE" });
 }

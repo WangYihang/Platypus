@@ -227,6 +227,7 @@ test("the pages of the server and of the user", async ({ page }) => {
         "/admin/access-control/roles/operator",
         "/admin/settings",
         "/admin/channels",
+        "/admin/activity",
         "/admin/plugin-publishers",
         "/admin/server",
         "/account",

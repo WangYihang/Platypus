@@ -81,7 +81,24 @@
         },
         "inspection": {
             "ended": "巡检结束"
+        },
+        "account": {
+            "new_admin": "出现新的管理员",
+            "protection_removed": "他人移除第二步验证或 passkey",
+            "wide_token": "创建权限较大的访问令牌",
+            "new_network": "管理员从新的网络登录",
+            "failed_sign_ins": "多次登录失败"
         }
+    },
+    "accounts": {
+        "title": "账号和权限",
+        "all": "全部",
+        "what": "消息包含相关用户的用户名，不包含令牌、验证码和密码。IP 地址仅在开启“附带 IP 地址”后显示。",
+        "proxy": "通过反向代理访问时，服务端需要信任该代理（--trusted-proxy），才能识别新的网络。",
+        "ask": "账号和权限变更时，目前没有渠道会收到消息",
+        "askWhy": "例如出现新的管理员、创建权限较大的访问令牌，或管理员从新的网络登录。",
+        "turnOn_other": "为全部 {{count}} 个渠道开启",
+        "leaveOff": "不开启"
     },
     "channelKind": {
         "slack": "Slack",

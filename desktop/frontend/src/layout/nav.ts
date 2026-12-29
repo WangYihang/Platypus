@@ -152,6 +152,7 @@ export const GLOBAL_NAV = named([
             { path: "admin/access-control", label: "layout:nav.accessControl", needs: ["admin:roles"], keywords: "roles permissions" },
             { path: "admin/settings", label: "layout:nav.serverSettings", needs: ["admin:settings"] },
             { path: "admin/channels", label: "layout:nav.serverChannels", needs: ["admin:settings"], keywords: "notifications messages feishu slack telegram email webhook" },
+            { path: "admin/activity", label: "layout:nav.activity", needs: ["activity:read"], keywords: "audit login accounts rights" },
             { path: "admin/plugin-publishers", label: "layout:nav.pluginPublishers", needs: ["admin:settings"], keywords: "trust keys" },
             ...adminNav,
             { path: "admin/server", label: "layout:nav.serverStatus", needs: ["admin:settings"], keywords: "metrics memory cpu goroutines uptime version" },

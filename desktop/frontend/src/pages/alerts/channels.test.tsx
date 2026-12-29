@@ -1,6 +1,7 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +11,8 @@ import AdminChannels from "@/pages/admin/AdminChannels";
 import { ALL_PROJECTS, type AlertChannel } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
 import { nth } from "@/lib/list";
+import { useAccess } from "@/lib/useAccess";
+import { permissionsOf } from "@/testing/access";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import AlertChannelDialog from "./AlertChannelDialog";
@@ -236,6 +239,9 @@ describe("a template of one's own", () => {
     });
 });
 
+// As behind the page, which asks first what the caller may do.
+const Known = ({ children }: { children: ReactNode }) => (useAccess().known ? children : null);
+
 describe("a channel of the server", () => {
     const { project_id: _, ...ofServer } = { ...stored, kind: "slack" as const, settings: ["url"], least_severity: "high" as const };
     beforeEach(() => send.mockReset().mockResolvedValue({ channels: [ofServer], unavailable: {} }));
@@ -272,6 +278,44 @@ describe("a channel of the server", () => {
         await userEvent.click(screen.getByRole("button", { name: "Add channel" }));
         await waitFor(() => expect(saves()).toHaveLength(1));
         expect(sentBody()).toEqual({ name: "Ops", kind: "slack", least_severity: "", host_events: true, events: ["server.disk_low"], time_zone: ownZone(), language: "en-US", settings: { url: "https://hooks.example/x" } });
+    });
+
+    it("tells a new one of accounts and rights, if its maker may read those", async () => {
+        send.mockImplementation((url = "") => Promise.resolve(url.includes("/access") ? { permissions: permissionsOf(["admin:settings", "activity:read"]) } : {}));
+        renderWithQueryClient(<Known><AlertChannelDialog projectID={ALL_PROJECTS} channel={null} onClose={vi.fn()} onSaved={vi.fn()} /></Known>);
+        await userEvent.type(await screen.findByLabelText(/Name/), "Ops");
+        await userEvent.type(screen.getByLabelText(/URL/), "https://hooks.example/x");
+        await openFold(/^Accounts and rights All/);
+        await userEvent.click(screen.getByRole("checkbox", { name: "Many failed sign-ins" }));
+        expect(screen.queryByRole("checkbox", { name: "Include IP addresses" })).toBeNull();
+        await userEvent.click(screen.getByRole("checkbox", { name: "Tell when a host goes online or offline" }));
+        await userEvent.click(screen.getByRole("checkbox", { name: "Include IP addresses" }));
+        await userEvent.click(screen.getByRole("button", { name: "Add channel" }));
+        await waitFor(() => expect(saves()).toHaveLength(1));
+        expect(sentBody()).toMatchObject({
+            events: ["server.disk_low", "account.new_admin", "account.protection_removed", "account.wide_token", "account.new_network"],
+            settings: { addresses: "true" },
+        });
+    });
+
+    it.each([["Turn on for the channel", true], ["Leave off", false]])("asks once whether to tell of accounts and rights: %s", async (button, on) => {
+        let asks = true;
+        send.mockImplementation((url = "", init?: RequestInit) => {
+            if (init?.method) asks = false;
+            return Promise.resolve(url.includes("/access") ? { permissions: permissionsOf(["admin:settings", "activity:read"]) } : { channels: [ofServer], unavailable: {}, ask_account_events: asks });
+        });
+        renderWithQueryClient(<MemoryRouter><AdminChannels /></MemoryRouter>);
+        await userEvent.click(await screen.findByRole("button", { name: button }));
+        await waitFor(() => expect(screen.queryByText("No channel is told when accounts or rights change")).toBeNull());
+        expect(nth(saves(), 0)[0]).toBe("/api/v1/admin/alert_channels/account_events");
+        expect(sentBody()).toEqual({ on });
+    });
+
+    it("does not ask who may not read the activity log", async () => {
+        send.mockImplementation((url = "") => Promise.resolve(url.includes("/access") ? { permissions: permissionsOf(["admin:settings"]) } : { channels: [ofServer], unavailable: {}, ask_account_events: true }));
+        renderWithQueryClient(<MemoryRouter><AdminChannels /></MemoryRouter>);
+        await screen.findByText(/Alerts from high on/);
+        expect(screen.queryByText("No channel is told when accounts or rights change")).toBeNull();
     });
 
     it("tells of others with the same address", async () => {

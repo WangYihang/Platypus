@@ -89,7 +89,25 @@
         },
         "inspection": {
             "ended": "An inspection ends"
+        },
+        "account": {
+            "new_admin": "A new administrator",
+            "protection_removed": "Second factor or passkeys removed by somebody else",
+            "wide_token": "An access token with wide rights",
+            "new_network": "An administrator signs in from a new network",
+            "failed_sign_ins": "Many failed sign-ins"
         }
+    },
+    "accounts": {
+        "title": "Accounts and rights",
+        "all": "All",
+        "what": "The messages have the names of the users, but never a token, code or password. They have IP addresses only with “Include IP addresses”.",
+        "proxy": "Behind a reverse proxy, new networks are noticed only if the server trusts the proxy (--trusted-proxy).",
+        "ask": "No channel is told when accounts or rights change",
+        "askWhy": "For example a new administrator, an access token with wide rights, or an administrator signing in from a new network.",
+        "turnOn_one": "Turn on for the channel",
+        "turnOn_other": "Turn on for all {{count}} channels",
+        "leaveOff": "Leave off"
     },
     "channelKind": {
         "slack": "Slack",

@@ -152,7 +152,16 @@ export const alertKindOptions = () => (Object.keys(ALERT_KINDS) as AlertKind[]).
 /** Only for channels of the server, and on in a new one. */
 export const SERVER_DISK_LOW = "server.disk_low" satisfies ChannelEvent;
 
-/** What a channel can be told of beside alerts. */
+/** Accounts and rights: only for channels of the server, and on in a new one. */
+export const ACCOUNT_EVENTS: readonly ChannelEvent[] = [
+    "account.new_admin",
+    "account.protection_removed",
+    "account.wide_token",
+    "account.new_network",
+    "account.failed_sign_ins",
+];
+
+/** What a channel can be told of beside alerts and ACCOUNT_EVENTS. */
 export const CHANNEL_EVENTS: readonly ChannelEvent[] = [
     "host.pending",
     "host.approved",
@@ -165,14 +174,14 @@ export const CHANNEL_EVENTS: readonly ChannelEvent[] = [
     SERVER_DISK_LOW,
 ];
 
-/** An event in the words of the form; a newer server may have others. */
 /** Which alerts a channel of the server gets. */
 export function alertsFrom(least: string): string {
     if (least === "info") return t("alerts:serverChannels.allAlerts");
     return t(least === "critical" ? "alerts:serverChannels.only" : "alerts:serverChannels.from", { severity: severityLabel(least) });
 }
 
-export const eventLabel = (event: ChannelEvent) => (CHANNEL_EVENTS.includes(event) ? t(`alerts:event.${event}`) : event);
+/** An event in the words of the form; a newer server may have others. */
+export const eventLabel = (event: ChannelEvent) => ([...CHANNEL_EVENTS, ...ACCOUNT_EVENTS].includes(event) ? t(`alerts:event.${event}`) : event);
 
 /** A setting of a channel, as the form asks for it. */
 export interface ChannelSetting {
@@ -220,17 +229,19 @@ const channel = (kind: ChannelKind, settings: readonly ChannelSetting[], help?: 
     get label() {
         return t(`alerts:channelKind.${kind}`);
     },
-    // The details in JSON always have the addresses.
-    settings: [...settings, ...ABOUT_HOSTS.filter((s) => kind !== "json" || s.name !== "addresses")],
+    settings: [...settings, ...ABOUT_HOSTS],
     help,
 });
 
 /** The setting that has messages say more about their hosts. */
 export const HOST_DETAILS = "host_details";
 
+/** The setting that has messages name IP addresses. */
+export const ADDRESSES = "addresses";
+
 /** What messages about a host say only when it is chosen; the dialog shows them below what they add to. */
 export const ABOUT_HOSTS: readonly ChannelSetting[] = [
-    setting("addresses", "alerts:setting.addresses", "alerts:hint.addresses", { adds: "alerts:content.addresses", optional: true, onOff: true }),
+    setting(ADDRESSES, "alerts:setting.addresses", "alerts:hint.addresses", { adds: "alerts:content.addresses", optional: true, onOff: true }),
     setting("people", "alerts:setting.people", "alerts:hint.people", { adds: "alerts:content.people", optional: true, onOff: true }),
     setting("note", "alerts:setting.note", "alerts:hint.note", { adds: "alerts:content.note", optional: true, onOff: true }),
 ];

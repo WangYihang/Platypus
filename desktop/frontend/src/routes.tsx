@@ -89,6 +89,7 @@ const MarketplacePage = page(() => import("./pages/MarketplacePage"), "plugins")
 const PluginDetailPage = page(() => import("./pages/marketplace/PluginDetailPage"), "plugins");
 const AdminSettings = page(() => import("./pages/admin/AdminSettings"), "admin");
 const AdminChannels = page(() => import("./pages/admin/AdminChannels"), "alerts");
+const AdminActivity = page(() => import("./pages/admin/AdminActivity"), "activities");
 const AdminPluginPublishers = page(() => import("./pages/admin/AdminPluginPublishers"), "admin", "plugins");
 const AdminAccessControl = page(() => import("./pages/admin/AdminAccessControl"), "admin");
 const RolePage = page(() => import("./pages/admin/access-control/RolePage"), "access", "admin");
@@ -178,6 +179,7 @@ export const routeTree: RouteObject[] = [
                             { path: "access-control/roles/:slug", ...RolePage },
                             { path: "settings", ...AdminSettings },
                             { path: "channels", ...AdminChannels },
+                            { path: "activity", ...AdminActivity },
                             { path: "plugin-publishers", ...AdminPluginPublishers },
                             ...(edition.adminRoutes ?? []),
                             { path: "server", ...AdminServer },

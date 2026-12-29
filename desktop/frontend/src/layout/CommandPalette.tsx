@@ -68,6 +68,8 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
     const go = (href: string) => () => void navigate(href);
     const { project, projects } = useShell();
     const access = useAccess(project?.id);
+    // activity:read in a project is not that of the server.
+    const onServer = useAccess();
     const { hostID } = useRouteHost();
     const { openShell } = useTerminals();
     const servers = useServerList();
@@ -131,7 +133,7 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
                     keywords: p.slug,
                     run: go(sameSectionHref(p.slug, pathname)),
                 })),
-            ...pageCommands(t, GLOBAL_NAV, server, access, (p) => go(`/${p.path}`)),
+            ...pageCommands(t, GLOBAL_NAV, server, onServer, (p) => go(`/${p.path}`)),
             { id: "page-account", group: server, label: t("layout:user.account"), keywords: "password tokens", run: go("/account") },
             { id: "page-cli", group: server, label: t("layout:user.cli"), keywords: "platypus-cli login terminal code token", run: go("/account/cli") },
             { id: "page-ai-agents", group: server, label: t("layout:user.agents"), keywords: "mcp connect claude codex cursor token", run: go("/account/ai-agents") },
@@ -170,7 +172,7 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
         ];
         // The callbacks only change with the shell around them.
         // oxlint-disable-next-line react/exhaustive-deps
-    }, [t, project, projects, access, hosts, elsewhere, hostID, servers, activeServer, query, pathname, wide]);
+    }, [t, project, projects, access, onServer, hosts, elsewhere, hostID, servers, activeServer, query, pathname, wide]);
 
     return (
         <CommandMenu

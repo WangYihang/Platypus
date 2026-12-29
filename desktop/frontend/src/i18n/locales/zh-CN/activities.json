@@ -193,5 +193,9 @@
         "tunnel.close": "隧道已关闭",
         "tunnel.target": "通过隧道连接"
     },
-    "kindOutcome": "{{what}}（{{outcome}}）"
+    "kindOutcome": "{{what}}（{{outcome}}）",
+    "serverSubtitle": "登录、账号、权限和服务端设置的记录。各项目的记录位于项目的“活动”中",
+    "entry": "记录 {{id}}",
+    "entryGone": "此记录已不存在",
+    "entryGoneWhy": "活动日志仅在限定时间内保留记录。"
 }

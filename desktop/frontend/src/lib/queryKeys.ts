@@ -223,6 +223,8 @@ export const qk = {
         ["inspections", projectId, "run", runId, "results", query] as const,
 
     // --- Project-scoped lists -------------------------------------
+    serverActivities: (query: object) => ["server-activities", query] as const,
+    serverActivity: (id: string) => ["server-activity", id] as const,
     activities: (projectId: string, query: object) =>
         ["activities", projectId, query] as const,
     desktopRecording: (projectId: string, id: string, withKeys: boolean) =>

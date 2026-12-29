@@ -77,12 +77,17 @@ export async function listProjectActivities(
     return authJSON<ListActivitiesResponse>(path);
 }
 
-export async function listGlobalActivities(
-    opts: ListActivitiesOpts = {},
-): Promise<ListActivitiesResponse> {
-    const qs = buildActivityParams(opts).toString();
-    const path = `/api/v1/activities${qs ? "?" + qs : ""}`;
-    return authJSON<ListActivitiesResponse>(path);
+/** The activity of the server itself, not of its projects. */
+export async function listServerActivities(opts: ListActivitiesOpts = {}): Promise<ListActivitiesResponse> {
+    const p = buildActivityParams(opts);
+    p.set("scope", "global");
+    return authJSON<ListActivitiesResponse>(`/api/v1/activities?${p.toString()}`);
+}
+
+/** One entry of it, undefined when it is not there (any more). */
+export async function getServerActivity(id: string): Promise<ActivityItem | undefined> {
+    const j = await authJSON<ListActivitiesResponse>(`/api/v1/activities?${new URLSearchParams({ scope: "global", id }).toString()}`);
+    return j.items[0];
 }
 
 export async function exportProjectActivitiesBlob(

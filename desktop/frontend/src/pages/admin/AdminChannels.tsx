@@ -1,6 +1,7 @@
 import PageShell from "@/components/PageShell";
 import { Alert } from "@/components/ui/alert";
 import { ALL_PROJECTS } from "@/lib/api";
+import AccountHint from "@/pages/alerts/AccountHint";
 import ChannelTable from "@/pages/alerts/ChannelTable";
 import { useT } from "@/i18n";
 import { listWords } from "@/lib/listWords";
@@ -12,6 +13,7 @@ export default function AdminChannels() {
     return (
         <PageShell title={t("layout:nav.serverChannels")} subtitle={t("alerts:serverChannels.subtitle")}>
             <OldBot />
+            <AccountHint />
             <Alert title={t("alerts:channels.how")}>
                 <ul className="list-disc pl-4">
                     <li>{t("alerts:serverChannels.what")}</li>

@@ -3,7 +3,7 @@ import type { ChannelKind, HostTemplate } from "@/lib/api";
 
 import Fold from "./Fold";
 import HostMessage from "./HostMessage";
-import { ABOUT_HOSTS, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS } from "./kinds";
+import { ABOUT_HOSTS, ADDRESSES, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS } from "./kinds";
 import { type Language, t, useT } from "@/i18n";
 
 /** The settings of a channel by name; null removes a stored one. */
@@ -23,7 +23,8 @@ interface Props {
 /** MessageContent is what messages about hosts say. */
 export default function MessageContent({ projectID, kind, language, zone, values, onChange, template, onTemplate }: Props) {
     const t = useT();
-    const { settings } = CHANNEL_KINDS[kind];
+    // The details of hosts in JSON always have the addresses.
+    const settings = CHANNEL_KINDS[kind].settings.filter((s) => kind !== "json" || s.name !== ADDRESSES);
     const switches = (of: (s: ChannelSetting) => boolean) => <Switches of={settings.filter(of)} values={values} onChange={onChange} />;
     const about = switches((s) => ABOUT_HOSTS.includes(s));
     const hasNone = kind === "json" && !values[HOST_DETAILS];

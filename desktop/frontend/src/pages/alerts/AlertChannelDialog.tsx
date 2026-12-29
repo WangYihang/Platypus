@@ -14,8 +14,9 @@ import MessageContent, { Switchable, type Values } from "./MessageContent";
 import MessageExample from "./MessageExample";
 import WeeklySummary from "./WeeklySummary";
 import OtherEvents from "./OtherEvents";
-import { CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, SERVER_DISK_LOW, WEEKLY_REPORT, alertsFrom } from "./kinds";
+import { ACCOUNT_EVENTS, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, SERVER_DISK_LOW, WEEKLY_REPORT, alertsFrom } from "./kinds";
 import { severityOptions } from "@/lib/severity";
+import { useAccess } from "@/lib/useAccess";
 import { LANGUAGE_OPTIONS, type Language, language, t, useT } from "@/i18n";
 import type { StillHere } from "@/components/useAction";
 
@@ -51,8 +52,9 @@ function isMissing(settings: readonly ChannelSetting[], values: Values, isNew: b
 type Start = Pick<AlertChannel, "least_severity" | "kind" | "name" | "host_events" | "events" | "language" | "time_zone" | "weekly_summary" | "host_template">;
 
 // fresh is a new channel: it starts with the language its maker reads, and
-// their time zone when the server has none. One of the server is told of hosts, and that the disk gets full.
-const fresh = (projectID: string, zone?: string): Start => ({ kind: "slack", name: "", host_events: projectID === ALL_PROJECTS, events: projectID === ALL_PROJECTS ? [SERVER_DISK_LOW] : [], language: language(), time_zone: zone || ownZone() });
+// their time zone when the server has none. One of the server is told of hosts,
+// that the disk gets full and, if its maker may read that, of accounts and rights.
+const fresh = (projectID: string, seesActivity: boolean, zone?: string): Start => ({ kind: "slack", name: "", host_events: projectID === ALL_PROJECTS, events: firstEvents(projectID, seesActivity), language: language(), time_zone: zone || ownZone() });
 
 // AlertChannelDialog adds a channel or edits one. The stored settings
 // never come back, so an empty field keeps its one.
@@ -75,7 +77,8 @@ export default function AlertChannelDialog({
     onSaved: () => unknown;
 }) {
     const t = useT();
-    const [start] = useState<Start>(() => channel ?? fresh(projectID, serverZone));
+    const { can } = useAccess();
+    const [start] = useState<Start>(() => channel ?? fresh(projectID, can("activity:read"), serverZone));
     const [kind, setKind] = useState(start.kind);
     const [name, setName] = useState(start.name);
     // By name; null removes a stored one.
@@ -151,7 +154,7 @@ export default function AlertChannelDialog({
             {(hostEvents || !hasLanguage) && (
                 <MessageContent projectID={projectID} kind={kind} language={messages} zone={zone} values={values} onChange={set} template={template} onTemplate={setTemplate} />
             )}
-            <OtherEvents ofServer={ofServer} chosen={events} onChange={setEvents} />
+            <OtherEvents ofServer={ofServer} chosen={events} onChange={setEvents} asksForAddresses={asksForAddresses(kind, hostEvents)} values={values} onSetting={set} />
             {!ofServer && (
                 <WeeklySummary
                     schedule={weekly}
@@ -164,6 +167,15 @@ export default function AlertChannelDialog({
             {kind === "json" && <MessageExample hostEvents={hostEvents} events={events} weekly={!!weekly} details={!!values[HOST_DETAILS]} ofServer={ofServer} />}
         </FormDialog>
     );
+}
+
+// With messages about hosts the box for addresses is with what those say. JSON always has those of hosts.
+const asksForAddresses = (kind: ChannelKind, hostEvents: boolean) => kind === "json" || !hostEvents;
+
+// firstEvents are those of a new channel.
+function firstEvents(projectID: string, seesActivity: boolean): ChannelEvent[] {
+    if (projectID !== ALL_PROJECTS) return [];
+    return seesActivity ? [SERVER_DISK_LOW, ...ACCOUNT_EVENTS] : [SERVER_DISK_LOW];
 }
 
 const PAIR = "grid gap-4 sm:grid-cols-2 sm:*:only:col-span-full";
