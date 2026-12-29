@@ -139,6 +139,12 @@ const (
 	// directly between it and the computer of a user (#646). One started with
 	// --no-direct rejects the stream type.
 	FeatureDirect = "direct"
+	// FeatureLookOnly: the host is set to look only (docs/design/look-only.md).
+	// The agent answers what looks and refuses all that runs, writes, connects
+	// or installs; the server cannot change that. Said at each connection so
+	// the server shows it and leaves the host out of what it would refuse. The
+	// server does not set it; whoever runs the host does, on the host.
+	FeatureLookOnly = "look_only"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

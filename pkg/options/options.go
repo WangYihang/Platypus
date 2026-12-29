@@ -98,6 +98,12 @@ const (
 	EnvTLSCA            = "PLATYPUS_TLS_CA"
 	EnvTLSCAFile        = "PLATYPUS_TLS_CA_FILE"
 	EnvEnrollThrough    = "PLATYPUS_ENROLL_THROUGH"
+	// EnvLookOnly, set to 1 in the install command, marks the host look only on
+	// its first start (docs/design/look-only.md). It is not a flag: the mark is
+	// then kept in a file and read on every start, so a restart or a new
+	// install command without it does not lift it. There is no cli field for
+	// it, on purpose; the agent reads this variable directly at startup.
+	EnvLookOnly = "PLATYPUS_LOOK_ONLY"
 )
 
 var (

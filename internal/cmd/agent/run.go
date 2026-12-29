@@ -102,6 +102,10 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 		slog.Bool("token_set", opts.Token != ""),
 	)
 
+	resolveLookOnly(logger, identityDir)
+	// Let `look-only on|off` restart this agent in place to re-read the mark.
+	installLookOnlyRestart(ctx, logger, opts, installedBin)
+
 	pluginrt.SetForwarding(!opts.NoForwarding)
 	pluginrt.SetDirect(!opts.NoDirect)
 
