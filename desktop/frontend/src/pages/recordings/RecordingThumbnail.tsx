@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { authFetch } from "../../lib/auth";
+import { fetchRecordingCastBlob } from "@/lib/api";
 import { font, palette, radius } from "../../layout/theme";
 import { loadAsciinemaPlayer } from "./asciinemaLoader";
 import { useT } from "@/i18n";
@@ -79,13 +79,11 @@ export default function RecordingThumbnail({
         const container = containerRef.current;
         void (async () => {
             try {
-                const [api, resp] = await Promise.all([
+                const [api, cast] = await Promise.all([
                     loadAsciinemaPlayer(),
-                    authFetch(
-                        `/api/v1/projects/${projectId}/recordings/${recordingId}/cast`,
-                    ),
+                    fetchRecordingCastBlob(projectId, recordingId),
                 ]);
-                const text = await resp.text();
+                const text = await cast.text();
                 if (cancelled || !containerRef.current) return;
                 created = api.create(
                     { data: text },

@@ -188,12 +188,16 @@ stay, with a button for a new one.
 The [usual steps](#upgrading-the-server) are enough, also with several replicas.
 
 - **The database**: one migration, 000163. It adds two columns to a small table and takes no time.
-- **Recordings of terminals are packed**, also old ones, from a minute after the start. v2.11.0 cannot play a packed one.
+- **Recordings of terminals are packed**, also old ones, from a minute after the start. v2.11.0 cannot play a packed one:
+  the player shows an error picture, and the downloaded file is empty or unreadable. The recording itself stays as it is.
 - **With several replicas**, upgrade all of them soon after each other. While both versions run, a packed recording does not
   play when a replica with v2.11.0 answers, and `platypus-cli terminal list` may ask for a code again. Both are over after the last replica.
+  Terminals that you open meanwhile work with either version.
 - **To go back to v2.11.0, restore the [backup](backup.md)** from before the upgrade; what the server stored since then is
-  lost. Recordings are in a backup only with `--recordings`; without it, those that were packed meanwhile do not play in v2.11.0. They are not lost:
-  they play again after the next upgrade, and `zstd -d` [unpacks one by hand](object-storage.md#packed-recordings).
+  lost. v2.11.0 also starts with the new database and says nothing, but then the packed recordings do not play.
+- **Recordings after going back**: they are in a backup only with `--recordings`. Without it, v2.11.0 says that the file of a
+  packed one was removed. It is still there: it plays again after the next upgrade, or in v2.11.0 once you unpack it. On the disk,
+  `zstd -d --rm recordings/*.cast.zst` in the data directory unpacks all.
 - **The agents** can stay. `platypus-cli` needs the new version to [come back to a terminal](command-line.md#leave-a-terminal-and-come-back).
 
 ## From v2.10.0 to v2.11.0

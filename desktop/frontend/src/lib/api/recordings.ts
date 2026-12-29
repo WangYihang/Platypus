@@ -57,8 +57,12 @@ export async function getRecording(pid: string, id: string): Promise<TerminalRec
 // pull the .cast bytes via authFetch and hand the player a blob URL.
 // withInput: also what was typed, which takes recordings:read-input.
 export async function fetchRecordingCastBlob(pid: string, id: string, withInput = false): Promise<Blob> {
-    const r = await authFetch(`/api/v1/projects/${pid}/recordings/${id}/${withInput ? "cast_with_input" : "cast"}`);
-    return r.blob();
+    const read = async (cache?: RequestCache) =>
+        (await authFetch(`/api/v1/projects/${pid}/recordings/${id}/${withInput ? "cast_with_input" : "cast"}`, { cache })).blob();
+    const cast = await read();
+    // No cast is empty, but v2.11 answers so for a packed one, and the browser
+    // would keep that for a day.
+    return cast.size > 0 ? cast : read("reload");
 }
 
 /** A part of the pictures of a desktop, by a Range header, and the size of all. */
