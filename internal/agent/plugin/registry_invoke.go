@@ -68,6 +68,7 @@ func (r *Registry) invoke(ctx context.Context, req *v2pb.PluginCallRequest) *v2p
 	var out []byte
 	err := l.pool.do(cctx, func(inst *instance) error {
 		inst.pctx.setCorrelationID(corr)
+		inst.pctx.setMethod(req.GetMethod())
 		var err error
 		out, err = inst.call(cctx, req.GetMethod(), req.GetPayload())
 		return err

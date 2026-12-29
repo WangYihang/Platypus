@@ -52,6 +52,7 @@ func (r *Registry) DispatchLegacyWasmStream(
 	s := &streamCtx{wire: stream, appendMode: isAppend(t, metadata), fileRead: t == v2pb.StreamType_STREAM_TYPE_FILE_READ}
 	callErr := l.pool.doStream(ctx, func(inst *instance) error {
 		inst.pctx.setCorrelationID(agent.CorrelationIDFromContext(ctx))
+		inst.pctx.setMethod(method)
 		inst.pctx.setActiveStream(s)
 		defer inst.pctx.clearActiveStream()
 		_, err := inst.callStream(ctx, method, metadata)
