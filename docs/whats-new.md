@@ -1,6 +1,6 @@
 # What is new in 2.12.0
 
-What the next release has for you, if you come from v2.11.0. Every change, with its routes and
+What v2.12.0 has for you, if you come from v2.11.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
 - **From v2.10.0**: read [what v2.11.0 brought](whats-new.md#before-you-upgrade-to-2110) as well.

@@ -146,6 +146,9 @@ func (i *RPCInvoker) InvokeSegment(ctx context.Context, seg Segment) (*SegmentRe
 		if _, ok := errors.AsType[*core.ErrAgentNotConnected](err); ok {
 			return nil, ErrAgentOffline
 		}
+		if refused, ok := errors.AsType[*core.PluginArgumentError](err); ok {
+			return nil, &PluginError{Msg: refused.Msg}
+		}
 		return nil, err
 	}
 	if resp == nil {

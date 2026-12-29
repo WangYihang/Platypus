@@ -74,6 +74,9 @@ func (a *AgentStreams) OpenContext(ctx context.Context, typ v2pb.StreamType, met
 // being installed it waits a little; if that was not enough, the error is a
 // *PluginMissingError.
 func (a *AgentStreams) CallRPC(ctx context.Context, req *v2pb.RpcRequest, correlationID string) (*v2pb.RpcResponse, error) {
+	if err := checkRPC(req); err != nil {
+		return nil, &link.NotSentError{Err: err}
+	}
 	for until := time.Now().Add(pluginWait); ; {
 		coming := a.sess.Preparing()
 		resp, err := a.callOnce(ctx, req, correlationID)

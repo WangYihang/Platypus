@@ -199,6 +199,7 @@ The [usual steps](#upgrading-the-server) are enough, also with several replicas.
   packed one was removed. It is still there: it plays again after the next upgrade, or in v2.11.0 once you unpack it. On the disk,
   `zstd -d --rm recordings/*.cast.zst` in the data directory unpacks all.
 - **[Passkeys](passkeys.md)** can be added once all replicas are new. v2.11.0 does not offer them, so who goes back signs in with the password.
+- **Plugin call arguments are now checked by the server.** Upgrade if any of your own roles or tokens hold `rpc:invoke` without `hosts:exec`. With several replicas, the check holds once all of them are new.
 - **Then upgrade the agents.** All of this works with the ones you have too. `platypus-cli` needs the new version to [come back to a terminal](command-line.md#leave-a-terminal-and-come-back).
 
 ## From v2.10.0 to v2.11.0

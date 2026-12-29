@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/schedule"
 	"github.com/WangYihang/Platypus/internal/signin"
@@ -47,7 +48,9 @@ func (s *Service) scheduledStart(ctx context.Context, caller *Caller, sc *storag
 		Request: req.Request, PauseMs: req.Pause.Milliseconds(), ScheduleID: sc.ID,
 	})
 	if err != nil {
-		if denied(err) {
+		// Arguments that are refused now are refused at the next firing too.
+		_, badArgument := errors.AsType[*core.PluginArgumentError](err)
+		if denied(err) || badArgument {
 			return nil, fmt.Errorf("%w: %s", resumable.ErrFiringDenied, err.Error())
 		}
 		return nil, err
