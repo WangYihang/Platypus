@@ -74,6 +74,22 @@ are three ways to give it one:
 With none of them, the server creates ` + "`<data-dir>/ca.kek`" + ` on first start
 and warns, because the key then lies beside the data it protects.
 
+### Where the data and the key are
+
+For each way of [Install](install.md):
+
+| Way | Data | KEK |
+| --- | --- | --- |
+| One file | ` + "`./data`" + `, below the folder you started it in | ` + "`./data/ca.kek`" + ` |
+| One file, as a service | ` + "`/var/lib/platypus`" + ` | ` + "`/etc/platypus/ca.kek`" + ` |
+| Docker | the volume ` + "`platypus_data`" + ` | the same volume |
+| Docker Compose, with the one ` + "`compose.yaml`" + ` | the volume ` + "`platypus_platypus_data`" + ` | the volume ` + "`platypus_platypus_key`" + ` |
+| Helm | the volume of the pod | the Secret ` + "`platypus-kek`" + ` |
+
+Whoever gets a copy of both can decrypt the private keys of the CAs. Whoever
+loses the KEK has to install every agent again: keep a [backup](backup.md),
+which has it.
+
 ` + "`--dev`" + ` only adds conveniences for local development (cross-origin
 WebSocket upgrades for the Vite dev server, an automatic
 ` + "`<data-dir>/ca.kek`" + `, marketplace auto-detection). Containers do not
