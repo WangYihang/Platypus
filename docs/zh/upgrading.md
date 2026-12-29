@@ -144,6 +144,7 @@ sudo systemctl start platypus-server
   文件其实仍然存在：再次升级后可以播放，解压后在 v2.11.0 中也可以播放。录像保存在磁盘上时，在数据目录中执行
   `zstd -d --rm recordings/*.cast.zst` 可以全部解压。
 - **[passkey](passkeys.md)** 要等所有副本都升级后才能添加。v2.11.0 不支持 passkey，退回后请使用密码登录。
+- **插件调用的参数现在由服务端检查。** 如果你自己创建的角色或令牌有 `rpc:invoke`，但没有 `hosts:exec`，请尽快升级。多副本部署时，所有副本都升级后，才能保证每次都检查。
 - **服务端升级后，再升级 agent。** 使用已有的 agent 时，以上功能同样可用。要[继续使用已打开的终端](command-line.md#离开终端后继续使用)，需要新版 `platypus-cli`。
 
 ## 从 v2.10.0 升级到 v2.11.0

@@ -10,6 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -31,7 +32,7 @@ const systemPluginPrefix = "com.platypus.sys-"
 type PluginRef struct {
 	PluginID string
 	Method   string
-	// Payload is the plugin's request as JSON, for the activity row.
+	// Payload is the plugin's request as JSON.
 	Payload []byte
 	// Job: the call runs as a resumable job, which stores its result.
 	Job bool
@@ -202,7 +203,7 @@ func refusedWithHostUser(ref *PluginRef) bool {
 var systemLogPlugins = []string{systemPluginPrefix + "journald-linux", systemPluginPrefix + "log-darwin", systemPluginPrefix + "log-windows"}
 
 // authorizePluginCall checks that the caller may make the generic call ref
-// on the call's resource.
+// on the call's resource, and then the arguments that the server checks.
 func (s *Service) authorizePluginCall(ctx context.Context, c *Call, ref *PluginRef) error {
 	needs, err := pluginCallNeeds(ref)
 	if err != nil {
@@ -218,6 +219,9 @@ func (s *Service) authorizePluginCall(ctx context.Context, c *Call, ref *PluginR
 		if err != nil {
 			return fromAuthz(err)
 		}
+	}
+	if err := core.CheckPluginCall(ref.PluginID, ref.Method, ref.Payload); err != nil {
+		return &Error{Kind: apierror.CodeInvalidArgument, Msg: err.Error(), Err: err}
 	}
 	return nil
 }
