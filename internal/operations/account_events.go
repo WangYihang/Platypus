@@ -4,11 +4,9 @@ import (
 	"cmp"
 	"context"
 	"log/slog"
-	"maps"
 	"net/netip"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -314,51 +312,6 @@ func (s *Service) signInFailed(ctx context.Context, c *Call, u *user.User, reaso
 	c.tell(storage.AccountEvent{
 		Event: storage.EventFailedSignIns, Account: about, Administrator: secondfactor.Administrator(u.Role, s.roleNow(ctx, u.Role).Permissions),
 	})
-}
-
-// codesMissing is how many sign-ins in a row may stop where the code is asked
-// for. The web page asks that way each time, so one of them says nothing.
-const codesMissing = 10
-
-// missingCodes counts them for each user, in this process: a row in the activity
-// log for each sign-in with a second factor would be too many. The zero value is
-// ready.
-type missingCodes struct {
-	mu   sync.Mutex
-	last map[string]missingCode // by the id of the user
-}
-
-type missingCode struct {
-	n  int
-	at time.Time
-}
-
-// maxCodeAge is how long one counts.
-const maxCodeAge = 24 * time.Hour
-
-// missed counts one more, and reports whether that makes codesMissing. Then it
-// starts again.
-func (m *missingCodes) missed(userID string, now time.Time) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.last == nil {
-		m.last = map[string]missingCode{}
-	}
-	maps.DeleteFunc(m.last, func(_ string, l missingCode) bool { return now.Sub(l.at) > maxCodeAge })
-	n := m.last[userID].n + 1
-	if n >= codesMissing {
-		delete(m.last, userID)
-		return true
-	}
-	m.last[userID] = missingCode{n, now}
-	return false
-}
-
-// signedIn forgets those of a user who gave a code.
-func (m *missingCodes) signedIn(userID string) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	delete(m.last, userID)
 }
 
 // Reasons of a failed sign-in, of which storage counts the first two in the activity log.

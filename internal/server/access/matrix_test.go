@@ -400,7 +400,7 @@ func (s *accessServer) state(t *testing.T, p *accessProject) map[string]string {
 	return out
 }
 
-var times = regexp.MustCompile(`\d{4}-\d\d-\d\dT[0-9:.]+(Z|\+00:00)|"(generated_at|next_run_unix|collected_at_unix|since|until)":\d+`)
+var times = regexp.MustCompile(`\d{4}-\d\d-\d\dT[0-9:.]+(Z|\+00:00)|"(at_ms|generated_at|next_run_unix|collected_at_unix|since|until)":\d+`)
 
 // Sessions and access tokens are their owner's alone.
 func TestSessionsAndTokensOfOthers(t *testing.T) {

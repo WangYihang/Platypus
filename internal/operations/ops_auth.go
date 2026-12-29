@@ -416,16 +416,6 @@ func (s *Service) sameFactor(ctx context.Context, c *Call, userID string, before
 	return refuseCode(apierror.CodeSecondFactorRequired, CodeMissing, "the second factor has just changed: sign in again", now)
 }
 
-// codeMissed records err, if it asks for a code or a passkey, once that was the
-// end of many sign-ins with the right password.
-func (s *Service) codeMissed(ctx context.Context, c *Call, u *user.User, err error) {
-	refused, ok := errors.AsType[*SecondFactorRefused](err)
-	if ok && refused.Reason == CodeMissing && s.missingCodes.missed(u.ID, s.now()) {
-		c.noAudit = false // as loginFactor said
-		s.signInFailed(ctx, c, u, noCode, "the password was right, but nobody gave a code")
-	}
-}
-
 // loginFactor asks for the second factor f, if any, of a user whose password was right.
 // It returns nil for a user without one, and whether they must set one up. Where
 // one is required, a user with a passkey instead has to use that.
