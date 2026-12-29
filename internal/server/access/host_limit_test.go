@@ -360,6 +360,9 @@ var gone = []*regexp.Regexp{
 // may be in it.
 var ownExport = regexp.MustCompile(`\{[^\n]*"action":"activities\.export"[^\n]*\n`)
 
+// askedAt is the time of the request itself.
+var askedAt = regexp.MustCompile(`"at_ms":\d+`)
+
 // lastUse of a session is stored beside the call, so it may not be there yet.
 var lastUse = regexp.MustCompile(`,"last_used_at":"[^"]*","last_used_ip":"[^"]*"`)
 
@@ -495,6 +498,7 @@ func TestHiddenObjectsAreNotThere(t *testing.T) {
 		}
 		code, body := s.call(t, name, s.here.id, s.hidden.objects, s.li)
 		ghostCode, ghostBody := s.call(t, name, s.here.id, ghosts, s.li)
+		body, ghostBody = askedAt.ReplaceAllString(body, ""), askedAt.ReplaceAllString(ghostBody, "")
 		if code != ghostCode || withoutIDs(body, s.hidden.objects) != withoutIDs(ghostBody, ghosts) {
 			t.Errorf("%s: %d %.300s\nfor what does not exist: %d %.300s", name, code, body, ghostCode, ghostBody)
 		}
