@@ -21,7 +21,9 @@ import (
 const FormatEnvGzip = "env-gzip"
 
 // ReadableFormats lists the gated formats this build reads.
-func ReadableFormats() []string { return []string{FormatEnvGzip, FormatSecondFactor, FormatMemberEnds} }
+func ReadableFormats() []string {
+	return []string{FormatEnvGzip, FormatSecondFactor, FormatMemberEnds, FormatPasskeys}
+}
 
 // FormatGate reports whether every server sharing the database reads
 // format.

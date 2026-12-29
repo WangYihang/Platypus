@@ -44,7 +44,7 @@ func (h *AdminSettingsHandler) WithChecks(list *checks.List) *AdminSettingsHandl
 // Settings writes always go to the DB; reads are cached and
 // invalidated on write, so successive calls return the newest value.
 func RegisterV1AdminSettingsRoutes(engine *gin.Engine, h *AdminSettingsHandler, rbac *RBAC) {
-	h.ops = operations.New(operations.Deps{DB: rbac.storage, Settings: h.reg, Disks: h.disks, Checks: h.checks})
+	h.ops = operations.New(operations.Deps{DB: rbac.storage, Settings: h.reg, Disks: h.disks, Checks: h.checks, Passkeys: rbac.passkeys})
 	engine.GET("/api/v1/admin/backup", rbac.RequireAuth(), h.ServerBackup)
 	engine.GET("/api/v1/admin/checks", rbac.RequireAuth(), h.ServerChecks)
 	engine.GET("/api/v1/admin/storage", rbac.RequireAuth(), h.ServerStorage)

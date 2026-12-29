@@ -636,7 +636,8 @@
             "codesLeft_other": "已使用一个恢复代码，还剩 {{count}} 个",
             "newPhone": "如果手机已丢失，请设置新手机。",
             "open": "打开登录设置"
-        }
+        },
+        "passkey": "此服务端要求使用第二步验证。请在 {{hosts}} 使用 passkey 登录。"
     },
     "removeNamed": "移除 {{name}}",
     "serverSettings": "服务端设置",

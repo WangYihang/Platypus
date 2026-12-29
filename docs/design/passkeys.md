@@ -1,13 +1,13 @@
 # Sign in with a passkey (#699)
 
-**Status: proposed, for v2.12.0. Nothing is built.** It continues [the second factor](second-factor.md).
+**Status: built, for v2.12.0.** It continues [the second factor](second-factor.md). For users: [the guide](../passkeys.md).
 
 **In short.** *Account → Sign-in* gets a list of passkeys, and the sign-in page a second button. A passkey takes the
 place of the password and the code. Password, codes and recovery codes stay as they are.
 
 ## What a person sees
 
-The pictures are of the real web UI with a small prototype.
+The pictures are of the real web UI, with a simulated authenticator.
 
 | Picture | Shows |
 |---|---|
@@ -16,6 +16,10 @@ The pictures are of the real web UI with a small prototype.
 | Adding: [wide](passkeys/3-add-1440.webp), [narrow](passkeys/3-add-390.webp) | The name, prefilled with the system. Then the usual question for password and code, then the browser's own dialog |
 | IP address: [wide](passkeys/4-ip-address-1440.webp), [narrow](passkeys/4-ip-address-390.webp) | Why it is not offered, and a link to the guide |
 | Certificate: [wide](passkeys/5-certificate-1440.webp), [narrow](passkeys/5-certificate-390.webp) | The same, with the certificate that the server made itself |
+| Confirming: [wide](passkeys/6-confirm-1440.webp), [narrow](passkeys/6-confirm-390.webp) | The question for the password, with the passkey as another answer |
+| Password alone: [wide](passkeys/7-password-is-not-enough-1440.webp), [narrow](passkeys/7-password-is-not-enough-390.webp) | A second factor is required, and the user has a passkey but no app |
+| Removing the last: [wide](passkeys/8-remove-the-last-1440.webp), [narrow](passkeys/8-remove-the-last-390.webp) | What follows where a second factor is required |
+| Administrator: [wide](passkeys/9-administrator-1440.webp), [narrow](passkeys/9-administrator-390.webp) | Removing all passkeys of a user |
 
 A user has at most 20. One that was made for another name is in the list too, with that name.
 
@@ -78,7 +82,7 @@ CREATE TABLE user_passkeys (
 CREATE TABLE used_challenges (hash TEXT PRIMARY KEY, expires_at_ms BIGINT NOT NULL);
 ```
 
-The session row also gets the ID of its passkey.
+`passkey_sessions` says which session came from which passkey.
 
 - **Several replicas.** A challenge is 16 random bytes, its end after 5 minutes and a MAC over these, the purpose, the name and,
   except at sign-in, the session. The key comes from the KEK, so any replica can check one that another made, and asking
@@ -94,7 +98,7 @@ The session row also gets the ID of its passkey.
 
 ## Web UI and desktop app
 
-- **First load**: unchanged. It is 279.1 kB with and without the prototype, as sign-in and account are pages of their own; the
+- **First load**: unchanged. It is 279.1 kB with and without passkeys, as sign-in and account are pages of their own; the
   limit in the repository is now 295 kB. The code of the ceremony is loaded with the first click.
 - **Desktop app**: not offered. Its page comes from `wails://`, which is no name of the server. The same goes for a web UI on another host.
   The [other origin](desktop-origin.md) would allow it only where the window itself supports passkeys. The CLI signs in through the browser, so it works there.

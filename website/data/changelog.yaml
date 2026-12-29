@@ -6,6 +6,18 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
+  - heading: Unreleased
+    slug: unreleased
+    en:
+      new:
+        - "[Sign in with a passkey](docs/passkeys.md): a fingerprint, your face or the PIN of the device in place of the password and the code."
+      upgrade:
+        - "Passkeys need a domain name and a certificate that browsers trust. Several replicas must all be new before the first one is added."
+    zh:
+      new:
+        - "[使用 passkey 登录](docs/passkeys.md)：使用指纹、面容或设备 PIN 登录，无需输入密码和验证码。"
+      upgrade:
+        - "使用 passkey 需要域名和浏览器信任的证书。多副本部署时，所有副本升级后才能添加。"
   - heading: v2.11.0
     slug: v2.11.0
     en:

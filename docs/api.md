@@ -198,11 +198,11 @@ Every error is JSON with two fields that are always there:
 | `invalid_argument` | 400 | The request is malformed or a value is not allowed. | no |
 | `manifest_not_signed` | 400 | The plugin's signature does not cover `plugin.yaml`. | after signing the plugin again |
 | `unauthenticated` | 401 | No valid session or access token. | after signing in |
-| `second_factor_required` | 401 | Signing in with a password: it is right, and a code of the [second factor](hardening.md#a-second-factor) is needed too. `reason` says `missing`, `wrong`, `used` or `locked`. | with a code; programs use an access token |
+| `second_factor_required` | 401 | Signing in with a password: it is right, and a code of the [second factor](hardening.md#a-second-factor) is needed too. `reason` says `missing`, `wrong`, `used` or `locked`. If `methods` is `["passkey"]`, the user has no app but a [passkey](passkeys.md): `passkey_hosts` says for which names. | with a code; programs use an access token |
 | `forbidden` | 403 | The role or the token does not allow this. `permission` names what is missing. | no |
 | `session_required` | 403 | An access token cannot do this: it changes the account of its owner, a second factor, or who must have one, or who is an administrator, or the account of one, or it backs up the server, or it makes the link of a [display](big-screen.md#a-display-on-a-wall). | after signing in |
 | `display_ended` | 403 | The link of a [display](big-screen.md#a-display-on-a-wall) does not work, or not any more. | with a new link |
-| `confirmation_required` | 403 | A signed-in user must say again who they are: `account_password`, the password of the account, is missing or wrong. With `reason` it is about `code`, the code of their second factor. It comes before [a change to an administrator](permissions.md) or to one's own second factor, and before backing up the server. Send both in the body; for a role, `{"document": …, "account_password": …, "code": …}`. | with account_password, and code if the answer has a reason |
+| `confirmation_required` | 403 | A signed-in user must say again who they are: `account_password`, the password of the account, is missing or wrong. With `reason` it is about `code`, the code of their second factor. It comes before [a change to an administrator](permissions.md) or to one's own second factor, and before backing up the server. Send both in the body; for a role, `{"document": …, "account_password": …, "code": …}`. In a browser `passkey` can take the place of both: the answer to the options of `POST /account/passkeys/confirm`. | with account_password, and code if the answer has a reason |
 | `second_factor_setup_required` | 403 | The server requires a second factor and the signed-in user has none. Not for access tokens. | after setting one up on the account page |
 | `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |
 | `offline` | 404 | The host's agent is not connected. | once the host is back |
@@ -295,6 +295,8 @@ lists that page differently (`offset`, or a higher `limit`) say so in
 | `GET /api/v1/display`, with the link of a [display](big-screen.md#a-display-on-a-wall) | 30 a minute per link. A project has at most 20 displays. |
 | Wrong current passwords when changing the password | 5 a minute per session |
 | Wrong codes of the second factor | 5 in a row per user. Then they are locked, for 30 seconds at first and up to 24 hours. A recovery code still works, and ends the lock; a new password does not. |
+| Wrong passkeys when signing in | 60 a minute per address. They lock no user. |
+| [Passkeys](passkeys.md) | 20 per user |
 | Hosts in one bulk call | 500 |
 | A new password | at least 8 characters, else a 400 `invalid_argument`. Older passwords go on working. |
 | Size of a request body | 1 MiB, or what the operator set with `--max-request-size`; 16 KiB to sign in, 96 MiB for a plugin, no limit for a file written to a host. A larger one is a 413 `too_large`. |

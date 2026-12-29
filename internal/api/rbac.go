@@ -41,6 +41,8 @@ type RBAC struct {
 	hostActs func(operations.HostAct)
 	// tunnels is operations.Deps.Tunnels.
 	tunnels *operations.Tunnels
+	// passkeys is operations.Deps.Passkeys.
+	passkeys *operations.Passkeys
 	// tasks is the runner that all share; RegisterV2BulkRPCRoutes sets it.
 	tasks *operations.BulkTasks
 }
@@ -66,6 +68,12 @@ func (r *RBAC) WithTunnels(ts *operations.Tunnels) *RBAC {
 	return r
 }
 
+// WithPasskeys says where people can sign in with a passkey.
+func (r *RBAC) WithPasskeys(p *operations.Passkeys) *RBAC {
+	r.passkeys = p
+	return r
+}
+
 // WithNotify is where others learn what somebody does to a host.
 func (r *RBAC) WithNotify(hub NotifyPublisher) *RBAC {
 	r.hostActs = HostActNotifier(hub)
@@ -79,7 +87,7 @@ func (r *RBAC) deps(links *core.AgentLinkService) operations.Deps {
 	return operations.Deps{
 		DB: r.storage, Links: links, Limiter: r.RPCThrottle(), Settings: r.settings,
 		Marketplace: marketplaceCache(r.storage), Included: r.included, HostActs: r.hostActs, Tunnels: r.tunnels, BulkTasks: r.tasks,
-		Refresh: refreshPrincipal(r.verifier), KeepSignedIn: keepSignedIn(r.verifier), AccessRecheck: r.accessRecheck,
+		Refresh: refreshPrincipal(r.verifier), KeepSignedIn: keepSignedIn(r.verifier), AccessRecheck: r.accessRecheck, Passkeys: r.passkeys,
 	}
 }
 

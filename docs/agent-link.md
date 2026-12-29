@@ -373,6 +373,9 @@ server, nothing is changed.
 | in a container | set `PLATYPUS_SERVER` of the container to the new address and create it again |
 | behind [another host](hosts-behind-hosts.md) | nothing, once that host is back, if both have v2.8.0 or later |
 
+**[Passkeys](passkeys.md#another-domain)** work only at the name they were added at. Before the name
+changes, make sure that everybody knows their password; afterwards they add new ones.
+
 **With two addresses** nothing has to be done when one is lost. Under *Admin →
 Server settings → Addresses of the server*, enter one per line, for example that of a
 tunnel and that in your own network. The server tells them to every connected

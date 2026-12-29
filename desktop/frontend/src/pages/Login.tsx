@@ -15,6 +15,7 @@ import Mono from "../components/Mono";
 import Trans from "@/i18n/Trans";
 import CenteredPage from "../components/CenteredPage";
 import { SignInCodeField, useSignInCode } from "../components/CodeField";
+import { ApiError } from "../lib/apiError";
 import { bootstrap, InvalidCredentialsError, login } from "../lib/auth";
 import { initialBootstrapSecret } from "../lib/bootstrapLink";
 import { showAdminCreatedToast } from "../lib/bootstrapToast";
@@ -23,6 +24,7 @@ import { returnTo } from "../layout/Redirect";
 import { font, palette, space } from "../layout/theme";
 import { edition } from "@edition/index";
 
+import PasskeySignIn from "./login/PasskeySignIn";
 import RestoreBackup from "./restore/RestoreBackupPart";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,6 +74,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
     const t = useT();
     const heading = usePageTitle();
     const code = useSignInCode();
+    const [passkeyWanted, setPasskeyWanted] = useState<string>();
 
     const pinnedProfile = pinnedServerId ? getServer(pinnedServerId) : null;
     // Default to the page's own origin so the embedded server bundle
@@ -105,6 +108,10 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
             onLoggedIn();
         } catch (err) {
             if (code.refused(err)) return;
+            if (err instanceof ApiError && err.body.passkey_hosts) {
+                setPasskeyWanted(humanizeError(err));
+                return;
+            }
             if (err instanceof InvalidCredentialsError) {
                 code.reset();
                 loginForm.setError("password", { message: t("common:errors.wrongCredentials") });
@@ -256,6 +263,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                     </Button>
                                 </form>
                             </Form>
+                            <PasskeySignIn server={server} wanted={passkeyWanted} onSignedIn={onLoggedIn} />
                             {edition.SignIn && <edition.SignIn server={server} from={returnTo(state)} />}
                         </TabsContent>
 

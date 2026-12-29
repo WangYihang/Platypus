@@ -33,6 +33,8 @@ interface ErrorBody {
     target?: UploadTarget;
     /** second_factor_required, and any other refusal of a code. */
     reason?: SecondFactorJSON["reason"];
+    /** second_factor_required, of a user who has a passkey and no app: where it works. */
+    passkey_hosts?: string[];
     server_time?: string;
     clock_difference_seconds?: number;
 }

@@ -94,6 +94,13 @@
             "whoAsks": "First make sure that it is really {{user}} who asks, for example by calling them.",
             "removed": "Removed the second factor of {{user}}"
         },
+        "passkeys": {
+            "do": "Remove passkeys",
+            "title": "Remove the passkeys of {{user}}?",
+            "description_one": "{{user}} has {{count}}. They then sign in with the password and can add new ones. Their sessions end now; their tokens stay.",
+            "description_other": "{{user}} has {{count}}. They then sign in with the password and can add new ones. Their sessions end now; their tokens stay.",
+            "removed": "Removed the passkeys of {{user}}"
+        },
         "reset": {
             "done": "Password updated; existing sessions revoked",
             "title": "Reset password",
@@ -508,7 +515,7 @@
             "metrics.minutes_retention_days": "After this many days only one average and maximum an hour is kept. 0 = keep everything forever.",
             "metrics.hours_retention_days": "Delete hourly usage older than this many days. 0 = keep forever.",
             "desktops.enabled": "Lets projects that turn it on show the desktops of their hosts in the browser. Turning it off ends every open desktop.",
-            "server.addresses": "HOST:PORT, one per line. New install commands use the first; agents are accepted at every one. The address in --external-addr is always accepted. When another address takes the place of a Cloudflare quick tunnel (trycloudflare.com), that one is removed: its name does not come back and may go to somebody else. Hosts that know only an address you remove lose the server at their next connection.",
+            "server.addresses": "HOST:PORT, one per line. New install commands use the first; agents are accepted at every one. The address in --external-addr is always accepted. When another address takes the place of a Cloudflare quick tunnel (trycloudflare.com), that one is removed: its name does not come back and may go to somebody else. Passkeys work only for the host name they were added at. Hosts that know only an address you remove lose the server at their next connection.",
             "relay.enabled": "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off, and join keys without the server's address stop working.",
             "direct.enabled": "In projects that turn it on, platypus-cli cp copies a large file directly between the user's computer and the host when that is faster. The server still decides who may, and logs it. Both learn each other's IP addresses.",
             "public_address.websites": "Agents ask api.ipify.org, else ident.me, for the public address of their host if neither the connection to the server nor STUN tells it. Turning it off can leave hosts without a public address.",

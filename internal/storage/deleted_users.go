@@ -39,7 +39,7 @@ func IsDeletedName(name string) bool { return deletedMark.MatchString(name) }
 var ofPerson = [][2]string{
 	{"account_links", "user_id"}, {"account_links", "made_by"}, {"auth_tokens", "user_id"}, {"displays", "made_by"},
 	{"host_work", "user_id"}, {"project_members", "user_id"}, {"tunnels", "user_id"},
-	{"user_recovery_codes", "user_id"}, {"user_totp", "user_id"},
+	{"user_passkeys", "user_id"}, {"user_recovery_codes", "user_id"}, {"user_totp", "user_id"},
 }
 
 // deletePerson ends every access of the user and marks their name. ErrNotFound

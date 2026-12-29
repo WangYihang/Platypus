@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 
@@ -36,6 +37,9 @@ type setSecondFactorRequest struct {
 	AccountPassword string `json:"account_password,omitempty" example:"correct-horse-battery-staple"`
 	// CurrentCode, of the old app or a recovery code, is needed for another app.
 	CurrentCode string `json:"current_code,omitempty"`
+	// Passkey is what the browser answered to the options of
+	// /account/passkeys/confirm, in place of both.
+	Passkey json.RawMessage `json:"passkey,omitempty" swaggertype:"object"`
 }
 
 // GetSecondFactor tells whether the caller has a second factor.
@@ -99,7 +103,7 @@ func (h *AuthHandler) SetSecondFactor(c *gin.Context) {
 		return
 	}
 	res, err := h.ops.SetSecondFactor.Do(c.Request.Context(), restCaller(c), &operations.SetSecondFactorRequest{
-		Secret: req.Secret, Code: req.Code, Proof: operations.Proof{AccountPassword: req.AccountPassword, Code: req.CurrentCode},
+		Secret: req.Secret, Code: req.Code, Proof: operations.Proof{AccountPassword: req.AccountPassword, Code: req.CurrentCode, Passkey: req.Passkey},
 	})
 	writeSecondFactor(c, res, err)
 }

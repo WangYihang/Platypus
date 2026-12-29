@@ -557,7 +557,8 @@ replica of a release without it runs. After going back to such a release, the
 password alone is enough to sign in, also for users who have one. The same holds for
 [access that ends](permissions.md#access-that-ends): no end can be set while such a
 replica runs, and an older release ignores the ends. Before going back to one, remove
-the members whose access should end.
+the members whose access should end. [Passkeys](passkeys.md) too can be added only once every
+replica knows them, and an older release does not offer them.
 
 **While you update several replicas to v2.2.0**, reset no passwords until all of them are new. An
 older replica does not end the [links](permissions.md#links-to-join-and-for-a-new-password) that the

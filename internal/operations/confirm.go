@@ -20,11 +20,16 @@ import (
 type Proof struct {
 	AccountPassword string `json:"-"`
 	Code            string `json:"-"`
+	// Passkey is the answer of the browser to ConfirmOptions, in place of both.
+	Passkey []byte `json:"-"`
 }
 
 // confirmIdentity refuses a signed-in caller without the right proof. The
 // password comes first: a wrong one uses up no code.
 func (s *Service) confirmIdentity(ctx context.Context, c *Call, p Proof) error {
+	if len(p.Passkey) > 0 {
+		return s.confirmPasskey(ctx, c, p.Passkey)
+	}
 	if err := s.confirmPassword(ctx, c, p.AccountPassword); err != nil {
 		return err
 	}
@@ -44,6 +49,17 @@ func (s *Service) changeOwnFactor(ctx context.Context, c *Call, p Proof, change 
 	}
 	if f == nil {
 		return Errorf(apierror.CodeConflict, "there is no second factor")
+	}
+	if len(p.Passkey) > 0 {
+		if err := s.confirmPasskey(ctx, c, p.Passkey); err != nil {
+			return err
+		}
+		return s.changeFactor(ctx, c.Caller.UserID, func(t *storage.SecondFactorTx) error {
+			if t.Current == nil { // turned off in another tab since
+				return Errorf(apierror.CodeConflict, "there is no second factor")
+			}
+			return change(t)
+		})
 	}
 	if err := s.confirmPassword(ctx, c, p.AccountPassword); err != nil {
 		return err

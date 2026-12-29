@@ -6,11 +6,12 @@ import { t } from "@/i18n";
 
 import { ApiError } from "./apiError";
 
-/** The fields that say once more who calls. */
-export interface Proof {
-    account_password: string;
-    code?: string;
-}
+/** What the browser answers for a passkey, as JSON. */
+export type Credential = Record<string, unknown>;
+
+/** The fields that say once more who calls: the password, with a code if there
+ *  is an app, or a passkey. */
+export type Proof = { account_password: string; code?: string } | { passkey: Credential };
 
 // What stands in for the password, in an edition that knows such proofs. It
 // goes as a header with the requests of the action it is for.

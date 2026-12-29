@@ -18,7 +18,7 @@ role's permissions under *Admin → Access control*.
   changes a global admin.
 - **A change to who is an administrator, or to the account of one,** takes a browser session, the
   password of your account again and, if you have a [second
-  factor](hardening.md#a-second-factor), a code. An administrator is a user
+  factor](hardening.md#a-second-factor), a code; a [passkey](passkeys.md) takes the place of both. An administrator is a user
   whose own role is `admin` or has an `admin:` permission. This is about
   giving somebody such a role or taking it away, setting the password of an
   administrator, removing their second factor, deleting them, and adding an

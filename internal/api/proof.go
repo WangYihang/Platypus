@@ -14,10 +14,13 @@ type proofBody struct {
 	AccountPassword string `json:"account_password,omitempty"`
 	// Code of the caller's second factor, or a recovery code, if they have one.
 	Code string `json:"code,omitempty"`
+	// Passkey is what the browser answered to the options of
+	// /account/passkeys/confirm, in place of both.
+	Passkey json.RawMessage `json:"passkey,omitempty" swaggertype:"object"`
 }
 
 func (p proofBody) proof() operations.Proof {
-	return operations.Proof{AccountPassword: p.AccountPassword, Code: p.Code}
+	return operations.Proof{AccountPassword: p.AccountPassword, Code: p.Code, Passkey: p.Passkey}
 }
 
 // unwrapDocument takes a document out of {"document": …, "account_password": …},

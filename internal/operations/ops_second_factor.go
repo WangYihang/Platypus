@@ -214,15 +214,21 @@ func firstCode(secretText, code string, now time.Time) (int64, error) {
 
 // firstSecondFactor stores one for a user who has none, for their password.
 func (s *Service) firstSecondFactor(ctx context.Context, c *Call, userID string, p Proof, set func(*storage.SecondFactorTx) error) error {
-	if err := s.confirmPassword(ctx, c, p.AccountPassword); err != nil {
+	// It has no code to ask for.
+	if err := s.confirmIdentity(ctx, c, p); err != nil {
 		return err
 	}
-	err := s.db.SecondFactors().Change(ctx, userID, func(t *storage.SecondFactorTx) error {
+	return s.changeFactor(ctx, userID, func(t *storage.SecondFactorTx) error {
 		if t.Current != nil { // set up in another tab since
 			return Errorf(apierror.CodeConflict, "there is a second factor already")
 		}
 		return set(t)
 	})
+}
+
+// changeFactor is SecondFactorRepo.Change with the errors of an operation.
+func (s *Service) changeFactor(ctx context.Context, userID string, change func(*storage.SecondFactorTx) error) error {
+	err := s.db.SecondFactors().Change(ctx, userID, change)
 	var known *Error
 	if err != nil && !errors.As(err, &known) {
 		return &Error{Kind: apierror.CodeInternal, Msg: "store the second factor", Err: err}

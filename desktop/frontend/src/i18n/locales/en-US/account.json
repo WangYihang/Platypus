@@ -342,5 +342,52 @@
             "title": "Set up a second factor first",
             "why": "This server requires a second factor, and {{user}} has none yet. No other page opens before that."
         }
+    },
+    "passkeys": {
+        "title": "Passkeys",
+        "what": "Sign in with a fingerprint, your face or the PIN of the device, without password and code.",
+        "add": "Add passkey",
+        "name": "Name",
+        "addNote": "Continue, then choose where to save it and confirm as the browser asks.",
+        "continue": "Continue",
+        "done": "Added {{name}}",
+        "full": "You have {{count}} passkeys, which is the most. Remove one to add another.",
+        "added": "Added {{time}}",
+        "used": "Last used: ",
+        "never": "never",
+        "rename": "Rename {{name}}",
+        "only": "Only at {{host}}",
+        "gone": "Only at {{host}}, which is no longer an address of this server",
+        "remove": {
+            "title": "Remove {{name}}?",
+            "description": "It then no longer signs you in, and the other sessions made with it end. Delete it on your device as well.",
+            "last": "This server requires a second factor, and this is your last passkey that works. At the next sign-in you have to set up an authenticator app.",
+            "done": "Removed {{name}}",
+            "button": "Remove {{name}}"
+        },
+        "cannot": {
+            "ip_address": "Passkeys do not work at an IP address",
+            "ip_address_todo": "Open this page at a domain name, with a certificate that browsers trust.",
+            "quick_tunnel": "Passkeys do not work at the address of a quick tunnel",
+            "quick_tunnel_todo": "The address changes with every start. Open this page at a domain name of your own.",
+            "unknown_address": "The server does not know this address",
+            "unknown_address_todo": "Ask an administrator to add it to the addresses of the server.",
+            "certificate": "Browsers do not trust the certificate of this server",
+            "certificate_todo": "Set up one that they trust, and passkeys can be used.",
+            "insecure": "Passkeys need an encrypted page",
+            "insecure_todo": "Open this page at a domain name over HTTPS.",
+            "browser": "This browser has no passkeys",
+            "browser_todo": "Update it, or use another one.",
+            "app": "Passkeys work only in the browser",
+            "app_todo": "Open the address of this server in a browser."
+        },
+        "guide": "How to set it up",
+        "use": "Use a passkey",
+        "error": {
+            "canceled": "Canceled, or it took too long. Try again.",
+            "exists": "This device already has a passkey for this account.",
+            "certificate": "The browser does not trust the certificate of this server, so passkeys do not work here.",
+            "unsupported": "This device cannot make a passkey that asks for a fingerprint, your face or a PIN."
+        }
     }
 }

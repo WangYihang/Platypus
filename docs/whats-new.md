@@ -12,6 +12,10 @@ settings, is in the [changelog](../CHANGELOG.md).
 - **From version 1**: version 2 is a different program, and there is no upgrade. The
   last part of this page is for you.
 
+## Coming in v2.12.0
+
+- [Sign in with a passkey](passkeys.md): a fingerprint, your face or the PIN of the device in place of the password and the code. It needs a domain name and a certificate that browsers trust.
+
 ## Before you upgrade
 
 [Upgrading](upgrading.md#from-v2100-to-v2110) has the steps, and how to go back.

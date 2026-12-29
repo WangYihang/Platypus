@@ -250,6 +250,12 @@ export interface AddMemberRequest {
     username?: string;
 }
 
+export interface AddPasskeyRequest {
+    /** Credential is what the browser answered (PublicKeyCredential.toJSON). */
+    credential: Record<string, unknown>;
+    name: string;
+}
+
 export interface Address {
     address: string;
     last_seen_unix: number;
@@ -1282,6 +1288,11 @@ export interface AuthInfo {
      * administrator.
      */
     can_restore: boolean;
+    /**
+     * Passkeys is true if somebody can sign in with one at the address that the
+     * request names.
+     */
+    passkeys: boolean;
     product: string;
 }
 
@@ -2611,6 +2622,11 @@ export interface CreateUserRequest {
     account_password?: string;
     /** Code of the caller's second factor, or a recovery code, if they have one. */
     code?: string;
+    /**
+     * Passkey is what the browser answered to the options of
+     * /account/passkeys/confirm, in place of both.
+     */
+    passkey?: Record<string, unknown>;
     password: string;
     /**
      * Projects are the user's roles in single projects. The user is
@@ -5545,6 +5561,11 @@ export interface LinkBackupRequest {
     account_password?: string;
     /** Code of the caller's second factor, or a recovery code, if they have one. */
     code?: string;
+    /**
+     * Passkey is what the browser answered to the options of
+     * /account/passkeys/confirm, in place of both.
+     */
+    passkey?: Record<string, unknown>;
 }
 
 export interface LinkPasswordRequest {
@@ -6029,6 +6050,20 @@ export interface NewLinkJSON {
     secret: string;
 }
 
+export interface NewPasskeyRequest {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
+    /** Address is the host in the address bar, with its port. */
+    address: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
+    /**
+     * Passkey is what the browser answered to the options of
+     * /account/passkeys/confirm, in place of both.
+     */
+    passkey?: Record<string, unknown>;
+}
+
 export interface NewSecondFactor {
     secret: string;
     /** URI is what the QR code holds. */
@@ -6147,6 +6182,15 @@ export interface OperationsVulnerability {
     since_unix?: number;
     unfixed: number;
     versions: number;
+}
+
+export interface OwnPasskeys {
+    passkeys: PasskeyView[];
+    /**
+     * Unavailable is why none can be added at the address that the request
+     * names; "" if one can.
+     */
+    unavailable: "" | "ip_address" | "quick_tunnel" | "unknown_address" | "certificate" | (string & {});
 }
 
 export interface PCI {
@@ -6315,6 +6359,27 @@ export interface Part {
 export interface Partition {
     name: string;
     size_bytes?: number;
+}
+
+export interface PasskeyAddressRequest {
+    /** Address is the host in the address bar, with its port. */
+    address: string;
+}
+
+export interface PasskeyAnswerRequest {
+    /** Credential is what the browser answered (PublicKeyCredential.toJSON). */
+    credential: Record<string, unknown>;
+}
+
+export interface PasskeyView {
+    created_at: string;
+    /** Host is the name of the server that it works for. */
+    host: string;
+    id: string;
+    last_used_at?: string;
+    name: string;
+    /** Usable: the server still has that name. */
+    usable: boolean;
 }
 
 export interface PastBetter {
@@ -6991,6 +7056,11 @@ export interface ProofBody {
     account_password?: string;
     /** Code of the caller's second factor, or a recovery code, if they have one. */
     code?: string;
+    /**
+     * Passkey is what the browser answered to the options of
+     * /account/passkeys/confirm, in place of both.
+     */
+    passkey?: Record<string, unknown>;
 }
 
 export interface PublicAddress {
@@ -7175,6 +7245,10 @@ export interface RemovedHost {
     left_more?: number;
     /** Supervisor still has to be told not to start the agent. */
     supervisor?: AgentSupervisor;
+}
+
+export interface RenamePasskeyRequest {
+    name: string;
 }
 
 export interface ReplaceHostRequest {
@@ -8036,7 +8110,10 @@ export interface ScriptsPage {
 
 export interface SecondFactorCount {
     users: number;
-    /** Without have no second factor. */
+    /**
+     * Without have neither an app nor a passkey that works at an address of the
+     * server.
+     */
     without: number;
 }
 
@@ -8055,8 +8132,13 @@ export interface SecondFactorJSON {
     code: Code;
     /** Error says what went wrong, for people. It may change. */
     error: string;
-    /** Methods are the ways the user has: totp, recovery_code. */
+    /**
+     * Methods are the ways the user has: totp, recovery_code; or passkey, to sign
+     * in with that instead of the password.
+     */
     methods: string[];
+    /** PasskeyHosts are the names of this server that the passkeys are for. */
+    passkey_hosts?: string[];
     /**
      * Reason is missing, wrong, used (wait for the next code), locked
      * (Retry-After) or new_code_wrong (the first code of a new app).
@@ -8331,6 +8413,11 @@ export interface SetSecondFactorRequest {
     code: string;
     /** CurrentCode, of the old app or a recovery code, is needed for another app. */
     current_code?: string;
+    /**
+     * Passkey is what the browser answered to the options of
+     * /account/passkeys/confirm, in place of both.
+     */
+    passkey?: Record<string, unknown>;
     secret: string;
 }
 
@@ -8401,6 +8488,11 @@ export interface StartBackupRequest {
     account_password?: string;
     /** Code of the caller's second factor, or a recovery code, if they have one. */
     code?: string;
+    /**
+     * Passkey is what the browser answered to the options of
+     * /account/passkeys/confirm, in place of both.
+     */
+    passkey?: Record<string, unknown>;
     /** Password encrypts the backup. The server does not keep it. */
     password: string;
     recordings?: boolean;
@@ -9017,6 +9109,11 @@ export interface UpdateRoleRequest {
      * everything, allowed for non-admin roles).
      */
     name?: string;
+    /**
+     * Passkey is what the browser answered to the options of
+     * /account/passkeys/confirm, in place of both.
+     */
+    passkey?: Record<string, unknown>;
     permissions?: string[];
 }
 
@@ -9025,6 +9122,11 @@ export interface UpdateUserRequest {
     account_password?: string;
     /** Code of the caller's second factor, or a recovery code, if they have one. */
     code?: string;
+    /**
+     * Passkey is what the browser answered to the options of
+     * /account/passkeys/confirm, in place of both.
+     */
+    passkey?: Record<string, unknown>;
     password?: string;
     role?: string;
 }
@@ -9249,6 +9351,8 @@ export interface UserListing {
     joined_by_link?: JoinedByLink;
     /** OtherProjects counts the user's projects the caller cannot see. */
     other_projects: number;
+    /** Passkeys is how many the user has. */
+    passkeys: number;
     /** Those the caller can see. */
     projects: UserProject[];
     role: string;

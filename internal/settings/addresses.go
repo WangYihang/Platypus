@@ -25,7 +25,7 @@ const addressesFor = 10 * time.Second
 // and --external-addr, unless that is a quick tunnel and another took its
 // place. See docs/design/server-addresses.md.
 func (r *Registry) Addresses(ctx context.Context) []string {
-	list, err := r.savedAddresses(ctx)
+	list, err := r.KnownAddresses(ctx)
 	if err != nil {
 		// Without the list, agents that use another address would be refused.
 		log.L.Warn("server_addresses_not_read", "error", err.Error())
@@ -33,14 +33,21 @@ func (r *Registry) Addresses(ctx context.Context) []string {
 			return slices.Clone(*last)
 		}
 	}
-	if r.cfg != nil && r.cfg.ExternalAddr != "" && !hasAddress(list, r.cfg.ExternalAddr) && (len(list) == 0 || r.notStored.Load() || !quickTunnel(r.cfg.ExternalAddr)) {
-		list = append(list, r.cfg.ExternalAddr)
-	}
 	if err == nil {
 		kept := slices.Clone(list)
 		r.addresses.Store(&kept)
 	}
 	return list
+}
+
+// KnownAddresses is Addresses for whom an incomplete list will not do. With an
+// error it has --external-addr alone.
+func (r *Registry) KnownAddresses(ctx context.Context) ([]string, error) {
+	list, err := r.savedAddresses(ctx)
+	if r.cfg != nil && r.cfg.ExternalAddr != "" && !hasAddress(list, r.cfg.ExternalAddr) && (len(list) == 0 || r.notStored.Load() || !quickTunnel(r.cfg.ExternalAddr)) {
+		list = append(list, r.cfg.ExternalAddr)
+	}
+	return list, err
 }
 
 // AddressesForAgents are the Addresses that lead here from another host, read

@@ -28,6 +28,7 @@ import { useTableState } from "@/lib/useTableState";
 
 import LinkDialog, { type MadeLink } from "./users/LinkDialog";
 import OpenLinks from "./users/OpenLinks";
+import RemovePasskeysDialog from "./users/RemovePasskeysDialog";
 import RemoveFactorDialog from "./users/RemoveFactorDialog";
 import { type T, t, translated, useT, withTexts } from "@/i18n";
 import { personName } from "@/lib/personName";
@@ -52,6 +53,7 @@ export default function AdminUsers() {
     const [link, setLink] = useState<MadeLink | null>(null);
     const [pendingDelete, setPendingDelete] = useState<UserRow | null>(null);
     const [lostPhone, setLostPhone] = useState<UserRow | null>(null);
+    const [lostPasskeys, setLostPasskeys] = useState<UserRow | null>(null);
 
     const {
         data: users,
@@ -67,7 +69,7 @@ export default function AdminUsers() {
         return queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
     }
 
-    const columns = useMemo(() => userColumns(t, roles, { editProjects: setProjectsOf, resetPassword: setResetFor, removeFactor: setLostPhone, remove: setPendingDelete }), [t, roles]);
+    const columns = useMemo(() => userColumns(t, roles, { editProjects: setProjectsOf, resetPassword: setResetFor, removeFactor: setLostPhone, removePasskeys: setLostPasskeys, remove: setPendingDelete }), [t, roles]);
     const state = useTableState(FILTERS, BY_NAME);
 
     async function confirmDelete() {
@@ -126,6 +128,7 @@ export default function AdminUsers() {
 
             {createOpen && <NewUserDialog roles={roles} onClose={() => setCreateOpen(false)} onLink={setLink} />}
             {lostPhone && <RemoveFactorDialog user={lostPhone} onClose={() => setLostPhone(null)} />}
+            {lostPasskeys && <RemovePasskeysDialog user={lostPasskeys} onClose={() => setLostPasskeys(null)} />}
             {resetFor && <ResetPasswordDialog user={resetFor} onClose={() => setResetFor(null)} onLink={setLink} />}
             {link && <LinkDialog link={link} onClose={() => setLink(null)} />}
             {projectsUser && <UserProjectsDialog user={projectsUser} onClose={() => setProjectsOf(null)} />}
@@ -147,13 +150,14 @@ interface Actions {
     editProjects: (userID: string) => void;
     resetPassword: (user: UserRow) => void;
     removeFactor: (user: UserRow) => void;
+    removePasskeys: (user: UserRow) => void;
     remove: (user: UserRow) => void;
 }
 
 const userColumns = (
     t: T,
     roles: readonly RoleChoice[] | undefined,
-    { editProjects, resetPassword, removeFactor, remove }: Actions,
+    { editProjects, resetPassword, removeFactor, removePasskeys, remove }: Actions,
 ): CompleteColumn<UserRow>[] => [
     field("username", t("common:labels.username"), { primary: true }),
     { ...field("role", t("admin:users.globalRole"), { phone: "beside", cell: (u) => <UserRole user={u} roles={roles} /> }), filter: { values: (u) => [u.role], label: (role) => translated("common:roles", role, role) } },
@@ -208,6 +212,11 @@ const userColumns = (
                 {u.second_factor && u.id !== getSessionUser()?.id && (
                     <Button variant="ghost" size="sm" onClick={() => removeFactor(u)}>
                         {t("admin:users.secondFactor.do")}
+                    </Button>
+                )}
+                {!!u.passkeys && u.id !== getSessionUser()?.id && (
+                    <Button variant="ghost" size="sm" onClick={() => removePasskeys(u)}>
+                        {t("admin:users.passkeys.do")}
                     </Button>
                 )}
                 <Button variant="ghost" size="sm" onClick={() => resetPassword(u)}>

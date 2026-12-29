@@ -41,7 +41,9 @@ commands on every host, so treat it like a jump host.
 ## A second factor
 
 With it, signing in takes the password and a six-digit code of an
-authenticator app. Each user turns it on under **Account → Sign-in**.
+authenticator app. Each user turns it on under **Account → Sign-in**. A
+[passkey](passkeys.md) takes the place of both, and unlike a code it cannot be passed on by a false
+sign-in page.
 
 - **Require it** under **Admin → Server settings**: *Require a second factor* of
   nobody (the default), administrators or everybody. An administrator is
@@ -71,7 +73,7 @@ authenticator app. Each user turns it on under **Account → Sign-in**.
 - The secrets are sealed with the KEK. If it is lost, only recovery codes
   work.
 
-It does not stop a false sign-in page that passes the code on at once, nor
+A code does not stop a false sign-in page that passes it on at once, nor
 does it protect a browser that is signed in already from anything else.
 
 ### Administrators from a script

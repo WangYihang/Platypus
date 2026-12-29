@@ -14,6 +14,8 @@ import (
 const (
 	FactorTOTP         = "totp"
 	FactorRecoveryCode = "recovery_code"
+	// FactorPasskey takes the place of the password too.
+	FactorPasskey = "passkey"
 )
 
 // Why a code did not do.
@@ -36,6 +38,9 @@ type SecondFactorRefused struct {
 	// ClockDifference is how far the phone is ahead. Only setup says so: at
 	// sign-in it would tell somebody guessing a code of the near future.
 	ClockDifference time.Duration
+	// PasskeyHosts are the names of this server that the passkeys of the user
+	// are for, with FactorPasskey.
+	PasskeyHosts []string
 }
 
 func (e *SecondFactorRefused) Error() string { return "second factor: " + e.Reason }

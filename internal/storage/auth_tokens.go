@@ -195,6 +195,12 @@ func (r *AuthTokenRepo) CreateSession(ctx context.Context, s *UserSession) error
 // password of this hash, or ErrPasswordChanged: a new password ends the
 // sessions there are, and would miss this one.
 func (r *AuthTokenRepo) CreateSessionIf(ctx context.Context, s *UserSession, passwordHash string) error {
+	return r.CreateSessionWith(ctx, s, passwordHash, nil)
+}
+
+// CreateSessionWith is CreateSessionIf for a user who has signed in with a
+// passkey, unless with is nil. Its errors are those of PasskeyRepo.Use too.
+func (r *AuthTokenRepo) CreateSessionWith(ctx context.Context, s *UserSession, passwordHash string, with *PasskeyUse) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -209,6 +215,14 @@ func (r *AuthTokenRepo) CreateSessionIf(ctx context.Context, s *UserSession, pas
 	}
 	if err := insertSession(ctx, tx, s); err != nil {
 		return err
+	}
+	if with != nil {
+		if err := usePasskey(ctx, tx, with); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO passkey_sessions (token_id, passkey_id) VALUES (?, ?)`, s.TokenID, with.Passkey.ID); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

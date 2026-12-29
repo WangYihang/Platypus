@@ -10,7 +10,8 @@ export const codeRefused = (e: unknown): e is ApiError & { body: { reason: strin
 
 /** What to tell the user. */
 export function codeRefusedText(e: ApiError): string {
-    const { reason, server_time, clock_difference_seconds: ahead = 0 } = e.body;
+    const { reason, passkey_hosts: hosts, server_time, clock_difference_seconds: ahead = 0 } = e.body;
+    if (hosts) return t("common:secondFactor.passkey", { hosts: hosts.join(t("common:comma")) });
     switch (reason) {
         case "used":
             return t("common:secondFactor.used");

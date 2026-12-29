@@ -133,6 +133,8 @@ type Deps struct {
 	// SecondFactorRequired says whether a user must have a second factor
 	// (TokenVerifier.SecondFactorRequired). Nil requires it of nobody.
 	SecondFactorRequired func(context.Context, *user.User) (bool, error)
+	// Passkeys says where passkeys work. Nil: nowhere.
+	Passkeys *Passkeys
 	// Enrollment mints and revokes enrollment tokens and install
 	// links. Nil disables those operations.
 	Enrollment *enrollment.Service
@@ -255,6 +257,7 @@ type Service struct {
 	refresh          func(context.Context, *authz.Principal, string) (*authz.Principal, error)
 	keepSignedIn     func(context.Context, *authz.Principal) error
 
+	passkeys             *Passkeys
 	secondFactorRequired func(context.Context, *user.User) (bool, error)
 	accessRecheck        time.Duration
 	// workAfter is workShownAfter, but in tests.
@@ -566,6 +569,7 @@ type Service struct {
 
 	RemoveSecondFactor   *Op[RemoveSecondFactorRequest, Done]
 	SecondFactorCoverage *Op[SettingsRequest, SecondFactorCoverage]
+	RemovePasskeys       *Op[RemovePasskeysRequest, Done]
 
 	ListPermissions  *Op[ListPermissionsRequest, Permissions]
 	ListRoles        *Op[ListRolesRequest, Roles]
@@ -626,6 +630,8 @@ type Service struct {
 	AuthInfo          *Op[AuthInfoRequest, AuthInfo]
 	Bootstrap         *Op[BootstrapRequest, NewSession]
 	Login             *Op[LoginRequest, NewSession]
+	SignInOptions     *Op[PasskeyAddress, PasskeyRequestOptions]
+	SignInWithPasskey *Op[PasskeySignInRequest, NewSession]
 	Logout            *Op[AuthRequest, Done]
 	ChangePassword    *Op[ChangePasswordRequest, Done]
 	ListAuthSessions  *Op[AuthRequest, AuthSessions]
@@ -636,6 +642,13 @@ type Service struct {
 	SetSecondFactor     *Op[SetSecondFactorRequest, RecoveryCodes]
 	NewRecoveryCodes    *Op[ChangeSecondFactorRequest, RecoveryCodes]
 	TurnOffSecondFactor *Op[ChangeSecondFactorRequest, Done]
+
+	ListPasskeys   *Op[ListPasskeysRequest, OwnPasskeys]
+	NewPasskey     *Op[NewPasskeyRequest, PasskeyCreationOptions]
+	AddPasskey     *Op[AddPasskeyRequest, PasskeyView]
+	RenamePasskey  *Op[RenamePasskeyRequest, Done]
+	RemovePasskey  *Op[RemovePasskeyRequest, Done]
+	ConfirmOptions *Op[PasskeyAddress, PasskeyRequestOptions]
 
 	ListAccountLinks   *Op[ListUsersRequest, AccountLinks]
 	CreateInvitation   *Op[CreateInvitationRequest, NewAccountLink]
@@ -788,8 +801,8 @@ func New(d Deps) *Service {
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, later: d.Later, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, displayLimiter: d.DisplayLimiter, firstRefusal: d.FirstRefusal,
-		secondFactorRequired: d.SecondFactorRequired,
-		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter, readWait: readShownAfter, serviceLook: serviceLookEvery,
+		secondFactorRequired: d.SecondFactorRequired, passkeys: d.Passkeys,
+		refresh: d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter, readWait: readShownAfter, serviceLook: serviceLookEvery,
 		enrollment: d.Enrollment, pki: d.PKI, ownHost: d.OwnHost,
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, checks: d.Checks, restores: d.Restores, now: time.Now, started: time.Now(),
 		comparing: newPlaces(maxComparisons, "comparisons"), detached: newPlaces(maxDetached, "readings and actions"), follows: d.BulkTasks != nil,
@@ -880,6 +893,7 @@ func New(d Deps) *Service {
 
 	s.registerAuth()
 	s.registerSecondFactor()
+	s.registerPasskeys()
 	s.registerAccountTokens()
 	s.registerCLICodes()
 	s.registerAccountLinks()

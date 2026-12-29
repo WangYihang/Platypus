@@ -5,13 +5,15 @@ import (
 )
 
 // RegisterV1AuthRoutes mounts sign-in and the management of users. info,
-// bootstrap, login, the exchange of a code and the links are public; refresh answers 410
+// bootstrap, login, passkeys, the exchange of a code and the links are public; refresh answers 410
 // for old clients; the rest needs RequireAuth.
 func RegisterV1AuthRoutes(engine *gin.Engine, auth *AuthHandler, users *UsersHandler, rbac *RBAC) {
 	pub := engine.Group("/api/v1/auth")
 	pub.GET("/info", auth.PublicInfo)
 	pub.POST("/bootstrap", auth.Bootstrap)
 	pub.POST("/login", auth.Login)
+	pub.POST("/passkey/options", auth.PasskeySignInOptions)
+	pub.POST("/passkey", auth.SignInWithPasskey)
 	pub.POST("/cli-codes/exchange", auth.ExchangeCLICode)
 	pub.POST("/link", auth.LookAtLink)
 	pub.POST("/link/account", auth.UseInvitation)
@@ -33,6 +35,15 @@ func RegisterV1AuthRoutes(engine *gin.Engine, auth *AuthHandler, users *UsersHan
 	account.POST("/new", auth.NewSecondFactor)
 	account.POST("/recovery-codes", auth.NewRecoveryCodes)
 	account.POST("/remove", auth.TurnOffSecondFactor)
+
+	passkeys := engine.Group("/api/v1/account/passkeys")
+	passkeys.Use(rbac.RequireAuth())
+	passkeys.GET("", auth.ListPasskeys)
+	passkeys.POST("", auth.AddPasskey)
+	passkeys.POST("/new", auth.NewPasskey)
+	passkeys.POST("/confirm", auth.PasskeyConfirmOptions)
+	passkeys.PATCH("/:id", auth.RenamePasskey)
+	passkeys.POST("/:id/remove", auth.RemovePasskey)
 
 	RegisterV1UsersRoutes(engine, users, rbac)
 }

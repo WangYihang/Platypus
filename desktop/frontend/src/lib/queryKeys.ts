@@ -289,5 +289,6 @@ export const qk = {
 
     // --- Account (current user) ----------------------------------
     secondFactor: () => ["secondFactor"] as const,
+    passkeys: () => ["passkeys"] as const,
     accountTokens: () => ["accountTokens"] as const,
 } as const;

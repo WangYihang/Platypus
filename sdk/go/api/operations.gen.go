@@ -4640,6 +4640,14 @@ func (c *Client) RemoveHost(ctx context.Context, pid string, hid string, body *A
 	return call[RemovedHost](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/remove", body: body})
 }
 
+// RemovePasskeys: Remove the passkeys of a user
+// For somebody who lost a device. Signs them out everywhere; tokens stay. The
+// caller must hold every permission that the user has. Needs admin:users and a
+// signed-in session, for an administrator with account_password (and code).
+func (c *Client) RemovePasskeys(ctx context.Context, id string, body *ProofBody) error {
+	return c.none(ctx, request{method: "POST", path: "/api/v1/users/" + url.PathEscape(id) + "/passkeys/remove", body: body})
+}
+
 // RemoveProjectMember: Remove a member
 // The caller must hold every permission of the role the member has. Needs
 // projects:settings.

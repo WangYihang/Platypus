@@ -36,7 +36,8 @@ type SecondFactorCoverage struct {
 // SecondFactorCount counts users.
 type SecondFactorCount struct {
 	Users int `json:"users"`
-	// Without have no second factor.
+	// Without have neither an app nor a passkey that works at an address of the
+	// server.
 	Without int `json:"without"`
 }
 
@@ -86,6 +87,10 @@ func (s *Service) secondFactorCoverage(ctx context.Context, _ *Call, _ *Settings
 	if err != nil {
 		return fail(err)
 	}
+	passkeys, err := s.usersWithPasskey(ctx)
+	if err != nil {
+		return fail(err)
+	}
 	permissions := map[string][]string{} // by role
 	out := &SecondFactorCoverage{}
 	for _, u := range users {
@@ -97,9 +102,10 @@ func (s *Service) secondFactorCoverage(ctx context.Context, _ *Call, _ *Settings
 			}
 			permissions[role] = r.Permissions
 		}
-		out.Everybody.add(have[u.ID])
+		has := have[u.ID] || passkeys[u.ID]
+		out.Everybody.add(has)
 		if secondfactor.Administrator(u.Role, permissions[role]) {
-			out.Administrators.add(have[u.ID])
+			out.Administrators.add(has)
 		}
 	}
 	return out, nil
@@ -126,8 +132,15 @@ func (s *Service) mayRequireSecondFactor(ctx context.Context, c *Call, req *SetS
 	if err != nil {
 		return err
 	}
-	if f == nil {
-		return Errorf(apierror.CodeConflict, "set up your own second factor first")
+	if f != nil {
+		return nil
+	}
+	passkey, err := s.db.Passkeys().MadeSession(ctx, c.Caller.TokenID)
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "read how you signed in", Err: err}
+	}
+	if !passkey {
+		return Errorf(apierror.CodeConflict, "set up your own second factor first, or sign in with a passkey")
 	}
 	return nil
 }
