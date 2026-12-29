@@ -21,6 +21,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web) Whoever has a passkey for this address is asked for it first, wherever the password was asked for again. The password is one click away.
 - (web) *Change password* lists the access tokens that go with the old password, with their last use.
 
+### Messages about accounts (next)
+
+- (web, server) **[Channels of the server tell of accounts and rights](docs/alerts.md#accounts-and-rights)** (#707): a new administrator, a second factor or passkeys removed by somebody else, an access token with wide rights, an administrator who signs in from a new network, and many failed sign-ins. They are on in new channels. An upgrade turns nothing on; the page asks once.
+- (web) *Admin → Activity* shows the activity log of the server: sign-ins, accounts, rights and settings.
+- (api) `GET /activities?id=` finds one entry. `POST /admin/alert_channels/account_events` turns these messages on or off in all channels of the server. JSON messages have `account`, and their channels take the setting `addresses`.
+- (api) `GET /account/access` without a project says whether you may read the activity log of the server.
+- (web) The dialog of a channel fits a narrow screen again.
+
 ## v2.12.0 (2026-12-29)
 
 ### Upgrading (next)

@@ -476,6 +476,33 @@ the lists rather than this field:
 | `token` (`id`, `type`) | `enrollment_token.created`. `type` is `enrollment_token`, `install_command` or `join_key` |
 | `inspection` (`id`, `run_id`, `name`, `result`, `hosts`, `hosts_failed`, `newly_failed`, `fixed`) | `inspection.ended`. `result` is `finished`, or `failed` when the run was given up before the last host. `newly_failed` and `fixed` count checks on hosts against the run before |
 | `disk` (`path`, `level`, `free_bytes`, `total_bytes`) | `server.disk_low`. `path` is a directory of the server, `level` is `low` or `critical`. The event has no `project` |
+| `account` | `account.*`. What happened to a user of the server, [below](#accounts-and-rights). The event has no `project` |
+
+### Accounts and rights
+
+Only a [channel of the server](alerts.md#accounts-and-rights) is told of these. `actor` is who did it, and `account` has what it is about:
+
+```json
+{
+  "id": "0197...",
+  "event": "account.wide_token",
+  "at": "2026-12-22T06:30:02Z",
+  "url": "https://platypus.example.com/admin/activity?entry=4182",
+  "actor": { "type": "user", "id": "...", "name": "alice" },
+  "account": { "activity_id": 4182, "user": "alice", "token_name": "deploy", "token_ends": "2027-03-29", "can": ["run_commands"] }
+}
+```
+
+| Field | In |
+|---|---|
+| `activity_id` | All. The entry in the activity log, also in `GET /api/v1/activities?id=…` |
+| `user` | All but a role that changed. Of an email address only the start |
+| `role`, `users`, `count` | `account.new_admin`. The role, if it is not `admin`. If the role changed, up to ten users who have it, and how many there are |
+| `removed`, `password_alone` | `account.protection_removed`. `second_factor`, `passkeys` or both; `true` when only the password is left |
+| `token_name`, `token_ends`, `can`, `changed` | `account.wide_token`. `can` has `manage_server`, `run_commands` or both; `changed` is `true` for a token that was there before |
+| `method`, `days` | `account.new_network`. How the user signed in, and for how many days the network was not seen |
+| `network` (`country`, `province`, `provider`, `address`) | `account.new_network`, `account.failed_sign_ins`. What the server knows; `address` only with *Include IP addresses* |
+| `failures`, `right_password`, `last_today` | `account.failed_sign_ins`. How many in a row; `true` when only the codes were wrong; `true` when no more are sent on this day |
 
 ### Weekly summary
 

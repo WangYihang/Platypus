@@ -1,6 +1,6 @@
 # Messages about accounts and rights (#707)
 
-**Status: accepted, for v2.13.0, without the [user's own mail](#later-the-users-own-mail).** Not built yet. What was decided is in [Decisions](#decisions). It uses the [channels of the server](unified-messages.md) and their test message (#704).
+**Status: accepted, for v2.13.0, without the [user's own mail](#later-the-users-own-mail).** Built as below; [what is different](#built-differently) is at the end. What was decided is in [Decisions](#decisions). It uses the [channels of the server](unified-messages.md) and their test message (#704).
 
 **In short.** The channels of the server tell of five things: a new administrator, a second factor or passkeys that somebody
 else removed, a token with wide rights, an administrator who signs in from a new network, and many failed sign-ins. New
@@ -200,3 +200,13 @@ Lines with tests and texts, estimated from the code that is there.
 2. **No mail addresses for users in v2.13.0.** That part stays here for later.
 3. **The page *Admin → Activity* is built**, so that a message has something to link to.
 4. **Each `platypus-cli login` of an administrator counts** as a token with wide rights. It can do as much as the others, and comes about every 90 days for each computer.
+
+## Built differently
+
+- An event is written in the transaction of its row in the activity log, not of the change itself. The row follows the change at once, but a server that is killed in between loses both.
+- The JSON webhook keeps its `event` and `actor`, and has the rest in `account`: `user`, `token_name`, `network`, `activity_id` and others.
+- An invitation cannot make an administrator, so it is no way to `account.new_admin`.
+- A day is one of UTC. Wrong passwords where the page asks again who one is do not count as sign-ins.
+- The names of places come from the lookup database as they are, as in messages about hosts.
+- One call, `POST /api/v1/admin/alert_channels/account_events`, answers the hint for all channels.
+- `GET /api/v1/activities` takes the `id` of an entry, and `GET /api/v1/account/access` without a project now has `activity:read` for the log of the server.

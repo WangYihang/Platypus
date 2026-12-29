@@ -359,10 +359,35 @@ An administrator of the server can add channels that are told of all projects, a
 - They have no weekly summary. The server can have 20.
 - Whoever manages the alerts of a project sees below its own channels which of the server there are and what they are told of,
   but not where they send to.
+- Only they can tell of [accounts and rights](#accounts-and-rights).
 - If a channel of the server and one of a project send to the same address, both are sent. Whoever saves the second one gets a warning.
 
 It needs `admin:settings`, and to have a channel told of anything you need to be able to read that in all projects, as global
 admins do.
+
+### Accounts and rights
+
+A channel of the server can tell of what somebody would do who got hold of an account:
+
+| Event | When |
+|---|---|
+| `account.new_admin` | Somebody becomes an administrator or gets a role with an `admin:` permission, or a role that people have gets one |
+| `account.protection_removed` | An administrator, or a command on the server, removes the second factor or the passkeys of a user |
+| `account.wide_token` | An access token is made, or gets more rights, that can manage the server or run commands on the hosts of all projects. This includes `platypus-cli login` of an administrator |
+| `account.new_network` | An administrator signs in from a network that they have not used in the last 90 days |
+| `account.failed_sign_ins` | 10 wrong passwords in a row for a user, or 5 wrong codes after the right password |
+
+- **All five are on in a new channel.** After an upgrade they are off in the channels you have; the page asks once whether to turn them on.
+- A message says what it means and what to do if it was not expected. Its button opens the entry in *Admin → Activity*, the activity log of the server.
+- It has the names of users, tokens and roles, but never a token, code or password. Of a name that is an email address it has only the start.
+  IP addresses are left out unless *Include IP addresses* is on.
+- A network is the country, province and provider of an address. Where the server does not know these, it is the first 16 bits of
+  an IPv4 address or 32 of an IPv6 address. The first sign-in of a user tells nothing.
+- **Behind a reverse proxy, the server must trust it** ([`--trusted-proxy`](hardening.md#tls)). Otherwise all sign-ins seem to come from the proxy, and no network is ever new.
+- Failed sign-ins: at most one message a day for each user and five for the server; the last one says so. The day is one of UTC. All others are always told.
+- To choose one you also need `activity:read` in all projects, as global admins have it.
+
+They do not help against somebody who is an administrator already: they can turn a channel off. That is in the activity log.
 
 ### Kinds
 

@@ -12,6 +12,7 @@ versions:
       new:
         - "[A new access token asks who you are](docs/hardening.md#a-second-factor), with a passkey, or the password and the code. So do a new secret, more rights for a token, and signing in with `platypus-cli`. The page asks once in 5 minutes."
         - "A new password revokes your access tokens and links, unless you choose to keep them. The page lists them first."
+        - "[Channels of the server tell when accounts and rights change](docs/alerts.md#accounts-and-rights): a new administrator, a token with wide rights, a sign-in from a new network and more. After the upgrade, *Admin → Server channels* asks whether to turn it on."
       upgrade:
         - "Existing tokens go on working, and so does the `platypus-cli` that you have."
         - "A script that signs in with a password to make a token [needs one more call](docs/upgrading.md#from-v2120-to-the-next-version)."
@@ -19,6 +20,7 @@ versions:
       new:
         - "[创建访问令牌时需要确认身份](docs/hardening.md#a-second-factor)：使用 passkey，或输入密码和验证码。更换令牌的密钥、扩大令牌的权限，以及使用 `platypus-cli` 登录时也需要确认。确认后，页面在 5 分钟内不再询问。"
         - "修改密码时会同时吊销你的访问令牌和链接，你也可以选择保留。页面会先列出这些令牌。"
+        - "[账号和权限变更时，服务端渠道会发送消息](docs/alerts.md#accounts-and-rights)，例如出现新的管理员、创建权限较大的令牌，或管理员从新的网络登录。升级后，*管理 → 服务端渠道*会询问是否开启。"
       upgrade:
         - "已有的令牌和 `platypus-cli` 可以继续使用。"
         - "使用密码登录并创建令牌的脚本，[需要增加一次调用](docs/upgrading.md#from-v2120-to-the-next-version)。"

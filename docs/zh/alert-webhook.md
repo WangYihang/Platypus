@@ -444,6 +444,33 @@ webhook 用 `POST` 发送每条消息：
 | `token`（`id`、`type`） | `enrollment_token.created`。`type` 是 `enrollment_token`、`install_command` 或 `join_key` |
 | `inspection`（`id`、`run_id`、`name`、`result`、`hosts`、`hosts_failed`、`newly_failed`、`fixed`） | `inspection.ended`。`result` 是 `finished`；如果在最后一台主机完成之前中止，则为 `failed`。`newly_failed` 和 `fixed` 是与上一次运行相比，新失败和已修复的检查数，按每台主机的每个检查项计数 |
 | `disk`（`path`、`level`、`free_bytes`、`total_bytes`） | `server.disk_low`。`path` 是服务端的一个目录，`level` 是 `low` 或 `critical`。这个事件没有 `project` |
+| `account` | `account.*`，服务端用户的变更，见[下文](#账号和权限)。这个事件没有 `project` |
+
+### 账号和权限
+
+只有[服务端渠道](alerts.md#账号和权限)会收到这些事件。`actor` 是执行操作的人，`account` 是事件的内容：
+
+```json
+{
+  "id": "0197...",
+  "event": "account.wide_token",
+  "at": "2026-12-22T06:30:02Z",
+  "url": "https://platypus.example.com/admin/activity?entry=4182",
+  "actor": { "type": "user", "id": "...", "name": "alice" },
+  "account": { "activity_id": 4182, "user": "alice", "token_name": "deploy", "token_ends": "2027-03-29", "can": ["run_commands"] }
+}
+```
+
+| 字段 | 出现在 |
+|---|---|
+| `activity_id` | 所有事件。活动日志中的记录，也可以用 `GET /api/v1/activities?id=…` 查询 |
+| `user` | 除角色变更以外的所有事件。用户名是邮箱地址时，只有开头部分 |
+| `role`、`users`、`count` | `account.new_admin`。`role` 是 `admin` 以外的角色。如果变更的是角色本身，`users` 是使用该角色的用户，最多十个，`count` 是用户总数 |
+| `removed`、`password_alone` | `account.protection_removed`。`removed` 包含 `second_factor`、`passkeys` 或两者；`password_alone` 为 `true` 表示仅剩密码保护 |
+| `token_name`、`token_ends`、`can`、`changed` | `account.wide_token`。`can` 包含 `manage_server`、`run_commands` 或两者；`changed` 为 `true` 表示令牌原已存在 |
+| `method`、`days` | `account.new_network`。登录方式，以及此前多少天内未出现过该网络 |
+| `network`（`country`、`province`、`provider`、`address`） | `account.new_network`、`account.failed_sign_ins`。只包含服务端能够识别的内容；`address` 仅在开启*附带 IP 地址*后提供 |
+| `failures`、`right_password`、`last_today` | `account.failed_sign_ins`。`failures` 是连续失败的次数；`right_password` 为 `true` 表示密码正确、验证码错误；`last_today` 为 `true` 表示当天不再发送 |
 
 ### 每周摘要
 

@@ -74,6 +74,8 @@ sign-in page.
   in 5 minutes, and not right after signing in. This needs no second factor: without one it is the password.
 - **If somebody may know your password**, change it. That revokes your access tokens and links
   too, unless you tick *Keep these tokens and links*.
+- **Be told**: a channel under *Admin → Server channels* can tell of [new administrators, removed second factors, tokens with wide
+  rights and sign-ins from new networks](alerts.md#accounts-and-rights).
 - **The clocks** of the server and the phones must agree to about 30 seconds.
 - The secrets are sealed with the KEK. If it is lost, only recovery codes
   work.
