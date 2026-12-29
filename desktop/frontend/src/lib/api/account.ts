@@ -28,7 +28,7 @@ export async function getAccountPAT(tokenID: string): Promise<AccountPAT> {
 export async function issueAccountPAT(
     req: IssueAccountPATRequest,
 ): Promise<IssueAccountPATResponse> {
-    return confirmed((receipt) =>
+    return confirmed("new_token", (receipt) =>
         authJSON<IssueAccountPATResponse>(`/api/v1/account/pat`, {
             method: "POST",
             headers: { "Content-Type": "application/json", ...receipt },
@@ -45,7 +45,7 @@ export type IssueCLICodeResponse = api.IssueCLICodeResponse;
 
 // issueCLICode gets a code that platypus-cli exchanges for such a token.
 export async function issueCLICode(req: api.IssueCLICodeRequest): Promise<IssueCLICodeResponse> {
-    return confirmed((receipt) =>
+    return confirmed("cli_code", (receipt) =>
         authJSON<IssueCLICodeResponse>(`/api/v1/account/cli-codes`, {
             method: "POST",
             headers: { "Content-Type": "application/json", ...receipt },
@@ -57,7 +57,7 @@ export async function issueCLICode(req: api.IssueCLICodeRequest): Promise<IssueC
 /** issueTerminalCode gets a code that platypus-cli exchanges for a sign-in to the
  *  user's open terminals, and to nothing else. */
 export function issueTerminalCode(name: string): Promise<IssueCLICodeResponse> {
-    return confirmed((receipt) =>
+    return confirmed("terminal_code", (receipt) =>
         authJSON<IssueCLICodeResponse>(`/api/v1/account/terminal-codes`, {
             method: "POST",
             headers: { "Content-Type": "application/json", ...receipt },
@@ -82,7 +82,7 @@ export async function endSession(id: string): Promise<void> {
  *  more; one from before that ends. The token ends in so many days, or as
  *  before with null. */
 export function newSecret(tokenID: string, oldSeconds: number, days: number | null): Promise<IssueAccountPATResponse> {
-    return confirmed((receipt) =>
+    return confirmed("new_secret", (receipt) =>
         authJSON<IssueAccountPATResponse>(`/api/v1/account/pat/${tokenID}/secret`, {
             method: "POST",
             headers: { "Content-Type": "application/json", ...receipt },

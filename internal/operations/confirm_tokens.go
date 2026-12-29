@@ -3,6 +3,8 @@ package operations
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
@@ -16,7 +18,15 @@ import (
 // See docs/design/confirm-identity.md.
 
 // ConfirmRequest says once more who calls.
-type ConfirmRequest struct{ Proof }
+type ConfirmRequest struct {
+	Proof
+	// For is what the client wants to do then, one of ConfirmFor or "". It is
+	// only for the activity log: the receipt is the same.
+	For string
+}
+
+// ConfirmFor lists what a client may say that it confirms for.
+var ConfirmFor = []string{"new_token", "new_secret", "wider_token", "cli_code", "terminal_code"}
 
 func (*ConfirmRequest) scope() Scope { return Scope{} }
 
@@ -36,6 +46,12 @@ func (s *Service) registerConfirm() {
 
 func (s *Service) confirm(ctx context.Context, c *Call, req *ConfirmRequest) (*Confirmed, error) {
 	c.setTarget("user", c.Caller.UserID, c.Caller.Username)
+	if req.For != "" {
+		if !slices.Contains(ConfirmFor, req.For) {
+			return nil, Errorf(apierror.CodeInvalidArgument, "for must be one of %s", strings.Join(ConfirmFor, ", "))
+		}
+		c.setMeta("for", req.For)
+	}
 	// Before the check, so that a change in between ends the receipt.
 	of, err := s.receiptOf(ctx, c.Caller.TokenID, c.Caller.UserID)
 	if err != nil {

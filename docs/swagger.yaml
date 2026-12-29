@@ -15183,6 +15183,31 @@ definitions:
     - new_password
     - old_password
     type: object
+  internal_api.confirmBody:
+    properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
+      for:
+        description: For is what you want to do then. It is only for the activity
+          log, where a refused try has it.
+        enum:
+        - new_token
+        - new_secret
+        - wider_token
+        - cli_code
+        - terminal_code
+        type: string
+      passkey:
+        description: |-
+          Passkey is what the browser answered to the options of
+          /account/passkeys/confirm, in place of both.
+        type: object
+    type: object
   internal_api.confirmResponse:
     properties:
       confirmation:
@@ -20258,7 +20283,8 @@ paths:
         line in answer 403 confirmation_required without a confirmation. Send the password of
         your account here, with a code if you have a second factor, or a passkey. The answer goes
         into the header X-Platypus-Confirmation of those requests; it counts for five
-        minutes, in this session only. Signing in with a password or a passkey gives one too.
+        minutes, in this session only, and ends when your password or second factors change.
+        Signing in with a password or a passkey gives one too.
       operationId: confirm_identity
       parameters:
       - description: The password of the account and a current code, or a passkey
@@ -20266,7 +20292,7 @@ paths:
         name: body
         required: true
         schema:
-          $ref: '#/definitions/internal_api.proofBody'
+          $ref: '#/definitions/internal_api.confirmBody'
       produces:
       - application/json
       responses:

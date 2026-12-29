@@ -2200,6 +2200,19 @@ type Config struct {
 	Warnings           []SshauditWarning `json:"warnings"`
 }
 
+type ConfirmBody struct {
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code *string `json:"code,omitzero"`
+	// For is what you want to do then. It is only for the activity log, where a refused try has it.
+	// One of: new_token, new_secret, wider_token, cli_code, terminal_code
+	For *string `json:"for,omitzero"`
+	// Passkey is what the browser answered to the options of
+	// /account/passkeys/confirm, in place of both.
+	Passkey map[string]any `json:"passkey,omitzero"`
+}
+
 type ConfirmResponse struct {
 	// Confirmation goes into the header X-Platypus-Confirmation.
 	Confirmation string `json:"confirmation"`

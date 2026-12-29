@@ -44,7 +44,7 @@ export async function createRole(text: string): Promise<api.RoleDetail> {
     throw new Error(t("common:error.serverTooOldForRole"));
 }
 export const createToken = (text: string) =>
-    confirmed((receipt) => authJSON<api.IssueAccountPATResponse>("/api/v1/account/pat", documentRequest("POST", text, receipt)));
+    confirmed("new_token", (receipt) => authJSON<api.IssueAccountPATResponse>("/api/v1/account/pat", documentRequest("POST", text, receipt)));
 
 /** The change is refused if somebody saved another since etag. */
 export const changeRole = (slug: string, text: string, etag: string) =>
@@ -54,7 +54,7 @@ export const changeRole = (slug: string, text: string, etag: string) =>
         return authFetch(rolePath(slug), documentRequest("PUT", body, { "If-Match": etag }));
     });
 export const changeToken = (id: string, text: string, etag: string) =>
-    confirmed((receipt) => authFetch(tokenPath(id), documentRequest("PUT", text, { "If-Match": etag, ...receipt })));
+    confirmed("wider_token", (receipt) => authFetch(tokenPath(id), documentRequest("PUT", text, { "If-Match": etag, ...receipt })));
 
 const rolePath = (slug: string) => `/api/v1/admin/roles/${encodeURIComponent(slug)}`;
 const tokenPath = (id: string) => `/api/v1/account/pat/${encodeURIComponent(id)}`;

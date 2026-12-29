@@ -9,6 +9,12 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
+type confirmBody struct {
+	proofBody
+	// For is what you want to do then. It is only for the activity log, where a refused try has it.
+	For string `json:"for,omitempty" enums:"new_token,new_secret,wider_token,cli_code,terminal_code"`
+}
+
 type confirmResponse struct {
 	// Confirmation goes into the header X-Platypus-Confirmation.
 	Confirmation string    `json:"confirmation"`
@@ -22,12 +28,13 @@ type confirmResponse struct {
 // @Description line in answer 403 confirmation_required without a confirmation. Send the password of
 // @Description your account here, with a code if you have a second factor, or a passkey. The answer goes
 // @Description into the header X-Platypus-Confirmation of those requests; it counts for five
-// @Description minutes, in this session only. Signing in with a password or a passkey gives one too.
+// @Description minutes, in this session only, and ends when your password or second factors change.
+// @Description Signing in with a password or a passkey gives one too.
 // @ID          confirm_identity
 // @Tags        account
 // @Accept      json
 // @Produce     json
-// @Param       body body proofBody true "The password of the account and a current code, or a passkey"
+// @Param       body body confirmBody true "The password of the account and a current code, or a passkey"
 // @Success     200 {object} confirmResponse
 // @Failure     400 {object} errorJSON "invalid body"
 // @Failure     403 {object} secondFactorJSON "confirmation_required, or called with a token"
@@ -36,12 +43,12 @@ type confirmResponse struct {
 // @x-example   {"account_password": "correct-horse-battery-staple", "code": "123456"}
 // @Router      /api/v1/account/confirm [post]
 func (h *AuthHandler) Confirm(c *gin.Context) {
-	var body proofBody
+	var body confirmBody
 	if err := c.ShouldBindJSON(&body); err != nil {
 		writeUnparsed(c, h.ops.Confirm.Check(c.Request.Context(), restCaller(c), nil), "%s", err)
 		return
 	}
-	res, err := h.ops.Confirm.Do(c.Request.Context(), restCaller(c), &operations.ConfirmRequest{Proof: body.proof()})
+	res, err := h.ops.Confirm.Do(c.Request.Context(), restCaller(c), &operations.ConfirmRequest{Proof: body.proof(), For: body.For})
 	if err != nil {
 		writeError(c, err)
 		return

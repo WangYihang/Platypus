@@ -500,8 +500,9 @@ func (c *Client) ConfigAudit(ctx context.Context, pid string, hid string, body *
 // line in answer 403 confirmation_required without a confirmation. Send the password of
 // your account here, with a code if you have a second factor, or a passkey. The answer goes
 // into the header X-Platypus-Confirmation of those requests; it counts for five
-// minutes, in this session only. Signing in with a password or a passkey gives one too.
-func (c *Client) ConfirmIdentity(ctx context.Context, body *ProofBody) (*ConfirmResponse, error) {
+// minutes, in this session only, and ends when your password or second factors change.
+// Signing in with a password or a passkey gives one too.
+func (c *Client) ConfirmIdentity(ctx context.Context, body *ConfirmBody) (*ConfirmResponse, error) {
 	return call[ConfirmResponse](ctx, c, request{method: "POST", path: "/api/v1/account/confirm", body: body})
 }
 

@@ -413,9 +413,10 @@ export class Operations {
      * line in answer 403 confirmation_required without a confirmation. Send the password of
      * your account here, with a code if you have a second factor, or a passkey. The answer goes
      * into the header X-Platypus-Confirmation of those requests; it counts for five
-     * minutes, in this session only. Signing in with a password or a passkey gives one too.
+     * minutes, in this session only, and ends when your password or second factors change.
+     * Signing in with a password or a passkey gives one too.
      */
-    confirmIdentity(body: t.ProofBody): Promise<t.ConfirmResponse> {
+    confirmIdentity(body: t.ConfirmBody): Promise<t.ConfirmResponse> {
         return this.#http.json("POST", `/api/v1/account/confirm`, { body });
     }
 

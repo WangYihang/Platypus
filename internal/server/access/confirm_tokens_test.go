@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/confirmation"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 	"github.com/WangYihang/Platypus/internal/utils/config"
@@ -286,14 +287,24 @@ func TestConfirmedWithIsRecorded(t *testing.T) {
 		if w := s.with(http.MethodPost, "/api/v1/account/pat", `{"name":"x","scopes":["hosts:read"]}`, receipt); w.Code != http.StatusCreated {
 			t.Fatalf("a token: %d %s", w.Code, w.Body)
 		}
-		want = append(want, "pat.issue success x "+with)
+		want = append(want, "pat.issue success x "+with+" ")
 	}
 	issue("password", s.receipt(t, "{"+proof(accountPassword, "")+"}"))
 
 	if w := s.do(http.MethodPost, "/api/v1/account/confirm", s.owner, "{"+proof("not my password", "")+"}"); !refusedForProof(w) {
 		t.Errorf("a wrong password: %d %s", w.Code, w.Body)
 	}
-	want = append(want, "user.confirm denied  ")
+	want = append(want, "user.confirm denied   ")
+	for _, what := range operations.ConfirmFor[:2] {
+		if w := s.do(http.MethodPost, "/api/v1/account/confirm", s.owner, `{"for":"`+what+`",`+proof("not my password", "")+"}"); !refusedForProof(w) {
+			t.Errorf("a wrong password for %s: %d %s", what, w.Code, w.Body)
+		}
+		want = append(want, "user.confirm denied   "+what)
+	}
+	if w := s.do(http.MethodPost, "/api/v1/account/confirm", s.owner, `{"for":"fun",`+proof(accountPassword, "")+"}"); w.Code != http.StatusBadRequest {
+		t.Errorf("for something else: %d %s", w.Code, w.Body)
+	}
+	want = append(want, "user.confirm error   ")
 
 	// The codes carry it to what is made with them.
 	for _, of := range [][2]string{{"cli-codes", "pat.issue"}, {"terminal-codes", "user.terminal_sign_in"}} {
@@ -303,7 +314,7 @@ func TestConfirmedWithIsRecorded(t *testing.T) {
 		if w := s.do(http.MethodPost, "/api/v1/auth/"+of[0]+"/exchange", "", `{"code":"`+code.Code+`"}`); w.Code != http.StatusCreated {
 			t.Fatalf("%s: %d %s", of[0], w.Code, w.Body)
 		}
-		want = append(want, of[1]+" success on laptop password")
+		want = append(want, of[1]+" success on laptop password ")
 	}
 
 	secret := s.giveSecondFactor(t, s.root.ID)
@@ -333,9 +344,10 @@ func TestConfirmedWithIsRecorded(t *testing.T) {
 		var meta struct {
 			Name          string
 			ConfirmedWith string `json:"confirmed_with"`
+			For           string
 		}
 		_ = json.Unmarshal([]byte(row.Meta), &meta) // a refusal has none
-		got = append(got, row.Action+" "+row.Outcome+" "+meta.Name+" "+meta.ConfirmedWith)
+		got = append(got, row.Action+" "+row.Outcome+" "+meta.Name+" "+meta.ConfirmedWith+" "+meta.For)
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the activity log has\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

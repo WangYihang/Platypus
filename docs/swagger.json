@@ -400,7 +400,7 @@
         },
         "/api/v1/account/confirm": {
             "post": {
-                "description": "Making an access token, giving one a new secret or more rights, and signing a command\nline in answer 403 confirmation_required without a confirmation. Send the password of\nyour account here, with a code if you have a second factor, or a passkey. The answer goes\ninto the header X-Platypus-Confirmation of those requests; it counts for five\nminutes, in this session only. Signing in with a password or a passkey gives one too.",
+                "description": "Making an access token, giving one a new secret or more rights, and signing a command\nline in answer 403 confirmation_required without a confirmation. Send the password of\nyour account here, with a code if you have a second factor, or a passkey. The answer goes\ninto the header X-Platypus-Confirmation of those requests; it counts for five\nminutes, in this session only, and ends when your password or second factors change.\nSigning in with a password or a passkey gives one too.",
                 "consumes": [
                     "application/json"
                 ],
@@ -419,7 +419,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_api.proofBody"
+                            "$ref": "#/definitions/internal_api.confirmBody"
                         }
                     }
                 ],
@@ -52992,6 +52992,34 @@
                 "revoke_tokens": {
                     "description": "RevokeTokens also revokes the caller's personal access tokens.",
                     "type": "boolean"
+                }
+            }
+        },
+        "internal_api.confirmBody": {
+            "type": "object",
+            "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                },
+                "for": {
+                    "description": "For is what you want to do then. It is only for the activity log, where a refused try has it.",
+                    "type": "string",
+                    "enum": [
+                        "new_token",
+                        "new_secret",
+                        "wider_token",
+                        "cli_code",
+                        "terminal_code"
+                    ]
+                },
+                "passkey": {
+                    "description": "Passkey is what the browser answered to the options of\n/account/passkeys/confirm, in place of both.",
+                    "type": "object"
                 }
             }
         },
