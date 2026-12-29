@@ -14,7 +14,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
-	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/schedule"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/translate"
@@ -626,26 +625,6 @@ func (s *Service) deleteAlertChannel(ctx context.Context, c *Call, _ *AlertChann
 	}
 	s.alertsChanged(c)
 	return &DeletedAlertChannel{Deleted: true}, nil
-}
-
-func (s *Service) testAlertChannel(ctx context.Context, c *Call, _ *AlertChannelRequest) (*AlertChannelTest, error) {
-	w := c.Object.(*storage.AlertChannel)
-	c.setTarget("alert_channel", w.ID, w.Name)
-	c.setMeta("target", w.Target)
-	if s.channels == nil {
-		return nil, Errorf(apierror.CodeNotConfigured, "channels are not available on this server")
-	}
-	err := s.channels.Test(ctx, w)
-	var failed *notify.SendError
-	if err != nil && !errors.As(err, &failed) {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "test channel", Err: err}
-	}
-	s.alertsChanged(c)
-	if failed != nil {
-		c.setMeta("error", failed.Reason)
-		return &AlertChannelTest{Error: failed.Reason}, nil
-	}
-	return &AlertChannelTest{OK: true}, nil
 }
 
 func (s *Service) retryAlertDelivery(ctx context.Context, c *Call, req *RetryAlertDeliveryRequest) (*RetriedAlertDelivery, error) {

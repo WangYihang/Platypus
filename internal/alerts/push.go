@@ -67,7 +67,7 @@ func (p priority[T]) of(m message) T {
 		return p.critical
 	case worst == storage.SeverityHigh:
 		return p.high
-	case worst == storage.SeverityMedium, m.hostsAll.Offline > 0, m.has(storage.EventTerminalOpened), m.test:
+	case worst == storage.SeverityMedium, m.hostsAll.Offline > 0, m.has(storage.EventTerminalOpened), m.test != nil:
 		return p.medium
 	}
 	return p.low

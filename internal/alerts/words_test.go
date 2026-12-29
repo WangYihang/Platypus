@@ -207,7 +207,23 @@ func bothExamples(t *testing.T) []oneMessage {
 	add("weekly summary, all alerts over", message{summary: &over})
 	add("weekly summary, no hosts", message{summary: &storage.WeeklySummary{From: quiet.From, To: now, TimeZone: "UTC"}})
 	add("weekly summary, only its counts", message{summary: exampleSummary(now), brief: true})
-	add("test", message{test: true})
+	tried := func(name string, server bool, ch storage.AlertChannel, kinds ...string) {
+		test := &channelTest{by: Tester{"alice", kinds}, channel: &ch}
+		for _, kind := range kinds {
+			test.rules = append(test.rules, &storage.AlertRule{Kind: kind, Name: KindOf(kind).Title})
+		}
+		add(name, message{test: test, server: server})
+	}
+	tried("test, server", true, storage.AlertChannel{Enabled: true, HostEvents: true, LeastSeverity: "high"})
+	tried("test, server, everything", true, storage.AlertChannel{Enabled: true, HostEvents: true, LeastSeverity: "info", Events: storage.ChannelEvents})
+	tried("test, server, only the worst", true, storage.AlertChannel{Enabled: true, LeastSeverity: "critical", Events: []string{storage.EventServerDiskLow}})
+	tried("test, server, receives nothing", true, storage.AlertChannel{Enabled: true})
+	tried("test, project", false, storage.AlertChannel{Enabled: true, HostEvents: true, Events: []string{storage.EventTerminalOpened}, Summary: storage.Schedule{Every: storage.EveryWeek}},
+		storage.AlertHostOffline, storage.AlertUsageHigh, storage.AlertServiceFailed, storage.AlertOomKill, storage.AlertDiskFilling)
+	tried("test, project, two rules", false, storage.AlertChannel{Enabled: true}, storage.AlertHostOffline, storage.AlertUsageHigh)
+	tried("test, project, one rule", false, storage.AlertChannel{Enabled: true}, storage.AlertHostOffline)
+	tried("test, project, receives nothing", false, storage.AlertChannel{Enabled: true})
+	tried("test, project, off", false, storage.AlertChannel{HostEvents: true})
 	return out
 }
 

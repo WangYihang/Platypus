@@ -76,8 +76,8 @@ func (m message) emailHTML() (string, error) {
 	p := mailPage{Language: string(l), Subject: m.title(), Project: shorten(m.project.Name, 200, plain), Late: m.late, More: openDetails.In(l), OrOpen: orOpen.In(l), Why: m.why()}
 	p.Href, p.Button = m.link()
 	switch {
-	case m.test:
-		p.Heading, p.Notes = testWord.In(l), []string{testText.In(l)}
+	case m.test != nil:
+		p.Heading, p.Notes = testWord.In(l), []string{m.testText()}
 	case m.summary != nil:
 		m.summaryPage(&p)
 	case m.hostsAbout != nil:

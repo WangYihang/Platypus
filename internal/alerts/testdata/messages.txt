@@ -590,15 +590,95 @@ Production：12月15日至12月22日的每周摘要
 没有磁盘或更新数据：18 台主机中的 2 台
 (查看概览)
 
-## test
+## test, server
 
-Test message for Production
-What this channel is told arrives here.
-(Open alerts)
+Test message: the channel “Ops” works
+Sent by alice. This channel receives: hosts going online and offline, alerts of high severity or worse.
+(Open channel settings)
 
-Production 的测试消息
-这个渠道的消息会发到这里。
-(查看告警)
+测试消息：渠道“Ops”可以正常接收
+由 alice 发送。这个渠道会接收：主机上线和离线、严重程度“高”及以上的告警。
+(查看渠道设置)
+
+## test, server, everything
+
+Test message: the channel “Ops” works
+Sent by alice. This channel receives: hosts going online and offline, 9 other events (host waits for approval, host approved, task ended, …), all alerts.
+(Open channel settings)
+
+测试消息：渠道“Ops”可以正常接收
+由 alice 发送。这个渠道会接收：主机上线和离线、9 种其他事件（主机等待批准、主机已批准、任务已结束等）、全部告警。
+(查看渠道设置)
+
+## test, server, only the worst
+
+Test message: the channel “Ops” works
+Sent by alice. This channel receives: disk of the server almost full, alerts of critical severity.
+(Open channel settings)
+
+测试消息：渠道“Ops”可以正常接收
+由 alice 发送。这个渠道会接收：服务端磁盘空间不足、严重程度“严重”的告警。
+(查看渠道设置)
+
+## test, server, receives nothing
+
+Test message: the channel “Ops” works
+Sent by alice. This channel receives nothing yet. Choose in its settings what it is told of.
+(Open channel settings)
+
+测试消息：渠道“Ops”可以正常接收
+由 alice 发送。这个渠道目前不会接收任何消息。请在渠道设置中选择要接收的内容。
+(查看渠道设置)
+
+## test, project
+
+Test message: the channel “Ops” works
+Sent by alice. This channel of the project “Production” receives: hosts going online and offline, terminal opened, the weekly summary, alerts of the rules “Host offline”, “High usage”, “Failed service” and 2 more.
+(Open channel settings)
+
+测试消息：渠道“Ops”可以正常接收
+由 alice 发送。项目“Production”的这个渠道会接收：主机上线和离线、打开了终端、每周摘要、规则“主机离线”“用量过高”“服务失败”等 5 条规则的告警。
+(查看渠道设置)
+
+## test, project, two rules
+
+Test message: the channel “Ops” works
+Sent by alice. This channel of the project “Production” receives: alerts of the rules “Host offline”, “High usage”.
+(Open channel settings)
+
+测试消息：渠道“Ops”可以正常接收
+由 alice 发送。项目“Production”的这个渠道会接收：规则“主机离线”“用量过高”的告警。
+(查看渠道设置)
+
+## test, project, one rule
+
+Test message: the channel “Ops” works
+Sent by alice. This channel of the project “Production” receives: alerts of the rule “Host offline”.
+(Open channel settings)
+
+测试消息：渠道“Ops”可以正常接收
+由 alice 发送。项目“Production”的这个渠道会接收：规则“主机离线”的告警。
+(查看渠道设置)
+
+## test, project, receives nothing
+
+Test message: the channel “Ops” works
+Sent by alice. This channel of the project “Production” receives nothing yet. Choose it in a rule for alerts, or choose other events in its settings.
+(Open channel settings)
+
+测试消息：渠道“Ops”可以正常接收
+由 alice 发送。项目“Production”的这个渠道目前不会接收任何消息。请在告警规则中选择它，或在渠道设置中选择其他事件。
+(查看渠道设置)
+
+## test, project, off
+
+Test message: the channel “Ops” works
+Sent by alice. This channel of the project “Production” is off and receives nothing until you turn it on.
+(Open channel settings)
+
+测试消息：渠道“Ops”可以正常接收
+由 alice 发送。项目“Production”的这个渠道已停用，启用后才会接收消息。
+(查看渠道设置)
 
 ## a mail that is late
 

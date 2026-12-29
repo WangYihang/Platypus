@@ -77,7 +77,7 @@ func TestDingTalkSignature(t *testing.T) {
 	r.answer = `{"errcode":0}`
 	ch := r.ch(ChannelDingTalk, "SECkey")
 	r.exec(`UPDATE alert_channels SET name = 'x' WHERE id = ?`, ch.ID)
-	r.must(r.sender.Test(t.Context(), ch))
+	r.must(r.sender.Test(t.Context(), ch, Tester{}))
 	q := r.got[0].query
 	mac := hmac.New(sha256.New, []byte("SECkey"))
 	fmt.Fprintf(mac, "%d\nSECkey", r.now.UnixMilli())
@@ -113,7 +113,7 @@ func TestGroupBotRefusals(t *testing.T) {
 		{ChannelDingTalk, `{"errcode":400101,"errmsg":"secret"}`, "code 400101: the URL is wrong", 0, false},
 	} {
 		r.answer = c.answer
-		err := r.sender.Test(t.Context(), chans[c.kind])
+		err := r.sender.Test(t.Context(), chans[c.kind], Tester{})
 		failed, _ := err.(*notify.SendError)
 		if failed == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "secret") || failed.Wait != c.wait || failed.Retry != c.retry {
 			t.Errorf("%s %s: %v, want %q", c.kind, c.answer, err, c.want)

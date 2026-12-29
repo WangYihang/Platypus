@@ -49,7 +49,7 @@ func TestNtfyToken(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	ch := &storage.AlertChannel{ProjectID: r.host.ProjectID, Name: "n", Kind: ChannelNtfy, Target: "h", Enabled: true}
 	r.must(r.db.Alerts().CreateChannel(t.Context(), ch, storage.ChannelSettings{settingURL: r.url, settingTopic: "t", settingToken: "tk_x"}, 10, "u-scale", r.now))
-	r.must(r.sender.Test(t.Context(), ch))
+	r.must(r.sender.Test(t.Context(), ch, Tester{}))
 	if got := r.got[0].header.Get("Authorization"); got != "Bearer tk_x" {
 		t.Fatalf("header %q", got)
 	}
@@ -78,7 +78,7 @@ func TestPushPriority(t *testing.T) {
 		"free":     {msg(storage.AlertEventReleased, "critical"), 5, 10, "critical"},
 		"offline":  {message{hostsAll: storage.HostCounts{Offline: 1}}, 3, 5, "active"},
 		"online":   {message{hostsAll: storage.HostCounts{Online: 1}}, 2, 2, "passive"},
-		"test":     {message{test: true}, 3, 5, "active"},
+		"test":     {message{test: &channelTest{}}, 3, 5, "active"},
 	} {
 		if n, g, b := ntfyPriority.of(c.m), gotifyPriority.of(c.m), barkLevel.of(c.m); n != c.ntfy || g != c.gotify || b != c.bark {
 			t.Errorf("%s: %d, %d, %s", name, n, g, b)
@@ -102,7 +102,7 @@ func TestPushRefusals(t *testing.T) {
 		{ChannelDiscord, http.StatusNotFound, "HTTP 404", false},
 	} {
 		r.status = c.status
-		err := r.sender.Test(t.Context(), r.ch(c.kind, ""))
+		err := r.sender.Test(t.Context(), r.ch(c.kind, ""), Tester{})
 		failed, _ := err.(*notify.SendError)
 		if failed == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "secret") || failed.Retry != c.retry {
 			t.Errorf("%s: %v, want %q", c.kind, err, c.want)

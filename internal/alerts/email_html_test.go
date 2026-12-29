@@ -37,7 +37,7 @@ func TestEmailHTML(t *testing.T) {
 		Figures: []weeklyreport.Figure{{Value: 2, Label: evil, Notes: []string{evil}, Severity: "critical"}, {Value: 5, Label: "x"}},
 		Tasks:   []weeklyreport.Task{{What: evil, Host: evil}, {Host: evil, Severity: "critical", Alert: evil}},
 	}
-	test.test = true
+	test.test = &channelTest{by: Tester{Name: evil}, channel: &storage.AlertChannel{Enabled: true, HostEvents: true}}
 	for name, m := range map[string]message{"news": news, "names": names, "report": report, "test": test} {
 		page, err := m.emailHTML()
 		if err != nil {

@@ -206,7 +206,16 @@ func (r *AlertsRepo) Rule(ctx context.Context, id string) (*AlertRule, error) {
 
 // EnabledRules returns the rules that are on, of every project.
 func (r *AlertsRepo) EnabledRules(ctx context.Context) ([]*AlertRule, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT `+alertRuleCols+` FROM alert_rules WHERE enabled = 1 ORDER BY created_at, id`)
+	return r.enabledRules(ctx, "")
+}
+
+// ChannelRules returns the rules that are on and send to a channel.
+func (r *AlertsRepo) ChannelRules(ctx context.Context, channelID string) ([]*AlertRule, error) {
+	return r.enabledRules(ctx, ` AND id IN (SELECT rule_id FROM alert_rule_channels WHERE channel_id = ?)`, channelID)
+}
+
+func (r *AlertsRepo) enabledRules(ctx context.Context, where string, args ...any) ([]*AlertRule, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT `+alertRuleCols+` FROM alert_rules WHERE enabled = 1`+where+` ORDER BY created_at, id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("alert_rules: enabled: %w", err)
 	}

@@ -189,7 +189,8 @@ When the mute ends:
 
 ## Channels
 
-1. Add a channel under *Alerts → Channels* and send a test. You need to be an admin of the project.
+1. Add a channel under *Alerts → Channels* and send a test. You need to be an admin of the project. The test
+   names the channel and says who sent it and what the channel receives, or that it receives nothing yet.
 2. Choose it in the rules that should use it. **No rule sends anything before that**, and older
    alerts are not sent later.
 

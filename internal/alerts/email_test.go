@@ -172,7 +172,7 @@ func TestEmailHourlyLimit(t *testing.T) {
 		t.Fatalf("the channel says %q", stored.LastError)
 	}
 	// Nor may a test be sent.
-	if err := r.sender.Test(t.Context(), ch); err == nil || !strings.Contains(err.Error(), "hourly limit") {
+	if err := r.sender.Test(t.Context(), ch, Tester{}); err == nil || !strings.Contains(err.Error(), "hourly limit") {
 		t.Fatalf("a test: %v", err)
 	}
 	r.sent(37 * time.Minute)
@@ -244,12 +244,12 @@ func TestEmailCountsWhatIsSent(t *testing.T) {
 func TestEmailTest(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	ch, srv := r.email("a@example.com")
-	r.must(r.sender.Test(t.Context(), ch))
-	if got := srv.Mails(); len(got) != 1 || !strings.HasPrefix(parseMail(t, got[0].Data).subject, "Test message for") {
+	r.must(r.sender.Test(t.Context(), ch, Tester{}))
+	if got := srv.Mails(); len(got) != 1 || !strings.HasPrefix(parseMail(t, got[0].Data).subject, "Test message: the channel “On call”") {
 		t.Fatalf("%+v", got)
 	}
 	r.sender.SMTP = nil
-	if err := r.sender.Test(t.Context(), ch); err == nil || err.Error() != noMailServer {
+	if err := r.sender.Test(t.Context(), ch, Tester{}); err == nil || err.Error() != noMailServer {
 		t.Fatalf("without a mail server: %v", err)
 	}
 }
