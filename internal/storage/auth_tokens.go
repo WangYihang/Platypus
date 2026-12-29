@@ -332,21 +332,27 @@ func (r *AuthTokenRepo) RevokeAllSessionsForUser(ctx context.Context, userID, by
 }
 
 func endSessionsOf(ctx context.Context, db execer, userID, byUser, reason string, at time.Time) (int, error) {
-	res, err := db.ExecContext(ctx, `
-		UPDATE auth_tokens
-		   SET revoked_at = ?, revoked_by_user = ?, revoked_reason = ?
-		 WHERE kind = 'user_session'
-		   AND user_id = ?
-		   AND revoked_at IS NULL`,
-		at.UTC(), nullableString(byUser), nullableString(reason), userID)
-	if err != nil {
-		return 0, err
+	ended := 0
+	// Again for a sign-in that one of them gave while the first waited for its row
+	// (CreateSessionWith): a statement does not see what is committed after it began.
+	for range 2 {
+		res, err := db.ExecContext(ctx, `
+			UPDATE auth_tokens
+			   SET revoked_at = ?, revoked_by_user = ?, revoked_reason = ?
+			 WHERE kind = 'user_session'
+			   AND user_id = ?
+			   AND revoked_at IS NULL`,
+			at.UTC(), nullableString(byUser), nullableString(reason), userID)
+		if err != nil {
+			return ended, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return ended, err
+		}
+		ended += int(n)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return 0, err
-	}
-	return int(n), nil
+	return ended, nil
 }
 
 // RevokeAllSessions ends the sessions of everybody. Personal access tokens stay

@@ -14,6 +14,16 @@ import (
 // revokeOtherSessions ends the sessions of a user but the one the call came
 // with, and returns how many.
 func (s *Service) revokeOtherSessions(ctx context.Context, c *Call, userID, reason string) (int, error) {
+	revoked, err := s.revokeListedSessions(ctx, c, userID, reason)
+	if err != nil {
+		return revoked, err
+	}
+	// Again for a sign-in that one of them gave after the list was read.
+	more, err := s.revokeListedSessions(ctx, c, userID, reason)
+	return revoked + more, err
+}
+
+func (s *Service) revokeListedSessions(ctx context.Context, c *Call, userID, reason string) (int, error) {
 	sessions, err := s.db.AuthTokens().ListSessionsForUser(ctx, userID)
 	if err != nil {
 		return 0, &Error{Kind: apierror.CodeInternal, Msg: "list sessions", Err: err}
