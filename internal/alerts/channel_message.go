@@ -13,8 +13,8 @@ import (
 // message is what one delivery tells, before a channel kind formats it.
 type message struct {
 	language translate.Language
-	delivery string // "" for a test
-	test     bool
+	delivery string       // "" for a test
+	test     *channelTest // nil for all others
 	project  *storage.Project
 	channel  string                      // its name
 	late     string                      // a mail says so when it is
@@ -61,6 +61,8 @@ func (m message) count() int { return m.alerts() + m.onOff() + len(m.events) }
 // link is the page of the web UI that shows more, and its label.
 func (m message) link() (href, label string) {
 	switch {
+	case m.test != nil:
+		return m.testLink()
 	case m.summary != nil:
 		return m.web + "/overview", openOverview.In(m.language)
 	case len(m.hostsAbout) == 1:
@@ -88,6 +90,9 @@ func (m message) counted(parts []string, n int, what amount) []string {
 
 // title counts everything in the message, listed or not.
 func (m message) title() string {
+	if m.test != nil {
+		return m.testTitle()
+	}
 	if m.summary != nil {
 		return m.summaryTitle()
 	}
@@ -95,9 +100,6 @@ func (m message) title() string {
 		return m.hostsAbout[0].title
 	}
 	name := shorten(m.project.Name, 200, plain)
-	if m.test {
-		return titleTest.In(m.language, name)
-	}
 	if news := m.news(); news != "" {
 		return titleIn.In(m.language, news, name)
 	}
@@ -133,8 +135,8 @@ func shorten(s string, limit int, clean func(string) string) string {
 // text lists the alerts, hosts and events as lines, as many as limit has room for, and says
 // how many it leaves out. A line that is too long on its own is cut. clean makes a line safe for the format.
 func (m message) text(limit int, clean func(string) string) string {
-	if m.test {
-		return testText.In(m.language)
+	if m.test != nil {
+		return shorten(m.testText(), limit, clean)
 	}
 	if m.summary != nil {
 		return m.summaryText(limit, clean)
@@ -264,7 +266,7 @@ func (m message) json() jsonBody {
 		HostsOnline: m.hostsAll.Online, HostsOffline: m.hostsAll.Offline, WeeklySummary: m.summary,
 	}
 	switch {
-	case m.test:
+	case m.test != nil:
 		b.Event = "test"
 	case m.summary != nil:
 		b.Event = "weekly_summary"

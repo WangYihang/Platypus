@@ -175,9 +175,13 @@ func (w *Channels) changed(projectID string) {
 	}
 }
 
-// Test sends a message without alerts and stores how it went. The error
-// says why it did not arrive.
-func (w *Channels) Test(ctx context.Context, ch *storage.AlertChannel) error {
+// Test sends a message that says what ch receives, and stores how it went. The
+// error says why it did not arrive.
+func (w *Channels) Test(ctx context.Context, ch *storage.AlertChannel, by Tester) error {
+	rules, err := w.db.Alerts().ChannelRules(ctx, ch.ID)
+	if err != nil {
+		return err
+	}
 	if mails := w.mails(ch); mails != nil {
 		err := w.db.Alerts().ReserveMails(ctx, *mails, w.now())
 		if limit, ok := errors.AsType[*storage.MailLimitError](err); ok {
@@ -187,7 +191,7 @@ func (w *Channels) Test(ctx context.Context, ch *storage.AlertChannel) error {
 			return err
 		}
 	}
-	sent := w.post(ctx, ch, message{test: true})
+	sent := w.post(ctx, ch, message{test: &channelTest{by, ch, rules}})
 	reason := ""
 	if sent != nil {
 		reason = sent.Error()

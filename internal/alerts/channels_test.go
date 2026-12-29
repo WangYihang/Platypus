@@ -503,10 +503,10 @@ func TestChannelTwoSenders(t *testing.T) {
 func TestChannelLanguage(t *testing.T) {
 	r := newReceiver(newWorld(t, 1))
 	r.answer = "ok"
-	for kind, want := range map[string]string{ChannelSlack: "测试消息", ChannelJSON: "Test message for"} {
+	for kind, want := range map[string]string{ChannelSlack: "测试消息", ChannelJSON: "Test message:"} {
 		h := r.ch(kind, "")
 		h.Language = translate.Chinese
-		r.must(r.sender.Test(t.Context(), h))
+		r.must(r.sender.Test(t.Context(), h, Tester{}))
 		if raw := string(r.got[len(r.got)-1].raw); !strings.Contains(raw, want) {
 			t.Errorf("%s: %s", kind, raw)
 		}
@@ -527,10 +527,10 @@ func TestChannelTest(t *testing.T) {
 		if kind == ChannelTelegram {
 			h = r.telegram()
 		}
-		if err := r.sender.Test(t.Context(), h); err != nil {
+		if err := r.sender.Test(t.Context(), h, Tester{}); err != nil {
 			t.Errorf("%s: %v", kind, err)
 		}
-		if raw := string(r.got[len(r.got)-1].raw); !strings.Contains(raw, "Test message for") {
+		if raw := string(r.got[len(r.got)-1].raw); !strings.Contains(raw, "Test message:") {
 			t.Errorf("%s: %s", kind, raw)
 		}
 		if kind != ChannelFeishu {
@@ -538,7 +538,7 @@ func TestChannelTest(t *testing.T) {
 		}
 		// Feishu refuses with HTTP 200.
 		r.answer = `{"code":19021,"msg":"private"}`
-		if err := r.sender.Test(t.Context(), h); err == nil || !strings.Contains(err.Error(), "signing key") {
+		if err := r.sender.Test(t.Context(), h, Tester{}); err == nil || !strings.Contains(err.Error(), "signing key") {
 			t.Errorf("a wrong signature: %v", err)
 		}
 	}
@@ -546,7 +546,7 @@ func TestChannelTest(t *testing.T) {
 	h := r.ch(ChannelJSON, "")
 	t.Setenv(cryptobox.EnvVar, strings.Repeat("6b", 32))
 	r.sender.logger = slog.New(slog.DiscardHandler)
-	if err := r.sender.Test(t.Context(), h); err == nil || !strings.Contains(err.Error(), "enter them again") {
+	if err := r.sender.Test(t.Context(), h, Tester{}); err == nil || !strings.Contains(err.Error(), "enter them again") {
 		t.Errorf("with another key: %v", err)
 	}
 }

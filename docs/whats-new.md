@@ -44,6 +44,10 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 - [Recordings of terminals take much less space](object-storage.md#packed-recordings), about a fifth to a ninth. Old ones are packed over time. Playing and downloads stay as they were.
 
+### Notifications
+
+- [The test of a channel](alerts.md#channels) says that it is one, who sent it, and what the channel receives: hosts, other events, and alerts from which severity or by which rules. Its button opens the channels.
+
 ### Repairs
 
 - The check of all updates on hosts with dnf did not show the packages that are replaced.

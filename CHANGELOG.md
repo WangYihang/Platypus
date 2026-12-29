@@ -32,6 +32,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server) **[Recordings of terminals are packed](docs/object-storage.md#packed-recordings)** (#702), on the disk and in S3, about 5 to 9 times smaller. Old ones are packed over time. Playing and both downloads give the same as before; the size on the *Recordings* page is that of the packed file.
 - (api) `download_url` of a recording answers 404 to a client whose `Accept-Encoding` has no `zstd`, once the recording is packed. `cast_with_input` works for all.
 - (cli) `logout` asks first if terminals end with it. `--yes` answers.
+- (server) [The test message of a channel](docs/alerts.md#channels) (#704) names the channel and who sent it, says what the channel receives, and links to the list of channels. In a JSON webhook, `text` and `url` of a test change with it; the fields stay.
 
 ### Fixed (next)
 

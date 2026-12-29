@@ -85,18 +85,18 @@ func TestTelegramRefusals(t *testing.T) {
 		{302, ``, "a redirect", false},
 	} {
 		r.status, r.answer = c.status, c.answer
-		err := r.sender.Test(t.Context(), ch)
+		err := r.sender.Test(t.Context(), ch, Tester{})
 		if err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "secret") || err.(*notify.SendError).Retry != c.retry {
 			t.Errorf("HTTP %d %s: %v, want %q", c.status, c.answer, err, c.want)
 		}
 	}
 	// Nor does an error of the connection have the token in it.
 	r.sender.TelegramAPI = "http://127.0.0.1:1"
-	if err := r.sender.Test(t.Context(), ch); err == nil || err.Error() != "the receiver refused the connection" {
+	if err := r.sender.Test(t.Context(), ch, Tester{}); err == nil || err.Error() != "the receiver refused the connection" {
 		t.Errorf("no connection: %v", err)
 	}
 	r.sender.TelegramAPI = "https://no-such-host.invalid"
-	if err := r.sender.Test(t.Context(), ch); err == nil || strings.Contains(err.Error(), "secret") {
+	if err := r.sender.Test(t.Context(), ch, Tester{}); err == nil || strings.Contains(err.Error(), "secret") {
 		t.Errorf("no name: %v", err)
 	}
 }
@@ -113,7 +113,7 @@ func TestTelegramFollowsNoRedirect(t *testing.T) {
 			http.Redirect(rw, req, other.URL+req.URL.Path, status)
 		}))
 		r.sender.TelegramAPI = api.URL
-		if err := r.sender.Test(t.Context(), ch); err == nil || !strings.Contains(err.Error(), "redirect") {
+		if err := r.sender.Test(t.Context(), ch, Tester{}); err == nil || !strings.Contains(err.Error(), "redirect") {
 			t.Errorf("HTTP %d: %v", status, err)
 		}
 		api.Close()
