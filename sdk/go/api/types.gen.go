@@ -5035,9 +5035,10 @@ type IssueInstallResponse struct {
 	// path consumes it identically.
 	BundleURL string `json:"bundle_url"`
 	// Certificate is how the server saw the certificate at the address in the
-	// commands. "unknown": it does not reach that address itself, or it is
+	// commands. "carried_ca": it is the server's own, so the commands carry the
+	// server's CA. "unknown": it does not reach that address itself, or it is
 	// none of its own.
-	// One of: trusted, untrusted, wrong_name, expired, unknown
+	// One of: trusted, untrusted, wrong_name, expired, unknown, carried_ca
 	Certificate string `json:"certificate"`
 	DownloadID  string `json:"download_id"`
 	// dl_<id>.<secret>

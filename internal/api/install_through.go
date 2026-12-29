@@ -32,15 +32,16 @@ func installThrough(res *enrollment.InstallArtifact) ([]installThroughHost, *tim
 }
 
 // renderThrough never skips the check of the server's certificate: the host in
-// between could put its own script in place of the server's. The command has
-// the server's CA with it, and tries the system's as the script does.
+// between could put its own script in place of the server's. When the server
+// has its own CA the command carries it and checks only against it, with no
+// fallback to the system's roots, so a wrong certificate reaches nothing.
 func renderThrough(through, endpoint, token, caPEM string) string {
-	get := "curl -fsSL --tlsv1.2 --proxy-insecure --noproxy - -x \"$PLATYPUS_ENROLL_THROUGH\""
+	get := "curl -fsSL --tlsv1.2 --proto-redir =https --proxy-insecure --noproxy - -x \"$PLATYPUS_ENROLL_THROUGH\""
 	url := shellquote.Sh("https://" + endpoint + "/api/v1/install/" + token)
 	set := "export PLATYPUS_ENROLL_THROUGH=" + shellquote.Sh(through) + "; "
 	if caPEM == "" {
 		return set + get + " " + url + " | sh"
 	}
 	ca := caPrintfArg(caPEM)
-	return set + "c=$(mktemp) && printf %b " + ca + " >\"$c\" && { " + get + " --cacert \"$c\" " + url + " || " + get + " " + url + "; } | sh; rm -f \"$c\""
+	return set + "c=$(mktemp) && printf %b " + ca + " >\"$c\" && " + get + " --cacert \"$c\" " + url + " | sh; rm -f \"$c\""
 }

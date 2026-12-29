@@ -54959,14 +54959,15 @@
                     "type": "string"
                 },
                 "certificate": {
-                    "description": "Certificate is how the server saw the certificate at the address in the\ncommands. \"unknown\": it does not reach that address itself, or it is\nnone of its own.",
+                    "description": "Certificate is how the server saw the certificate at the address in the\ncommands. \"carried_ca\": it is the server's own, so the commands carry the\nserver's CA. \"unknown\": it does not reach that address itself, or it is\nnone of its own.",
                     "type": "string",
                     "enum": [
                         "trusted",
                         "untrusted",
                         "wrong_name",
                         "expired",
-                        "unknown"
+                        "unknown",
+                        "carried_ca"
                     ]
                 },
                 "download_id": {

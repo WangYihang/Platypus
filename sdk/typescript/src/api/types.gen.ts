@@ -5370,10 +5370,11 @@ export interface IssueInstallResponse {
     bundle_url: string;
     /**
      * Certificate is how the server saw the certificate at the address in the
-     * commands. "unknown": it does not reach that address itself, or it is
+     * commands. "carried_ca": it is the server's own, so the commands carry the
+     * server's CA. "unknown": it does not reach that address itself, or it is
      * none of its own.
      */
-    certificate: "trusted" | "untrusted" | "wrong_name" | "expired" | "unknown" | (string & {});
+    certificate: "trusted" | "untrusted" | "wrong_name" | "expired" | "unknown" | "carried_ca" | (string & {});
     download_id: string;
     /** dl_<id>.<secret> */
     download_token: string;

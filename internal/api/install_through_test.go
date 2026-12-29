@@ -41,13 +41,13 @@ func TestInstallThrough(t *testing.T) {
 	}
 }
 
-// The first curl gets the server's CA. If the server has another certificate,
-// the second goes by the system's.
+// curl gets the server's CA when it has one, and that is the only check — there
+// is just one curl call, no second one that goes by the system's roots.
 func TestRenderThrough_Runs(t *testing.T) {
 	bin := t.TempDir()
 	curl := `#!/bin/sh
-echo "$@" >>"$OUT/calls"
-while [ $# -gt 0 ]; do [ "$1" = --cacert ] && { cat "$2" >"$OUT/ca"; exit 60; }; shift; done
+echo x >>"$OUT/calls"
+while [ $# -gt 0 ]; do [ "$1" = --cacert ] && cat "$2" >"$OUT/ca"; shift; done
 echo 'echo ran "$PLATYPUS_ENROLL_THROUGH"'
 `
 	if err := os.WriteFile(filepath.Join(bin, "curl"), []byte(curl), 0o700); err != nil {
@@ -65,5 +65,30 @@ echo 'echo ran "$PLATYPUS_ENROLL_THROUGH"'
 		if b, _ := os.ReadFile(filepath.Join(out, "ca")); string(b) != pem {
 			t.Errorf("CA: %q", b)
 		}
+		if b, _ := os.ReadFile(filepath.Join(out, "calls")); strings.Count(string(b), "x") != 1 {
+			t.Errorf("want exactly one curl call, got %q", b)
+		}
+	}
+}
+
+// With a carried CA and a certificate that does not match it, curl fails and the
+// command runs nothing — there is no fallback to the system's roots.
+func TestRenderThrough_NoFallback(t *testing.T) {
+	bin := t.TempDir()
+	// A curl that always fails (a wrong certificate) and prints no script.
+	curl := "#!/bin/sh\necho x >>\"$OUT/calls\"\nexit 60\n"
+	if err := os.WriteFile(filepath.Join(bin, "curl"), []byte(curl), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	out := t.TempDir()
+	ca := "-----BEGIN CERTIFICATE-----\nab+/=\n-----END CERTIFICATE-----\n"
+	cmd := exec.Command("sh", "-c", renderThrough("https://join:T@10.0.0.1:7420", "server:9443", "dl_a.b", ca))
+	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "OUT="+out)
+	got, _ := cmd.CombinedOutput()
+	if strings.Contains(string(got), "ran ") {
+		t.Errorf("ran a script despite a wrong certificate: %q", got)
+	}
+	if b, _ := os.ReadFile(filepath.Join(out, "calls")); strings.Count(string(b), "x") != 1 {
+		t.Errorf("want exactly one curl call (no fallback), got %q", b)
 	}
 }

@@ -19,6 +19,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -87,6 +88,111 @@ func TestInstallCommandStrict_RealTools(t *testing.T) {
 }
 
 func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
+
+// TestInstallWget_RefusesBusyBox: a BusyBox wget does not verify TLS, so the
+// wget command must refuse it, name curl, run nothing and exit non-zero —
+// rather than fetch and run a script over an unchecked connection.
+func TestInstallWget_RefusesBusyBox(t *testing.T) {
+	busybox, err := exec.LookPath("busybox")
+	if err != nil {
+		t.Skip("no busybox")
+	}
+	caCert, caKey, caPEM := makeTestCA(t)
+	leaf := leafUnder(t, caCert, caKey, time.Now().Add(-time.Hour), time.Now().Add(24*time.Hour))
+	marker := filepath.Join(t.TempDir(), "ran")
+	srv := serveScript(t, leaf, "touch "+shellquote.Sh(marker)+"\n", make(chan struct{}, 1))
+	defer srv.Close()
+
+	// A PATH where `wget` is BusyBox.
+	bin := t.TempDir()
+	if err := os.Symlink(busybox, filepath.Join(bin, "wget")); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", "-c", renderWget(srv.URL+"/install", renderOpts{caPEM: caPEM}))
+	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Errorf("BusyBox wget command exited 0, want non-zero; output: %s", out)
+	}
+	if fileExists(marker) {
+		t.Errorf("BusyBox wget command ran the script; output: %s", out)
+	}
+	if !strings.Contains(string(out), "curl") {
+		t.Errorf("BusyBox wget refusal does not name curl: %s", out)
+	}
+}
+
+// TestInstallCommand_FailsLoudly: against a server the carried CA does not
+// vouch for, the command runs nothing, says so, and exits non-zero (so Ansible
+// and the like see the failure, and a silent tool does not hide it).
+func TestInstallCommand_FailsLoudly(t *testing.T) {
+	if _, err := exec.LookPath("curl"); err != nil {
+		t.Skip("no curl")
+	}
+	_, _, caPEM := makeTestCA(t) // a CA the server does not use
+	impostor := impostorLeaf(t, time.Now().Add(24*time.Hour))
+	marker := filepath.Join(t.TempDir(), "ran")
+	srv := serveScript(t, impostor, "touch "+shellquote.Sh(marker)+"\n", make(chan struct{}, 1))
+	defer srv.Close()
+
+	cmd := exec.Command("sh", "-c", renderCurl(srv.URL+"/install", renderOpts{caPEM: caPEM}))
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Errorf("command exited 0 against a wrong certificate; output: %s", out)
+	}
+	if fileExists(marker) {
+		t.Errorf("command ran the script against a wrong certificate; output: %s", out)
+	}
+	if !strings.Contains(string(out), "Nothing was run") {
+		t.Errorf("command did not print the failure message: %s", out)
+	}
+}
+
+// TestInstallCommand_PastesInEveryShell runs the strict command of each tool,
+// as it is, through dash, bash, zsh, tcsh and fish — the sh -c wrapper must let
+// every one of them parse and run it, and the command must fetch over the
+// server's own CA and run the script (it writes a marker). This is the csh/fish
+// paste test, and it also exercises the PHP/Ruby/Python quoting end to end.
+func TestInstallCommand_PastesInEveryShell(t *testing.T) {
+	caCert, caKey, caPEM := makeTestCA(t)
+	leaf := leafUnder(t, caCert, caKey, time.Now().Add(-time.Hour), time.Now().Add(24*time.Hour))
+
+	tools := []struct {
+		name   string
+		render func(url string, opts renderOpts) string
+	}{
+		{"curl", renderCurl}, {"wget", renderWget}, {"python3", renderPython3},
+		{"php", renderPHP}, {"ruby", renderRuby},
+	}
+	shells := []string{"dash", "bash", "zsh", "tcsh", "fish"}
+	for _, tool := range tools {
+		if _, err := exec.LookPath(tool.name); err != nil {
+			t.Logf("skip %s: not installed", tool.name)
+			continue
+		}
+		for _, sh := range shells {
+			shPath, err := exec.LookPath(sh)
+			if err != nil {
+				t.Logf("skip shell %s: not installed", sh)
+				continue
+			}
+			marker := filepath.Join(t.TempDir(), tool.name+"-"+sh)
+			srv := serveScript(t, leaf, "touch "+shellquote.Sh(marker)+"\n", make(chan struct{}, 1))
+			cmd := tool.render(srv.URL+"/install", renderOpts{caPEM: caPEM})
+			// Paste into the shell: write the command verbatim to a file and
+			// let that shell parse it, as a paste would.
+			file := filepath.Join(t.TempDir(), "cmd")
+			if err := os.WriteFile(file, []byte(cmd+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			out, _ := exec.Command(shPath, file).CombinedOutput()
+			srv.Close()
+			if !fileExists(marker) {
+				t.Errorf("%s via %s: did not run\n  command: %s\n  output: %s", tool.name, sh, cmd, out)
+			}
+		}
+	}
+}
 
 // serveScript starts a TLS server presenting leaf that returns body for any
 // path, and signals reached on the first request.

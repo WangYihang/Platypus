@@ -107,13 +107,14 @@ func renderInstallCommandsFor(url, targetOS, caPEM string) (
 // renderBundleCommandsFor is the bundle-shape sibling: same registry,
 // same flavours, but the rendered command runs `platypus-agent` on
 // the fetched pinst_ token instead of running a downloaded script.
-// Bundle URLs use the same value for both flavours, and carry no CA —
-// the agent CLI handles trust independently and ignores skip_verify.
-func renderBundleCommandsFor(url, targetOS, serverKey string) (
+// Bundle URLs use the same value for both flavours. The strict bundle
+// carries the same CA as the strict script, so the fetch that gets the
+// token is checked the same way; the agent CLI still handles its own trust.
+func renderBundleCommandsFor(url, targetOS, serverKey, caPEM string) (
 	insecureCommands, strictCommands map[string]string,
 	insecureDefault, strictDefault string,
 ) {
-	return renderCommandsForURLs(url, url, targetOS, true, serverKey, "")
+	return renderCommandsForURLs(url, url, targetOS, true, serverKey, caPEM)
 }
 
 // renderCommandsForURLs is the shared driver. Walks the registry
@@ -144,145 +145,171 @@ func renderCommandsForURLs(insecureURL, strictURL, targetOS string, asBundle boo
 	return insecure, strict, insecureDefault, strictDefault
 }
 
-// Unix tools fetch to stdout. For a script the body goes to a temporary file
-// and runs only once the download finished whole, so a cut-off download never
-// runs half. For a bundle the body is a pinst_ token given to platypus-agent.
-// The URL is quoted for its shell also because zsh, the shell of macOS, stops
-// at a "?" that matches no file.
+// Unix tools fetch the URL to stdout. Every command is wrapped as
+// `sh -c '<body>' sh <url> [<ca>]` so it pastes into csh and fish as well as
+// bash, zsh and dash: the body is a fixed string with no single quote of its
+// own, and the URL and the CA ride in as the positional parameters $1 and $2.
+// A script goes to a temporary file and is run; the fetched script is one
+// function that only its last line calls, so a download cut short runs nothing
+// (internal/core.renderInstallScriptForPlatforms). A bundle gives the fetched
+// pinst_ token to platypus-agent. There is no fallback to the system roots
+// behind a carried CA: a wrong or changed certificate reaches nothing.
 
-// unixFetch is a tool's "fetch URL → stdout" command in its three
-// trust flavours. withCA is "" for a tool that cannot be given a CA
-// file (then a strict command with a CA falls back to the system roots).
+// dlFailed is printed, and the command exits non-zero, when the download does
+// not finish, so a silent tool (wget -q) still says something and the script's
+// exit code is not swallowed by a trailing cleanup. Neutral on purpose.
+const dlFailed = "platypus: the download did not finish; check the address and its certificate. Nothing was run."
+
+// unixFetch is a tool's "fetch $1 to stdout" command in its three trust
+// flavours, each written without a single quote. withCA names the CA file as
+// "$c" and is "" for a tool that cannot take one. guard, when set, runs first
+// and may refuse the tool; it ends with ";".
 type unixFetch struct {
-	system   string // check with the system roots
-	insecure string // no check
-	withCA   string // check with the CA in the file "$c"
+	system   string
+	insecure string
+	withCA   string
+	guard    string
 }
 
-// assembleUnix turns a tool's fetch flavours into the pasteable one-liner for
-// opts. A bundle keeps the body as an argument to platypus-agent. A script
-// goes to a temporary file "$s" and runs only if the download succeeded; a
-// strict command with a CA writes it to "$c", tries the CA first and the
-// system roots second, so a renewed certificate keeps working and a wrong one
-// reaches nothing.
-func assembleUnix(f unixFetch, opts renderOpts) string {
-	if opts.asBundle {
-		body := f.system
-		if opts.insecure {
-			body = f.insecure
-		}
-		return `platypus-agent ` + agentFlags(opts) + `"$(` + body + `)"`
+// shcWrap wraps a single-quote-free body as `sh -c '<body>' sh <args...>`, so
+// the user's own shell (csh and fish included) only parses single-quoted tokens
+// with no quote inside them. The body runs under sh with the URL as $1 and, for
+// a CA command, the CA as $2.
+func shcWrap(body string, args ...string) string {
+	out := "sh -c " + shellquote.Sh(body) + " sh"
+	for _, a := range args {
+		out += " " + shellquote.Sh(a)
 	}
-	if opts.insecure {
-		return runFetchedScript(f.insecure)
-	}
-	if opts.caPEM != "" && f.withCA != "" {
-		// The server has its own CA: check the server only against it.
-		// There is no fallback to the system's public roots, so no other
-		// certificate — self-signed or publicly issued for the same name —
-		// is accepted, and a command whose CA no longer matches fails
-		// rather than reaching a server it should not trust.
-		ca := caPrintfArg(opts.caPEM)
-		return `c=$(mktemp) s=$(mktemp); printf %b ` + ca + ` >"$c" && ` +
-			f.withCA + ` >"$s" && sh "$s"; rm -f "$c" "$s"`
-	}
-	// No CA to carry: the server's certificate is from a public authority,
-	// so the tool's default trust store (the system's public roots) is the
-	// only check.
-	return runFetchedScript(f.system)
+	return out
 }
 
-// runFetchedScript writes a fetch's output to a temporary file and runs it
-// only when the fetch succeeded whole.
-func runFetchedScript(fetch string) string {
-	return `s=$(mktemp) && ` + fetch + ` >"$s" && sh "$s"; rm -f "$s"`
+// caArg turns a PEM into the one-line value of $2 that `printf %b "$2"` writes
+// back as the CA file, with "\n" for each newline.
+func caArg(caPEM string) string {
+	return strings.ReplaceAll(strings.TrimSpace(caPEM), "\n", `\n`) + `\n`
 }
 
-// caPrintfArg quotes a CA (PEM) as the argument of `printf %b`, with "\n" for
-// each newline so the PEM survives on one line. Same shape as the install that
-// goes through another host (install_through.go).
+// caPrintfArg is caArg already quoted for the shell, for a command that writes
+// the CA inline rather than through a positional parameter (install_through.go).
 func caPrintfArg(caPEM string) string {
-	return shellquote.Sh(strings.ReplaceAll(strings.TrimSpace(caPEM), "\n", `\n`) + `\n`)
+	return shellquote.Sh(caArg(caPEM))
+}
+
+// assembleUnix builds the pasteable one-liner for opts from a tool's fetch
+// flavours (see the block comment above).
+func assembleUnix(url string, f unixFetch, opts renderOpts) string {
+	fetch, withCA := f.system, false
+	switch {
+	case opts.insecure:
+		fetch = f.insecure
+	case opts.caPEM != "" && f.withCA != "":
+		fetch, withCA = f.withCA, true
+	}
+	var b strings.Builder
+	b.WriteString(f.guard)
+	if withCA {
+		b.WriteString(`c=$(mktemp) || exit 1; printf %b "$2" >"$c"; `)
+	}
+	if opts.asBundle {
+		b.WriteString(`t=$(` + fetch + `); r=$?; `)
+		if withCA {
+			b.WriteString(`rm -f "$c"; `)
+		}
+		b.WriteString(`[ "$r" -eq 0 ] || { echo "` + dlFailed + `" >&2; exit 1; }; `)
+		b.WriteString(`exec platypus-agent ` + agentFlags(opts) + `"$t"`)
+	} else {
+		b.WriteString(`s=$(mktemp) || exit 1; if ` + fetch + ` >"$s"; then sh "$s"; r=$?; else echo "` + dlFailed + `" >&2; r=1; fi; `)
+		if withCA {
+			b.WriteString(`rm -f "$c" "$s"; `)
+		} else {
+			b.WriteString(`rm -f "$s"; `)
+		}
+		b.WriteString(`exit "$r"`)
+	}
+	args := []string{url}
+	if withCA {
+		args = append(args, caArg(opts.caPEM))
+	}
+	return shcWrap(b.String(), args...)
 }
 
 func renderCurl(url string, opts renderOpts) string {
-	// --tlsv1.2 sidesteps macOS LibreSSL curl's TLS 1.0 ClientHello
-	// downgrade on strict-1.2 servers regardless of trust mode.
-	q := shellquote.Sh(url)
-	return assembleUnix(unixFetch{
-		system:   "curl -fsSL --tlsv1.2 " + q,
-		insecure: "curl -fsSL --tlsv1.2 -k " + q,
-		withCA:   `curl -fsSL --tlsv1.2 --cacert "$c" ` + q,
+	// --tlsv1.2 sidesteps macOS LibreSSL curl's TLS 1.0 ClientHello downgrade;
+	// --proto-redir =https refuses a redirect to anything but https.
+	const c = "curl -fsSL --tlsv1.2 --proto-redir =https"
+	return assembleUnix(url, unixFetch{
+		system:   c + ` "$1"`,
+		insecure: c + ` -k "$1"`,
+		withCA:   c + ` --cacert "$c" "$1"`,
 	}, opts)
 }
 
 func renderWget(url string, opts renderOpts) string {
-	// The wget of BusyBox has no option for a CA and stops; the page
-	// says so beside wget and names curl.
-	q := shellquote.Sh(url)
-	return assembleUnix(unixFetch{
-		system:   "wget -qO- " + q,
-		insecure: "wget -qO- --no-check-certificate " + q,
-		withCA:   `wget -qO- --ca-certificate="$c" ` + q,
+	// BusyBox wget does not verify the certificate at all (and does not know
+	// --ca-certificate), so refuse it and name curl rather than fetch
+	// unchecked. GNU wget: --https-only refuses a non-https redirect.
+	guard := `if wget --help 2>&1 | grep -qi busybox; then echo "platypus: this wget does not verify TLS; use the curl command" >&2; exit 1; fi; `
+	const w = "wget --https-only -qO-"
+	return assembleUnix(url, unixFetch{
+		guard:    guard,
+		system:   w + ` "$1"`,
+		insecure: w + ` --no-check-certificate "$1"`,
+		withCA:   w + ` --ca-certificate="$c" "$1"`,
 	}, opts)
 }
 
 func renderPython3(url string, opts renderOpts) string {
-	// Here and in PHP and Ruby the URL is an argument, not part of the
-	// code; the CA file, when used, is the next argument.
-	q := shellquote.Sh(url)
-	return assembleUnix(unixFetch{
-		system:   "python3 -c " + shellquote.Sh(`import sys,urllib.request as u;print(u.urlopen(sys.argv[1]).read().decode())`) + " " + q,
-		insecure: "python3 -c " + shellquote.Sh(`import ssl,sys,urllib.request as u;print(u.urlopen(sys.argv[1],context=ssl._create_unverified_context()).read().decode())`) + " " + q,
-		withCA:   "python3 -c " + shellquote.Sh(`import ssl,sys,urllib.request as u;print(u.urlopen(sys.argv[1],context=ssl.create_default_context(cafile=sys.argv[2])).read().decode())`) + " " + q + ` "$c"`,
+	// The URL is sys.argv[1] and the CA file, when used, sys.argv[2]. The code
+	// has no single quote and no $, so it rides in the body in double quotes.
+	return assembleUnix(url, unixFetch{
+		system:   `python3 -c "import sys,urllib.request as u;print(u.urlopen(sys.argv[1]).read().decode())" "$1"`,
+		insecure: `python3 -c "import ssl,sys,urllib.request as u;print(u.urlopen(sys.argv[1],context=ssl._create_unverified_context()).read().decode())" "$1"`,
+		withCA:   `python3 -c "import ssl,sys,urllib.request as u;print(u.urlopen(sys.argv[1],context=ssl.create_default_context(cafile=sys.argv[2])).read().decode())" "$1" "$c"`,
 	}, opts)
 }
 
 func renderPHP(url string, opts renderOpts) string {
-	q := shellquote.Sh(url)
-	return assembleUnix(unixFetch{
-		system:   "php -r " + shellquote.Sh(`echo file_get_contents($argv[1]);`) + " " + q,
-		insecure: "php -r " + shellquote.Sh(`echo file_get_contents($argv[1],false,stream_context_create(["ssl"=>["verify_peer"=>false,"verify_peer_name"=>false]]));`) + " " + q,
-		withCA:   "php -r " + shellquote.Sh(`echo file_get_contents($argv[1],false,stream_context_create(["ssl"=>["cafile"=>$argv[2]]]));`) + " " + q + ` "$c"`,
+	// $argv must reach PHP, not the shell: in the body it is \$argv, which the
+	// body's outer single quotes keep literal and sh then unescapes.
+	return assembleUnix(url, unixFetch{
+		system:   `php -r "echo file_get_contents(\$argv[1]);" "$1"`,
+		insecure: `php -r "echo file_get_contents(\$argv[1],false,stream_context_create([\"ssl\"=>[\"verify_peer\"=>false,\"verify_peer_name\"=>false]]));" "$1"`,
+		withCA:   `php -r "echo file_get_contents(\$argv[1],false,stream_context_create([\"ssl\"=>[\"cafile\"=>\$argv[2]]]));" "$1" "$c"`,
 	}, opts)
 }
 
 func renderRuby(url string, opts renderOpts) string {
-	q := shellquote.Sh(url)
-	return assembleUnix(unixFetch{
-		system:   "ruby -ropen-uri -e " + shellquote.Sh(`puts URI.open(ARGV[0]).read`) + " " + q,
-		insecure: "ruby -ropen-uri -e " + shellquote.Sh(`puts URI.open(ARGV[0],ssl_verify_mode: 0).read`) + " " + q,
-		withCA:   "ruby -ropen-uri -e " + shellquote.Sh(`puts URI.open(ARGV[0],ssl_ca_cert: ARGV[1]).read`) + " " + q + ` "$c"`,
+	return assembleUnix(url, unixFetch{
+		system:   `ruby -ropen-uri -e "puts URI.open(ARGV[0]).read" "$1"`,
+		insecure: `ruby -ropen-uri -e "puts URI.open(ARGV[0],ssl_verify_mode: 0).read" "$1"`,
+		withCA:   `ruby -ropen-uri -e "puts URI.open(ARGV[0],ssl_ca_cert: ARGV[1]).read" "$1" "$c"`,
 	}, opts)
 }
 
 // renderFetch is for FreeBSD.
 func renderFetch(url string, opts renderOpts) string {
-	q := shellquote.Sh(url)
-	return assembleUnix(unixFetch{
-		system:   "fetch -qo - " + q,
-		insecure: "fetch -qo - --no-verify-peer --no-verify-hostname " + q,
-		withCA:   `fetch -qo - --ca-cert="$c" ` + q,
+	return assembleUnix(url, unixFetch{
+		system:   `fetch -qo - "$1"`,
+		insecure: `fetch -qo - --no-verify-peer --no-verify-hostname "$1"`,
+		withCA:   `fetch -qo - --ca-cert="$c" "$1"`,
 	}, opts)
 }
 
 // The ftp of OpenBSD and that of NetBSD are different programs: they turn the
 // check of the certificate off, and take a CA, in different ways.
 func renderFtpOpenBSD(url string, opts renderOpts) string {
-	q := shellquote.Sh(url)
-	return assembleUnix(unixFetch{
-		system:   "ftp -VMo - " + q,
-		insecure: "ftp -VMo - -S dont " + q,
-		withCA:   `ftp -VMo - -S cafile="$c" ` + q,
+	return assembleUnix(url, unixFetch{
+		system:   `ftp -VMo - "$1"`,
+		insecure: `ftp -VMo - -S dont "$1"`,
+		withCA:   `ftp -VMo - -S cafile="$c" "$1"`,
 	}, opts)
 }
 
 func renderFtpNetBSD(url string, opts renderOpts) string {
-	q := shellquote.Sh(url)
-	return assembleUnix(unixFetch{
-		system:   "ftp -Vo - " + q,
-		insecure: "FTPSSLNOVERIFY=1 ftp -Vo - " + q,
-		withCA:   `SSL_CERT_FILE="$c" ftp -Vo - ` + q,
+	return assembleUnix(url, unixFetch{
+		system:   `ftp -Vo - "$1"`,
+		insecure: `FTPSSLNOVERIFY=1 ftp -Vo - "$1"`,
+		withCA:   `SSL_CERT_FILE="$c" ftp -Vo - "$1"`,
 	}, opts)
 }
 

@@ -16770,7 +16770,8 @@ definitions:
       certificate:
         description: |-
           Certificate is how the server saw the certificate at the address in the
-          commands. "unknown": it does not reach that address itself, or it is
+          commands. "carried_ca": it is the server's own, so the commands carry the
+          server's CA. "unknown": it does not reach that address itself, or it is
           none of its own.
         enum:
         - trusted
@@ -16778,6 +16779,7 @@ definitions:
         - wrong_name
         - expired
         - unknown
+        - carried_ca
         type: string
       download_id:
         type: string
