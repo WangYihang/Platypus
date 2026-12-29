@@ -32,14 +32,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Fixed (v2.11.0)
 
 - (web) **A text file that was opened a second time was shown empty, and saving it overwrote the file on the host** with only what had been typed since. Older versions have this: before you edit a file again there, reload the page.
-- (web) A saved file that was opened again within 30 seconds showed the text from before, and saving that undid the change.
+- (web) A saved file that was opened again within 30 seconds showed the text from before, and saving that undid the change. What was typed while a save ran counted as saved.
 - (web) On an iPhone, *Delete* in the menu of a long press deleted the file that was ticked, not the one that was pressed.
 - (web) On a phone the details of an alert closed on a tap into the field for a comment.
-- (web, agent) The pages of a host show how full a disk is as `df` does. They left out the space kept for root.
+- (web, agent) The pages of a host show how full a disk is as `df` does. They left out the space kept for root, so the number can be higher now.
 - (agent) `ssh` to a host opens the login shell of the user also when cron started the agent.
 - (agent) Two installs of the same plugin at the same time could leave it without its files. With `sys-process`, every terminal of the host then closed at once.
 - (web) A log search that breaks off says so, and can be repeated.
-- (web) On a phone the keyboard no longer changes the first letter of a command, and pulling down over a terminal does not reload the page.
+- (web) On a phone the keyboard no longer changes the first letter of a command, nor capitalises or corrects what one types in a field of one line, and pulling down over a terminal does not reload the page.
 - (cli) The install script says how to install `platypus-cli` without root.
 - (web) What has just happened no longer reads *in 40s* when the clock of the browser is behind.
 - (web) The permissions of a plugin explain the patterns in paths.
