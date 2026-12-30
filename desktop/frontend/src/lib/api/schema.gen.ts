@@ -4350,6 +4350,14 @@ export interface HostResponse {
      */
     latency_ms?: number;
     /**
+     * LookOnly: the agent advertised that the host is set to look only
+     * (docs/design/look-only.md), so it answers what looks and refuses all
+     * that runs, writes, connects or installs. The web UI shows this and
+     * leaves the host out of what it would refuse; the agent refuses
+     * regardless of what the server knows.
+     */
+    look_only: boolean;
+    /**
      * Machine is what tells the machine that the host runs on. Single host
      * only, not in the list.
      */

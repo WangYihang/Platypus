@@ -16030,6 +16030,14 @@ definitions:
           while the host is offline or not measured yet. In the list it is at
           most about two minutes old.
         type: integer
+      look_only:
+        description: |-
+          LookOnly: the agent advertised that the host is set to look only
+          (docs/design/look-only.md), so it answers what looks and refuses all
+          that runs, writes, connects or installs. The web UI shows this and
+          leaves the host out of what it would refuse; the agent refuses
+          regardless of what the server knows.
+        type: boolean
       machine:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMachineView'
@@ -16156,6 +16164,7 @@ definitions:
     - forwards_ports
     - id
     - last_seen_at
+    - look_only
     - online
     - project_id
     - serves_ssh

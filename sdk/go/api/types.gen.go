@@ -4097,6 +4097,12 @@ type HostResponse struct {
 	// while the host is offline or not measured yet. In the list it is at
 	// most about two minutes old.
 	LatencyMs int64 `json:"latency_ms,omitzero"`
+	// LookOnly: the agent advertised that the host is set to look only
+	// (docs/design/look-only.md), so it answers what looks and refuses all
+	// that runs, writes, connects or installs. The web UI shows this and
+	// leaves the host out of what it would refuse; the agent refuses
+	// regardless of what the server knows.
+	LookOnly bool `json:"look_only"`
 	// Machine is what tells the machine that the host runs on. Single host
 	// only, not in the list.
 	Machine   *HostMachineView `json:"machine,omitzero"`

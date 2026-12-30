@@ -53894,6 +53894,7 @@
                 "forwards_ports",
                 "id",
                 "last_seen_at",
+                "look_only",
                 "online",
                 "project_id",
                 "serves_ssh",
@@ -54016,6 +54017,10 @@
                 "latency_ms": {
                     "description": "LatencyMS is the round trip between the server and the agent, in\nmilliseconds, measured on the link with every heartbeat. Absent\nwhile the host is offline or not measured yet. In the list it is at\nmost about two minutes old.",
                     "type": "integer"
+                },
+                "look_only": {
+                    "description": "LookOnly: the agent advertised that the host is set to look only\n(docs/design/look-only.md), so it answers what looks and refuses all\nthat runs, writes, connects or installs. The web UI shows this and\nleaves the host out of what it would refuse; the agent refuses\nregardless of what the server knows.",
+                    "type": "boolean"
                 },
                 "machine": {
                     "description": "Machine is what tells the machine that the host runs on. Single host\nonly, not in the list.",
