@@ -126,15 +126,11 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) (er
 		}
 		defer oldLock.release()
 	}
-	// The service does not get this environment. Without the mark the host would
-	// not be what the command asked for, so then nothing is installed.
-	if lookOnlyEnvRequested() {
-		if err := lookonly.Enable(data, time.Now()); err != nil {
-			return fmt.Errorf("nothing was installed, and the token can still be used: set the host to look only: %w", err)
-		}
+	pending, joins := false, false
+	err = lookOnlyFromCommand(data)
+	if err == nil {
+		joins, err = leaveJoinKey(opts, data)
 	}
-	pending := false
-	joins, err := leaveJoinKey(opts, data)
 	if err == nil && !joins {
 		pending, err = enrollForService(opts, data, func() { taken, same = false, false })
 	}
@@ -191,6 +187,18 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) (er
 	}
 	if taken {
 		fmt.Printf("platypus-agent: this is the same host as before. The service does not use %s; delete it once the host is online in the web UI\n", old)
+	}
+	return nil
+}
+
+// lookOnlyFromCommand sets the host to look only if the command asked for it:
+// the service does not get the command's environment.
+func lookOnlyFromCommand(data string) error {
+	if !lookOnlyEnvRequested() {
+		return nil
+	}
+	if err := lookonly.Enable(data, time.Now()); err != nil {
+		return fmt.Errorf("the token can still be used: set the host to look only: %w", err)
 	}
 	return nil
 }
