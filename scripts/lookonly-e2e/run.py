@@ -23,6 +23,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -252,6 +253,87 @@ NOT_INSTALLED = [
 LOOK = "host_look_only"
 
 
+def scenario_mode_on_ends_open_streams(s):
+    """#2: what happens to an open command (or terminal, or tunnel — they all
+    ride the one link) when look-only is turned on, and is it what the design
+    says? The design: `look-only on` sets the mark and restarts the agent, so
+    the link drops and those streams end, and the host comes back refusing.
+
+    This runs a dedicated NORMAL agent (a host provisioned with
+    PLATYPUS_LOOK_ONLY=1 re-enables the mark from the environment on every
+    restart, so it cannot be driven normal->look-only by `off` then `on`).
+
+    A caveat this run surfaces honestly: the in-place SIGHUP restart needs a
+    discoverable agent pid, which a SERVICE-installed agent has but this
+    FOREGROUND container agent does not — so here `look-only on` sets the mark
+    and reports that it takes effect on the next start, and we trigger that
+    restart explicitly (docker restart). The effect the design promises — open
+    streams gone, host refusing — is what we then assert."""
+    trust = s.call("GET", "/install/trust")
+    token = s.call("POST", f"{s.project}/pat-tokens",
+                   {"description": "e2e-normal", "ttl_seconds": 3600, "max_uses": 1})["token"]
+    name = PREFIX + "agent2"
+    docker("run", "-d", "--name", name, "--network", NET,
+           "-v", f"{BUILD}:/build:ro",
+           "-e", f"PLATYPUS_SERVER_KEY={trust['server_key']}",
+           "-e", "PLATYPUS_TLS_CA=" + base64.b64encode(trust["tls_ca_pem"].encode()).decode(),
+           IMG, "/build/platypus-agent", "--server", "server:9443", "--data-dir", "/agent", token)
+
+    h2 = wait("normal agent pending", lambda: (s.pending() or [None])[0])
+    aid2 = h2["agent_id"]
+    s.call("POST", f"{s.project}/hosts/{h2['id']}/approve")
+    wait("normal agent online", lambda: next((x for x in s.hosts() if x["id"] == h2["id"] and x.get("online")), None))
+    ag2 = f"{s.project}/agents/{aid2}"
+
+    # A normal host runs commands: exec answers (retry briefly — a host can
+    # report online a moment before its link is ready to serve an RPC).
+    def exec_ok():
+        c, _ = s.raw("POST", f"{ag2}/exec", {"command": "/bin/echo", "args": ["hi"]})
+        return c if c in (200, 201) else None
+    code = wait("exec ready on the normal host", exec_ok, seconds=30)
+    record("mode-on", "exec runs on a normal host", "ok", f"http {code}", True)
+
+    # Open a long command on the link.
+    result = {}
+
+    def long_exec():
+        t0 = time.time()
+        c, tx = s.raw("POST", f"{ag2}/exec", {"command": "/bin/sleep", "args": ["300"]})
+        result["elapsed"] = time.time() - t0
+        result["code"], result["text"] = c, tx[:70]
+
+    th = threading.Thread(target=long_exec, daemon=True)
+    th.start()
+    time.sleep(3)  # let the command be running on the link
+
+    # Turn the mode on. On a service agent this restarts it in place; a
+    # foreground agent reports that it takes effect at the next start.
+    on_out = docker("exec", name, "/build/platypus-agent", "look-only", "on", "--data-dir", "/agent", check=False)
+    last = on_out.splitlines()[-1] if on_out else "(none)"
+    record("mode-on", "turning on sets the mark and restarts (or restarts next start)",
+           "names ending streams, or taking effect next start", last,
+           "forwarded ports end" in on_out or "next start" in on_out)
+
+    # Apply the restart the mark asks for, then confirm the open command ended
+    # with the link and the host now refuses to run.
+    docker("restart", name)
+    th.join(timeout=90)
+    elapsed = result.get("elapsed")
+    record("mode-on", "the open command ended when the agent restarted",
+           "ended well before its 300s sleep (link dropped)",
+           (f"ended after {elapsed:.0f}s ({result.get('text', '')})" if elapsed is not None else "still running"),
+           elapsed is not None and elapsed < 90)
+
+    wait("normal agent back online", lambda: next((x for x in s.hosts() if x["id"] == h2["id"] and x.get("online")), None), seconds=120)
+
+    def refused_now():
+        c, tx = s.raw("POST", f"{ag2}/exec", {"command": "/bin/id", "args": []})
+        return (c, tx) if (LOOK in tx or c >= 400) else None
+    code2, text2 = wait("host refuses to run after turning on", refused_now, seconds=60)
+    record("mode-on", "host refuses to run after turning on", LOOK,
+           f"http {code2}: {text2[:45]}", LOOK in text2 or code2 >= 400)
+
+
 def main():
     cleanup()
     docker("network", "create", NET)
@@ -370,6 +452,9 @@ def main():
         off = docker("exec", PREFIX + "agent", "/build/platypus-agent", "look-only", "off", "--data-dir", "/agent", check=False)
         status = docker("exec", PREFIX + "agent", "/build/platypus-agent", "look-only", "--data-dir", "/agent", check=False)
         record("scenario", "look-only off on host", "look only: off", status.splitlines()[-1] if status else "(none)", "off" in status)
+
+        # ---- scenario: turning the mode ON ends open streams (#2) ----
+        scenario_mode_on_ends_open_streams(s)
 
         # ---- report ----
         print("\n================ look-only end-to-end report ================\n")

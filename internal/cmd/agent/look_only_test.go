@@ -1,11 +1,15 @@
 package agent
 
 import (
+	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/pkg/options"
@@ -71,6 +75,125 @@ func TestLookOnlyMain_OnOffRoundTrip(t *testing.T) {
 	}
 	if lookonly.Read(dir).Set {
 		t.Fatal("after `look-only off`, the mark is still set")
+	}
+}
+
+// `look-only off` must not pretend while PLATYPUS_LOOK_ONLY is set: the mark
+// would be re-written on the next start, so off refuses with its own exit code
+// and leaves the mark as it was.
+func TestLookOnlyMain_OffRefusesWhileEnvSet(t *testing.T) {
+	dir := t.TempDir()
+	if rc := lookOnlyMain([]string{"on", "--data-dir", dir}); rc != 0 {
+		t.Fatalf("look-only on rc = %d", rc)
+	}
+	t.Setenv(options.EnvLookOnly, "1")
+	if rc := lookOnlyMain([]string{"off", "--data-dir", dir}); rc != exitLookOnlyEnvSet {
+		t.Fatalf("off while env set: rc = %d, want %d", rc, exitLookOnlyEnvSet)
+	}
+	if !lookonly.Read(dir).Set {
+		t.Fatal("off refused but still lifted the mark")
+	}
+	// With the variable gone, off works and the mark is lifted.
+	t.Setenv(options.EnvLookOnly, "")
+	if rc := lookOnlyMain([]string{"off", "--data-dir", dir}); rc != 0 {
+		t.Fatalf("off after unsetting the env rc = %d", rc)
+	}
+	if lookonly.Read(dir).Set {
+		t.Fatal("off did not lift the mark once the env was unset")
+	}
+}
+
+// A running agent that started normal must enter look-only as soon as the mark
+// appears, without waiting for an external restart. The loop re-execs to end
+// open streams; here the injected restart stands in for that (returns, so the
+// fallback turns the mode on in place), and we check the mode goes on only
+// after the mark is written.
+func TestLookOnlyWatchLoop_EntersModeWhenMarkAppears(t *testing.T) {
+	t.Cleanup(func() { lookonly.SetActive(false) })
+	lookonly.SetActive(false)
+	dir := t.TempDir()
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	called := make(chan struct{}, 1)
+	restart := func() error {
+		called <- struct{}{}
+		return errors.New("test: no re-exec") // force the in-place fallback
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go lookOnlyWatchLoop(ctx, logger, dir, 5*time.Millisecond, restart)
+
+	time.Sleep(40 * time.Millisecond)
+	if lookonly.Active() {
+		t.Fatal("entered look-only before the mark was written")
+	}
+	if err := lookonly.Enable(dir, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-called:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the watcher did not act when the mark appeared")
+	}
+	deadline := time.Now().Add(time.Second)
+	for !lookonly.Active() && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !lookonly.Active() {
+		t.Fatal("the watcher did not enter look-only after acting on the mark")
+	}
+}
+
+// The install switch must set the mark once, not leave PLATYPUS_LOOK_ONLY in
+// what restarts the agent — otherwise `off` would never stick. Walk the whole
+// story: install with the switch, the operator removes the variable and runs
+// off, the agent restarts (the persisted reboot command carries no switch), and
+// the host stays off.
+func TestLookOnly_SwitchSetsMarkOnce_OffSticksAcrossRestart(t *testing.T) {
+	t.Cleanup(func() { lookonly.SetActive(false) })
+	dir := t.TempDir()
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	// Install with the switch: the variable, present once, writes the mark.
+	t.Setenv(options.EnvLookOnly, "1")
+	resolveLookOnly(logger, dir)
+	if !lookonly.Active() || !lookonly.Read(dir).Set {
+		t.Fatal("the install switch did not set the mark")
+	}
+
+	// The persisted restart carries no switch, so a restart re-applies only the
+	// mark — never the variable. This is what lets `off` stick.
+	cmd, err := rebootCommand("/opt/platypus/bin/platypus-agent", &options.Options{DataDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(cmd, options.EnvLookOnly) {
+		t.Fatalf("the reboot command carries %s; off would not stick across a restart: %q", options.EnvLookOnly, cmd)
+	}
+
+	// The operator removes the variable (as `off` instructs) and lifts the mark.
+	lookonly.SetActive(false)
+	t.Setenv(options.EnvLookOnly, "")
+	if rc := lookOnlyMain([]string{"off", "--data-dir", dir}); rc != 0 {
+		t.Fatalf("off rc = %d", rc)
+	}
+
+	// Restart: a fresh process, no variable and no mark — the host is normal.
+	resolveLookOnly(logger, dir)
+	if lookonly.Active() || lookonly.Read(dir).Set {
+		t.Fatal("after off and a restart the host is still look-only")
+	}
+}
+
+// resolveLookOnly reads the switch once and drops it from the environment, so
+// it cannot ride along into a re-exec and re-enable the mode behind `off`.
+func TestResolveLookOnly_ConsumesEnv(t *testing.T) {
+	t.Cleanup(func() { lookonly.SetActive(false) })
+	dir := t.TempDir()
+	t.Setenv(options.EnvLookOnly, "1")
+	resolveLookOnly(slog.New(slog.NewTextHandler(io.Discard, nil)), dir)
+	if v := os.Getenv(options.EnvLookOnly); v != "" {
+		t.Fatalf("%s still set after resolveLookOnly: %q", options.EnvLookOnly, v)
 	}
 }
 

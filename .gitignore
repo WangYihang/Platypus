@@ -132,3 +132,7 @@ desktop/frontend/package-lock.json
 # Cargo output left in clones from before the plugins moved to plugins/
 /examples/plugins/system/*/target/
 /examples/plugins/shared/*/target/
+
+# Python bytecode cache
+__pycache__/
+*.pyc

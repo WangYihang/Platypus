@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"os"
@@ -12,9 +13,68 @@ import (
 	"github.com/WangYihang/Platypus/pkg/options"
 )
 
+// lookOnlyWatchInterval is how often a running agent that started normal
+// re-reads the mark, so `look-only on` takes effect within seconds instead of
+// only at the next start.
+var lookOnlyWatchInterval = 3 * time.Second
+
+// installLookOnlyWatch lets a NORMAL running agent notice `look-only on` by
+// itself and enter the mode at once, without an external restart — which
+// matters for a foreground agent, where the command cannot find a pid to
+// signal (restartRunningAgent). It polls the mark; when the mark appears it
+// restarts in place (re-exec), so every open terminal, command and forwarded
+// port ends and the agent comes back look-only. If it cannot re-exec it at
+// least refuses new work at once and warns that open streams end at the next
+// restart. Turning look-only OFF is deliberately not watched — that takes the
+// command and a restart (docs/design/look-only.md), so a dropped or edited mark
+// never silently lifts the mode.
+func installLookOnlyWatch(ctx context.Context, logger *slog.Logger, opts *options.Options, identityDir, installedBin string) {
+	if lookonly.Active() {
+		return // already look only; nothing to pick up
+	}
+	go lookOnlyWatchLoop(ctx, logger, identityDir, lookOnlyWatchInterval, restartSelf(opts, installedBin))
+}
+
+// lookOnlyWatchLoop polls the mark until it appears (or ctx ends), then enters
+// look-only: a successful re-exec via restart never returns, so the host comes
+// back look-only with every open stream gone; if restart is nil or returns, it
+// at least turns the mode on in place so new work is refused at once. Split out
+// of installLookOnlyWatch so a test can drive it with its own restart.
+func lookOnlyWatchLoop(ctx context.Context, logger *slog.Logger, identityDir string, interval time.Duration, restart func() error) {
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if !lookonly.Read(identityDir).Set {
+			continue
+		}
+		logger.Info("look-only: the mark appeared; entering look-only now and ending what is open")
+		if restart != nil {
+			if err := restart(); err != nil {
+				logger.Warn("look-only: could not restart in place; refusing new work now, open streams end at the next restart",
+					slog.String("error", err.Error()))
+			}
+		} else {
+			logger.Warn("look-only: cannot restart in place (no agent binary to re-exec); refusing new work now, open streams end at the next restart")
+		}
+		lookonly.SetActive(true)
+		return
+	}
+}
+
 // lookOnlyCommand is the first argument that runs the look-only subcommand,
 // dispatched in Main before the normal flag parsing, as ssh-session is.
 const lookOnlyCommand = "look-only"
+
+// exitLookOnlyEnvSet is the exit code of `look-only off` when it refuses
+// because PLATYPUS_LOOK_ONLY is set in the environment and would re-enable the
+// mark on the next start. A code of its own lets a script tell it from the
+// generic failure (1) and from success (0).
+const exitLookOnlyEnvSet = 3
 
 // resolveLookOnly settles whether this agent runs look only and records it for
 // the request gate and the advertisement. The mark on disk decides; the
@@ -41,6 +101,13 @@ func resolveLookOnly(logger *slog.Logger, identityDir string) {
 	if active {
 		logger.Info("look-only: this host answers what looks and refuses all that runs, writes, connects or installs")
 	}
+	// Read the switch once: drop it from this process's environment so it does
+	// not ride along into a re-exec (SIGHUP restart, self-upgrade, --detach),
+	// where it would re-enable the mode and keep `look-only off` from sticking
+	// within a session. A genuine fresh start from a service or launch command
+	// that still sets it reads it again — the variable wins there, by design —
+	// but the mark, not a lingering variable, is what each re-exec goes by.
+	_ = os.Unsetenv(options.EnvLookOnly)
 }
 
 // lookOnlyEnvRequested reports whether PLATYPUS_LOOK_ONLY asks for the mark. A
@@ -81,6 +148,18 @@ func lookOnlyMain(args []string) int {
 		restartRunningAgent(identityDir)
 		return 0
 	case "off":
+		// Refuse rather than pretend: while PLATYPUS_LOOK_ONLY is set in this
+		// agent's environment it turns look-only back on at every start, so
+		// lifting the mark would not stick. Say where to remove it first, and
+		// exit with a code of its own so a script can tell this apart.
+		if lookOnlyEnvRequested() {
+			fmt.Fprintln(os.Stderr, "platypus-agent look-only: "+options.EnvLookOnly+
+				" is set in this agent's environment, so look-only turns on again at every start; "+
+				"`off` would not take effect. Remove "+options.EnvLookOnly+
+				" from wherever the agent is launched (its service unit or its launch command), "+
+				"then run `platypus-agent look-only off` again.")
+			return exitLookOnlyEnvSet
+		}
 		if err := lookonly.Disable(identityDir); err != nil {
 			fmt.Fprintln(os.Stderr, "platypus-agent look-only: cannot lift the mark: "+err.Error())
 			return 1
