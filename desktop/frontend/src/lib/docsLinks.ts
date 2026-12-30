@@ -7,6 +7,7 @@ export const GUIDES = {
     backupPostgres: "backup/#postgresql-and-s3",
     certificate: "hardening/#tls",
     diskFull: "database/#when-the-disk-of-the-server-is-full",
+    firstThings: "hardening/#do-these-first",
     joinKey: "join-key/#in-an-image",
     marketplace: "plugins/users/#setting-up-a-marketplace",
     marketplaceCopy: "plugins/users/#a-copy-without-internet",

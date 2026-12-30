@@ -24,6 +24,9 @@ interface Props {
     busy: boolean;
     /** The last attempt was refused for its server secret. */
     wrongSecret: boolean;
+    /** Why the password is not taken. */
+    refused?: string;
+    shortest: number;
     onSecret: (v: string) => void;
     onUsername: (v: string) => void;
     onPassword: (v: string) => void;
@@ -39,6 +42,8 @@ export default function BootstrapStep({
     password,
     busy,
     wrongSecret,
+    refused,
+    shortest,
     onSecret,
     onUsername,
     onPassword,
@@ -82,9 +87,10 @@ export default function BootstrapStep({
                     onChange={(e) => onUsername(e.target.value)}
                 />
             </Field>
-            <Field label={t("onboarding:bootstrap.adminPassword")}>
+            <Field label={t("onboarding:bootstrap.adminPassword")} hint={t("common:password.hint", { count: shortest })} error={refused}>
                 <Input
                     type="password"
+                    aria-invalid={!!refused}
                     value={password}
                     onChange={(e) => onPassword(e.target.value)}
                 />

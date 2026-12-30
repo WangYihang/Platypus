@@ -13,6 +13,7 @@ import ProjectShell from "./layout/ProjectShell";
 import Redirect, { Goto } from "./layout/Redirect";
 import { DEFAULT_HOST_VIEW, MOVED_PAGES } from "./layout/nav";
 import { loadHostPage } from "./hosttabs/hostPage";
+import { PROTECT } from "@/pages/onboarding/protect";
 import { useT } from "@/i18n";
 import { page } from "@/components/page";
 import Unattended from "@/pages/bigscreen/Unattended";
@@ -26,6 +27,7 @@ import { Button } from "@/components/ui/button";
 const LoginRoute = page(() => import("./routes/LoginRoute"), "login", "onboarding");
 const AccountLink = page(() => import("./pages/AccountLink"), "login");
 const Onboarding = page(() => import("./pages/Onboarding"), "onboarding");
+const ProtectAccount = page(() => import("./pages/onboarding/ProtectAccount"), "account", "login", "onboarding");
 const ProjectsLanding = page(() => import("./pages/ProjectsLanding"), "overview");
 const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"), "findings", "hosts", "overview", "plugins", "problems");
 const BigScreen = page(() => import("./pages/bigscreen/BigScreen"), "alerts", "bigScreen", "topology");
@@ -93,6 +95,7 @@ const AdminActivity = page(() => import("./pages/admin/AdminActivity"), "activit
 const AdminPluginPublishers = page(() => import("./pages/admin/AdminPluginPublishers"), "admin", "plugins");
 const AdminAccessControl = page(() => import("./pages/admin/AdminAccessControl"), "admin");
 const RolePage = page(() => import("./pages/admin/access-control/RolePage"), "access", "admin");
+const AdminProtections = page(() => import("./pages/admin/AdminProtections"), "admin");
 const AdminServer = page(() => import("./pages/admin/AdminServer"), "admin");
 const AdminLayout = page(() => import("./pages/admin/AdminLayout"));
 const Servers = page(() => import("./pages/Servers"), "onboarding");
@@ -161,6 +164,7 @@ export const routeTree: RouteObject[] = [
         errorElement: <RootErrorBoundary />,
         children: [
             { path: "/", element: <Redirect to="/projects" /> },
+            { path: PROTECT, ...ProtectAccount },
             {
                 // One shell for every page: moving between a project and
                 // the server's pages must not close the open terminals.
@@ -182,6 +186,7 @@ export const routeTree: RouteObject[] = [
                             { path: "activity", ...AdminActivity },
                             { path: "plugin-publishers", ...AdminPluginPublishers },
                             ...(edition.adminRoutes ?? []),
+                            { path: "protections", ...AdminProtections },
                             { path: "server", ...AdminServer },
                         ],
                     },

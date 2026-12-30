@@ -79,5 +79,25 @@
             "no_accounts": "Nobody could sign in after this: the backup is of a server without accounts.",
             "no_space": "The disk of the server has not enough room for the backup. Make room and start over."
         }
+    },
+    "protect": {
+        "title": "Protect the administrator account",
+        "why": "It can run commands on every host. Do not rely on a password alone.",
+        "way": {
+            "passkey": "Passkey",
+            "app": "Authenticator app"
+        },
+        "what": {
+            "passkey": "Sign in with a fingerprint, your face or the PIN of the device",
+            "app": "Type a 6-digit code from your phone at sign-in"
+        },
+        "onlyApp": "At sign-in you then also type a 6-digit code from an authenticator app on your phone.",
+        "everybody": "Require this of everybody",
+        "later": "Not now",
+        "next": "Continue",
+        "try": "Try the passkey",
+        "tryWhy": "It is saved. Sign in with it once, so that you know that it works before everybody needs one.",
+        "required": "Everybody must now set up a second factor",
+        "notRequired": "It is not required of everybody: {{error}}"
     }
 }

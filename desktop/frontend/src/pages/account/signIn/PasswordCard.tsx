@@ -13,14 +13,15 @@ import { Input } from "@/components/ui/input";
 import { type AccountPAT, listAccountPATs } from "@/lib/api";
 import { InvalidCredentialsError, changePassword } from "@/lib/auth";
 import { humanizeError } from "@/lib/humanizeError";
+import { longEnough, passwordRefused, tooShort, useShortestPassword } from "@/lib/newPassword";
 import { z } from "@/lib/zod";
 import { t, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
-const passwordSchema = z
+const passwordSchema = (shortest: number) => z
     .object({
         old_password: z.string().min(1, { error: () => t("account:password.currentRequired") }),
-        new_password: z.string().min(8, { error: () => t("common:password.min") }),
+        new_password: z.string().refine((v) => longEnough(v, shortest), { error: () => tooShort(shortest) }),
         confirm: z.string().min(1, { error: () => t("account:password.required") }),
         keep_tokens: z.boolean(),
     })
@@ -28,7 +29,7 @@ const passwordSchema = z
         path: ["confirm"],
         error: () => t("account:password.mismatch"),
     });
-type PasswordFormValues = z.infer<typeof passwordSchema>;
+type PasswordFormValues = z.infer<ReturnType<typeof passwordSchema>>;
 
 // Revoked says what a new password ends besides the sessions. Without the tokens
 // (undefined) they are not known yet, or not at all.
@@ -57,8 +58,9 @@ function Revoked({ tokens }: { tokens: AccountPAT[] | undefined }) {
 export default function PasswordCard() {
     const t = useT();
     const navigate = useNavigate();
+    const shortest = useShortestPassword();
     const pwForm = useForm<PasswordFormValues>({
-        resolver: zodResolver(passwordSchema),
+        resolver: zodResolver(passwordSchema(shortest)),
         defaultValues: {
             old_password: "",
             new_password: "",
@@ -81,6 +83,11 @@ export default function PasswordCard() {
         } catch (e) {
             if (e instanceof InvalidCredentialsError) {
                 pwForm.setError("old_password", { message: t("common:errors.wrongCurrentPassword") });
+                return;
+            }
+            const refused = passwordRefused(e);
+            if (refused) {
+                pwForm.setError("new_password", { message: refused });
                 return;
             }
             toast.error(t("account:password.error", { error: humanizeError(e) }));
@@ -108,7 +115,7 @@ export default function PasswordCard() {
                         control={pwForm.control}
                         name="new_password"
                         label={t("account:password.new")}
-                        description={t("common:password.hint")}
+                        description={t("common:password.hint", { count: shortest })}
                     >
                         {(field) => <Input type="password" {...field} />}
                     </FormRow>

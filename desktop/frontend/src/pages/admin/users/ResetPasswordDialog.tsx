@@ -12,14 +12,16 @@ import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { type UserRow, newPasswordLink, updateUser } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
+import { longEnough, passwordRefused, tooShort, useShortestPassword } from "@/lib/newPassword";
 import { qk } from "@/lib/queryKeys";
-import { t, useT } from "@/i18n";
+import { useT } from "@/i18n";
 
 import type { MadeLink } from "./LinkDialog";
 
-const schema = z.object({
-    password: z.string().min(8, { error: () => t("common:password.min") }),
+const schema = (shortest: number) => z.object({
+    password: z.string().refine((v) => longEnough(v, shortest), { error: () => tooShort(shortest) }),
 });
+type Values = z.infer<ReturnType<typeof schema>>;
 
 interface Props {
     user: UserRow;
@@ -37,7 +39,8 @@ export default function ResetPasswordDialog({ user, onClose, onLink }: Props) {
     const [how, setHow] = useState<"link" | "password">(self ? "password" : "link");
     const [passkeys, setPasskeys] = useState(false);
     const passkeysWhen = useId();
-    const form = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { password: "" } });
+    const shortest = useShortestPassword();
+    const form = useForm<Values>({ resolver: zodResolver(schema(shortest)), defaultValues: { password: "" } });
 
     async function makeLink() {
         const link = await newPasswordLink(user.id, passkeys);
@@ -46,8 +49,15 @@ export default function ResetPasswordDialog({ user, onClose, onLink }: Props) {
         onClose();
     }
 
-    async function setPassword(v: z.infer<typeof schema>) {
-        await updateUser(user.id, { password: v.password, ...(passkeys && { remove_passkeys: true }) });
+    async function setPassword(v: Values) {
+        try {
+            await updateUser(user.id, { password: v.password, ...(passkeys && { remove_passkeys: true }) });
+        } catch (e) {
+            const refused = passwordRefused(e);
+            if (!refused) throw e;
+            form.setError("password", { message: refused });
+            return;
+        }
         void queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
         void queryClient.invalidateQueries({ queryKey: qk.accountLinks() });
         toast.success(t("admin:users.reset.done"));
@@ -80,7 +90,7 @@ export default function ResetPasswordDialog({ user, onClose, onLink }: Props) {
                 {byLink ? (
                     user.second_factor && <p className="text-sm text-text-secondary">{t("admin:users.reset.factorStays")}</p>
                 ) : (
-                    <FormRow control={form.control} name="password" label={t("admin:users.reset.password")} description={t("common:password.hint")}>
+                    <FormRow control={form.control} name="password" label={t("admin:users.reset.password")} description={t("common:password.hint", { count: shortest })}>
                         {(field) => <Input type="password" autoFocus {...field} />}
                     </FormRow>
                 )}

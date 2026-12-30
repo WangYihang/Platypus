@@ -44,7 +44,7 @@ function summary(hosts: Host[]): api.HostSummary {
 const access = (): { permissions: api.PermissionAccess[] } => ({ permissions: PERMISSIONS.map(({ slug, description }) => ({ slug, description, held: HELD.includes(slug) })) });
 
 export const projectRoutes: Routes = {
-    "GET /api/v1/auth/info": (): api.AuthInfo => ({ product: "platypus", admin_bootstrapped: true, can_restore: false, passkeys: false }),
+    "GET /api/v1/auth/info": (): api.AuthInfo => ({ product: "platypus", admin_bootstrapped: true, can_restore: false, passkeys: false, min_password_length: 12 }),
     "POST /api/v1/ws/ticket": (): api.WsTicketResponse => ({ ticket: "demo" }),
     "GET /api/v1/info": serverInfo,
     "GET /api/v1/account/access": access,

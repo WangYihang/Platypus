@@ -21,7 +21,7 @@ describe("navigation", () => {
     it("leaves out what the caller may not use", () => {
         const hidden = (role: string | Permission[]) =>
             [...allPages(PROJECT_NAV), ...allPages(GLOBAL_NAV)].filter((p) => !mayOpen(accessAs(role), p)).map((p) => p.label);
-        const admins = ["Admin", "Users", "Access control", "Server settings", "Server channels", "Activity", "Plugin publishers", "Server status"];
+        const admins = ["Admin", "Users", "Access control", "Server settings", "Server channels", "Activity", "Plugin publishers", "Protections", "Server status"];
         // They have activity:read, and as members of a project not on the server.
         const toReaders = admins.filter((label) => label !== "Activity");
         const enroll = ["Install commands", "Join keys", "Enrollment tokens"];

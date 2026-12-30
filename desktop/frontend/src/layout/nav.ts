@@ -155,6 +155,7 @@ export const GLOBAL_NAV = named([
             { path: "admin/activity", label: "layout:nav.activity", needs: ["activity:read"], keywords: "audit login accounts rights" },
             { path: "admin/plugin-publishers", label: "layout:nav.pluginPublishers", needs: ["admin:settings"], keywords: "trust keys" },
             ...adminNav,
+            { path: "admin/protections", label: "layout:nav.protections", needs: ["admin:settings"], keywords: "security hardening second factor password defaults" },
             { path: "admin/server", label: "layout:nav.serverStatus", needs: ["admin:settings"], keywords: "metrics memory cpu goroutines uptime version" },
         ],
     },

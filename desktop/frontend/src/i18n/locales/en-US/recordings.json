@@ -36,10 +36,12 @@
     "noPreview": "preview unavailable",
     "policy": {
         "off": "Recording is turned off",
-        "limited": "Recordings are kept for a limited time",
         "offWhy": "New terminal sessions are not recorded, and neither are desktops. Existing recordings stay viewable.",
         "retention_one": "Recordings that started more than {{count}} day ago are deleted automatically.",
-        "retention_other": "Recordings that started more than {{count}} days ago are deleted automatically."
+        "retention_other": "Recordings that started more than {{count}} days ago are deleted automatically.",
+        "forever": "Recordings are kept forever and can contain typed passwords",
+        "kept_one": "Recordings are kept for {{count}} day and can contain typed passwords",
+        "kept_other": "Recordings are kept for {{count}} days and can contain typed passwords"
     },
     "session": "Terminal session",
     "status": {

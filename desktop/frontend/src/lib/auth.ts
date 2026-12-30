@@ -361,7 +361,8 @@ export async function bootstrap(
         { secret, username, password },
         // i18n-ignore: the forms go by the class of the error
     ).catch(refusedCredential(401, "Wrong bootstrap secret"));
-    storeSession(profile, resp, password);
+    // The step after this one sets up a second factor, which takes the password.
+    sessions.set(profile.id, { ...storeSession(profile, resp, password), typedPassword: password });
     setActiveServerId(profile.id);
     return profile;
 }
@@ -489,6 +490,12 @@ export async function authFetchOn(serverId: string, path: string, init: RequestO
 }
 
 /** The setup is done, or needed: the pages follow (layout/RequireAuth). */
+/** The setup is over, with a second factor or without. */
+export function forgetTypedPassword(): void {
+    const s = getSession();
+    if (s?.typedPassword && !s.mustSetUp) sessions.set(s.serverId, { ...s, typedPassword: undefined });
+}
+
 export function setMustSetUp(serverId: string, mustSetUp: boolean): void {
     const s = sessions.get(serverId);
     if (!s || !!s.mustSetUp === mustSetUp) return;
@@ -568,6 +575,8 @@ export interface PublicServerInfo {
     admin_bootstrapped: boolean;
     /** A new server that can take a backup; missing on an older one. */
     can_restore?: boolean;
+    /** Of a new password; missing on an older one. */
+    min_password_length?: number;
 }
 
 export class ProbeError extends Error {

@@ -1,4 +1,4 @@
-import { CircleOff, Clock } from "lucide-react";
+import { CircleOff } from "lucide-react";
 
 import { Alert } from "@/components/ui/alert";
 import type { ListRecordingsResponse } from "../../lib/api";
@@ -18,21 +18,27 @@ export function emptyRecordingsDescription(policy?: RecordingPolicy): string {
 
 // RecordingPolicyNotice tells the operator what the server's recording
 // settings (Admin → Server settings → Terminal recordings, #519) mean for this
-// page: that new sessions are not being recorded, and when old
-// recordings are deleted. Renders nothing for the defaults, or while
-// the list (policy) has not loaded.
+// page: that new sessions are not being recorded, or how long recordings are
+// kept, and that they can have passwords in them. Renders nothing while the list
+// (policy) has not loaded.
 export default function RecordingPolicyNotice({ policy }: { policy?: RecordingPolicy }) {
-    const off = policy?.recording_enabled === false;
-    const days = policy?.retention_days ?? 0;
-    if (!off && days <= 0) return null;
+    if (!policy) return null;
+    const days = policy.retention_days ?? 0;
+    if (policy.recording_enabled !== false) {
+        return (
+            <p data-testid="recording-policy-notice" className="text-sm text-text-secondary">
+                {days > 0 ? t("recordings:policy.kept", { count: days }) : t("recordings:policy.forever")}
+            </p>
+        );
+    }
     return (
         <Alert
             data-testid="recording-policy-notice"
-            tone={off ? "warning" : "neutral"}
-            icon={off ? <CircleOff className="text-warning" /> : <Clock />}
-            title={off ? t("recordings:policy.off") : t("recordings:policy.limited")}
+            tone="warning"
+            icon={<CircleOff className="text-warning" />}
+            title={t("recordings:policy.off")}
         >
-            {off && <p>{t("recordings:policy.offWhy")}</p>}
+            <p>{t("recordings:policy.offWhy")}</p>
             {days > 0 && (
                 <p>
                     {t("recordings:policy.retention", { count: days })}

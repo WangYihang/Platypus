@@ -548,8 +548,8 @@
     },
     "openHost": "打开主机",
     "password": {
-        "min": "至少 8 个字符",
-        "hint": "至少 8 个字符。"
+        "min_other": "至少 {{count}} 个字符",
+        "hint_other": "至少 {{count}} 个字符，不能使用常见密码。"
     },
     "severity": {
         "critical": "严重",

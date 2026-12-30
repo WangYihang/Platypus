@@ -16,7 +16,6 @@
     "backToServers": "返回服务端列表",
     "url": "地址格式不正确",
     "required": "必填",
-    "min8": "至少 8 个字符",
     "link": {
         "join": "加入 Platypus",
         "newPassword": "设置新密码",

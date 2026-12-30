@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 vi.mock("../lib/auth", () => ({
@@ -13,10 +13,12 @@ vi.mock("../lib/servers", () => ({
     defaultServerURL: () => "http://127.0.0.1:7331",
 }));
 
+import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
+
 import Login from "./Login";
 
 function renderInRouter(ui: React.ReactElement) {
-    return render(<MemoryRouter>{ui}</MemoryRouter>);
+    return renderWithQueryClient(<MemoryRouter>{ui}</MemoryRouter>);
 }
 
 // "First-time setup" reads as "I'm setting up Platypus from scratch

@@ -270,6 +270,60 @@
             "security_unknown": "The server asks once a day. Check that it can reach api.github.com, or switch this check off in the <link>settings</link>."
         }
     },
+    "protections": {
+        "subtitle": "Which protections are on, and which are off",
+        "off_one": "{{count}} protection is off",
+        "off_other": "{{count}} protections are off",
+        "allOn": "All protections are on",
+        "space": " ",
+        "change": "Change",
+        "changeOf": "Change: {{name}}",
+        "state": {
+            "on": "On",
+            "off": "Off"
+        },
+        "name": {
+            "secondFactor": "Second factor",
+            "passwords": "New passwords",
+            "publishers": "Plugin publishers",
+            "accounts": "Messages about accounts",
+            "key": "Encryption key",
+            "hosts": "Approval of new hosts"
+        },
+        "secondFactor": {
+            "nobody": "Not required.",
+            "administrators": "Required of administrators only.",
+            "everybody": "Required of everybody",
+            "without_one": "{{count}} of {{users}} users signs in with a password alone.",
+            "without_other": "{{count}} of {{users}} users sign in with a password alone."
+        },
+        "passwords": {
+            "on_one": "At least {{count}} character",
+            "on_other": "At least {{count}} characters",
+            "off_one": "At least {{count}} character. Short passwords are easy to guess.",
+            "off_other": "At least {{count}} characters. Short passwords are easy to guess.",
+            "fresh_one": "New servers ask for {{count}} character.",
+            "fresh_other": "New servers ask for {{count}} characters."
+        },
+        "publishers": {
+            "on": "Those of unknown publishers are refused",
+            "off": "Plugins of unknown publishers can be installed.",
+            "fresh": "New servers refuse them."
+        },
+        "accounts": {
+            "on": "A server channel gets them",
+            "off": "No channel gets them. Nobody hears of a new administrator."
+        },
+        "key": {
+            "on": "Kept apart from the data",
+            "off": "It is in the data directory. Whoever copies that can decrypt every private key."
+        },
+        "hosts": {
+            "on": "An administrator approves each",
+            "off": "Nobody has to approve a new host.",
+            "fresh": "New servers ask an administrator."
+        }
+    },
     "storage": {
         "title": "Storage",
         "failed": "Could not load the storage of the server",
@@ -432,6 +486,7 @@
         "label": {
             "auth.pat_default_ttl": "PAT default TTL",
             "auth.require_second_factor": "Require a second factor",
+            "auth.min_password_length": "Shortest password (characters)",
             "distributor.channel": "Default release channel",
             "distributor.presigned_ttl": "Presigned URL TTL",
             "audit.retention_days": "Retention (days)",
@@ -485,6 +540,7 @@
         "description": {
             "auth.pat_default_ttl": "Default lifetime of a minted PAT when the admin doesn't specify one, in seconds.",
             "auth.require_second_factor": "Who must have a second factor. Somebody without one can only set one up after signing in. It applies at once. Administrators are those with the role admin or another global role with an admin: permission.",
+            "auth.min_password_length": "A new password needs at least this many characters, 8 to 64. Passwords that were set before go on working.",
             "distributor.channel": "Channel shipped in agent install scripts (e.g. stable, beta, dev).",
             "distributor.presigned_ttl": "How long S3 presigned download links stay valid, in seconds. Inert on the built-in filesystem store, which streams artifact bytes directly; applies once an object-store backend is configured.",
             "audit.retention_days": "Delete audit entries older than this many days. 0 = keep forever.",
@@ -534,6 +590,12 @@
             "vulnerabilities.enabled": "Compare the installed packages of the hosts with what their distributions publish about vulnerabilities. The comparison is done on this server: the lists of packages do not leave it. Turning it off deletes the results and what was downloaded, but not what was marked as expected.",
             "vulnerabilities.download": "While known vulnerabilities are on: get the files once a day from osv-vulnerabilities.storage.googleapis.com and security-metadata.canonical.com, for the distributions that the hosts have. They then see the address of this server. When off, only files that somebody copied into the directory vulnerabilities of the data directory are read.",
             "updates.notice": "The server asks GitHub once a day which versions of Platypus there are. It sends nothing about itself; GitHub sees the address the request comes from."
+        },
+        "oldRecordings": {
+            "some_one": "Saving deletes {{count}} recording older than {{days}} days within an hour. It cannot be restored.",
+            "some_other": "Saving deletes {{count}} recordings older than {{days}} days within an hour. They cannot be restored.",
+            "none_one": "No recording is older than {{count}} day.",
+            "none_other": "No recording is older than {{count}} days."
         }
     },
     "links": {

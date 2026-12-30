@@ -25,11 +25,13 @@ import {
     InvalidCredentialsError,
 } from "../lib/auth";
 import { showAdminCreatedToast } from "../lib/bootstrapToast";
+import { longEnough, passwordRefused, tooShort } from "../lib/newPassword";
 
 import BootstrapStep from "./onboarding/BootstrapStep";
 import LoginStep from "./onboarding/LoginStep";
 import ProbeStep from "./onboarding/ProbeStep";
 import WelcomeStep from "./onboarding/WelcomeStep";
+import { PROTECT, protectState } from "./onboarding/protect";
 import RestoreBackup from "./restore/RestoreBackupPart";
 import { ProgressPill } from "./onboarding/common";
 import { Button } from "@/components/ui/button";
@@ -70,6 +72,8 @@ export default function Onboarding() {
     const [wrongSecret, setWrongSecret] = useState(false);
     const [bootstrapUsername, setBootstrapUsername] = useState("admin");
     const [bootstrapPassword, setBootstrapPassword] = useState("");
+    const [refused, setRefused] = useState<string>();
+    const shortest = probeInfo?.min_password_length ?? 8;
     const [busy, setBusy] = useState(false);
 
     const displayName = useMemo(
@@ -89,6 +93,7 @@ export default function Onboarding() {
         setSecret("");
         setWrongSecret(false);
         setBootstrapPassword("");
+        setRefused(undefined);
     });
 
     // Derived, so there is no second effect keeping them honest: a
@@ -138,15 +143,20 @@ export default function Onboarding() {
     }
 
     async function doBootstrap() {
+        if (!longEnough(bootstrapPassword, shortest)) {
+            setRefused(tooShort(shortest));
+            return;
+        }
         setBusy(true);
         setWrongSecret(false);
         const profile = addServer({ name: displayName, url });
         try {
             await bootstrap(profile, secret, bootstrapUsername, bootstrapPassword);
             showAdminCreatedToast();
-            void navigate(returnTo(state), { replace: true });
+            void navigate(PROTECT, { replace: true, state: protectState(state) });
         } catch (err) {
             if (err instanceof InvalidCredentialsError) setWrongSecret(true);
+            else if (passwordRefused(err)) setRefused(passwordRefused(err));
             else toast.error(t("onboarding:bootstrap.failed", { error: humanizeError(err) }));
             forgetAndRemoveServer(profile.id);
         } finally {
@@ -203,7 +213,12 @@ export default function Onboarding() {
                         wrongSecret={wrongSecret}
                         onSecret={setSecret}
                         onUsername={setBootstrapUsername}
-                        onPassword={setBootstrapPassword}
+                        refused={refused}
+                        shortest={shortest}
+                        onPassword={(password) => {
+                            setBootstrapPassword(password);
+                            setRefused(undefined);
+                        }}
                         onBack={() => setStep("probe")}
                         onSubmit={doBootstrap}
                         onRestore={() => setStep("restore")}

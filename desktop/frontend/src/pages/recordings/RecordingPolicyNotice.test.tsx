@@ -4,11 +4,9 @@ import { render, screen } from "@testing-library/react";
 import RecordingPolicyNotice, { emptyRecordingsDescription } from "./RecordingPolicyNotice";
 
 describe("RecordingPolicyNotice", () => {
-    it("renders nothing when recording is on and kept forever", () => {
-        const { container } = render(
-            <RecordingPolicyNotice policy={{ recording_enabled: true, retention_days: 0 }} />,
-        );
-        expect(container).toBeEmptyDOMElement();
+    it("says that they are kept forever and can have passwords in them", () => {
+        render(<RecordingPolicyNotice policy={{ recording_enabled: true, retention_days: 0 }} />);
+        expect(screen.getByText("Recordings are kept forever and can contain typed passwords")).toBeInTheDocument();
     });
 
     it("renders nothing before the list has loaded", () => {
@@ -25,8 +23,7 @@ describe("RecordingPolicyNotice", () => {
 
     it("says when old recordings are deleted", () => {
         render(<RecordingPolicyNotice policy={{ recording_enabled: true, retention_days: 90 }} />);
-        expect(screen.getByText("Recordings are kept for a limited time")).toBeInTheDocument();
-        expect(screen.getByText(/more than 90 days ago are\s+deleted automatically/)).toBeInTheDocument();
+        expect(screen.getByText("Recordings are kept for 90 days and can contain typed passwords")).toBeInTheDocument();
     });
 
     it("does not promise recordings in the empty state while recording is off", () => {

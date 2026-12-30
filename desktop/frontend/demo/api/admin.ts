@@ -62,6 +62,10 @@ export const adminRoutes: Routes = {
     "GET /api/v1/admin/backup/file": (): api.BackupFileJSON => ({ supported: true, min_password: 12, keep_hours: 24, job: null }),
     "GET /api/v1/admin/checks": checks,
     "GET /api/v1/admin/storage": storage,
+    "GET /api/v1/admin/protections": (): api.Protections => ({
+        second_factor: "nobody", min_password_length: 12, unknown_publishers: false, account_messages: false, key_with_data: false, host_approval: true,
+    }),
+    "GET /api/v1/admin/old-recordings": (): api.OldRecordings => ({ count: 0 }),
     "GET /api/v1/admin/second-factor": (): api.SecondFactorCoverage => ({ everybody: without(users()), administrators: without(users().filter((u) => u.role === "admin")) }),
     "GET /api/v1/account/second-factor": (): api.SecondFactorStatus => ({ enabled: false, recovery_codes_left: 0, required: false }),
     "GET /api/v1/account/passkeys": (): api.OwnPasskeys => ({ passkeys: [], unavailable: "" }),

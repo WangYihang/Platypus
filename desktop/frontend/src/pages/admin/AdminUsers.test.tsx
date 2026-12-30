@@ -25,7 +25,11 @@ const api = vi.hoisted(() => ({
     updateUser: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
-vi.mock("@/lib/auth", () => ({ getSessionUser: () => ({ id: "u-me", username: "me", role: "admin" }) }));
+vi.mock("@/lib/auth", () => ({
+    getSession: () => ({ serverURL: "https://platypus.test" }),
+    getSessionUser: () => ({ id: "u-me", username: "me", role: "admin" }),
+    probeServer: () => Promise.resolve({ product: "platypus", min_password_length: 12 }),
+}));
 
 import AdminUsers from "./AdminUsers";
 

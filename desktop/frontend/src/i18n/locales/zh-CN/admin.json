@@ -259,6 +259,55 @@
             "security_unknown": "服务端每天查询一次。请确认它可以访问 api.github.com，或者在<link>设置</link>中关闭这项检查。"
         }
     },
+    "protections": {
+        "subtitle": "哪些防护已开启，哪些未开启",
+        "off_other": "{{count}} 项防护未开启",
+        "allOn": "所有防护均已开启",
+        "space": "",
+        "change": "更改",
+        "changeOf": "更改：{{name}}",
+        "state": {
+            "on": "已开启",
+            "off": "未开启"
+        },
+        "name": {
+            "secondFactor": "第二步验证",
+            "passwords": "新密码",
+            "publishers": "插件发布者",
+            "accounts": "账号和权限消息",
+            "key": "加密密钥",
+            "hosts": "新主机审批"
+        },
+        "secondFactor": {
+            "nobody": "没有要求。",
+            "administrators": "只要求管理员设置。",
+            "everybody": "所有用户都必须设置",
+            "without_other": "{{users}} 个用户中有 {{count}} 个仅凭密码即可登录。"
+        },
+        "passwords": {
+            "on_other": "至少 {{count}} 个字符",
+            "off_other": "至少 {{count}} 个字符。较短的密码容易被猜中。",
+            "fresh_other": "新服务端要求至少 {{count}} 个字符。"
+        },
+        "publishers": {
+            "on": "不能安装未知发布者的插件",
+            "off": "可以安装未知发布者的插件。",
+            "fresh": "新服务端默认不允许。"
+        },
+        "accounts": {
+            "on": "有服务端渠道接收",
+            "off": "没有渠道接收。新增管理员时不会收到通知。"
+        },
+        "key": {
+            "on": "与数据分开保存",
+            "off": "保存在数据目录中。复制该目录的人可以解密所有私钥。"
+        },
+        "hosts": {
+            "on": "需要管理员批准",
+            "off": "新主机无需批准即可加入。",
+            "fresh": "新服务端默认需要管理员批准。"
+        }
+    },
     "storage": {
         "title": "存储空间",
         "failed": "无法加载服务端的存储空间",
@@ -420,6 +469,7 @@
         "label": {
             "auth.pat_default_ttl": "个人访问令牌的默认有效期",
             "auth.require_second_factor": "要求第二步验证",
+            "auth.min_password_length": "密码最短长度（字符）",
             "distributor.channel": "默认发布渠道",
             "distributor.presigned_ttl": "预签名 URL 的有效期",
             "audit.retention_days": "保留时间（天）",
@@ -473,6 +523,7 @@
         "description": {
             "auth.pat_default_ttl": "创建个人访问令牌时未指定有效期则使用此值，单位为秒。",
             "auth.require_second_factor": "必须使用第二步验证的用户。尚未设置的用户登录后只能先完成设置。修改后立即生效。管理员是指全局角色为 admin，或全局角色带有 admin: 权限的用户。",
+            "auth.min_password_length": "新密码至少需要的字符数，可设为 8 到 64。已有的密码仍可使用。",
             "distributor.channel": "agent 安装脚本使用的发布渠道，例如 stable、beta、dev。",
             "distributor.presigned_ttl": "S3 预签名下载链接的有效期，单位为秒。仅在配置了对象存储后生效；内置的文件系统存储直接传输文件，不使用此设置。",
             "audit.retention_days": "活动日志的保留天数，超过后删除。0 = 永久保留。",
@@ -522,6 +573,10 @@
             "vulnerabilities.enabled": "将主机上已安装的软件包与发行版公布的漏洞信息进行比对。比对在此服务端上完成，软件包列表不会离开服务端。关闭后会删除比对结果和已下载的文件，但保留“预期内”标记。",
             "vulnerabilities.download": "开启“已知漏洞”后，每天从 osv-vulnerabilities.storage.googleapis.com 和 security-metadata.canonical.com 下载一次主机所用发行版的数据文件。这两个网站会看到此服务端的地址。关闭后，仅读取手动复制到数据目录下 vulnerabilities 目录中的文件。",
             "updates.notice": "服务端每天向 GitHub 查询一次 Platypus 的版本列表。请求中不包含此服务端的任何信息，但 GitHub 会看到请求的来源地址。"
+        },
+        "oldRecordings": {
+            "some_other": "保存后，一小时内会删除 {{count}} 个超过 {{days}} 天的录像，无法恢复。",
+            "none_other": "没有超过 {{count}} 天的录像。"
         }
     },
     "links": {

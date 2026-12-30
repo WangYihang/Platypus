@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { RotateCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -26,6 +27,7 @@ import StateView from "@/components/StateView";
 import OptionSelect from "@/components/OptionSelect";
 import SettingRow from "@/components/SettingRow";
 
+import OldRecordings from "./settings/OldRecordings";
 import WhoIsWithout from "./settings/WhoIsWithout";
 import { t, translated, useT, word } from "@/i18n";
 
@@ -34,6 +36,7 @@ import { t, translated, useT, word } from "@/i18n";
 const SECTION_ORDER = ["server", "auth", "distributor", "audit"] as const;
 
 const SECOND_FACTOR = "auth.require_second_factor";
+const RECORDINGS_DAYS = "recordings.retention_days";
 
 const labelOf = (d: SettingDescriptor) => translated("admin:settings.label", d.key, d.label);
 
@@ -130,6 +133,15 @@ export default function AdminSettings() {
         refetchOnWindowFocus: false,
     });
     const descs = settingsQuery.data ?? null;
+
+    // #auth.min_password_length leads to that setting.
+    const { hash } = useLocation();
+    const loaded = !!descs;
+    useEffect(() => {
+        const control = loaded && hash ? document.getElementById(hash.slice(1)) : null;
+        control?.scrollIntoView({ block: "center" });
+        control?.focus({ preventScroll: true });
+    }, [loaded, hash]);
 
     // Seeded, not derived: the operator edits these, so they have to
     // be written once per arrival rather than recomputed each render.
@@ -288,6 +300,7 @@ function AdminSettingRow({ d, value, onChange, onReset, disabled, last }: AdminS
                         {t("admin:settings.keyAndDefault", { key: d.key, value: String(d.default) || "—" })}
                     </span>
                     {d.key === SECOND_FACTOR && value !== formValueFor(d) && <WhoIsWithout chosen={value} />}
+                    {d.key === RECORDINGS_DAYS && value !== formValueFor(d) && <OldRecordings chosen={value} saved={formValueFor(d)} />}
                 </>
             }
         >

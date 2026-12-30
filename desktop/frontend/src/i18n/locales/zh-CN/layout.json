@@ -67,6 +67,7 @@
         "serverSettings": "服务端设置",
         "serverChannels": "服务端渠道",
         "pluginPublishers": "插件发布者",
+        "protections": "安全防护",
         "serverStatus": "服务端状态",
         "scripts": "脚本"
     },

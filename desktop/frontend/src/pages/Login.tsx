@@ -21,15 +21,18 @@ import { initialBootstrapSecret } from "../lib/bootstrapLink";
 import { showAdminCreatedToast } from "../lib/bootstrapToast";
 import { defaultServerURL, getServer, listServers } from "../lib/servers";
 import { returnTo } from "../layout/Redirect";
+import { longEnough, passwordRefused, tooShort, useShortestPassword } from "../lib/newPassword";
 import { font, palette, space } from "../layout/theme";
 import { edition } from "@edition/index";
 
 import PasskeySignIn from "./login/PasskeySignIn";
+import { PROTECT, protectState } from "./onboarding/protect";
 import RestoreBackup from "./restore/RestoreBackupPart";
 import { Button } from "@/components/ui/button";
 import {
     Form,
     FormControl,
+    FormDescription,
     FormField,
     FormItem,
     FormLabel,
@@ -45,13 +48,13 @@ const loginSchema = z.object({
 });
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-const bootstrapSchema = z.object({
+const bootstrapSchema = (shortest: number) => z.object({
     url: z.string().url({ error: () => t("login:url") }),
     secret: z.string().min(1, { error: () => t("login:required") }),
     username: z.string().min(1, { error: () => t("login:required") }),
-    password: z.string().min(8, { error: () => t("login:min8") }),
+    password: z.string().refine((v) => longEnough(v, shortest), { error: () => tooShort(shortest) }),
 });
-type BootstrapFormValues = z.infer<typeof bootstrapSchema>;
+type BootstrapFormValues = z.infer<ReturnType<typeof bootstrapSchema>>;
 
 interface Props {
     onLoggedIn: () => void;
@@ -88,7 +91,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
     // pre-filled. Read once: the fragment is stripped on read.
     const [linkSecret] = useState(() => initialBootstrapSecret(Boolean(pinnedProfile)));
 
-    const [firstTab, setFirstTab] = useState(linkSecret ? "bootstrap" : "login");
+    const [tab, setTab] = useState(linkSecret ? "bootstrap" : "login");
     const [restoring, setRestoring] = useState(false);
 
     const loginForm = useForm<LoginFormValues>({
@@ -96,8 +99,11 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
         defaultValues: { url: defaultURL, username: "", password: "" },
     });
     const server = useWatch({ control: loginForm.control, name: "url" });
+    // The address of the setup form, once somebody has left its field.
+    const [setupServer, setSetupServer] = useState(defaultURL);
+    const shortest = useShortestPassword(tab === "bootstrap" ? setupServer : "");
     const bootstrapForm = useForm<BootstrapFormValues>({
-        resolver: zodResolver(bootstrapSchema),
+        resolver: zodResolver(bootstrapSchema(shortest)),
         defaultValues: { url: defaultURL, secret: linkSecret, username: "admin", password: "" },
     });
 
@@ -128,10 +134,15 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
         try {
             await bootstrap(pinnedProfile ?? v.url, v.secret, v.username, v.password);
             showAdminCreatedToast();
-            onLoggedIn();
+            void navigate(PROTECT, { replace: true, state: protectState(state) });
         } catch (err) {
             if (err instanceof InvalidCredentialsError) {
                 bootstrapForm.setError("secret", { message: t("common:errors.wrongBootstrapSecret") });
+                return;
+            }
+            const refused = passwordRefused(err);
+            if (refused) {
+                bootstrapForm.setError("password", { message: refused });
                 return;
             }
             toast.error(t("onboarding:bootstrap.failed", { error: humanizeError(err) }));
@@ -142,9 +153,9 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
 
     if (restoring) {
         const url = bootstrapForm.getValues("url"); // the pinned one, if there is one
-        const leaveTo = (tab: "login" | "bootstrap") => () => {
+        const leaveTo = (to: "login" | "bootstrap") => () => {
             loginForm.setValue("url", url);
-            setFirstTab(tab);
+            setTab(to);
             setRestoring(false);
         };
         return (
@@ -219,7 +230,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                 </Card>
             ) : (
                 <Card>
-                    <Tabs defaultValue={firstTab} className="w-full">
+                    <Tabs value={tab} onValueChange={setTab} className="w-full">
                         <TabsList className="mb-4 grid w-full grid-cols-2">
                             <TabsTrigger value="login">{t("login:tabs.login")}</TabsTrigger>
                             <TabsTrigger value="bootstrap">{t("login:tabs.bootstrap")}</TabsTrigger>
@@ -286,7 +297,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                     onSubmit={bootstrapForm.handleSubmit(doBootstrap)}
                                     className="space-y-4"
                                 >
-                                    <ServerField control={bootstrapForm.control} pinned={pinnedProfile?.url} />
+                                    <ServerField control={bootstrapForm.control} pinned={pinnedProfile?.url} onLeave={setSetupServer} />
                                     <FormField
                                         control={bootstrapForm.control}
                                         name="secret"
@@ -322,6 +333,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                                 <FormControl>
                                                     <Input type="password" {...field} />
                                                 </FormControl>
+                                                <FormDescription>{t("common:password.hint", { count: shortest })}</FormDescription>
                                                 <FormMessage />
                                             </FormItem>
                                         )}
@@ -343,7 +355,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
 }
 
 // ServerField asks for the address of the server, or shows the pinned one.
-function ServerField<V extends { url: string }>({ control, pinned, placeholder }: { control: Control<V>; pinned?: string; placeholder?: string }) {
+function ServerField<V extends { url: string }>({ control, pinned, placeholder, onLeave }: { control: Control<V>; pinned?: string; placeholder?: string; onLeave?: (url: string) => void }) {
     const t = useT();
     if (pinned) {
         return <div style={{ fontFamily: font.mono, fontSize: font.size.xs, color: palette.textMuted, marginBottom: space[2] }}>{pinned}</div>;
@@ -356,7 +368,14 @@ function ServerField<V extends { url: string }>({ control, pinned, placeholder }
                 <FormItem>
                     <FormLabel>{t("common:labels.serverUrl")}</FormLabel>
                     <FormControl>
-                        <Input placeholder={placeholder} {...field} />
+                        <Input
+                            placeholder={placeholder}
+                            {...field}
+                            onBlur={(e) => {
+                                field.onBlur();
+                                onLeave?.(e.target.value);
+                            }}
+                        />
                     </FormControl>
                     <FormMessage />
                 </FormItem>

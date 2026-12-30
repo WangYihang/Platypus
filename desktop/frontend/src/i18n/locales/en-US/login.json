@@ -16,7 +16,6 @@
     "backToServers": "Back to servers",
     "url": "Must be a valid URL",
     "required": "Required",
-    "min8": "Min 8 chars",
     "link": {
         "join": "Join Platypus",
         "newPassword": "Set a new password",

@@ -67,6 +67,7 @@
         "serverSettings": "Server settings",
         "serverChannels": "Server channels",
         "pluginPublishers": "Plugin publishers",
+        "protections": "Protections",
         "serverStatus": "Server status",
         "scripts": "Scripts"
     },

@@ -15,6 +15,7 @@ import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { type RoleChoice, createUser, inviteUser, listProjects } from "@/lib/api";
 import { NAME_MAX } from "@/lib/names";
+import { longEnough, passwordRefused, tooShort, useShortestPassword } from "@/lib/newPassword";
 import { qk } from "@/lib/queryKeys";
 import { roleDescription } from "@/lib/roleDescription";
 
@@ -24,7 +25,7 @@ import { t, useT } from "@/i18n";
 
 const role = z.string().min(1, { error: () => t("admin:users.new.roleRequired") });
 // The fields that the way in does not need are not looked at.
-const schemas = {
+const schemas = (shortest: number) => ({
     link: z.object({
         recipient: z.string().trim().min(1, { error: () => t("admin:links.recipientRequired") }),
         username: z.string(),
@@ -34,12 +35,13 @@ const schemas = {
     password: z.object({
         recipient: z.string(),
         username: z.string().min(1, { error: () => t("admin:users.new.usernameRequired") }),
-        password: z.string().min(8, { error: () => t("common:password.min") }),
+        password: z.string().refine((v) => longEnough(v, shortest), { error: () => tooShort(shortest) }),
         role,
     }),
-};
-type Values = z.infer<typeof schemas.link>;
-type How = keyof typeof schemas;
+});
+type Schemas = ReturnType<typeof schemas>;
+type Values = z.infer<Schemas["link"]>;
+type How = keyof Schemas;
 
 // What a global role gives. Operator and viewer give nothing by
 // themselves; a custom role says what it adds.
@@ -64,8 +66,9 @@ export default function NewUserDialog({ roles, onClose, onLink }: Props) {
     const queryClient = useQueryClient();
     const [how, setHow] = useState<How>("link");
     const [projects, setProjects] = useState<ProjectRole[]>([]);
+    const shortest = useShortestPassword();
     const form = useForm<Values>({
-        resolver: zodResolver(schemas[how]),
+        resolver: zodResolver(schemas(shortest)[how]),
         defaultValues: { recipient: "", username: "", password: "", role: "viewer" },
     });
     const role = useWatch({ control: form.control, name: "role" });
@@ -91,7 +94,14 @@ export default function NewUserDialog({ roles, onClose, onLink }: Props) {
             void queryClient.invalidateQueries({ queryKey: qk.accountLinks() });
             onLink({ ...link, kind: "invitation", recipient });
         } else {
-            await createUser({ username, password, role, projects: everywhere ? [] : projects });
+            try {
+                await createUser({ username, password, role, projects: everywhere ? [] : projects });
+            } catch (e) {
+                const refused = passwordRefused(e);
+                if (!refused) throw e;
+                form.setError("password", { message: refused });
+                return;
+            }
             toast.success(t("admin:users.new.created", { user: username }));
             void queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
             void queryClient.invalidateQueries({ queryKey: ["members"] });
@@ -128,7 +138,7 @@ export default function NewUserDialog({ roles, onClose, onLink }: Props) {
                         <FormRow control={form.control} name="username" label={t("common:labels.username")}>
                             {(field) => <Input autoFocus maxLength={NAME_MAX} {...field} />}
                         </FormRow>
-                        <FormRow control={form.control} name="password" label={t("admin:users.new.password")} description={t("common:password.hint")}>
+                        <FormRow control={form.control} name="password" label={t("admin:users.new.password")} description={t("common:password.hint", { count: shortest })}>
                             {(field) => <Input type="password" {...field} />}
                         </FormRow>
                     </>

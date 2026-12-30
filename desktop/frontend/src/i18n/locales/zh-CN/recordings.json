@@ -36,9 +36,10 @@
     "noPreview": "无法预览",
     "policy": {
         "off": "录制已关闭",
-        "limited": "录像只保留一段时间",
         "offWhy": "新打开的终端和远程桌面不会录制。已有的录像仍可查看。",
-        "retention_other": "开始时间超过 {{count}} 天的录像会自动删除。"
+        "retention_other": "开始时间超过 {{count}} 天的录像会自动删除。",
+        "forever": "录像永久保留，可能包含输入的密码",
+        "kept_other": "录像保留 {{count}} 天，可能包含输入的密码"
     },
     "session": "终端会话",
     "status": {

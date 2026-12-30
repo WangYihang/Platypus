@@ -150,7 +150,8 @@ function thisDevice(): string {
     return ["iPhone", "iPad", "Android", "Windows", "Mac", "CrOS", "Linux"].find((name) => agent.includes(name))?.replace("CrOS", "Chromebook") ?? "";
 }
 
-function AddDialog({ onDone, onClose }: DialogProps) {
+/** Makes a passkey for this address. onDone gets what to say about it. */
+export function AddDialog({ onDone, onClose }: DialogProps) {
     const t = useT();
     const [name, setName] = useState(thisDevice);
     // Kept when the browser's dialog was canceled, so that the password is not

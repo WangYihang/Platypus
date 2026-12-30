@@ -37,3 +37,12 @@ export async function resetSetting(key: string): Promise<void> {
         method: "DELETE",
     });
 }
+
+export type Protections = api.Protections;
+
+export const getProtections = () => authJSON<Protections>("/api/v1/admin/protections");
+
+/** How many recordings are older than so many days, of all projects. */
+export async function countOldRecordings(days: number): Promise<number> {
+    return (await authJSON<api.OldRecordings>(`/api/v1/admin/old-recordings?days=${days}`)).count;
+}

@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: toastError } }));
+
+import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
 import Login from "./Login";
 
@@ -14,7 +16,7 @@ function answer(status: number, error: string) {
 }
 
 function renderLogin() {
-    render(
+    renderWithQueryClient(
         <MemoryRouter>
             <Login onLoggedIn={vi.fn()} initialURL="https://platypus.test" />
         </MemoryRouter>,
@@ -49,10 +51,33 @@ describe("<Login> refused", () => {
         renderLogin();
         await user.click(screen.getByRole("tab", { name: "Bootstrap admin" }));
         await user.type(screen.getByLabelText("Server secret"), "nope");
-        await user.type(screen.getByLabelText("Admin password"), "admin12345");
+        await user.type(screen.getByLabelText("Admin password"), "a fig, a kite");
         await user.click(screen.getByRole("button", { name: /create admin/i }));
         expect(await screen.findByText("Wrong server secret")).toBeInTheDocument();
         expect(screen.getByLabelText("Server secret")).toHaveAttribute("aria-invalid", "true");
+        expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it("asks the server how long the password of the first admin must be, and shows its refusal at the field", async () => {
+        const send = vi.fn(async (url: string) =>
+            url.includes("/auth/info")
+                ? new Response(JSON.stringify({ product: "platypus", min_password_length: 14 }))
+                : new Response(JSON.stringify({ error: "this password is one of the most used ones, which are tried first: choose another one", code: "invalid_argument" }), { status: 400 }),
+        );
+        vi.stubGlobal("fetch", send);
+        const user = userEvent.setup();
+        renderLogin();
+        expect(send).not.toHaveBeenCalled();
+        await user.click(screen.getByRole("tab", { name: "Bootstrap admin" }));
+        expect(await screen.findByText(/^At least 14 characters\. /)).toBeInTheDocument();
+        await user.type(screen.getByLabelText("Server secret"), "s");
+        await user.type(screen.getByLabelText("Admin password"), "correct horse");
+        await user.click(screen.getByRole("button", { name: /create admin/i }));
+        expect(await screen.findByText("At least 14 characters")).toBeInTheDocument();
+        await user.type(screen.getByLabelText("Admin password"), "s");
+        await user.click(screen.getByRole("button", { name: /create admin/i }));
+        expect(await screen.findByText(/most used ones/)).toBeInTheDocument();
+        expect(screen.getByLabelText("Admin password")).toHaveAttribute("aria-invalid", "true");
         expect(toastError).not.toHaveBeenCalled();
     });
 

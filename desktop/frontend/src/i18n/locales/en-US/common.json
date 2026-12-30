@@ -692,8 +692,10 @@
     },
     "openHost": "Open host",
     "password": {
-        "min": "Min 8 chars",
-        "hint": "Min 8 characters."
+        "min_one": "At least {{count}} character",
+        "min_other": "At least {{count}} characters",
+        "hint_one": "At least {{count}} character. Common passwords are not accepted.",
+        "hint_other": "At least {{count}} characters. Common passwords are not accepted."
     },
     "severity": {
         "critical": "critical",

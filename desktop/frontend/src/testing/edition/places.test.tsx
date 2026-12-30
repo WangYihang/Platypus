@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { RouterProvider, createMemoryRouter, Outlet, MemoryRouter } from "react-router-dom";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -37,7 +37,7 @@ beforeAll(startLanguage); // as main.tsx
 // vitest.config.ts this folder is @edition for these tests.
 describe("an edition", () => {
     it("adds to the sign-in form, and knows the server and the way back", async () => {
-        render(
+        renderWithQueryClient(
             <MemoryRouter initialEntries={[{ pathname: "/login", state: { from: { pathname: "/projects/web", search: "?a=1" } } }]}>
                 <Login onLoggedIn={vi.fn()} initialURL="https://hub.example.com" />
             </MemoryRouter>,
