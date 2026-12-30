@@ -109,6 +109,11 @@ var commandTable = map[string]map[string][]commandRule{
 		"config_checksums": pkgChecksumRules,
 	},
 
+	// host_command report methods: the agent runs the manifest's pinned
+	// command for the name the plugin gives; the gate re-checks it here.
+	"com.platypus.sys-databases-linux":   {"report": databasesReportRules},
+	"com.platypus.sys-web-servers-linux": {"report": webServersReportRules},
+
 	// collect_containers: the read-only docker/podman/crictl commands, per
 	// runtime. Only the inspect commands take arguments beyond the constants —
 	// container and image ids, each 64 hex digits (optionally sha256:-prefixed).
@@ -207,6 +212,36 @@ const authFields = "--output-fields=MESSAGE,SYSLOG_IDENTIFIER,SYSLOG_PID,_PID,_U
 func execRule(programs []string, args ...string) commandRule {
 	return commandRule{via: ViaExec, programs: programs, args: fixedArgs(args)}
 }
+
+// hostCmdRule is a host_command rule: the plugin names a manifest command and
+// the agent runs the manifest's pinned program and arguments, which the gate
+// re-checks here. TestCommandTable_MatchesManifests keeps these in step with
+// the signed manifests, so a manifest command that changed or that writes is
+// caught, not run.
+func hostCmdRule(programs []string, args ...string) commandRule {
+	return commandRule{via: ViaCommand, programs: programs, args: fixedArgs(args)}
+}
+
+// The database and web-server report commands, copied from the signed manifests
+// (internal/server/sysplugins/embedded/.../plugin.yaml) and verified against
+// them by TestCommandTable_MatchesManifests. All are read-only queries.
+var (
+	databasesReportRules = []commandRule{
+		hostCmdRule([]string{"/usr/bin/psql", "/usr/local/bin/psql"}, "-XwAtq", "-h", "/run/postgresql", "-p", "5432", "-d", "dbname=postgres application_name=platypus connect_timeout=3 passfile=/dev/null options='-c search_path=pg_catalog,pg_temp -c default_transaction_read_only=on -c statement_timeout=5000'", "-c", "SELECT json_build_object( 'version', split_part(current_setting('server_version'), ' ', 1), 'max', current_setting('max_connections')::int, 'connections', (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()), 'replica', pg_is_in_recovery(), 'receiving', r.receiving, 'delay', CASE WHEN NOT pg_is_in_recovery() THEN NULL WHEN r.receiving AND pg_last_wal_receive_lsn() = pg_last_wal_replay_lsn() THEN 0 ELSE greatest(0, extract(epoch FROM now() - pg_last_xact_replay_timestamp()))::bigint END, 'replicas', (SELECT coalesce(json_agg(json_build_object( 'name', concat_ws(' ', host(client_addr), application_name), 'state', state, 'delay', extract(epoch FROM replay_lag)::bigint, 'bytes', CASE WHEN NOT pg_is_in_recovery() THEN greatest(0, pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn))::bigint END)), '[]') FROM pg_stat_replication)) FROM (SELECT EXISTS (SELECT 1 FROM pg_stat_wal_receiver WHERE status = 'streaming') AS receiving) r", "-c", "SELECT json_object_agg(datname, pg_database_size(oid)) FROM pg_database WHERE datallowconn AND has_database_privilege(oid, 'CONNECT')"),
+		hostCmdRule([]string{"/usr/bin/mariadb", "/usr/bin/mysql"}, "--no-defaults", "--skip-local-infile", "--protocol=socket", "--user=root", "--skip-password", "--connect-timeout=3", "--batch", "--skip-column-names", "-e", "SELECT @@version, @@max_connections, @@socket; SHOW GLOBAL STATUS LIKE 'Threads_connected'"),
+		hostCmdRule([]string{"/usr/bin/mariadb", "/usr/bin/mysql"}, "--no-defaults", "--skip-local-infile", "--protocol=socket", "--user=root", "--skip-password", "--connect-timeout=3", "--batch", "-e", "SHOW REPLICA STATUS\\G"),
+		hostCmdRule([]string{"/usr/bin/mariadb", "/usr/bin/mysql"}, "--no-defaults", "--skip-local-infile", "--protocol=socket", "--user=root", "--skip-password", "--connect-timeout=3", "--batch", "-e", "SHOW SLAVE STATUS\\G"),
+		hostCmdRule([]string{"/usr/bin/mariadb", "/usr/bin/mysql"}, "--no-defaults", "--skip-local-infile", "--protocol=socket", "--user=root", "--skip-password", "--connect-timeout=3", "--batch", "--skip-column-names", "-e", "/*M!100100 SET SESSION max_statement_time=5 */; /*!80000 SET SESSION max_execution_time=5000, information_schema_stats_expiry=0 */; SELECT table_schema, SUM(data_length + index_length) FROM information_schema.tables WHERE table_type = 'BASE TABLE' GROUP BY table_schema"),
+		hostCmdRule([]string{"/usr/bin/redis-cli", "/usr/local/bin/redis-cli", "/usr/bin/valkey-cli"}, "-h", "127.0.0.1", "-p", "6379", "INFO"),
+	}
+
+	webServersReportRules = []commandRule{
+		hostCmdRule([]string{"/usr/sbin/nginx", "/usr/local/nginx/sbin/nginx"}, "-V"),
+		hostCmdRule([]string{"/usr/sbin/nginx", "/usr/local/nginx/sbin/nginx"}, "-t", "-q"),
+		hostCmdRule([]string{"/usr/bin/caddy", "/usr/local/bin/caddy"}, "version"),
+		hostCmdRule([]string{"/usr/bin/caddy", "/usr/local/bin/caddy"}, "adapt", "--config", "/etc/caddy/Caddyfile"),
+	}
+)
 
 // matchPkgProbe accepts the detection the package plugin runs before any backend
 // command: `/bin/sh -c "command -v <manager>"` for each supported manager, and
