@@ -35,7 +35,7 @@ func installSysConfigAudit(t *testing.T) *plugin.Registry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg, err := plugin.New(plugin.Options{Paths: paths})
+	reg, err := plugin.New(plugin.Options{Paths: paths, SystemPublisherKey: []byte(pluginbundle.EncodePublicKey(pk, ""))})
 	if err != nil {
 		t.Fatal(err)
 	}

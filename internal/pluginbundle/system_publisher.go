@@ -1,6 +1,7 @@
 package pluginbundle
 
 import (
+	"fmt"
 	"strings"
 	"sync"
 
@@ -42,6 +43,32 @@ func IsSystemPublisherKey(pk minisign.PublicKey) bool {
 
 // ReservedIDPrefix starts the ids of the plugins that come with Platypus.
 const ReservedIDPrefix = "com.platypus."
+
+// IsReservedID reports whether id is reserved for the plugins that come with
+// Platypus.
+func IsReservedID(id string) bool { return strings.HasPrefix(id, ReservedIDPrefix) }
+
+// ReservedSignerOK reports whether a bundle with this id may be signed by pk,
+// where systemKey is the one key an agent trusts for reserved ids. A
+// non-reserved id may be signed by anyone; a reserved id only by systemKey.
+func ReservedSignerOK(id string, pk, systemKey minisign.PublicKey) bool {
+	return !IsReservedID(id) || PublicKeyLine(pk) == PublicKeyLine(systemKey)
+}
+
+// CheckReservedSigner refuses a reserved id whose bundle is not signed by the
+// system publisher key compiled into this build. Every agent applies it, not
+// only a look-only one: a deployment that runs plugins of its own build
+// compiles the agent with its own key (that key's id is then this build's
+// system key id), so from any agent's side there is exactly one trusted system
+// key. The server's own-key leeway (MaySignID) is a server concern; an agent
+// never trusts a reserved id signed by anything but its built-in key.
+func CheckReservedSigner(id string, pk minisign.PublicKey) error {
+	sys, _ := SystemPublisher()
+	if !ReservedSignerOK(id, pk, sys) {
+		return fmt.Errorf("plugin id %q is reserved for the system publisher, but its bundle is signed with a different key", id)
+	}
+	return nil
+}
 
 // MaySignID reports whether a plugin with this id may be signed with pk.
 // Ids under ReservedIDPrefix are for the system publisher key and for own,

@@ -44,8 +44,8 @@ func TestSysPkgAuditLinux_Scope(t *testing.T) {
 // TestSysPkgAuditLinux_Collect runs the plugin built from the source against
 // this machine, with small pages.
 func TestSysPkgAuditLinux_Collect(t *testing.T) {
-	reg, paths := newInventoryRegistry(t)
-	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-audit-linux", pkgAuditID, "sys_pkg_audit_linux.wasm", []pluginbundle.CapabilityID{"fs.read"})
+	reg, paths, sk, pk := newInventoryRegistry(t)
+	addSourceInventoryPlugin(t, reg, paths, sk, pk, "sys-pkg-audit-linux", pkgAuditID, "sys_pkg_audit_linux.wasm", []pluginbundle.CapabilityID{"fs.read"})
 	counts := map[string]int{}
 	pages, started := 0, time.Now()
 	for cursor, done := "", false; !done; pages++ {

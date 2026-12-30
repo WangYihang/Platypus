@@ -240,6 +240,13 @@ type LoadOptions struct {
 	// IdleUnload is how long a plugin stays loaded without a call.
 	IdleUnload time.Duration
 	recent     *recentPools // of the registry; nil: no limit
+
+	// systemKey is the publisher key trusted for reserved ids, and systemKeyID
+	// its id. Set by Registry.New (the build's key, or the Options override).
+	// Empty falls back to the compiled-in key in fillDefaults, so a free-
+	// function loadOne caller with a zero LoadOptions still gets it.
+	systemKey   minisign.PublicKey
+	systemKeyID string
 }
 
 func (o *LoadOptions) fillDefaults() {
@@ -257,6 +264,9 @@ func (o *LoadOptions) fillDefaults() {
 	}
 	if o.Now == nil {
 		o.Now = time.Now
+	}
+	if o.systemKeyID == "" {
+		o.systemKey, o.systemKeyID = pluginbundle.SystemPublisher()
 	}
 }
 
@@ -294,6 +304,18 @@ func loadGiven(_ context.Context, paths Paths, e CatalogEntry, given []byte, res
 	pk, err := resolve(e.PublisherKeyID)
 	if err != nil {
 		return nil, fmt.Errorf("resolve publisher %q: %w", e.PublisherKeyID, err)
+	}
+	// A reserved id must be signed by the system key, whatever the catalog
+	// records. An entry written while a check was missing (or by an older
+	// agent) that pins a reserved id to another key does not load — and the
+	// files are verified against the system key below, not the stored key, so
+	// a forged package signed by that other key cannot pass. This runs at every
+	// load, so a restart (which is how look-only is turned on) re-checks it.
+	if pluginbundle.IsReservedID(e.ID) {
+		if e.PublisherKeyID != opts.systemKeyID {
+			return nil, fmt.Errorf("plugin: reserved id %q is pinned to a non-system key (%q); refusing to load", e.ID, e.PublisherKeyID)
+		}
+		pk = opts.systemKey
 	}
 
 	dir := paths.VersionDir(e.ID, e.Version)

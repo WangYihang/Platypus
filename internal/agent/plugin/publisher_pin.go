@@ -29,6 +29,12 @@ import (
 // from the key the agent already pins for that key id.
 var ErrPublisherKeyConflict = errors.New("plugin: publisher key conflicts with the pinned key for its key id")
 
+// isSystemKey reports whether pk is this agent's trusted system publisher key
+// (the compiled-in one, or the Options override).
+func (r *Registry) isSystemKey(pk minisign.PublicKey) bool {
+	return pluginbundle.PublicKeyLine(pk) == pluginbundle.PublicKeyLine(r.systemPK)
+}
+
 // checkPublisherPin refuses pk when its key id is pinned to another
 // key: the compiled-in system key, or the key stored on first use.
 func (r *Registry) checkPublisherPin(keyID string, pk minisign.PublicKey) error {

@@ -70,7 +70,7 @@ func sourceSysConfigAuditGrant(t *testing.T, grantPaths []string, configJSON str
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg, err := plugin.New(plugin.Options{Paths: paths})
+	reg, err := plugin.New(plugin.Options{Paths: paths, SystemPublisherKey: []byte(pluginbundle.EncodePublicKey(pk, ""))})
 	if err != nil {
 		t.Fatal(err)
 	}
