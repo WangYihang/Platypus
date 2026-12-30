@@ -525,7 +525,7 @@ func (u *AgentUpgrades) recorder(caller *Caller, extra map[string]string) func(a
 // bulkKind is agent upgrades as bulk tasks.
 func (u *AgentUpgrades) bulkKind() bulkKind {
 	return bulkKind{
-		action: authz.HostsUpgrade, category: storage.CategoryAdmin, act: ActUpgradeAgent,
+		action: authz.HostsUpgrade, category: storage.CategoryAdmin, act: ActUpgradeAgent, lookOnly: true,
 		prepare: func(_ context.Context, t *storage.BulkTask, _ string) (*bulkWork, error) {
 			var target UpgradeTarget
 			if err := json.Unmarshal([]byte(t.Request), &target); err != nil {

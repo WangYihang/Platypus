@@ -1661,7 +1661,8 @@ type BulkTagHostsResult struct {
 type BulkTaskHostResponse struct {
 	AgentID string `json:"agent_id"`
 	// Code refines state for programs, such as exit_nonzero, not_sent,
-	// no_reply, server_stopped, forbidden, host_archived, those of a
+	// no_reply, server_stopped, forbidden, host_archived, host_look_only (the
+	// host is set to look only: it was left out, or its agent refused it), those of a
 	// connection check, busy (another
 	// batch is upgrading the agent), needs_approval, incompatible or
 	// up_to_date.
@@ -1711,7 +1712,8 @@ type BulkTaskHostResponse struct {
 type BulkTaskHostView struct {
 	AgentID string `json:"agent_id"`
 	// Code refines state for programs, such as exit_nonzero, not_sent,
-	// no_reply, server_stopped, forbidden, host_archived, those of a
+	// no_reply, server_stopped, forbidden, host_archived, host_look_only (the
+	// host is set to look only: it was left out, or its agent refused it), those of a
 	// connection check, busy (another
 	// batch is upgrading the agent), needs_approval, incompatible or
 	// up_to_date.
@@ -5351,7 +5353,8 @@ type LogSearchEvent struct {
 type LogSearchHost struct {
 	AgentID string `json:"agent_id"`
 	// Code is no_journal, no_file, not_a_file, not_readable, no_container,
-	// no_tool, not_reached (the search ended before its turn), or that of an error.
+	// no_tool, not_reached (the search ended before its turn), host_look_only
+	// (the host is set to look only and was not asked), or that of an error.
 	Code string `json:"code,omitzero"`
 	// Entries are the newest first; those without a time come last.
 	Entries []LogEntry `json:"entries"`

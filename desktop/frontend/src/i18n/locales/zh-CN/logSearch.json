@@ -81,6 +81,7 @@
         "notReadable": "agent 没有权限读取 {{name}}。",
         "noContainer": "没有名为 {{name}} 的容器。",
         "noTool": "主机上缺少命令 setsid，无法搜索。",
+        "lookOnly": "仅查看，没有搜索。",
         "noPlugin": "主机上没有安装进程插件。",
         "other": "没有搜索：{{error}}"
     },

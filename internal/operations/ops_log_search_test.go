@@ -152,6 +152,11 @@ func TestSearchLogs(t *testing.T) {
 		t.Error("searched a host of another project")
 	}
 
+	setLookOnly(t, f.db, f.dbA.AgentID)
+	if _, err := search(&operator, nil); err != nil || hosts["db-a"].Code != bulkCodeLookOnly || len(hosts["db-a"].Entries) != 0 {
+		t.Errorf("a look-only host: %+v, %v", hosts["db-a"], err)
+	}
+
 	rows, _, err := f.db.Activities().List(t.Context(), storage.AllHosts(), storage.ActivityFilter{Actions: []string{"logs.search"}, FullCommands: true})
 	if err != nil {
 		t.Fatal(err)

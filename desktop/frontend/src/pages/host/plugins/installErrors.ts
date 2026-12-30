@@ -6,7 +6,6 @@
 
 import { ApiError } from "@/lib/apiError";
 import { humanizeError } from "@/lib/humanizeError";
-import { lookOnlyRefusal } from "@/lib/lookOnly";
 import { type BulkTask, taskOfOneEnded } from "@/lib/api/bulk";
 import type { BulkInstallRow, ScopeChange } from "@/lib/api/agents/plugins";
 import { pluginCommand } from "@/lib/pluginCommand";
@@ -107,8 +106,7 @@ export function explainBulkInstallRow(row: BulkInstallRow): string {
         case "up_to_date":
             return t("plugins:bulk.upToDate");
     }
-    const refused = lookOnlyRefusal(`${row.code} ${row.error}`);
-    if (refused) return refused;
+    if (row.code === "host_look_only") return t("common:lookOnly.refused");
     const hint = row.code ? agentHint(row.code) : null;
     return hint ?? (row.error ? t("plugins:bulk.failedWhy", { error: row.error }) : t("plugins:bulk.failed"));
 }

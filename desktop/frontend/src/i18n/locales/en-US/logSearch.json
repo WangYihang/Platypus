@@ -89,6 +89,7 @@
         "notReadable": "The agent may not read {{name}}.",
         "noContainer": "There is no container named {{name}}.",
         "noTool": "It lacks the command setsid.",
+        "lookOnly": "Look only, not searched.",
         "noPlugin": "The process plugin is not installed on it.",
         "other": "Not searched: {{error}}"
     },

@@ -420,7 +420,7 @@ func (sec *ReportSection) describeCollection(st *InventoryKindStatus) {
 		sec.note(sentence.Of("report_held_back", "The collector is not installed: %s.", "reason", st.HeldBack.Reason))
 	case st.CollectorMissing:
 		sec.note(sentence.Of("report_no_collector", "The collector is missing or disabled on the host."))
-	case strings.Contains(st.LastError, "host_look_only"):
+	case strings.Contains(st.LastError, bulkCodeLookOnly):
 		sec.notGiven()
 	case st.LastError != "":
 		sec.note(sentence.Of("report_collection_failed", "The last collection failed: %s", "error", st.LastError))

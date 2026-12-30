@@ -9,7 +9,6 @@ import { isKeyKind, keySentence } from "./sshKeys";
 import { FIX_CODES, type FixOutcome, fixOutcome, isFix, isPackageKind, packageSentence, packageTaskTitle } from "./packageUpdates";
 import { explainBulkInstallRow } from "@/pages/host/plugins/installErrors";
 import { t, word } from "@/i18n";
-import { lookOnlyRefusal } from "@/lib/lookOnly";
 
 import { connectionSentence } from "./connection";
 
@@ -189,8 +188,12 @@ export function whyNot(task: BulkTask): string {
     return task.counts.unknown ? hostSentence(task.kind, { state: "unknown", code } as BulkTaskHost) : codeMeaning(code);
 }
 
+/** The code of a host that is look only: it was left out, or its agent refused it. */
+export const LOOK_ONLY = "host_look_only";
+
 /** What became of a host, in a sentence; empty when its state says it all. */
 export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
+    if (h.code === LOOK_ONLY) return codeMeaning(h.code);
     switch (h.state) {
         case "queued":
             return "";
@@ -212,8 +215,6 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
 }
 
 function endSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
-    const refused = lookOnlyRefusal(h.error);
-    if (refused) return refused;
     if (kind === "host_report" && h.state === "succeeded") return t("tasks:reportReady");
     if (isPackageKind(kind)) return packageSentence(kind, h) || answer(h);
     if (isKeyKind(kind)) return keySentence(kind, h);

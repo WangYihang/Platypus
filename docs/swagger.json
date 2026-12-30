@@ -38993,7 +38993,7 @@
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, those of a\nconnection check, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, host_look_only (the\nhost is set to look only: it was left out, or its agent refused it), those of a\nconnection check, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
                     "type": "string"
                 },
                 "connection": {
@@ -44696,7 +44696,7 @@
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code is no_journal, no_file, not_a_file, not_readable, no_container,\nno_tool, not_reached (the search ended before its turn), or that of an error.",
+                    "description": "Code is no_journal, no_file, not_a_file, not_readable, no_container,\nno_tool, not_reached (the search ended before its turn), host_look_only\n(the host is set to look only and was not asked), or that of an error.",
                     "type": "string"
                 },
                 "entries": {
@@ -51102,7 +51102,7 @@
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, those of a\nconnection check, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, host_look_only (the\nhost is set to look only: it was left out, or its agent refused it), those of a\nconnection check, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
                     "type": "string"
                 },
                 "connection": {

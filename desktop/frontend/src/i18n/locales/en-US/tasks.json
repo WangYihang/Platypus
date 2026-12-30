@@ -119,6 +119,7 @@
         "report_too_large": "The report would be larger than 16 MiB. Make one with fewer sections.",
         "report_timeout": "The report was not ready in time.",
         "report_failed": "The server could not make the report. The cause is in its log.",
+        "host_look_only": "Look only: nothing runs there.",
         "not_sent": "It could not be sent, so nothing ran.",
         "request_unreadable": "The server can no longer read what was asked for. Nothing was sent; start it again.",
         "busy": "Another task was already upgrading this agent.",

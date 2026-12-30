@@ -33,7 +33,7 @@
         "how": "That can be changed on the host only. To turn it off, run this command there:",
         "asUser": "That can be changed on the host only. To turn it off, run this command there as {{user}}:",
         "windows": "That can be changed on the host only. To turn it off, run this command there in a PowerShell started as administrator:",
-        "path": "If the agent is somewhere else on the host, use its path there."
+        "path": "If the agent is somewhere else on the host, use its path there. If a container or a service sets PLATYPUS_LOOK_ONLY, remove the variable and restart it first."
     },
     "view": {
         "title": "{{view}} is not available on this host",

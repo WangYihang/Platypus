@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -56,6 +57,9 @@ const (
 	bulkCodeHostGone     = "host_not_in_project"
 	bulkCodeHostArchived = "host_archived"
 	bulkCodeHostRejected = "host_rejected"
+	// bulkCodeLookOnly: the agent refused it, as its host is set to look only.
+	// The agent uses the same word (internal/agent/lookonly, RefuseCode).
+	bulkCodeLookOnly = "host_look_only"
 )
 
 // errNotNow marks a failure to prepare a task that may pass, such as an
@@ -79,6 +83,9 @@ type bulkKind struct {
 	// stored: it works on what the server has and asks no agent, so an
 	// archived or rejected host is as good as any.
 	stored bool
+	// lookOnly: a host that is set to look only takes it too. The others are
+	// not sent to such a host, as its agent would refuse them.
+	lookOnly bool
 	// retry starts the task again on agents. Nil: it is not to be repeated as
 	// it was, as the host may have changed since.
 	retry func(s *Service, ctx context.Context, caller *Caller, t *storage.BulkTask, agents []string) (*BulkTaskView, error)
@@ -505,8 +512,21 @@ func (b *BulkTasks) execute(ctx context.Context, t *storage.BulkTask, work *bulk
 		b.changed(t)
 	})
 	told.ended(host.ID, endOfTask(out.state))
-	return out
+	return out.refusedByLookOnly()
 }
+
+// refusedByLookOnly gives the refusal of a look-only host its code. Nothing was
+// done there, also where a broken stream reads as not known.
+func (o bulkOutcome) refusedByLookOnly() bulkOutcome {
+	if o.state != storage.BulkSucceeded && refusedAsLookOnly(o.err) {
+		o.state, o.code = storage.BulkFailed, bulkCodeLookOnly
+	}
+	return o
+}
+
+// refusedAsLookOnly reports whether err is an agent's refusal on a look-only
+// host. The agent puts the code before its sentence.
+func refusedAsLookOnly(err string) bool { return strings.Contains(err, bulkCodeLookOnly+":") }
 
 func notSent(why string) bulkOutcome {
 	return bulkOutcome{state: storage.BulkFailed, code: bulkCodeNotSent, err: "not sent: " + why}
@@ -583,6 +603,8 @@ func (b *BulkTasks) hostNow(ctx context.Context, t *storage.BulkTask, h *storage
 		return nil, bulkCancelled(bulkCodeHostArchived, "the host is archived")
 	case host.ApprovalStatus == storage.HostApprovalRejected:
 		return nil, bulkCancelled(bulkCodeHostRejected, "the host is rejected")
+	case !b.kinds[t.Kind].lookOnly && lookOnly(host.AgentSupport):
+		return nil, bulkCancelled(bulkCodeLookOnly, "the host is set to look only")
 	}
 	return host, nil
 }
