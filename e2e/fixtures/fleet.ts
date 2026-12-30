@@ -966,6 +966,8 @@ function authEvents(params: URLSearchParams, hidden: boolean) {
 }
 
 export interface FleetOptions {
+    /** The ids of hosts that are set to look only. */
+    lookOnly?: string[];
     // The caller's role as the server would apply it. The browser's own idea
     // of the role comes from the login.
     role?: "viewer" | "operator" | "admin";
@@ -989,8 +991,8 @@ export interface FleetOptions {
 
 // fakeFleet answers the host routes of every project on this page.
 export async function fakeFleet(page: Page, options: FleetOptions = {}) {
-    const { role = "admin", noCollectors = false, empty = false, more = 0, project = false, noHosts = false, neighbours = true, vulnerabilitiesOff = false } = options;
-    const fleet = noHosts ? [] : [...hosts(), ...(project ? projectHosts() : []), ...moreHosts(more)];
+    const { role = "admin", noCollectors = false, empty = false, more = 0, project = false, noHosts = false, neighbours = true, vulnerabilitiesOff = false, lookOnly = [] } = options;
+    const fleet = noHosts ? [] : [...hosts(), ...(project ? projectHosts() : []), ...moreHosts(more)].map((h) => ({ ...h, look_only: lookOnly.includes(h.id) }));
     const calls: string[] = [];
     let filesChecked = false;
     const diskSpace = fakeDiskSpace();
