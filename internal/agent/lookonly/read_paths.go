@@ -55,10 +55,6 @@ type readRule struct {
 // that reads the files it is pointed at.
 func both(paths ...string) readRule { return readRule{look: paths, content: paths} }
 
-// lookMeta allows looking at the paths but refuses all content (credential
-// files: where, not what).
-func lookMeta(paths ...string) readRule { return readRule{look: paths} }
-
 // split allows a wide set for looking and a narrower set for content (SSH:
 // private keys may be seen but not read; a broad audit may stat widely but
 // read only a few configs).

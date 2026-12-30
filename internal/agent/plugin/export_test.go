@@ -1,6 +1,24 @@
 package plugin
 
-import "time"
+import (
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/agent/lookonly"
+)
+
+// SetReadRefusedObserver installs an observe-only callback that the look-only
+// read check calls with each read it refuses (plugin, method, path, op class).
+// Pass nil to clear it. Tests only.
+func SetReadRefusedObserver(f func(plugin, method, path string, class lookonly.ReadClass)) {
+	readRefused = f
+}
+
+// ProcAlwaysDeniedPath and ProcFDPath report whether a path is in the set the
+// agent refuses to look at on a look-only host regardless of the table: the
+// sensitive /proc entries, and /proc/<pid>/fd. Exposed so a test can tell an
+// intended look refusal from a regression. Tests only.
+func ProcAlwaysDeniedPath(p string) bool { return procAlwaysDenied.MatchString(p) }
+func ProcFDPath(p string) bool           { return procFDPath.MatchString(p) }
 
 // OpenDirStreams reports how many filesystem-order directory listings
 // the plugin holds open; zero whenever no call is in flight.

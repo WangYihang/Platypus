@@ -54,10 +54,12 @@ func TestReadRuleShapes(t *testing.T) {
 		t.Errorf("sys-files-read/stat: anyLook=%v content=%v want anyLook, no content", anyLook, content)
 	}
 	_ = look
-	// credential-files: look yes, content none.
+	// credential-files: look widely, but read the content of /etc/passwd only
+	// (needed to find home directories outside /home and /root); the credential
+	// files themselves stay where-not-what.
 	_, content, _, ok = ReadRule("com.platypus.sys-credential-files-linux", "collect_credential_files")
-	if !ok || len(content) != 0 {
-		t.Errorf("credential-files: content=%v, want none (where, not what)", content)
+	if !ok || len(content) != 1 || content[0] != "/etc/passwd" {
+		t.Errorf("credential-files: content=%v, want only [/etc/passwd]", content)
 	}
 	// ssh keys: both looking and (some) content allowed. That content is a
 	// proper subset of what may be looked at (private keys look-only) is

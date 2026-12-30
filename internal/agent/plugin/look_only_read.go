@@ -107,8 +107,31 @@ func (pctx *pluginCtx) lookOnlyReadCheck(requested, resolved string, op readOp) 
 		return nil
 	}
 	cleanReq := filepath.Clean(requested)
+	if pctx.lookOnlyReadPermits(cleanReq, resolved, op) {
+		return nil
+	}
+	if readRefused != nil { // tests only; observe-only, never changes the decision
+		p := resolved
+		if p == "" {
+			p = cleanReq
+		}
+		readRefused(pctx.id, pctx.method(), p, op.class())
+	}
+	return errLookOnlyRead
+}
+
+// readRefused, when non-nil, is called with each look-only read the agent
+// refuses — the plugin, the method, the path reached (the resolved path, or the
+// requested one when nothing resolved) and the op's class. It only observes and
+// cannot change the decision; it is nil in production and set by tests.
+var readRefused func(plugin, method, path string, class lookonly.ReadClass)
+
+// lookOnlyReadPermits reports whether the agent's table allows this read for the
+// method in flight: the always-denied /proc rules first, then the method's row
+// (no row refuses everything) and its look/content globs.
+func (pctx *pluginCtx) lookOnlyReadPermits(cleanReq, resolved string, op readOp) bool {
 	if pctx.procReadDenied(cleanReq, resolved, op) {
-		return errLookOnlyRead
+		return false
 	}
 	id := ""
 	if pctx.manifest != nil {
@@ -116,12 +139,9 @@ func (pctx *pluginCtx) lookOnlyReadCheck(requested, resolved string, op readOp) 
 	}
 	look, content, anyLook, hasRow := lookonly.ReadRule(id, pctx.method())
 	if !hasRow {
-		return errLookOnlyRead
+		return false
 	}
-	if pctx.readRuleAllows(op, resolved, look, content, anyLook) {
-		return nil
-	}
-	return errLookOnlyRead
+	return pctx.readRuleAllows(op, resolved, look, content, anyLook)
 }
 
 // procReadDenied reports whether the always-denied /proc rules refuse this read:
