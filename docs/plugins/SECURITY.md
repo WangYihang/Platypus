@@ -480,6 +480,14 @@ check like any other key: a server admin trusts the custom key, or the
 install is refused. A custom key must use its own key id; agents refuse it under
 the built-in key's id.
 
+An agent now accepts a reserved id (`com.platypus.*`) only when its bundle is
+signed by that agent's own built-in system key, so a custom-key override's
+system plugins are refused by a stock agent with `reserved_id_untrusted_signer`;
+they install and run only on agents rebuilt with the custom key as their
+built-in system key. Until this version a stock agent accepted them, so a
+deployment that relies on custom-key system plugins must now ship a matching
+agent build alongside the server.
+
 Rotation: bumping the system signing key is a coordinated event —
 `task plugins:stage -- --new-key` makes the new key (without the flag it
 stops when the key is not there), the new key replaces `publisher.pub` and `SystemPublisherKey`, every
