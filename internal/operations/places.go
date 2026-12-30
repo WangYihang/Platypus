@@ -21,8 +21,21 @@ func newPlaces(n int, what string) places {
 	return places{taken: make(chan struct{}, n), what: what}
 }
 
+// free takes a place if one is free; done is nil if not.
+func (p places) free() (done func()) {
+	select {
+	case p.taken <- struct{}{}:
+		return func() { <-p.taken }
+	default:
+		return nil
+	}
+}
+
 // wait waits for a place until ctx is done.
 func (p places) wait(ctx context.Context) (done func(), err error) {
+	if done := p.free(); done != nil {
+		return done, nil
+	}
 	select {
 	case p.taken <- struct{}{}:
 		return func() { <-p.taken }, nil

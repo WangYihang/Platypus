@@ -818,7 +818,7 @@ func New(d Deps) *Service {
 		refresh: d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter, readWait: readShownAfter, serviceLook: serviceLookEvery,
 		enrollment: d.Enrollment, pki: d.PKI, ownHost: d.OwnHost,
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, checks: d.Checks, keyWithData: d.KeyWithData, restores: d.Restores, now: time.Now, started: time.Now(),
-		comparing: newPlaces(maxComparisons, "comparisons"), detached: newPlaces(maxDetached, "readings and actions"), follows: d.BulkTasks != nil,
+		comparing: newPlaces(maxComparisons, "comparisons"), follows: d.BulkTasks != nil,
 	}
 	// Half of a line of hosts waits: one or two always do on a busy server.
 	crowded := func() bool { return s.db.PoolStats().Waiting() >= maxConnectWork/2 }
@@ -829,7 +829,7 @@ func New(d Deps) *Service {
 	if s.bulk == nil {
 		s.bulk = NewBulkTasks(d.DB, d.Links, d.Distributor)
 	}
-	s.upg, s.reporting.places = s.bulk.Upgrades, s.bulk.hosts.reporting.places
+	s.upg, s.reporting.places, s.detached = s.bulk.Upgrades, s.bulk.hosts.reporting.places, s.bulk.hosts.detached
 	s.chain = s.defaultChain()
 	s.registerProjects()
 	s.registerHosts()

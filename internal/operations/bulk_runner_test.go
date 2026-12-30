@@ -937,7 +937,7 @@ func TestBulkKindsForLookOnlyHosts(t *testing.T) {
 		}
 	}
 	slices.Sort(got)
-	if want := []string{bulkKindAgentUpgrade, bulkKindHostReport, bulkKindPluginInstall, bulkKindPluginUpgrade}; !slices.Equal(got, want) {
+	if want := []string{bulkKindAgentUpgrade, bulkKindHostReport, taskKindInventoryRead, bulkKindPluginInstall, bulkKindPluginUpgrade}; !slices.Equal(got, want) {
 		t.Errorf("sent to look-only hosts: %q, want %q", got, want)
 	}
 }

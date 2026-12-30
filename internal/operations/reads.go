@@ -23,9 +23,16 @@ type StillReading struct {
 	Read string `json:"read" example:"services"`
 	// SinceUnix may be before the request: somebody else asked for it.
 	SinceUnix int64 `json:"reading_since_unix"`
+	// WaitingTaskID: all places of the server are taken, and it waits for one
+	// as this task.
+	WaitingTaskID string `json:"waiting_task_id,omitempty"`
 }
 
 func (r *StillReading) Error() string {
+	if r.WaitingTaskID != "" {
+		return "the server is busy: this waits since " + time.Unix(r.SinceUnix, 0).UTC().Format(time.RFC3339) +
+			" and starts by itself; get_inventory_status says when it is done"
+	}
 	return "the host is being read since " + time.Unix(r.SinceUnix, 0).UTC().Format(time.RFC3339) +
 		"; the result will be stored, get_inventory_status says when"
 }
@@ -38,12 +45,13 @@ func (s *Service) readNow(ctx context.Context, c *Call, host *storage.Host, read
 
 // readAs is readNow that never becomes a task if task is false.
 func (s *Service) readAs(ctx context.Context, c *Call, host *storage.Host, read string, limit time.Duration, task bool, do func(context.Context) error) error {
-	now := time.Now()
-	done, err := s.detached.take(ctx)
+	hasWaited := ctx.Value(hasWaitedKey{}) != nil
+	done, err := s.placeToRead(ctx, c, host, read, task)
 	if err != nil {
 		return err
 	}
-	id, since, err := s.db.HostWork().BeginRead(ctx, host, c.Caller.UserID, read, now)
+	now := time.Now()
+	id, since, err := s.beginRead(ctx, c, host, read, hasWaited)
 	if err != nil || id == "" {
 		done()
 	}
@@ -73,8 +81,8 @@ func (s *Service) readAs(ctx context.Context, c *Call, host *storage.Host, read 
 		ended <- err
 	}()
 	wait := s.readWait
-	if c.Caller.Origin.bounded() {
-		wait = limit + workDBTimeout // no page is locked, and a model wants the result
+	if c.Caller.Origin.bounded() || hasWaited {
+		wait = limit + workDBTimeout // no page is locked, and a model or the task wants the result
 	}
 	select {
 	case err := <-ended:
@@ -101,19 +109,20 @@ func (s *Service) collect(ctx context.Context, c *Call, kind string, do func(con
 type ReadStatus struct {
 	Read             string `json:"read" enums:"package_files,list_packages,list_services,list_listeners" jsonschema:"package_files: the check of installed files. list_…: a list for the comparison of hosts."`
 	ReadingSinceUnix int64  `json:"reading_since_unix,omitempty" jsonschema:"It is being read since then; absent when it is not."`
+	WaitingTaskID    string `json:"waiting_task_id,omitempty" jsonschema:"It waits since then for a free place on the server, as this task."`
 	LastAttemptUnix  int64  `json:"last_attempt_unix"`
 	LastSuccessUnix  int64  `json:"last_success_unix"`
 	LastError        string `json:"last_error,omitempty"`
 }
 
-func readStatuses(statuses map[string]*storage.InventoryStatus, reading map[string]time.Time) []ReadStatus {
+func readStatuses(statuses map[string]*storage.InventoryStatus, reading map[string]readingNow) []ReadStatus {
 	out := []ReadStatus{}
 	for _, read := range inventory.OnDemandReads {
 		st, since := statuses[read], reading[read]
-		if st == nil && since.IsZero() {
+		if st == nil && since.unix == 0 {
 			continue
 		}
-		r := ReadStatus{Read: read, ReadingSinceUnix: unixOrZero(since)}
+		r := ReadStatus{Read: read, ReadingSinceUnix: since.unix, WaitingTaskID: since.waits}
 		if st != nil {
 			r.LastAttemptUnix, r.LastSuccessUnix, r.LastError = st.LastAttemptUnix, st.LastSuccessUnix, st.LastError
 		}

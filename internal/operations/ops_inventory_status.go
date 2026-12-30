@@ -52,7 +52,10 @@ type InventoryKindStatus struct {
 	IntervalSeconds int64 `json:"interval_seconds"`
 	LastAttemptUnix int64 `json:"last_attempt_unix"`
 	// ReadingSinceUnix: somebody asked to collect it now, and it is not done.
-	ReadingSinceUnix    int64  `json:"reading_since_unix,omitempty" jsonschema:"Somebody asked to collect it now and it is not done; absent when it is."`
+	ReadingSinceUnix int64 `json:"reading_since_unix,omitempty" jsonschema:"Somebody asked to collect it now and it is not done; absent when it is."`
+	// WaitingTaskID: all places of the server are taken, and it waits for one
+	// since then, as this task.
+	WaitingTaskID       string `json:"waiting_task_id,omitempty" jsonschema:"It waits since then for a free place on the server, as this task."`
 	LastSuccessUnix     int64  `json:"last_success_unix"`
 	LastError           string `json:"last_error,omitempty"`
 	LastTrigger         string `json:"last_trigger,omitempty" enums:"connect,manual,schedule,alert"`
@@ -108,13 +111,15 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory policy", Err: err}
 	}
+	// Before the statuses: what ends meanwhile is still read then, and not gone
+	// without a result.
+	reading, acts, err := s.readingOnHost(ctx, c.Host.ID)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load what is being done", Err: err}
+	}
 	statuses, err := s.db.InventoryStatuses().ListByHost(ctx, c.Host.ID)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load inventory status", Err: err}
-	}
-	reading, acts, err := s.db.HostWork().OnHost(ctx, c.Host.ID)
-	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load what is being done", Err: err}
 	}
 	held, err := inventory.HeldBack(ctx, s.db, c.Host.AgentID)
 	if err != nil {
@@ -137,7 +142,7 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 	}
 	for _, kind := range inventory.Kinds {
 		ks := kindStatus(c.Host, kind, pol, statuses[kind], inventory.Interval(schedule, kind), sooner, now.Unix())
-		ks.ReadingSinceUnix = unixOrZero(reading[kind])
+		ks.ReadingSinceUnix, ks.WaitingTaskID = reading[kind].unix, reading[kind].waits
 		ks.MissingPermissions = ungranted[ks.PluginID]
 		if b := held[ks.PluginID]; b != nil {
 			ks.HeldBack = pluginHold(b)

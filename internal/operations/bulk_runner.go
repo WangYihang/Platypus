@@ -47,6 +47,7 @@ const (
 // Codes of a host in a bulk task: what State alone does not say.
 const (
 	bulkCodeNotSent      = storage.BulkCodeNotSent
+	bulkCodeServerBusy   = "server_busy" // a reading that found no place
 	bulkCodeNoReply      = "no_reply"
 	bulkCodeAgentError   = "agent_error"
 	bulkCodeExitNonzero  = "exit_nonzero"
@@ -99,7 +100,8 @@ type bulkKind struct {
 	cancel func(s *Service, ctx context.Context, t *storage.BulkTask, by string) error
 	// prepare turns a stored task into the work to do on each host. An
 	// error other than errNotNow says that it never will. Nil for a followed
-	// task: other code does the work.
+	// task: other code does the work. Its operation has the row in the activity
+	// log, so there is no category; so it is for readings, which can be both.
 	prepare func(ctx context.Context, t *storage.BulkTask, secrets string) (*bulkWork, error)
 }
 
@@ -187,6 +189,8 @@ type BulkTasks struct {
 	// installs is how many hosts a plugin task runs on at once; tests change it.
 	installs int
 
+	reads waitingReads
+
 	mu sync.Mutex
 	// pumps are the tasks being run here; the channel closes when the
 	// pump ends.
@@ -220,12 +224,14 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 		Upgrades: NewAgentUpgrades(db, links, dist), hosts: &Service{db: db, links: links, authz: authz.New(db), now: time.Now},
 		pumps: map[string]chan struct{}{}, notices: map[string]bool{}, arriving: map[string]int64{}, updatePoll: 3 * time.Second, updateBack: 10 * time.Minute,
 		probe: func(string) error { return nil }, installs: BulkInstallConcurrency,
-		stopLook: time.Second, recheck: 15 * time.Second,
+		stopLook: time.Second, recheck: 15 * time.Second, reads: waitingReads{away: map[string]time.Time{}},
 	}
 	b.hosts.bulk = b
 	b.hosts.chain = b.hosts.defaultChain()
 	b.hosts.reporting.places = newPlaces(maxHostReports, "reports")
-	b.hosts.registerHostReport()
+	b.hosts.detached = newPlaces(maxDetached, "readings and actions")
+	b.hosts.registerInventory()
+	b.hosts.registerReadAgain()
 	b.packages, b.compared, b.sshKeysNow = b.collectPackages, b.compareNow, b.collectSSHKeys
 	b.kinds = map[string]bulkKind{
 		bulkKindExec:           execBulkKind(links),
@@ -246,7 +252,7 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 
 		taskKindSecurityScan:    scanTaskKind(),
 		taskKindConfigAudit:     scanTaskKind(),
-		taskKindInventoryRead:   {action: authz.InventoryRefresh, retry: (*Service).retryRead},
+		taskKindInventoryRead:   b.readKind(),
 		taskKindServiceAction:   {action: authz.HostsExec},
 		taskKindContainerAction: {action: authz.HostsExec},
 	}
@@ -653,7 +659,7 @@ func (b *BulkTasks) closeQueued(ctx context.Context, reach storage.HostReach, t 
 // change that ended the task writes its activity row.
 func (b *BulkTasks) after(ctx context.Context, t *storage.BulkTask, finished bool) {
 	// What is followed has a row of its own: that of the operation.
-	if finished && b.kinds[t.Kind].prepare != nil {
+	if finished && b.kinds[t.Kind].category != "" {
 		if full, err := b.db.BulkTasks().Get(ctx, storage.AllHosts(), t.ID); full != nil {
 			activity.Record(b.endRow(full))
 		} else {
@@ -667,12 +673,8 @@ func (b *BulkTasks) after(ctx context.Context, t *storage.BulkTask, finished boo
 // creator. What it ran and answered stays in the task.
 func (b *BulkTasks) endRow(t *storage.BulkTask) activity.Input {
 	dur := t.FinishedAt - t.CreatedAt
-	category := b.kinds[t.Kind].category
-	if category == "" { // a kind only a newer server knows
-		category = storage.CategoryAgent
-	}
 	in := activity.Input{
-		Category: category, Action: "bulk_task.end",
+		Category: b.kinds[t.Kind].category, Action: "bulk_task.end",
 		ProjectID: &t.ProjectID, TargetType: "bulk_task", TargetID: t.ID,
 		Outcome: storage.OutcomeSuccess, DurationMs: &dur, At: time.UnixMilli(t.FinishedAt).UTC(),
 	}
@@ -724,6 +726,7 @@ func (b *BulkTasks) Run(ctx context.Context) {
 	waiting := map[string]time.Time{}
 	for {
 		b.sweep(ctx)
+		b.tendReads(ctx)
 		waiting = b.adopt(ctx, waiting)
 		select {
 		case <-ctx.Done():
@@ -781,7 +784,7 @@ func (b *BulkTasks) adopt(ctx context.Context, waiting map[string]time.Time) map
 	}
 	kinds := make([]string, 0, len(b.kinds))
 	for k, kind := range b.kinds {
-		if kind.prepare == nil {
+		if kind.prepare == nil || k == taskKindInventoryRead { // tendReads
 			continue
 		}
 		kinds = append(kinds, k)

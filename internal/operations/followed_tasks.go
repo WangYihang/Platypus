@@ -28,7 +28,8 @@ const (
 	taskKindContainerAction = "container_action"
 )
 
-// maxDetached is how many readings and actions go on at a time.
+// maxDetached is how many readings and actions go on at a time, on one server.
+// A reading that finds no place waits as a task (waiting_reads.go).
 const maxDetached = 500
 
 func scanTaskKind() bulkKind {
@@ -220,7 +221,9 @@ func (s *Service) retryRead(ctx context.Context, caller *Caller, t *storage.Bulk
 	if view, unknown := s.bulkTaskNow(ctx, storage.AllHosts(), id); unknown == nil {
 		return view, nil // Whether it failed is in the task.
 	}
-	if err == nil {
+	if on, ok := errors.AsType[*StillReading](err); ok && on.WaitingTaskID != "" {
+		return s.bulkTaskNow(ctx, storage.AllHosts(), on.WaitingTaskID)
+	} else if ok || err == nil {
 		err = Errorf(apierror.CodeConflict, "it is being read already")
 	}
 	return nil, err
