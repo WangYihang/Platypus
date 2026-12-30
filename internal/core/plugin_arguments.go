@@ -57,28 +57,53 @@ func CheckPluginCall(pluginID, method string, payload []byte) error {
 		return notObject
 	}
 	for dec.More() {
-		t, err := dec.Token()
-		name, ok := t.(string)
-		var value json.RawMessage
-		if err != nil || !ok || dec.Decode(&value) != nil {
+		name, value, ok := nextJSONField(dec)
+		if !ok {
 			return notObject
 		}
-		for field, rule := range rules {
-			if !strings.EqualFold(field, name) {
-				continue
-			}
-			if wrong := rule(value); wrong != "" {
-				return &PluginArgumentError{field + " of " + method + " " + wrong}
-			}
+		if err := checkArgumentField(method, name, value, rules); err != nil {
+			return err
 		}
 	}
-	if _, err := dec.Token(); err != nil {
-		return notObject
-	}
-	if _, err := dec.Token(); err != io.EOF {
+	if !objectClosed(dec) {
 		return notObject
 	}
 	return nil
+}
+
+// nextJSONField reads one "name": value pair from inside a JSON object; ok is
+// false when the name is not a string or the value cannot be decoded.
+func nextJSONField(dec *json.Decoder) (name string, value json.RawMessage, ok bool) {
+	t, err := dec.Token()
+	name, ok = t.(string)
+	if err != nil || !ok || dec.Decode(&value) != nil {
+		return "", nil, false
+	}
+	return name, value, true
+}
+
+// checkArgumentField applies every rule whose field name matches name (case
+// insensitively), returning the first violation.
+func checkArgumentField(method, name string, value json.RawMessage, rules map[string]argumentRule) error {
+	for field, rule := range rules {
+		if !strings.EqualFold(field, name) {
+			continue
+		}
+		if wrong := rule(value); wrong != "" {
+			return &PluginArgumentError{field + " of " + method + " " + wrong}
+		}
+	}
+	return nil
+}
+
+// objectClosed reports whether the decoder is at the closing brace of the
+// object followed by end of input (no trailing tokens).
+func objectClosed(dec *json.Decoder) bool {
+	if _, err := dec.Token(); err != nil { // the closing '}'
+		return false
+	}
+	_, err := dec.Token()
+	return err == io.EOF
 }
 
 func checkRPC(req *v2pb.RpcRequest) error {

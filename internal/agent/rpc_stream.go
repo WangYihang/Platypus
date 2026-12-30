@@ -158,11 +158,8 @@ func dispatchRPCInner(ctx context.Context, req *v2pb.RpcRequest, h AgentRPCHandl
 	// its method before any handler sees it (docs/design/look-only.md). The
 	// methods that only look are served; plugin_call is looked at by its plugin
 	// and method in its own case below.
-	if lookonly.Active() {
-		name := rpcMethodName(req)
-		if v, _ := lookonly.RPCMethodVerdict(name); v == lookonly.Refuse {
-			return &v2pb.RpcResponse{Error: lookonly.RefuseMessage()}
-		}
+	if resp := lookOnlyRPCRefusal(req); resp != nil {
+		return resp
 	}
 	switch p := req.Payload.(type) {
 	case *v2pb.RpcRequest_Exec:
@@ -235,16 +232,36 @@ func dispatchRPCInner(ctx context.Context, req *v2pb.RpcRequest, h AgentRPCHandl
 	case *v2pb.RpcRequest_ConnectCheck:
 		return serveConnectCheck(ctx, p.ConnectCheck, h)
 	case *v2pb.RpcRequest_PluginCall:
-		if h.PluginCall == nil {
-			return unsupported("plugin_call")
-		}
-		if lookonly.Active() && !lookonly.PluginCallAllowed(p.PluginCall.GetPluginId(), p.PluginCall.GetMethod()) {
-			return &v2pb.RpcResponse{Error: lookonly.RefuseMessage()}
-		}
-		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_PluginCall{PluginCall: h.PluginCall(ctx, p.PluginCall)}}
+		return servePluginCall(ctx, p.PluginCall, h)
 	default:
 		return &v2pb.RpcResponse{Error: "agent: unknown RPC payload type"}
 	}
+}
+
+// lookOnlyRPCRefusal refuses, on a look-only host, an RPC whose method runs,
+// writes or connects, before any handler sees it. It returns nil when the host
+// is not look-only or the method is served. plugin_call is handled per plugin
+// and method in servePluginCall, not here.
+func lookOnlyRPCRefusal(req *v2pb.RpcRequest) *v2pb.RpcResponse {
+	if !lookonly.Active() {
+		return nil
+	}
+	if v, _ := lookonly.RPCMethodVerdict(rpcMethodName(req)); v == lookonly.Refuse {
+		return &v2pb.RpcResponse{Error: lookonly.RefuseMessage()}
+	}
+	return nil
+}
+
+// servePluginCall dispatches plugin_call, refusing it on a look-only host when
+// the plugin and method are not among those a look-only host serves.
+func servePluginCall(ctx context.Context, req *v2pb.PluginCallRequest, h AgentRPCHandlers) *v2pb.RpcResponse {
+	if h.PluginCall == nil {
+		return unsupported("plugin_call")
+	}
+	if lookonly.Active() && !lookonly.PluginCallAllowed(req.GetPluginId(), req.GetMethod()) {
+		return &v2pb.RpcResponse{Error: lookonly.RefuseMessage()}
+	}
+	return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_PluginCall{PluginCall: h.PluginCall(ctx, req)}}
 }
 
 func serveNeighbours(ctx context.Context, req *v2pb.NeighboursRequest, h AgentRPCHandlers) *v2pb.RpcResponse {
@@ -265,44 +282,16 @@ func unsupported(name string) *v2pb.RpcResponse {
 	return &v2pb.RpcResponse{Error: "agent: RPC not supported by this agent: " + name}
 }
 
-// rpcMethodName is the look-only name of an RPC request's method, matching the
-// payload types of dispatchRPCInner. An unrecognised payload returns "", which
-// RPCMethodVerdict refuses. Kept beside the switch so the two stay in step.
+// rpcMethodName is the look-only name of an RPC request's method: the proto
+// field name of the payload oneof member that is set, which is exactly the
+// method name RPCMethodVerdict and the dispatch switch use. An unset payload
+// returns "", which RPCMethodVerdict refuses. Reading it from the descriptor
+// keeps it in step with the proto without a parallel switch to maintain.
 func rpcMethodName(req *v2pb.RpcRequest) string {
-	switch req.Payload.(type) {
-	case *v2pb.RpcRequest_Exec:
-		return "exec"
-	case *v2pb.RpcRequest_ListDir:
-		return "list_dir"
-	case *v2pb.RpcRequest_Stat:
-		return "stat"
-	case *v2pb.RpcRequest_Delete:
-		return "delete"
-	case *v2pb.RpcRequest_Rename:
-		return "rename"
-	case *v2pb.RpcRequest_Mkdir:
-		return "mkdir"
-	case *v2pb.RpcRequest_Chmod:
-		return "chmod"
-	case *v2pb.RpcRequest_SysInfo:
-		return "sys_info"
-	case *v2pb.RpcRequest_ProcessList:
-		return "process_list"
-	case *v2pb.RpcRequest_SecurityScan:
-		return "security_scan"
-	case *v2pb.RpcRequest_ListSecurityChecks:
-		return "list_security_checks"
-	case *v2pb.RpcRequest_ConfigAudit:
-		return "config_audit"
-	case *v2pb.RpcRequest_ListConfigAuditors:
-		return "list_config_auditors"
-	case *v2pb.RpcRequest_Neighbours:
-		return "neighbours"
-	case *v2pb.RpcRequest_ConnectCheck:
-		return "connect_check"
-	case *v2pb.RpcRequest_PluginCall:
-		return "plugin_call"
-	default:
+	m := req.ProtoReflect()
+	fd := m.WhichOneof(m.Descriptor().Oneofs().ByName("payload"))
+	if fd == nil {
 		return ""
 	}
+	return string(fd.Name())
 }
