@@ -1,6 +1,6 @@
 # The install command checks the server (#709)
 
-**Status: proposed.** Nothing is built. The pictures are of the real web UI with made-up data and a throwaway change.
+**Status: built, for v2.13.0.** The pictures are of the real web UI with made-up data and a throwaway change.
 
 **In short.** The install command carries the certificate that the server is checked with. With another certificate nothing is
 downloaded and nothing runs, and the one-time link does not reach the wrong server. *Skip TLS verification* starts off for everybody.

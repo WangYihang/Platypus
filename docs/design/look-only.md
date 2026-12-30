@@ -1,6 +1,6 @@
 # A host that can only be looked at (#710)
 
-**Status: proposed.** Nothing is built. The pictures are of the real web UI with made-up data and a throwaway change.
+**Status: built, for v2.13.0.** The pictures are of the real web UI with made-up data and a throwaway change.
 
 **In short.** Whoever runs a host can set it to *look only*, on the host itself. The agent then answers what looks, and refuses all that runs,
 writes, connects or installs. The server cannot change that, so whoever takes over the server cannot run anything there either.
