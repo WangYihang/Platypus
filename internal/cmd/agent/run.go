@@ -103,6 +103,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	)
 
 	resolveLookOnly(logger, identityDir)
+	keepRebootJob(logger, identityDir, "/etc/cron.d")
 	// Let `look-only on|off` restart this agent in place to re-read the mark.
 	installLookOnlyRestart(ctx, logger, opts, installedBin)
 	// And let a normal agent notice `look-only on` itself (within seconds) when
