@@ -110,23 +110,46 @@ func (t *tailCapture) truncated() bool { return t.total > int64(t.limit) }
 func (t *tailCapture) String() string { return outputText(t.buf) }
 
 func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
-	if !pctx.granted[pluginbundle.CapExec] {
-		returnEnvelope(p, stack, denied("exec"))
+	req, program, abort, ok := pctx.decodeAndGateExec(p, stack)
+	if !ok {
+		returnEnvelope(p, stack, abort)
 		return
+	}
+	cctx := ctx
+	if req.TimeoutMS > 0 {
+		var cancel context.CancelFunc
+		cctx, cancel = context.WithTimeout(ctx, time.Duration(req.TimeoutMS)*time.Millisecond)
+		defer cancel()
+	}
+	// Running an operator-approved command *is* the capability. The
+	// gate is gateCommand (in decodeAndGateExec), not the shape of this call.
+	cmd := exec.CommandContext(cctx, program, req.Args...) //nolint:gosec // G204: allowlist-gated above
+	cmd.Args[0] = req.Command
+	cmd.WaitDelay = execWaitDelay
+	if env, ok := pctx.applyExecEnv(ctx, cmd, program, req); !ok {
+		returnEnvelope(p, stack, env)
+		return
+	}
+	kept, _ := ctx.Value(execOutputKey{}).(*ExecOutput)
+	returnEnvelope(p, stack, finishExec(cctx, cmd, kept, req))
+}
+
+// decodeAndGateExec reads and decodes the exec request and checks it against the
+// capability, the manifest allowlist and, on a look-only host, the command
+// table. It returns the resolved program, or ok=false with the envelope to send.
+func (pctx *pluginCtx) decodeAndGateExec(p *extism.CurrentPlugin, stack []uint64) (req execRequest, program string, abort envelope, ok bool) {
+	if !pctx.granted[pluginbundle.CapExec] {
+		return req, "", denied("exec"), false
 	}
 	raw, err := readStringArg(p, stack[0])
 	if err != nil {
-		returnEnvelope(p, stack, failed("read_request: "+err.Error()))
-		return
+		return req, "", failed("read_request: " + err.Error()), false
 	}
-	var req execRequest
 	if err := json.Unmarshal([]byte(raw), &req); err != nil {
-		returnEnvelope(p, stack, failed("decode_request: "+err.Error()))
-		return
+		return req, "", failed("decode_request: " + err.Error()), false
 	}
 	if pctx.manifest.Capabilities.Exec == nil {
-		returnEnvelope(p, stack, denied("exec (no manifest spec)"))
-		return
+		return req, "", denied("exec (no manifest spec)"), false
 	}
 	// "*" in the commands list is the unrestricted-exec marker. It's
 	// only a sane choice for system plugins (which the operator
@@ -135,8 +158,7 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 	// third-party plugins so it doesn't get rubber-stamped.
 	program, refusal := gateCommand(pctx.manifest.Capabilities.Exec.Commands, req.Command, req.Env, "exec")
 	if refusal != nil {
-		returnEnvelope(p, stack, *refusal)
-		return
+		return req, "", *refusal, false
 	}
 	// On a look-only host, the manifest allowlist is not enough: the plugin
 	// still builds the arguments, so a program it may run (systemctl, rpm,
@@ -145,38 +167,43 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 	// environment and working directory are the agent's, not the plugin's.
 	if lookonly.Active() {
 		if reason := lookonly.CheckExecCommand(pctx.id, pctx.method(), program, req.Args); reason != "" {
-			returnEnvelope(p, stack, denied(reason))
-			return
+			return req, "", denied(reason), false
 		}
 	}
+	return req, program, envelope{}, true
+}
 
-	cctx := ctx
-	if req.TimeoutMS > 0 {
-		var cancel context.CancelFunc
-		cctx, cancel = context.WithTimeout(ctx, time.Duration(req.TimeoutMS)*time.Millisecond)
-		defer cancel()
-	}
-	// Running an operator-approved command *is* the capability. The
-	// gate is gateCommand above, not the shape of this call.
-	cmd := exec.CommandContext(cctx, program, req.Args...) //nolint:gosec // G204: allowlist-gated above
-	cmd.Args[0] = req.Command
-	cmd.WaitDelay = execWaitDelay
-	if lookonly.Active() {
+// applyExecEnv sets the child's environment, working directory and (for brew)
+// run-as credential before it starts. It returns ok=false with the envelope to
+// send when brew must not run or the plugin's environment cannot be applied.
+func (pctx *pluginCtx) applyExecEnv(ctx context.Context, cmd *exec.Cmd, program string, req execRequest) (abort envelope, ok bool) {
+	// Homebrew's brew refuses to run as root, so a root agent runs it as the
+	// user that owns it, in the fixed short environment with that user's HOME
+	// and cwd / — for every agent, look-only or not. Other commands and
+	// non-root agents are untouched.
+	switch handled, refuse := pctx.brewOwnerAdjust(cmd, program); {
+	case refuse:
+		return failed("exec: Homebrew's owner is unknown or a system account; brew is not run"), false
+	case handled:
+		// brewOwnerAdjust set the environment, directory and credential.
+	case lookonly.Active():
 		// Fixed by the agent: the plugin chooses neither the environment nor the
 		// working directory, and no run-as user applies (a look-only read runs as
 		// the agent). commandEnv is the same minimal environment host_command uses.
 		cmd.Dir, cmd.Env = "/", commandEnv
-	} else {
+	default:
 		cmd.Dir = req.CWD
 		if err := surround(ctx, cmd, nil, req.Env); err != nil {
-			returnEnvelope(p, stack, failed("exec: "+err.Error()))
-			return
+			return failed("exec: " + err.Error()), false
 		}
 	}
-	// Not cmd.Output, which loses stderr when the command succeeds. The end of
-	// each stream is kept, so a command that floods does not fill the agent's
-	// memory.
-	kept, _ := ctx.Value(execOutputKey{}).(*ExecOutput)
+	return envelope{}, true
+}
+
+// finishExec runs the prepared command and builds its response. Not cmd.Output,
+// which loses stderr when the command succeeds. The end of each stream is kept,
+// so a command that floods does not fill the agent's memory.
+func finishExec(cctx context.Context, cmd *exec.Cmd, kept *ExecOutput, req execRequest) envelope {
 	limit := resolveMaxOutputBytes(req.MaxOutputBytes)
 	stdout := &tailCapture{limit: limit}
 	stderr := &tailCapture{limit: limit}
@@ -184,7 +211,7 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 	if kept != nil {
 		cmd.Stdout, cmd.Stderr = &kept.Stdout, &kept.Stderr
 	}
-	err = runTree(cmd)
+	err := runTree(cmd)
 	if errors.Is(err, exec.ErrWaitDelay) {
 		err = nil // the command itself ended well
 	}
@@ -201,8 +228,7 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 			resp.Stderr += fmt.Sprintf("timed out after %d ms", req.TimeoutMS)
 		}
 	} else if err != nil {
-		returnEnvelope(p, stack, failed("exec: "+err.Error()))
-		return
+		return failed("exec: " + err.Error())
 	}
-	returnEnvelope(p, stack, okData(resp))
+	return okData(resp)
 }

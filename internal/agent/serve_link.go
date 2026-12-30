@@ -281,6 +281,12 @@ func dispatchAgentStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.
 		}
 	}
 
+	serveStreamByType(ctx, hdr, stream, deps)
+}
+
+// serveStreamByType routes a stream the plugin claim did not handle to its
+// legacy built-in handler, by stream type.
+func serveStreamByType(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser, deps AgentHandlerDeps) {
 	switch hdr.Type {
 	case v2pb.StreamType_STREAM_TYPE_RPC:
 		if err := ServeRPCStream(ctx, stream, deps.RPC); err != nil {

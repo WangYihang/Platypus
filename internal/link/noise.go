@@ -168,19 +168,26 @@ func CheckEndpoint(endpoint string) error {
 		}
 		name = before + zone // the rest is checked below, with the "%" removed
 	}
-	if i := strings.IndexFunc(name, func(r rune) bool {
-		switch {
-		case r >= '0' && r <= '9', r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
-			return false
-		case r == '.' || r == ':' || r == '-' || r == '_':
-			return false
-		default:
-			return true
-		}
-	}); i >= 0 {
+	if i := strings.IndexFunc(name, func(r rune) bool { return !endpointHostRune(r) }); i >= 0 {
 		return fmt.Errorf("host %q is not a hostname or IP address", host)
 	}
 	return CheckPort(port)
+}
+
+// endpointHostRune reports whether r may appear in an endpoint host: ASCII
+// letters and digits, and . : - _ (so a hostname, an IPv4 or an IPv6 address).
+// Anything else is refused — a quote or space would break out of the install
+// commands the endpoint is pasted into, and an internationalised name must be
+// given in its xn-- (punycode) form.
+func endpointHostRune(r rune) bool {
+	switch {
+	case r >= '0' && r <= '9', r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
+		return true
+	case r == '.' || r == ':' || r == '-' || r == '_':
+		return true
+	default:
+		return false
+	}
 }
 
 // SameEndpoint reports whether a and b, both HOST:PORT, are the same address.
