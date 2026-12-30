@@ -135,6 +135,7 @@ sudo systemctl start platypus-server
 
 **如需退回旧版本，必须有升级前使用 `--recordings` 制作的[备份](backup.md)**：v2.11.0 不能播放新版本压缩后的录像。
 [用一条命令升级](#用一条命令升级)时，使用 `sh upgrade.sh --with-recordings` 即可制作这样的备份。
+升级前，v2.11.0 会提示可以无损退回（*is possible without a loss*）。这只适用于数据库，不适用于录像。
 
 自动生效的变化：
 

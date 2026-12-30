@@ -190,6 +190,7 @@ The [usual steps](#upgrading-the-server) are enough, also with several replicas.
 
 **To go back you need a [backup](backup.md) from before the upgrade, made with `--recordings`**: v2.11.0 cannot play the recordings that this version packs.
 [One command](#with-one-command) makes such a backup with `sh upgrade.sh --with-recordings`.
+v2.11.0 says before the upgrade that going back *is possible without a loss*. That is true for the database only, not for the recordings.
 
 What changes by itself:
 
