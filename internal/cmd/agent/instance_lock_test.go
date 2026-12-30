@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -66,8 +67,13 @@ func TestMain(m *testing.M) {
 			fmt.Println(err)
 			os.Exit(1)
 		}
+		restart := make(chan os.Signal, 1)
+		signal.Notify(restart, syscall.SIGHUP) // also where nohup had it ignored
 		fmt.Println("ready")
-		time.Sleep(time.Minute)
+		select {
+		case <-restart:
+		case <-time.After(time.Minute):
+		}
 		runtime.KeepAlive(l) // the garbage collector would close its file and free the lock
 	}
 }
@@ -132,7 +138,7 @@ func TestLookOnlyMain_SignalsTheRunningAgent(t *testing.T) {
 	if rc := lookOnlyMain([]string{"off", "--data-dir", dir}); rc != 0 {
 		t.Fatalf("rc = %d", rc)
 	}
-	// The helper does not listen for the signal, so it ends.
+	// The helper ends at the signal.
 	if err := newInstanceLock(quietLogger(), dir).acquire(10 * time.Second); err != nil {
 		t.Fatal(err)
 	}

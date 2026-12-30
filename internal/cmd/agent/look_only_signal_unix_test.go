@@ -4,8 +4,10 @@ package agent
 
 import (
 	"os"
+	"slices"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/lookonly"
@@ -14,26 +16,36 @@ import (
 
 // An agent that has noticed the mark by itself does not restart once more.
 func TestRestartOnSignal_OnlyWhenTheMarkIsAnother(t *testing.T) {
-	t.Cleanup(func() { lookonly.SetActive(false) })
-	dir := t.TempDir()
-	signals, restarted := make(chan os.Signal), make(chan bool, 9)
-	go restartOnSignal(t.Context(), quietLogger(), dir, signals, func() error { restarted <- lookonly.Read(dir).Set; return nil })
+	synctest.Test(t, func(t *testing.T) {
+		t.Cleanup(func() { lookonly.SetActive(false) })
+		dir := t.TempDir()
+		signals := make(chan os.Signal)
+		var restarted []bool
+		go restartOnSignal(t.Context(), quietLogger(), dir, signals, func() error {
+			restarted = append(restarted, lookonly.Read(dir).Set)
+			return nil
+		})
+		hup := func() {
+			signals <- syscall.SIGHUP
+			synctest.Wait() // it is handled, and the next one is waited for
+		}
 
-	if err := lookonly.Enable(dir, time.Now(), false); err != nil {
-		t.Fatal(err)
-	}
-	lookonly.SetActive(true)
-	signals <- syscall.SIGHUP // nothing to do
-	if err := lookonly.Disable(dir); err != nil {
-		t.Fatal(err)
-	}
-	signals <- syscall.SIGHUP
-	if set := <-restarted; set {
-		t.Error("restarted with the mark that it runs with")
-	}
-	if len(restarted) > 0 {
-		t.Error("restarted twice")
-	}
+		if err := lookonly.Enable(dir, time.Now(), false); err != nil {
+			t.Fatal(err)
+		}
+		lookonly.SetActive(true)
+		hup()
+		if len(restarted) != 0 {
+			t.Error("restarted with the mark that it runs with")
+		}
+		if err := lookonly.Disable(dir); err != nil {
+			t.Fatal(err)
+		}
+		hup()
+		if !slices.Equal(restarted, []bool{false}) {
+			t.Errorf("restarted with the marks %v; want once, without one", restarted)
+		}
+	})
 }
 
 // The variable of an install command is gone with it: `off` works at once, and
