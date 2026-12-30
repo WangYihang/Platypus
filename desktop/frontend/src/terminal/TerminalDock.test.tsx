@@ -19,6 +19,7 @@ const host = (over: Partial<Host> = {}): Host => ({
     forwards_ports: false,
     serves_ssh: false,
     takes_files: false,
+    look_only: false,
     first_seen_at: "2026-01-01T00:00:00Z",
     last_seen_at: "2026-01-01T00:00:00Z",
     online: true,

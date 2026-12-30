@@ -192,10 +192,12 @@ func lockInstance(logger *slog.Logger, opts *options.Options) *instanceLock {
 	handedOver, err := goToAgentOfSystem(opts)
 	l := newInstanceLock(logger, agent.ResolveIdentityDir(opts.DataDir))
 	if err == nil && !handedOver {
-		handedOver = handKey(opts, l.dir)
-	}
-	if err == nil && !handedOver {
-		handedOver, err = l.acquireOrHandOver(opts)
+		if handedOver = handKey(opts, l.dir); !handedOver {
+			handedOver, err = l.acquireOrHandOver(opts)
+		}
+		if err == nil {
+			err = lookOnlyFromInstall(opts, l.dir)
+		}
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "platypus-agent: "+err.Error())

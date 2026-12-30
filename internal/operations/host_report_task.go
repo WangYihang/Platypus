@@ -37,7 +37,7 @@ type reportMaker struct {
 
 func (b *BulkTasks) reportKind() bulkKind {
 	return bulkKind{
-		action: authz.HostsRead, category: storage.CategoryAgent, stored: true,
+		action: authz.HostsRead, category: storage.CategoryAgent, stored: true, lookOnly: true,
 		prepare: func(_ context.Context, t *storage.BulkTask, _ string) (*bulkWork, error) {
 			var req CreateHostReportRequest
 			if err := json.Unmarshal([]byte(t.Request), &req); err != nil {

@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/readyscripts"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -145,11 +146,13 @@ type ScriptHostsRequest struct {
 
 func (r *ScriptHostsRequest) scope() Scope { return Scope{Project: r.Project} }
 
-// ScriptHosts are the hosts in scope now, those that have the interpreter's
-// system and the others, which a run leaves out.
+// ScriptHosts are the hosts in scope now, and those that a run leaves out.
 type ScriptHosts struct {
-	Hosts   int `json:"hosts"`
+	Hosts int `json:"hosts"`
+	// LeftOut have another system than the interpreter is for.
 	LeftOut int `json:"left_out"`
+	// LookOnly have the system, but are set to look only.
+	LookOnly int `json:"look_only"`
 }
 
 // ReadyScriptsRequest asks for the scripts that come with the server.
@@ -192,6 +195,11 @@ func (s *Service) registerScripts() {
 // runsOn: the interpreter is for the system os.
 func runsOn(interpreter, os string) bool {
 	return (interpreter == interpreterPowerShell) == (os == "windows")
+}
+
+// lookOnly: the host is set to look only, and would refuse the script (#710).
+func lookOnly(agent *plugincompat.Advertisement) bool {
+	return plugincompat.Resolve(agent).HasFeature(plugincompat.FeatureLookOnly)
 }
 
 func checkInterpreter(name string) error {
@@ -411,24 +419,27 @@ func (s *Service) getScript(ctx context.Context, c *Call, req *ScriptRequest) (*
 }
 
 // scriptTargets are the hosts of the project in reach that a script runs on, in scope
-// or with agents exactly those, and how many it leaves out because they have
-// another system.
-func (s *Service) scriptTargets(ctx context.Context, reach storage.HostReach, project, interpreter string, scope storage.AlertScope, agents []string) (on []*storage.BulkTaskHost, leftOut int, err error) {
+// or with agents exactly those, and how many it leaves out.
+func (s *Service) scriptTargets(ctx context.Context, reach storage.HostReach, project, interpreter string, scope storage.AlertScope, agents []string) (on []*storage.BulkTaskHost, count ScriptHosts, err error) {
 	hosts, err := s.db.Scripts().Hosts(ctx, reach, project, scope, agents)
 	if err != nil {
-		return nil, 0, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
+		return nil, count, &Error{Kind: apierror.CodeInternal, Msg: "list hosts", Err: err}
 	}
 	if missing := countDistinct(agents) - len(hosts); agents != nil && missing > 0 {
-		return nil, 0, Errorf(apierror.CodeInvalidArgument, "%d of the agents are not approved hosts of this project", missing)
+		return nil, count, Errorf(apierror.CodeInvalidArgument, "%d of the agents are not approved hosts of this project", missing)
 	}
 	for _, h := range hosts {
-		if !runsOn(interpreter, h.OS) {
-			leftOut++
-			continue
+		switch {
+		case !runsOn(interpreter, h.OS):
+			count.LeftOut++
+		case lookOnly(h.AgentSupport):
+			count.LookOnly++
+		default:
+			on = append(on, &storage.BulkTaskHost{HostID: h.ID, AgentID: h.AgentID, Hostname: h.Name})
 		}
-		on = append(on, &storage.BulkTaskHost{HostID: h.ID, AgentID: h.AgentID, Hostname: h.Name})
 	}
-	return on, leftOut, nil
+	count.Hosts = len(on)
+	return on, count, nil
 }
 
 func (s *Service) scriptHosts(ctx context.Context, c *Call, req *ScriptHostsRequest) (*ScriptHosts, error) {
@@ -440,8 +451,8 @@ func (s *Service) scriptHosts(ctx context.Context, c *Call, req *ScriptHostsRequ
 	if err != nil {
 		return nil, err
 	}
-	on, leftOut, err := s.scriptTargets(ctx, reach, c.Resource.ProjectID, req.Interpreter, scope, nil)
-	return &ScriptHosts{Hosts: len(on), LeftOut: leftOut}, err
+	_, count, err := s.scriptTargets(ctx, reach, c.Resource.ProjectID, req.Interpreter, scope, nil)
+	return &count, err
 }
 
 func (s *Service) readyScripts(context.Context, *Call, *ReadyScriptsRequest) (*ReadyScripts, error) {
@@ -469,11 +480,11 @@ func (s *Service) runScript(ctx context.Context, c *Call, req *RunScriptRequest)
 	if s.links == nil || s.bulk == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
-	hosts, leftOut, err := s.scriptTargets(ctx, reach, v.ProjectID, v.Interpreter, v.Scope, req.Agents)
+	hosts, count, err := s.scriptTargets(ctx, reach, v.ProjectID, v.Interpreter, v.Scope, req.Agents)
 	if err != nil {
 		return nil, err
 	}
-	c.describeRun(req, len(hosts), leftOut)
+	c.describeRun(req, count)
 	if len(hosts) == 0 {
 		return nil, &Error{Kind: apierror.CodeConflict, Msg: "there is no host to run the script on", Err: errNoScriptHosts}
 	}
@@ -496,12 +507,12 @@ func (s *Service) runScript(ctx context.Context, c *Call, req *RunScriptRequest)
 	return &view, nil
 }
 
-func (c *Call) describeRun(req *RunScriptRequest, hosts, leftOut int) {
-	c.setMeta("agents", hosts)
+func (c *Call) describeRun(req *RunScriptRequest, count ScriptHosts) {
+	c.setMeta("agents", count.Hosts)
 	if req.newHosts {
 		c.setMeta("new_hosts", true)
 	}
-	if leftOut > 0 {
+	if leftOut := count.LeftOut + count.LookOnly; leftOut > 0 {
 		c.setMeta("left_out", leftOut)
 	}
 }

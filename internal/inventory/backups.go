@@ -101,7 +101,7 @@ func newestFiles(ctx context.Context, svc *core.AgentLinkService, agentID string
 }
 
 // lookForBackups looks for the files of the checks. An agent whose plugin cannot do
-// it is no failed collection: the checks say that nothing is known.
+// it, or whose host is look only, is no failed collection: the checks say that nothing is known.
 func lookForBackups(
 	ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host, checks []*storage.BackupCheck, at int64,
 ) ([]*hostbackups.Backup, error) {
@@ -113,19 +113,23 @@ func lookForBackups(
 		paths[i] = c.Path
 	}
 	found, err := newestFiles(ctx, svc, host.AgentID, paths)
-	cannot := ""
-	if err != nil {
+	why, cannot := "", ""
+	switch {
+	case err == nil:
+	case strings.Contains(err.Error(), "host_look_only"):
+		why = hostbackups.WhyLookOnly
+	default:
 		if err = oldPlugin(FilesPluginID, err); !PluginUnavailable(err) && !strings.HasPrefix(err.Error(), pluginTooOld) {
 			return nil, err
 		}
-		cannot = err.Error()
+		why, cannot = hostbackups.WhyPlugin, err.Error()
 	}
 	out := make([]*hostbackups.Backup, len(checks))
 	for i, c := range checks {
 		out[i] = hostbackups.New(c, at)
 		switch {
-		case cannot != "":
-			out[i].Unknown(hostbackups.WhyPlugin, cannot)
+		case why != "":
+			out[i].Unknown(why, cannot)
 			continue
 		case i >= len(found):
 			out[i].Unknown(hostbackups.WhyTooMany, "the checks before it took too long")

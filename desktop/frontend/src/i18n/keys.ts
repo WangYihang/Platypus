@@ -28,6 +28,7 @@ export interface Texts {
     login: typeof import("./locales/en-US/login.json");
     logSearch: typeof import("./locales/en-US/logSearch.json");
     logs: typeof import("./locales/en-US/logs.json");
+    lookOnly: typeof import("./locales/en-US/lookOnly.json");
     notifications: typeof import("./locales/en-US/notifications.json");
     onboarding: typeof import("./locales/en-US/onboarding.json");
     overview: typeof import("./locales/en-US/overview.json");

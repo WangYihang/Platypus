@@ -270,7 +270,8 @@ func NewHostHooks(db *storage.DB, links *core.AgentLinkService) *HostHooks {
 	return &HostHooks{db: db, links: links}
 }
 
-// connectedHost returns the host of agentID when it is in projectID.
+// connectedHost returns the host of agentID when it is in projectID and does
+// not refuse what is written on it, being set to look only.
 func (h *HostHooks) connectedHost(ctx context.Context, agentID, projectID, what string) *storage.Host {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -281,7 +282,7 @@ func (h *HostHooks) connectedHost(ctx context.Context, agentID, projectID, what 
 		}
 		return nil
 	}
-	if host.ProjectID != projectID {
+	if host.ProjectID != projectID || lookOnly(host.AgentSupport) {
 		return nil
 	}
 	return host

@@ -56,7 +56,7 @@ function startOf(state: unknown, hosts: readonly string[], now: number): Sent {
 interface Props {
     projectID: string;
     running: boolean;
-    start: (asked: Search["asked"], hosts: readonly Host[]) => Promise<void>;
+    start: (asked: Search["asked"], hosts: readonly Host[], lookOnly: number) => Promise<void>;
     stop: () => void;
 }
 
@@ -86,13 +86,17 @@ export default function LogSearchForm({ projectID, running, start, stop }: Props
             const hosts = which === CHOSEN
                 ? await Promise.all(chosen.map((id) => getHost(projectID, id)))
                 : await listMatchingHosts(projectID, { tag, status: DECIDED.filter((s) => s !== "rejected") });
-            const some = hosts.filter((h) => h.agent_id);
+            const withAgent = hosts.filter((h) => h.agent_id);
+            const some = withAgent.filter((h) => !h.look_only);
+            const lookOnly = withAgent.length - some.length;
+            if (some.length === 0 && lookOnly > 0) throw new Error(t("logSearch:form.onlyLookOnly"));
             if (some.length === 0) throw new Error(t("logSearch:form.noHosts"));
             if (some.length > MAX_LOG_SEARCH_HOSTS) throw new Error(t("logSearch:form.tooMany", { n: some.length, max: MAX_LOG_SEARCH_HOSTS }));
             const [since, until] = hours ? [Date.now() - Number(hours) * 3_600_000, Date.now()] : between;
             void start(
                 { text, source, name: name.trim(), since: new Date(since).toISOString(), until: new Date(until).toISOString(), selector: which === CHOSEN ? "" : which },
                 some,
+                lookOnly,
             );
         },
     });

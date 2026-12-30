@@ -1,15 +1,16 @@
 import { useState } from "react";
 
-import CopyBlock from "@/components/CopyBlock";
 import OptionSelect from "@/components/OptionSelect";
 import RelativeTime from "@/components/RelativeTime";
 import { useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import type { IssueInstallResponse } from "@/lib/api";
 
+import InstallCommand from "./InstallCommand";
+
 // ThroughHosts is the command for a new host that does not reach the server:
 // it installs the agent through a host that does (#595).
-export default function ThroughHosts({ result }: { result: IssueInstallResponse }) {
+export default function ThroughHosts({ result, lookOnly }: { result: IssueInstallResponse; lookOnly: boolean }) {
     const t = useT();
     const ways = result.through_hosts ?? [];
     const [address, setAddress] = useState(ways[0]?.address ?? "");
@@ -33,7 +34,7 @@ export default function ThroughHosts({ result }: { result: IssueInstallResponse 
                     options={ways.map((w) => ({ value: w.address, label: `${w.hostname} · ${w.address}` }))}
                     onChange={setAddress}
                 />
-                <CopyBlock text={way.command} />
+                <InstallCommand text={way.command} lookOnly={lookOnly} />
             </div>
         </details>
     );

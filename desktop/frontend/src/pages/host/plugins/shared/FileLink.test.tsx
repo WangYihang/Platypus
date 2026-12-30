@@ -6,7 +6,7 @@ import FileLink from "./FileLink";
 
 let mayRead = true;
 vi.mock("../../HostContext", () => ({
-    useHostContext: () => ({ access: { can: (p: string) => p === "files:read" && mayRead } }),
+    useHostContext: () => ({ host: { look_only: false }, access: { can: (p: string) => p === "files:read" && mayRead } }),
 }));
 
 const show = () =>

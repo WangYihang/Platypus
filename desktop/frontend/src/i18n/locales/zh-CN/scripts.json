@@ -104,6 +104,7 @@
     "hosts": {
         "now_other": "现在有 {{count}} 台主机。",
         "windows_other": "另有 {{count}} 台 Windows 主机不会运行。",
-        "others_other": "另有 {{count}} 台不是 Windows 的主机不会运行。"
+        "others_other": "另有 {{count}} 台不是 Windows 的主机不会运行。",
+        "lookOnly_other": "另有 {{count}} 台主机仅允许查看，不会运行。"
     }
 }

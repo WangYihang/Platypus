@@ -703,5 +703,14 @@
         "confirm": "修改标签",
         "failed": "无法检查这些主机的访问权限"
     },
-    "asHostUser": "以 <user>{{user}}</user> 的身份"
+    "asHostUser": "以 <user>{{user}}</user> 的身份",
+    "lookOnly": {
+        "mark": "仅查看",
+        "hint": "此主机仅允许查看。只能在主机上通过 platypus-agent look-only off 关闭。",
+        "why": "此主机仅允许查看，agent 会拒绝此操作",
+        "refused": "此主机仅允许查看，agent 已拒绝此操作。此设置只能在主机上更改。",
+        "notRead": "此主机仅允许查看，未读取",
+        "updates": "仅查看，请在主机上安装更新",
+        "count_other": "{{count}} 台仅查看"
+    }
 }

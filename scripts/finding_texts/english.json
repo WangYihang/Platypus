@@ -1441,6 +1441,12 @@
         "report_log_gaps": {
             "text": "The logs were not read in full: {{gaps}} gaps."
         },
+        "report_look_only": {
+            "text": "This host is look only and does not provide this."
+        },
+        "report_look_only_place": {
+            "text": "{{place}}: not read, as the host is look only."
+        },
         "report_more_alerts": {
             "text": "There were more alerts than the report has."
         },

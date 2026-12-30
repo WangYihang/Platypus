@@ -1468,7 +1468,7 @@ export interface Backup {
     title?: string;
     /** UsualSize is the median of the files before. */
     usual_size?: number;
-    why?: "over_limit" | "unreadable" | "invalid" | "future" | "plugin" | "no_services" | "no_results" | "no_run" | (string & {});
+    why?: "over_limit" | "unreadable" | "invalid" | "future" | "plugin" | "look_only" | "no_services" | "no_results" | "no_run" | (string & {});
 }
 
 export interface BackupCheck {
@@ -1851,7 +1851,8 @@ export interface BulkTaskHostResponse {
     agent_id: string;
     /**
      * Code refines state for programs, such as exit_nonzero, not_sent,
-     * no_reply, server_stopped, forbidden, host_archived, those of a
+     * no_reply, server_stopped, forbidden, host_archived, host_look_only (the
+     * host is set to look only: it was left out, or its agent refused it), those of a
      * connection check, busy (another
      * batch is upgrading the agent), needs_approval, incompatible or
      * up_to_date.
@@ -1914,7 +1915,8 @@ export interface BulkTaskHostView {
     agent_id: string;
     /**
      * Code refines state for programs, such as exit_nonzero, not_sent,
-     * no_reply, server_stopped, forbidden, host_archived, those of a
+     * no_reply, server_stopped, forbidden, host_archived, host_look_only (the
+     * host is set to look only: it was left out, or its agent refused it), those of a
      * connection check, busy (another
      * batch is upgrading the agent), needs_approval, incompatible or
      * up_to_date.
@@ -4350,6 +4352,14 @@ export interface HostResponse {
      */
     latency_ms?: number;
     /**
+     * LookOnly: the agent advertised that the host is set to look only
+     * (docs/design/look-only.md), so it answers what looks and refuses all
+     * that runs, writes, connects or installs. The web UI shows this and
+     * leaves the host out of what it would refuse; the agent refuses
+     * regardless of what the server knows.
+     */
+    look_only: boolean;
+    /**
      * Machine is what tells the machine that the host runs on. Single host
      * only, not in the list.
      */
@@ -5696,7 +5706,8 @@ export interface LogSearchHost {
     agent_id: string;
     /**
      * Code is no_journal, no_file, not_a_file, not_readable, no_container,
-     * no_tool, not_reached (the search ended before its turn), or that of an error.
+     * no_tool, not_reached (the search ended before its turn), host_look_only
+     * (the host is set to look only and was not asked), or that of an error.
      */
     code?: string;
     /** Entries are the newest first; those without a time come last. */
@@ -8121,7 +8132,10 @@ export interface ScriptFields {
 
 export interface ScriptHosts {
     hosts: number;
+    /** LeftOut have another system than the interpreter is for. */
     left_out: number;
+    /** LookOnly have the system, but are set to look only. */
+    look_only: number;
 }
 
 export interface ScriptRun {

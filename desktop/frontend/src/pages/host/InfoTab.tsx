@@ -400,7 +400,7 @@ function AgentDetails({ host, sysInfo }: { host: Host; sysInfo: HostSysInfo | nu
                         { label: t("host:info.label.approval"), value: word("common:approval", host.approval_status) },
                     ]}
                 />
-                <ControlProof projectID={host.project_id} hostID={host.id} />
+                {!host.look_only && <ControlProof projectID={host.project_id} hostID={host.id} />}
             </div>
         </DetailsRow>
     );

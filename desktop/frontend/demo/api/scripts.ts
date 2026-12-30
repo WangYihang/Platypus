@@ -118,6 +118,6 @@ export const scriptRoutes: Routes = {
     [`GET ${P}/script_hosts`]: ({ at, query }): api.ScriptHosts => {
         const all = inside(at.project!, { tag: query.get("tag") ?? undefined, not_tag: query.get("not_tag") ?? undefined });
         const hosts = all.filter((h) => runsOn(h, query.get("interpreter") ?? undefined)).length;
-        return { hosts, left_out: all.length - hosts };
+        return { hosts, left_out: all.length - hosts, look_only: 0 };
     },
 };

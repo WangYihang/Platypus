@@ -29,7 +29,8 @@ export default function LogSearchPage() {
     return (
         <PageBody>
             <LogSearchForm projectID={project.id} running={running} start={start} stop={stop} />
-            {search?.state === "failed" && <InlineError what={t("logSearch:broken")} error={search.error} onRetry={() => start(search.asked, search.hosts)} />}
+            {search?.state === "failed" && <InlineError what={t("logSearch:broken")} error={search.error} onRetry={() => start(search.asked, search.hosts, search.lookOnly)} />}
+            {search && search.lookOnly > 0 && <p className="text-sm text-text-secondary">{t("logSearch:lookOnly", { count: search.lookOnly })}</p>}
             {running && (
                 <>
                     <div role="status" className="text-sm text-text-secondary">

@@ -10,12 +10,12 @@ import type { Access } from "@/lib/permissions";
 import { openFindings } from "@/lib/severity";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 
-import { type HostView, VIEW_GROUPS, hostViews, missingPlugins } from "./views";
+import { type HostView, type ViewedHost, VIEW_GROUPS, hostViews, missingPlugins } from "./views";
 import { useT } from "@/i18n";
 import { pluginName } from "@/lib/pluginName";
 
 interface Props {
-    os: string;
+    host: ViewedHost;
     access: Access;
     active?: HostView;
     href: (key: string) => string;
@@ -36,20 +36,24 @@ const LINK =
 
 // HostSidebar lists the views of one host in groups that fold, and the reports of its
 // plugins: who may ask for one may not see the plugins themselves.
-export default function HostSidebar({ os, access, active, reports, ...item }: Props) {
+export default function HostSidebar({ host, access, active, reports, ...item }: Props) {
     const t = useT();
-    const own = useId();
+    const prefix = useId();
     const [folded, setFolded] = useState<readonly string[]>([]);
     // A view reached some other way (a link, the palette) shows where it is.
     useOnValueChange(active?.key, () => setFolded((f) => f.filter((g) => g !== active?.group)));
-    const views = hostViews(os, access);
+    const views = hostViews(host, access);
     const report = useSearchParams()[0].get("report");
     const shown = active?.key === "plugins" ? reports.find((r) => r.id === report) : undefined;
     return (
         <nav aria-label={t("host:sidebar.label")} className="flex flex-col gap-4">
             {VIEW_GROUPS.map((group) => {
+                const inGroup = views.filter((v) => v.group === group);
+                const own = group === "system" ? reports : [];
+                // A look-only host leaves some empty.
+                if (inGroup.length + own.length === 0) return null;
                 const open = !folded.includes(group);
-                const id = `${own}-${group}`;
+                const id = `${prefix}-${group}`;
                 return (
                     <div key={group}>
                         <Button
@@ -64,26 +68,23 @@ export default function HostSidebar({ os, access, active, reports, ...item }: Pr
                             <ChevronDown className={cn("size-3.5!", !open && "-rotate-90")} />
                         </Button>
                         <ul id={id} hidden={!open}>
-                            {views
-                                .filter((v) => v.group === group)
-                                .map((v) => (
-                                    <li key={v.key}>
-                                        <Entry view={v} current={v === active && !shown} os={os} {...item} />
-                                    </li>
-                                ))}
-                            {group === "system" &&
-                                reports.map((r) => (
-                                    <li key={r.id}>
-                                        <Link
-                                            to={`${item.href("plugins")}?report=${encodeURIComponent(r.id)}`}
-                                            title={pluginName(r)}
-                                            aria-current={r === shown ? "page" : undefined}
-                                            className={cn(LOOK, LINK)}
-                                        >
-                                            <span className="truncate">{pluginName(r)}</span>
-                                        </Link>
-                                    </li>
-                                ))}
+                            {inGroup.map((v) => (
+                                <li key={v.key}>
+                                    <Entry view={v} current={v === active && !shown} host={host} {...item} />
+                                </li>
+                            ))}
+                            {own.map((r) => (
+                                <li key={r.id}>
+                                    <Link
+                                        to={`${item.href("plugins")}?report=${encodeURIComponent(r.id)}`}
+                                        title={pluginName(r)}
+                                        aria-current={r === shown ? "page" : undefined}
+                                        className={cn(LOOK, LINK)}
+                                    >
+                                        <span className="truncate">{pluginName(r)}</span>
+                                    </Link>
+                                </li>
+                            ))}
                         </ul>
                     </div>
                 );
@@ -95,7 +96,7 @@ export default function HostSidebar({ os, access, active, reports, ...item }: Pr
 function Entry({
     view,
     current,
-    os,
+    host,
     href,
     pending,
     liveSessions,
@@ -117,7 +118,7 @@ function Entry({
             className={cn(LOOK, LINK)}
         >
             {view.title}
-            {!pending && <Mark view={view} os={os} {...marks} />}
+            {!pending && <Mark view={view} host={host} {...marks} />}
         </Link>
     );
     if (view.key !== "timeline" || liveSessions === 0) return link;
@@ -140,13 +141,13 @@ function Entry({
 
 function Mark({
     view,
-    os,
+    host,
     installed,
     preparing,
     findings,
-}: Pick<Props, "os" | "installed" | "preparing" | "findings"> & { view: HostView }) {
+}: Pick<Props, "host" | "installed" | "preparing" | "findings"> & { view: HostView }) {
     const t = useT();
-    if (missingPlugins(view, os, installed).length > 0) {
+    if (missingPlugins(view, host, installed).length > 0) {
         return <span className="text-xs font-normal text-text-muted">{t(preparing ? "prepare:hostState" : "host:sidebar.needsPlugin")}</span>;
     }
     if (view.key === "security") {

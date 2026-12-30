@@ -3,6 +3,7 @@ import dayjs from "dayjs";
 import type { ActivityItem, TimelineEvent, TimelineSource, TimelineSourceName } from "@/lib/api";
 import { changeTitle } from "@/lib/detailText";
 import { listWords } from "@/lib/listWords";
+import { collectedKinds } from "@/lib/lookOnly";
 import { spaced, written } from "@/lib/nouns";
 import type { Permission } from "@/lib/permissions";
 import { pluginName } from "@/lib/pluginName";
@@ -189,12 +190,12 @@ export function missingSources(sources: readonly TimelineSource[]): string[] {
 }
 
 /** How far back the sources that are shown go. */
-export function reach(sources: readonly TimelineSource[]): string {
+export function reach(sources: readonly TimelineSource[], host: { look_only: boolean; os?: string }): string {
     // Of the failed logins the server does not say it.
     const shown = sources.filter((s) => s.shown && s.source !== "failed_logins");
     const known = shown.flatMap((s) => (s.since_us ? [t("host:timeline.reach.since", { source: inWords(s), day: dayjs(s.since_us / 1000).format(t("host:timeline.format.day")) })] : []));
     const nothing = shown.filter((s) => !s.since_us).map(inWords);
-    const kinds = (of: "not_collected" | "limited") => shown.flatMap((s) => s[of]?.map(kindLabel) ?? []).join(t("common:comma"));
+    const kinds = (of: "not_collected" | "limited") => shown.flatMap((s) => collectedKinds(s[of], host)?.map(kindLabel) ?? []).join(t("common:comma"));
     const [notCollected, limited] = [kinds("not_collected"), kinds("limited")];
     return [
         known.length > 0 && t("host:timeline.reach.backTo", { sources: known.join(t("common:comma")) }),

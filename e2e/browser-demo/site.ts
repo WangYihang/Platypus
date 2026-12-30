@@ -8,6 +8,12 @@ const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javas
 /** A folder somewhere on a website: the demo must not need the root. */
 export const SITE = "https://site.example.com/some/folder/";
 
+/**
+ * What the router notes when a test goes to a second page as somebody does who changes the address behind the #: LeaveGuard
+ * cannot ask there first, as the router did not make that entry of the history. The page opens all the same.
+ */
+const TYPED = "You are trying to use a blocker on a POP navigation to a location that was not created by";
+
 interface Demo {
     /** Opens a page of the shop, in Chinese one of a project, or one of the server with a / before it. */
     open: (at: string, lang?: "en" | "zh") => Promise<void>;
@@ -17,7 +23,7 @@ interface Demo {
 export const test = base.extend<{ demo: Demo }>({
     demo: async ({ page }, use) => {
         const wrong: string[] = [];
-        page.on("console", (m) => ["error", "warning"].includes(m.type()) && wrong.push(m.text()));
+        page.on("console", (m) => ["error", "warning"].includes(m.type()) && !m.text().startsWith(TYPED) && wrong.push(m.text()));
         page.on("pageerror", (e) => wrong.push(e.message));
         await page.route("**/*", async (route) => {
             const url = route.request().url().replace(/[?#].*/, "");

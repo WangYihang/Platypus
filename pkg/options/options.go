@@ -215,7 +215,8 @@ func parseArgs(argv []string) (*Options, error) {
 	var c cli
 	parser, err := kong.New(&c,
 		kong.Name("platypus-agent"),
-		kong.Description("Platypus managed-host agent. Run with an install token on first boot; subsequent runs reuse the persisted identity."),
+		kong.Description("Platypus managed-host agent. Run with an install token on first boot; subsequent runs reuse the persisted identity.\n\n"+
+			EnvLookOnly+"=1 with the install token or join key sets the host to look only. 'platypus-agent look-only [on|off]' says or changes that later."),
 		kong.Vars{"version": version.Version},
 		kong.UsageOnError(),
 	)

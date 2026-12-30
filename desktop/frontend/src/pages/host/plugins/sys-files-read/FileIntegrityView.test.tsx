@@ -101,7 +101,7 @@ const showHost = () => {
     const held = as.role === "operator";
     const access = toAccess(["inventory:accept", "files:read"].map((slug) => ({ slug, description: slug, held })));
     return show(
-        <HostContextProvider value={{ hostID: "h1", access, live: true } as unknown as HostContextValue}>
+        <HostContextProvider value={{ hostID: "h1", host: { look_only: false }, access, live: true } as unknown as HostContextValue}>
             <FileIntegrityView projectID="p1" hostID="h1" agentID="a1" hostOS="linux" pluginID="x" active />
         </HostContextProvider>,
     );

@@ -270,7 +270,8 @@
             "noAgents": "{{n}} 台没有 agent",
             "include": "包括 {{host}}",
             "noAgent": "没有 agent，不能选",
-            "offline": "离线：会列在结果中，不会重试"
+            "offline": "离线：会列在结果中，不会重试",
+            "lookOnly": "仅查看，不会执行"
         },
         "updates": {
             "menu": "安装更新…",

@@ -60,6 +60,7 @@ export default function FixDialog({ projectID, vulnerability: { id, package: pkg
             title={() => title}
             submit={(count) => t("hosts:bulk.updates.submit", { count })}
             description={t("vulnerabilities:fix.how")}
+            lookOnly={t("common:lookOnly.updates")}
             about={(h) => packageVersion(data.found.get(h.id)?.installed)}
             start={(agentIDs) =>
                 checkPackageUpdates(projectID, { agent_ids: agentIDs, vulnerability: id, packages: [pkg], security_only: which === "security", selector: tag && `tag:${tag}` })

@@ -214,6 +214,11 @@ func renderInstallScriptForPlatforms(r *enrollment.ConsumeResult, pins installPi
 		"download_with_fallback "+url+" \"$BIN\" || { [ \"$TLS_MODE\" = ca ] && echo 'platypus: retrying the download with the system trust store' >&2 && TLS_MODE=system && download_with_fallback "+url+" \"$BIN\"; }",
 		"verify_agent_sha256 \"$BIN\"",
 		"chmod 700 \"$BIN\"",
+		// An agent that does not know the option would ignore it.
+		"if [ -n \"${PLATYPUS_LOOK_ONLY:-}\" ] && ! \"$BIN\" --help 2>&1 | grep -q PLATYPUS_LOOK_ONLY; then",
+		"  echo 'platypus: this version of the agent cannot be set to look only; nothing was installed' >&2",
+		"  rm -f \"$BIN\"; exit 1",
+		"fi",
 		// exec replaces the shell, so the EXIT trap would not run.
 		"if [ -n \"$CA_FILE\" ]; then rm -f \"$CA_FILE\"; fi",
 		// Give the agent its settings in the environment and not as arguments,

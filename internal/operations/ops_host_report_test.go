@@ -442,3 +442,19 @@ func TestHostReportVersions(t *testing.T) {
 		t.Errorf("without rpc:invoke: %s", got)
 	}
 }
+
+// What a look-only host refuses is no failure of the collection.
+func TestHostReportSaysWhatALookOnlyHostDoesNotGive(t *testing.T) {
+	var sec ReportSection
+	sec.describeCollection(&InventoryKindStatus{AutoCollect: true, LastError: lookonlyRefusal})
+	if !slices.Equal(sec.Notes, []string{"This host is look only and does not provide this."}) {
+		t.Errorf("notes: %q", sec.Notes)
+	}
+	var ssh ReportSection
+	ssh.incomplete("root:/root/.ssh/id_ed25519: host_look_only: path not readable on a look-only host for this method")
+	if !slices.Equal(ssh.Notes, []string{"root:/root/.ssh/id_ed25519: not read, as the host is look only."}) {
+		t.Errorf("notes: %q", ssh.Notes)
+	}
+}
+
+const lookonlyRefusal = "host_look_only: this host is set to look only, so it answers what looks and refuses this."

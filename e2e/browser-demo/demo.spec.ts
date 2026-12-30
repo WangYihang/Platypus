@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import type { Page } from "@playwright/test";
 
 import { loaded } from "../fixtures/loaded";
 import { SITE, command, expect, test } from "./site";
@@ -6,7 +7,11 @@ import { SITE, command, expect, test } from "./site";
 const FULL = "hosts/host-files-01";
 const BACKUP = "share-before-migration-2025-03.tar.gz";
 
+/** The backup of the night, at 02:30, ends an alert for a while: a test that counts them has its own time of the day. */
+const atNoon = (page: Page) => page.clock.install({ time: new Date().setUTCHours(12, 0, 0, 0) });
+
 test("finds the old backup in the terminal, and the page shows the space at once", async ({ page, demo }) => {
+    await atNoon(page);
     await demo.open(`${FULL}/disks`);
     const disk = page.getByRole("row", { name: /\/srv/ });
     await expect(disk).toContainText("99%");
@@ -161,6 +166,7 @@ test("offers the plugins that come with the server", async ({ page, demo }) => {
 });
 
 test("a rule that is off closes its alerts", async ({ page, demo }) => {
+    await atNoon(page);
     await demo.open("alerts/rules");
     const badge = page.getByRole("link", { name: /^Alerts/ }).first();
     await expect(badge).toContainText("6");

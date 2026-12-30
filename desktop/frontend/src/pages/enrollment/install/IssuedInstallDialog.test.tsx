@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it } from "vitest";
@@ -29,7 +29,7 @@ it.each([
     ["unknown", true, "loose", /turn this off/],
 ] as const)("%s certificate, skip advised: %s", (certificate, skip, command, why) => {
     render(dialog(issued(certificate, skip)));
-    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", String(skip));
+    expect(screen.getByTestId("skip-tls-toggle")).toHaveAttribute("aria-checked", String(skip));
     expect(screen.getByText(command)).toBeInTheDocument();
     expect(screen.getByTestId("server-certificate")).toHaveTextContent(why);
 });
@@ -61,8 +61,28 @@ it("warns about macOS curl only when the command carries a CA", () => {
 it("keeps the choice made by hand", async () => {
     const user = userEvent.setup();
     const { rerender } = render(dialog(issued("trusted", false)));
-    await user.click(screen.getByRole("switch"));
+    await user.click(screen.getByTestId("skip-tls-toggle"));
     rerender(dialog(issued("trusted", false)));
     await user.click(screen.getByRole("tab", { name: "offline bundle" }));
     expect(screen.getByText("bundle-loose")).toBeInTheDocument();
+});
+
+it("adds the look-only option to the command, or says that it cannot", async () => {
+    const curl = "sh -c 'curl \"$1\" | sh' sh 'https://srv.example/i'";
+    const { unmount } = render(dialog({ ...issued("trusted", false), target_os: "linux", install_commands_strict: { curl } }));
+    await userEvent.click(screen.getByRole("switch", { name: "Look only" }));
+    expect(screen.getByText(`env PLATYPUS_LOOK_ONLY=1 ${curl}`)).toBeInTheDocument();
+    // One sentence; the lists are behind the button.
+    const warning = await screen.findByTestId("look-only-warning");
+    expect(warning).toHaveTextContent(/System logs and the full command lines of processes, .* can still be read/);
+    expect(screen.queryByTestId("look-only-rules")).toBeNull();
+    await userEvent.click(within(warning).getByRole("button", { name: "What is allowed" }));
+    expect(await screen.findByTestId("look-only-rules")).toHaveTextContent(/Open terminals/);
+    unmount();
+
+    render(dialog({ ...issued("trusted", false), target_os: "windows", install_commands_strict: { powershell: "strict" } }));
+    await userEvent.click(screen.getByRole("switch", { name: "Look only" }));
+    expect(screen.queryByText("strict")).toBeNull();
+    expect(screen.getByText(/cannot be added to this command/)).toBeInTheDocument();
+    expect(await screen.findByTestId("look-only-warning")).toHaveTextContent(/not available yet on a look-only Windows host/);
 });

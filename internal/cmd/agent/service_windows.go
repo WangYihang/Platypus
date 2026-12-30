@@ -18,6 +18,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/ending"
+	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/pkg/options"
@@ -125,8 +126,11 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) (er
 		}
 		defer oldLock.release()
 	}
-	pending := false
-	joins, err := leaveJoinKey(opts, data)
+	pending, joins := false, false
+	err = lookOnlyFromCommand(data)
+	if err == nil {
+		joins, err = leaveJoinKey(opts, data)
+	}
 	if err == nil && !joins {
 		pending, err = enrollForService(opts, data, func() { taken, same = false, false })
 	}
@@ -183,6 +187,18 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) (er
 	}
 	if taken {
 		fmt.Printf("platypus-agent: this is the same host as before. The service does not use %s; delete it once the host is online in the web UI\n", old)
+	}
+	return nil
+}
+
+// lookOnlyFromCommand sets the host to look only if the command asked for it:
+// the service does not get the command's environment.
+func lookOnlyFromCommand(data string) error {
+	if !lookOnlyEnvRequested() {
+		return nil
+	}
+	if err := lookonly.Enable(data, time.Now(), false); err != nil {
+		return fmt.Errorf("the token can still be used: set the host to look only: %w", err)
 	}
 	return nil
 }

@@ -8,9 +8,36 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/sshserve"
 	"github.com/WangYihang/Platypus/pkg/options"
 )
+
+func TestLookOnlyDir(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	own := agent.ResolveIdentityDir("")
+	root := systemAgent{who: "of root", dir: "/root/.platypus/agent", how: "as root"}
+	of := func(all ...systemAgent) func() []systemAgent { return func() []systemAgent { return all } }
+	for name, c := range map[string]struct {
+		dataDir string
+		all     func() []systemAgent
+		want    string
+		err     string
+	}{
+		"no agent":        {all: of(), want: own},
+		"named":           {dataDir: "/d", all: of(root), want: "/d"},
+		"of the system":   {all: of(root), want: root.dir},
+		"without a right": {all: of(systemAgent{who: "of root", how: "as root"}), err: "Run the same command as root"},
+		"two":             {all: of(root, systemAgent{dir: "/other"}), err: "--data-dir"},
+	} {
+		got, err := lookOnlyDir(c.dataDir, c.all)
+		if got != c.want || (err == nil) != (c.err == "") || err != nil && !strings.Contains(err.Error(), c.err) {
+			t.Errorf("%s: %q, %v", name, got, err)
+		}
+	}
+}
 
 func TestChooseAgent(t *testing.T) {
 	key, other := testJoinKey(t), testJoinKey(t)

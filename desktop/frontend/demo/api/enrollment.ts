@@ -56,9 +56,27 @@ const presets = (project_id = "") => ([["Linux x86_64", "linux", "amd64", "Linux
 );
 
 const URL_OF_COMMAND = `${SERVER}/api/v1/install/only-in-the-demo`;
-const commands = (end: (get: string) => string, more: string) => {
-    const of = (curl: string, wget: string) => ({ curl: end(`curl -fsSL --tlsv1.2 ${curl}'${URL_OF_COMMAND}${more}'`), wget: end(`wget -qO- ${wget}'${URL_OF_COMMAND}${more}'`) });
+// As in install_downloaders.go: what a tool gets as "$1" is a script, or a token for the agent.
+const unix = (bundle: boolean, more: string) => {
+    const lost = "platypus: the download did not finish; check the address and its certificate. Nothing was run.";
+    const body = (get: string) =>
+        bundle
+            ? `t=$(${get}); r=$?; { [ "$r" -eq 0 ] && [ -n "$t" ]; } || { echo "${lost}" >&2; exit 1; }; exec platypus-agent "$t"`
+            : `s=$(mktemp) || exit 1; if ${get} >"$s" && grep -qF "#platypus-end" "$s"; then sh "$s"; r=$?; else echo "${lost}" >&2; r=1; fi; rm -f "$s"; exit "$r"`;
+    const of = (curl: string, wget: string) => ({
+        curl: `sh -c '${body(`curl -fsSL --tlsv1.2 --proto-redir =https ${curl}"$1"`)}' sh '${URL_OF_COMMAND}${more}'`,
+        wget: `sh -c '${body(`wget --max-redirect=0 -qO- ${wget}"$1"`)}' sh '${URL_OF_COMMAND}${more}'`,
+    });
     return { loose: of("-k ", "--no-check-certificate "), strict: of("", "") };
+};
+const windows = (bundle: boolean, more: string) => {
+    const tls = "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;";
+    const of = (shell: string, skip: string) => {
+        const url = `'${URL_OF_COMMAND}${more}'`;
+        return `${shell} -ExecutionPolicy Bypass -Command "${bundle ? `& { ${tls}& platypus-agent.exe (Invoke-RestMethod ${skip}-UseBasicParsing -Uri ${url}) }` : `${tls}iwr -useb ${skip}${url} | iex`}"`;
+    };
+    const both = (skip: string) => ({ powershell: of("powershell", ""), pwsh: of("pwsh", skip) });
+    return { loose: both("-SkipCertificateCheck "), strict: both("") };
 };
 
 function issue(project_id: string, asked: api.IssueInstallRequest): api.IssueInstallResponse {
@@ -66,10 +84,11 @@ function issue(project_id: string, asked: api.IssueInstallRequest): api.IssueIns
     const { target_os: os = "", target_arch: arch = "", max_uses: most = 1, ttl_seconds: ttl = HOUR } = asked;
     const made = { ...ONCE, project_id, download_id: `install-${installs.length + 1}`, server_endpoint: asked.server_endpoint, max_uses: most, uses: 0, target_os: os, target_arch: arch, expires_at: iso(now() + ttl) };
     installs.unshift({ ...made, status: "active", auto_approve: !!asked.auto_approve, pat_description: asked.pat_description, issued_by_user: USER.id, issued_at: iso(now()) });
-    const script = commands((get) => `${get} | sh`, "");
-    const bundle = commands((get) => `platypus-agent "$(${get})"`, "?format=bundle");
+    const commands = os === "windows" ? windows : unix;
+    const script = commands(false, os === "windows" ? "?os=windows" : "");
+    const bundle = commands(true, "?format=bundle");
     return {
-        ...made, download_token: "only-in-the-demo", bundle_url: `${URL_OF_COMMAND}?format=bundle`, install_command: script.strict.curl, certificate: "trusted", skip_tls_verify: false,
+        ...made, download_token: "only-in-the-demo", bundle_url: `${URL_OF_COMMAND}?format=bundle`, install_command: Object.values(script.strict)[0]!, certificate: "trusted", skip_tls_verify: false, carries_server_ca: false,
         install_commands: script.loose, install_commands_strict: script.strict, bundle_commands: bundle.loose, bundle_commands_strict: bundle.strict,
     };
 }

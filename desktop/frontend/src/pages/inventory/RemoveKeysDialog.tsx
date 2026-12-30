@@ -49,11 +49,13 @@ export default function RemoveKeysDialog({ projectID, keys, onClose }: { project
         queryFn: async () => {
             const [places, hosts] = await Promise.all([placesOf(projectID, fingerprints), listMatchingHosts(projectID, {})]);
             const having = new Set(places.map((k) => k.host_id));
+            const taking = hosts.filter((h) => !h.look_only);
             return {
                 places,
-                known: targetsFromHosts(hosts.filter((h) => having.has(h.id))),
+                lookOnly: hosts.filter((h) => h.look_only && having.has(h.id)).length,
+                known: targetsFromHosts(taking.filter((h) => having.has(h.id))),
                 others: targetsFromHosts(
-                    hosts.filter((h) => !having.has(h.id) && h.os === "linux" && h.approval_status === "approved"),
+                    taking.filter((h) => !having.has(h.id) && h.os === "linux" && h.approval_status === "approved"),
                 ),
             };
         },
@@ -118,6 +120,7 @@ export default function RemoveKeysDialog({ projectID, keys, onClose }: { project
                             <p className="pl-6 text-sm text-text-secondary">{t("inventory:removeKeys.othersHint")}</p>
                         </div>
                     )}
+                    {data.lookOnly > 0 && <p className="text-sm text-text-secondary">{t("inventory:removeKeys.lookOnly", { count: data.lookOnly })}</p>}
                     <p className="text-sm text-text-secondary">{t("inventory:removeKeys.lastWayIn")}</p>
                     {n > MAX_BULK_AGENTS && (
                         <p className="text-sm text-danger">{t("inventory:removeKeys.tooMany", { max: MAX_BULK_AGENTS, n })}</p>

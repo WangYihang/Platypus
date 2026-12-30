@@ -286,6 +286,7 @@ export const running = (s: Pick<TerminalsState, "shells">) => s.shells.filter((s
 // whyNoTerminal says why the caller cannot open a terminal on host, or
 // nothing when they can.
 export function whyNoTerminal(host: Host, access: Access): string | undefined {
+    if (host.look_only) return t("layout:terminal.lookOnly");
     if (!access.can("hosts:exec")) return access.need("hosts:exec");
     if (host.approval_status === "pending") return t("layout:terminal.notApproved");
     if (!hostOnline(host) || !host.agent_id) return t("layout:terminal.hostOffline");

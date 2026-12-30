@@ -33,7 +33,7 @@ const RefuseCode = "host_look_only"
 // the host, as the web UI shows for an old link to a refused view.
 func RefuseMessage() string {
 	return RefuseCode + ": this host is set to look only, so it answers what looks " +
-		"and refuses this. To lift it, run `sudo platypus-agent look-only off` on the host."
+		"and refuses this. To lift it, run `platypus-agent look-only off` on the host."
 }
 
 // streamVerdicts classifies every v2pb.StreamType the server can open to the

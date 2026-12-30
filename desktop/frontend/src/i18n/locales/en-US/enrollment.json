@@ -314,5 +314,11 @@
         "linux-amd64": "Default for Linux servers and containers.",
         "windows-amd64": "Default for Windows hosts.",
         "darwin-arm64": "Default for Macs with Apple silicon."
+    },
+    "lookOnly": {
+        "label": "Look only",
+        "what": "The server can show the state, software, logs and security problems of this host, but cannot run commands, read or write files or open a terminal. Afterwards, only the host itself can change this.",
+        "whatWindows": "The server can show the system information and usage of this host, but cannot run commands, read or write files or open a terminal. Afterwards, only the host itself can change this.",
+        "unknown": "The option cannot be added to this command. Install the agent without it, then run platypus-agent look-only on on the host."
     }
 }

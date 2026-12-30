@@ -131,6 +131,8 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 	)
 	lines = append(lines, ps1ChecksumLines(platforms)...)
 	lines = append(lines,
+		// An agent that does not know the option would ignore it.
+		"if ($env:PLATYPUS_LOOK_ONLY -and -not ((& $Bin --help | Out-String).Contains('PLATYPUS_LOOK_ONLY'))) { Remove-Item -Force -LiteralPath $Bin; Write-Error 'platypus: this version of the agent cannot be set to look only; nothing was installed'; exit 1 }",
 		// As administrator the agent becomes a service: it copies itself
 		// and goes on without this console. For anybody else it says that it
 		// ends with the window, if it starts at all.

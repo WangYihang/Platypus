@@ -1447,6 +1447,12 @@
         "report_more_notes": {
             "text": "还有更多。"
         },
+        "report_look_only": {
+            "text": "此主机仅允许查看，不提供此内容。"
+        },
+        "report_look_only_place": {
+            "text": "{{place}}：此主机仅允许查看，未读取。"
+        },
         "report_never_audited": {
             "text": "从未检查过配置文件。"
         },

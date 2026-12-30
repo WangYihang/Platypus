@@ -114,6 +114,14 @@ func TestCollectBackups(t *testing.T) {
 	}
 	want("old plugin", map[*storage.BackupCheck]string{dump: "unchecked plugin", timer: "problem backup_old"})
 
+	// A look-only host does not look for files; what its services say still counts.
+	if err := collect(func(*v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+		return &v2pb.PluginCallResponse{Error: "host_look_only: this host is set to look only"}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	want("look only", map[*storage.BackupCheck]string{dump: "unchecked look_only", timer: "problem backup_old"})
+
 	// A call that failed is a failed collection, which leaves all as it was.
 	if err := collect(func(*v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
 		return &v2pb.PluginCallResponse{Error: "boom"}

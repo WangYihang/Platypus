@@ -56,6 +56,9 @@ import { pluginVersions } from "../../lib/api/marketplace";
 import { listSystemPlugins } from "../../lib/api/system_plugins";
 import { ApiError } from "../../lib/apiError";
 import { MemoryRouter } from "react-router-dom";
+import { accessOnHost } from "@/lib/lookOnly";
+import { accessAs } from "@/testing/access";
+import { HostContextProvider, type HostContextValue } from "./HostContext";
 import PluginsTab from "./PluginsTab";
 import { useTerminals } from "@/terminal/terminals";
 
@@ -291,6 +294,25 @@ describe("<PluginsTab>", () => {
         // them so the operator can see what's been authorised.
         expect(screen.getByText(/log/)).toBeInTheDocument();
         expect(screen.getByText(/fs\.read/)).toBeInTheDocument();
+    });
+
+    it("offers no change of the plugins on a look-only host", async () => {
+        const plugin = { author: "Platypus", enabled: true, granted_capabilities: [], install_unix: 0, publisher_key_id: "k", publisher_status: "system" as const };
+        mocked.listPlugins.mockResolvedValue([{ ...plugin, id: "com.platypus.sys-info", name: "System Info", version: "2.0.0" }]);
+        render(
+            <MemoryRouter>
+                <QueryClientProvider client={makeClient()}>
+                    <HostContextProvider value={{ host: { look_only: true }, live: true, access: accessOnHost(accessAs("admin"), { look_only: true }) } as HostContextValue}>
+                        <PluginsTab projectID="proj1" agentID="agent-a1" hostOS="linux" active />
+                    </HostContextProvider>
+                </QueryClientProvider>
+            </MemoryRouter>,
+        );
+        expect(await screen.findByRole("switch")).toBeDisabled();
+        expect(screen.getByText(/^This host is look only\. It takes only/)).toBeInTheDocument();
+        await userEvent.click(screen.getByRole("button", { name: /More actions/ }));
+        const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+        expect(items.join()).not.toMatch(/Uninstall|Settings|version|Permissions/);
     });
 
     it("toggling enabled fires enablePlugin", async () => {

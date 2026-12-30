@@ -180,7 +180,7 @@ export function RemoveHostDialog({ host, live, open, onOpenChange, onDone }: Pro
                     onOpenChange(next);
                 }}
                 title={t("host:remove.title", { host: name })}
-                description={t(live ? "host:remove.what" : "host:remove.whatOffline")}
+                description={t(live ? (host.look_only ? "host:remove.whatLookOnly" : "host:remove.what") : "host:remove.whatOffline")}
                 confirmLabel={t("host:remove.confirm")}
                 confirmDisabled={typed.trim() !== name}
                 destructive
@@ -207,7 +207,7 @@ function Removed({ removed, host }: { removed: RemovedHost; host: Host }) {
     if (removed.agent !== "removed") {
         return (
             <>
-                <Alert tone="warning">{t(`host:remove.${removed.agent}`)}</Alert>
+                <Alert tone="warning">{t(`host:remove.${host.look_only && removed.agent === "no_answer" ? "lookOnly" : removed.agent}`)}</Alert>
                 <p>{t(host.os === "windows" ? "host:remove.cleanupWindows" : "host:remove.cleanup")}</p>
                 <CopyBlock text={cleanupCommand(host.os)} />
             </>

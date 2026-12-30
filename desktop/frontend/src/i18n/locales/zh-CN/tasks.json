@@ -103,6 +103,7 @@
         "report_too_large": "报告会超过 16 MiB。请减少章节后重新生成。",
         "report_timeout": "报告未能在时限内生成。",
         "report_failed": "服务端无法生成报告，原因见服务端日志。",
+        "host_look_only": "仅查看，不会执行。",
         "not_sent": "请求未能发送，没有执行任何操作。",
         "request_unreadable": "服务端已无法读取原请求的内容，未发送任何请求。请重新发起。",
         "busy": "另一个任务正在升级这个 agent。",

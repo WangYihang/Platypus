@@ -188,8 +188,12 @@ export function whyNot(task: BulkTask): string {
     return task.counts.unknown ? hostSentence(task.kind, { state: "unknown", code } as BulkTaskHost) : codeMeaning(code);
 }
 
+/** The code of a host that is look only: it was left out, or its agent refused it. */
+export const LOOK_ONLY = "host_look_only";
+
 /** What became of a host, in a sentence; empty when its state says it all. */
 export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
+    if (h.code === LOOK_ONLY) return codeMeaning(h.code);
     switch (h.state) {
         case "queued":
             return "";

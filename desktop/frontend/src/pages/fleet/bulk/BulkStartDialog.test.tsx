@@ -65,6 +65,18 @@ const props = () => ({ projectID: "p1", hosts, selector: "tag:env=prod", open: t
 beforeEach(() => vi.resetAllMocks());
 
 describe("running a command", () => {
+    it("leaves look-only hosts out, and says how many", async () => {
+        vi.mocked(startBulkExec).mockResolvedValue(task);
+        const some = [{ ...hosts[0]!, look_only: true }, hosts[1]!];
+        renderWithQueryClient(<BulkExecDialog {...props()} hosts={some} />);
+        expect(screen.getByTestId("bulk-target-counts")).toHaveTextContent("1 of 2 hosts selected · 1 look only");
+        expect(screen.getByRole("checkbox", { name: "Include alpha" })).toBeDisabled();
+        expect(screen.getByText("look only, left out")).toBeInTheDocument();
+        await userEvent.type(screen.getByLabelText("Command"), "uptime");
+        await userEvent.click(screen.getByRole("button", { name: "Run on 1 host" }));
+        expect(vi.mocked(startBulkExec).mock.calls[0]?.[1]).toMatchObject({ agent_ids: ["a2"] });
+    });
+
     it("previews the hosts, with offline and agentless ones marked", () => {
         renderWithQueryClient(<BulkExecDialog {...props()} />);
         expect(screen.getByTestId("bulk-target-counts")).toHaveTextContent(

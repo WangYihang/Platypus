@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -306,5 +307,47 @@ func TestScheduleOfDeletedPersonStops(t *testing.T) {
 	}
 	if !storage.IsDeletedName(v.UpdatedByName) || !strings.HasPrefix(v.UpdatedByName, "a-operator ") {
 		t.Errorf("saved by %q", v.UpdatedByName)
+	}
+}
+
+// A host that is set to look only is left out, and counted: its agent would
+// refuse the script. Windows is left out for its system.
+func TestScriptsLeaveOutLookOnlyHosts(t *testing.T) {
+	f := newScripted(t)
+	ctx, op := context.Background(), f.callers["operator"]
+	count := func() ScriptHosts {
+		t.Helper()
+		res, err := f.svc.ScriptHosts.Do(ctx, op, &ScriptHostsRequest{Project: "A", Interpreter: "bash"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return *res
+	}
+	before := count()
+	if before.Hosts < 2 || before.LeftOut != 1 || before.LookOnly != 0 {
+		t.Fatalf("before %+v", before)
+	}
+	hosts, err := f.db.Scripts().Hosts(ctx, storage.AllHosts(), "A", storage.AlertScope{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var agent string
+	for _, h := range hosts {
+		if h.OS == "linux" {
+			agent = h.AgentID
+		}
+	}
+	if err := f.db.Hosts().SetAgentSupport(ctx, agent, &plugincompat.Advertisement{Features: []string{plugincompat.FeatureLookOnly}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := count(), (ScriptHosts{Hosts: before.Hosts - 1, LeftOut: 1, LookOnly: 1}); got != want {
+		t.Errorf("counted %+v, want %+v", got, want)
+	}
+	task, err := f.svc.RunScript.Do(ctx, op, &RunScriptRequest{ScriptRequest: f.named()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, there := ended(t, f.db, task.ID)[agent]; there {
+		t.Error("the look-only host is in the task")
 	}
 }

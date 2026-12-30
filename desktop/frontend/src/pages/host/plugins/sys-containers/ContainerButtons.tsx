@@ -9,7 +9,7 @@ import {
 import { useT } from "@/i18n";
 import type { Container } from "@/lib/api";
 
-import { HostActionButton } from "../../HostContext";
+import { HostActionButton, useLookOnly } from "../../HostContext";
 import { type ContainerActions, actionsFor, nameOf } from "./useContainerActions";
 
 interface Props {
@@ -23,12 +23,20 @@ interface Props {
 // Kubernetes would undo what is done to its containers, so they have none.
 export default function ContainerButtons({ container: c, actions, showLogs, openTerminal }: Props) {
     const t = useT();
+    const lookOnly = useLookOnly();
     if (c.runtime === "cri") return null;
     const name = nameOf(c);
     const possible = actionsFor(c);
     return (
         <div className="flex items-center gap-1 md:justify-end">
-            <HostActionButton needs="files:read" size="sm" variant="outline" aria-label={t("collected:containers.actions.logsOf", { name })} onClick={showLogs}>
+            <HostActionButton
+                needs="files:read"
+                size="sm"
+                variant="outline"
+                otherwise={lookOnly}
+                aria-label={t("collected:containers.actions.logsOf", { name })}
+                onClick={showLogs}
+            >
                 {t("collected:containers.actions.logs")}
             </HostActionButton>
             <HostActionButton

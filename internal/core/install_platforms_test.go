@@ -692,3 +692,21 @@ func TestRenderInstallScript_RefusesOldARM(t *testing.T) {
 		}
 	}
 }
+
+// An agent of a version that does not know look only would ignore the option
+// and join as an ordinary host, so the script does not start it.
+func TestRenderInstallScript_LookOnlyNeedsAnAgentThatKnowsIt(t *testing.T) {
+	script := renderInstallScript(testConsume(), testPinsWithCA, "distributor.example.com", false)
+	env := map[string]string{"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "x86_64", "TMPDIR": t.TempDir()}
+	if out, err := runGeneratedScript(t, script, prepareFakeScriptEnv(t), env); err != nil {
+		t.Fatalf("without the option: %v\n%s", err, out)
+	}
+	env["PLATYPUS_LOOK_ONLY"] = "1"
+	out, err := runGeneratedScript(t, script, prepareFakeScriptEnv(t), env)
+	if err == nil || !strings.Contains(out, "cannot be set to look only; nothing was installed") {
+		t.Fatalf("an agent that does not know the option was started: %v\n%s", err, out)
+	}
+	if ps1 := renderInstallScriptPS1ForPlatforms(testConsume(), testPinsWithCA, "distributor.example.com", false, nil); !strings.Contains(ps1, "cannot be set to look only") {
+		t.Error("the script for Windows does not check it")
+	}
+}

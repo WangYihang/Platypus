@@ -32,6 +32,7 @@ export default function BulkTargetList({
     const selectable = hosts.filter((h) => h.agent_id && !unfit(h));
     const offline = hosts.filter((h) => h.agent_id && !hostOnline(h)).length;
     const noAgent = hosts.filter((h) => !h.agent_id).length;
+    const lookOnly = hosts.filter((h) => h.agent_id && h.look_only && unfit(h)).length;
     const allTicked = selectable.length > 0 && selectable.every((h) => selected.has(h.id));
 
     const toggle = (id: string) => {
@@ -53,6 +54,7 @@ export default function BulkTargetList({
                 <span>
                     {t("hosts:bulk.targets.selected", { n: selected.size, count: hosts.length })}
                     {offline > 0 && ` · ${t("hosts:offline", { n: offline })}`}
+                    {lookOnly > 0 && ` · ${t("common:lookOnly.count", { count: lookOnly })}`}
                     {noAgent > 0 && ` · ${t("hosts:bulk.targets.noAgents", { n: noAgent })}`}
                 </span>
             </div>
