@@ -1303,6 +1303,8 @@ export interface AuthInfo {
      * administrator.
      */
     can_restore: boolean;
+    /** MinPasswordLength is the fewest characters of a new password. */
+    min_password_length: number;
     /**
      * Passkeys is true if somebody can sign in with one at the address that the
      * request names.
@@ -6193,6 +6195,10 @@ export interface Node {
     total_bytes?: number;
 }
 
+export interface OldRecordings {
+    count: number;
+}
+
 export interface OldSecretJSON {
     /** LastUsedAt is when it was last used since there is a new one. */
     last_used_at?: string;
@@ -7197,6 +7203,21 @@ export interface ProofBody {
      * /account/passkeys/confirm, in place of both.
      */
     passkey?: Record<string, unknown>;
+}
+
+export interface Protections {
+    /** AccountMessages: a channel of the server is told what happens to accounts. */
+    account_messages: boolean;
+    /** HostApproval: a new host waits until somebody approves it. */
+    host_approval: boolean;
+    /** KeyWithData: the key that encrypts the private keys is in the data directory. */
+    key_with_data: boolean;
+    /** MinPasswordLength is how many characters a new password needs. */
+    min_password_length: number;
+    /** SecondFactor is of whom a second factor is required. */
+    second_factor: "nobody" | "administrators" | "everybody";
+    /** UnknownPublishers: plugins of publishers that nobody trusts can be installed. */
+    unknown_publishers: boolean;
 }
 
 export interface PublicAddress {

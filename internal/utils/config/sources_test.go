@@ -186,6 +186,36 @@ func TestKEKDefaultsToDataDir(t *testing.T) {
 	}
 }
 
+func TestKEKWithData(t *testing.T) {
+	dir := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "ca.kek")
+	key := strings.Repeat("ab", 32)
+	for _, file := range []string{outside, filepath.Join(dir, "keys.hex")} {
+		if err := os.WriteFile(file, []byte(key), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, c := range map[string]struct {
+		args []string
+		want bool
+	}{
+		"by default":        {nil, true},
+		"--dev":             {[]string{"--dev"}, true},
+		"a file in there":   {[]string{"--ca-kek-file", filepath.Join(dir, "keys.hex")}, true},
+		"a file elsewhere":  {[]string{"--ca-kek-file", outside}, false},
+		"given as a value":  {[]string{"--ca-kek", key}, false},
+		"a value and --dev": {[]string{"--dev", "--ca-kek", key}, false},
+	} {
+		opts, err := parseArgs(t, append([]string{"--external-addr", "a:1", "--data-dir", dir}, c.args...), nil)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if opts.KEKWithData() != c.want {
+			t.Errorf("%s: %v, want %v", name, opts.KEKWithData(), c.want)
+		}
+	}
+}
+
 // Validation reports every problem at once, each naming its setting.
 func TestValidationCollectsAllErrors(t *testing.T) {
 	_, err := parseArgs(t, []string{

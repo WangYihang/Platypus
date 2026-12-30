@@ -439,6 +439,16 @@ export class Operations {
     }
 
     /**
+     * Count the recordings that are older than some days
+     * Of all projects. As recordings.retention_days they are what it deletes within the hour.
+     * Needs admin:settings.
+     * @param days Older than this many days
+     */
+    countOldRecordings(days: number): Promise<t.OldRecordings> {
+        return this.#http.json("GET", `/api/v1/admin/old-recordings`, { query: { days: days } });
+    }
+
+    /**
      * Create an alert channel
      * Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the
      * settings of the kind are required; it starts on. The settings are stored encrypted and never
@@ -1571,6 +1581,15 @@ export class Operations {
      */
     getProjectCa(pid: string): Promise<t.CaResponse> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/ca`);
+    }
+
+    /**
+     * Get the protections of the server
+     * What protects the server and can be off: of whom a second factor is required, how
+     * long a new password must be, and so on. Needs admin:settings.
+     */
+    getProtections(): Promise<t.Protections> {
+        return this.#http.json("GET", `/api/v1/admin/protections`);
     }
 
     /**

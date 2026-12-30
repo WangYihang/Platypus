@@ -20,7 +20,9 @@ type AdminSettingsHandler struct {
 	disks  *datadisk.Disks
 	checks *checks.List
 	reg    *settings.Registry
-	ops    *operations.Service
+	// keyWithData: see operations.Protections.
+	keyWithData bool
+	ops         *operations.Service
 }
 
 // NewAdminSettingsHandler wraps reg so it can be mounted on a gin engine.
@@ -40,13 +42,22 @@ func (h *AdminSettingsHandler) WithChecks(list *checks.List) *AdminSettingsHandl
 	return h
 }
 
+// WithKeyWithData has the handler tell whether the key of the server is in the data
+// directory.
+func (h *AdminSettingsHandler) WithKeyWithData(is bool) *AdminSettingsHandler {
+	h.keyWithData = is
+	return h
+}
+
 // RegisterV1AdminSettingsRoutes mounts the admin-settings CRUD surface.
 // Settings writes always go to the DB; reads are cached and
 // invalidated on write, so successive calls return the newest value.
 func RegisterV1AdminSettingsRoutes(engine *gin.Engine, h *AdminSettingsHandler, rbac *RBAC) {
-	h.ops = operations.New(operations.Deps{DB: rbac.storage, Settings: h.reg, Disks: h.disks, Checks: h.checks, Passkeys: rbac.passkeys})
+	h.ops = operations.New(operations.Deps{DB: rbac.storage, Settings: h.reg, Disks: h.disks, Checks: h.checks, KeyWithData: h.keyWithData, Passkeys: rbac.passkeys})
 	engine.GET("/api/v1/admin/backup", rbac.RequireAuth(), h.ServerBackup)
 	engine.GET("/api/v1/admin/checks", rbac.RequireAuth(), h.ServerChecks)
+	engine.GET("/api/v1/admin/protections", rbac.RequireAuth(), h.Protections)
+	engine.GET("/api/v1/admin/old-recordings", rbac.RequireAuth(), h.OldRecordings)
 	engine.GET("/api/v1/admin/storage", rbac.RequireAuth(), h.ServerStorage)
 	engine.GET("/api/v1/admin/new-version", rbac.RequireAuth(), h.NewVersion)
 	engine.POST("/api/v1/admin/new-version/:version/hide", rbac.RequireAuth(), h.HideNewVersion)

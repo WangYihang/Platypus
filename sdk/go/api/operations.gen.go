@@ -530,6 +530,14 @@ func (c *Client) ContainerLogs(ctx context.Context, pid string, hid string, cid 
 	return call[ContainerLogs](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/containers/" + url.PathEscape(cid) + "/logs", query: query(q)})
 }
 
+// CountOldRecordings: Count the recordings that are older than some days
+// Of all projects. As recordings.retention_days they are what it deletes within the hour.
+// Needs admin:settings.
+// days: Older than this many days
+func (c *Client) CountOldRecordings(ctx context.Context, days int64) (*OldRecordings, error) {
+	return call[OldRecordings](ctx, c, request{method: "GET", path: "/api/v1/admin/old-recordings", query: query(nil, "days", days)})
+}
+
 // CreateAlertChannel: Create an alert channel
 // Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the
 // settings of the kind are required; it starts on. The settings are stored encrypted and never
@@ -1794,6 +1802,13 @@ func (c *Client) GetProject(ctx context.Context, pid string) (*ProjectResponse, 
 // It signs the certificates of the agents. Needs projects:pki.
 func (c *Client) GetProjectCA(ctx context.Context, pid string) (*CaResponse, error) {
 	return call[CaResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ca"})
+}
+
+// GetProtections: Get the protections of the server
+// What protects the server and can be off: of whom a second factor is required, how
+// long a new password must be, and so on. Needs admin:settings.
+func (c *Client) GetProtections(ctx context.Context) (*Protections, error) {
+	return call[Protections](ctx, c, request{method: "GET", path: "/api/v1/admin/protections"})
 }
 
 // GetRecording: Get a recording

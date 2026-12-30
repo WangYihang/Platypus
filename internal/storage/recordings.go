@@ -222,6 +222,14 @@ func (r *RecordingsRepo) ListFinishedBefore(ctx context.Context, cutoff time.Tim
 		 ORDER BY started_at LIMIT ?`, RecordingStatusRecording, cutoff.UTC(), limit)
 }
 
+// CountFinishedBefore counts what ListFinishedBefore returns without a limit.
+func (r *RecordingsRepo) CountFinishedBefore(ctx context.Context, cutoff time.Time) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM terminal_recordings WHERE status <> ? AND started_at < ?`,
+		RecordingStatusRecording, cutoff.UTC()).Scan(&n)
+	return n, err
+}
+
 // query runs a SELECT of recordingColumns and scans every row.
 func (r *RecordingsRepo) query(ctx context.Context, q string, args ...any) ([]*TerminalRecording, error) {
 	rows, err := r.db.QueryContext(ctx, q, args...)

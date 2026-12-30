@@ -2920,6 +2920,59 @@
                 ]
             }
         },
+        "/api/v1/admin/old-recordings": {
+            "get": {
+                "description": "Of all projects. As recordings.retention_days they are what it deletes within the hour.\nNeeds admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Count the recordings that are older than some days",
+                "operationId": "count_old_recordings",
+                "parameters": [
+                    {
+                        "maximum": 36500,
+                        "minimum": 1,
+                        "type": "integer",
+                        "x-example": 90,
+                        "description": "Older than this many days",
+                        "name": "days",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.OldRecordings"
+                        }
+                    },
+                    "400": {
+                        "description": "no number of days, or out of the range",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            }
+        },
         "/api/v1/admin/permissions": {
             "get": {
                 "description": "Every permission a role can have. Needs admin:roles.",
@@ -2960,6 +3013,47 @@
                 ],
                 "x-permissions": [
                     "admin:roles"
+                ]
+            }
+        },
+        "/api/v1/admin/protections": {
+            "get": {
+                "description": "What protects the server and can be off: of whom a second factor is required, how\nlong a new password must be, and so on. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Get the protections of the server",
+                "operationId": "get_protections",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Protections"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
                 ]
             }
         },
@@ -38797,6 +38891,7 @@
             "required": [
                 "admin_bootstrapped",
                 "can_restore",
+                "min_password_length",
                 "passkeys",
                 "product"
             ],
@@ -38807,6 +38902,10 @@
                 "can_restore": {
                     "description": "CanRestore is true while the server takes a backup instead of a first\nadministrator.",
                     "type": "boolean"
+                },
+                "min_password_length": {
+                    "description": "MinPasswordLength is the fewest characters of a new password.",
+                    "type": "integer"
                 },
                 "passkeys": {
                     "description": "Passkeys is true if somebody can sign in with one at the address that the\nrequest names.",
@@ -45239,6 +45338,17 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.OldRecordings": {
+            "type": "object",
+            "required": [
+                "count"
+            ],
+            "properties": {
+                "count": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.OomKill": {
             "type": "object",
             "required": [
@@ -46334,6 +46444,48 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Problem"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.Protections": {
+            "type": "object",
+            "required": [
+                "account_messages",
+                "host_approval",
+                "key_with_data",
+                "min_password_length",
+                "second_factor",
+                "unknown_publishers"
+            ],
+            "properties": {
+                "account_messages": {
+                    "description": "AccountMessages: a channel of the server is told what happens to accounts.",
+                    "type": "boolean"
+                },
+                "host_approval": {
+                    "description": "HostApproval: a new host waits until somebody approves it.",
+                    "type": "boolean"
+                },
+                "key_with_data": {
+                    "description": "KeyWithData: the key that encrypts the private keys is in the data directory.",
+                    "type": "boolean"
+                },
+                "min_password_length": {
+                    "description": "MinPasswordLength is how many characters a new password needs.",
+                    "type": "integer"
+                },
+                "second_factor": {
+                    "description": "SecondFactor is of whom a second factor is required.",
+                    "type": "string",
+                    "enum": [
+                        "nobody",
+                        "administrators",
+                        "everybody"
+                    ]
+                },
+                "unknown_publishers": {
+                    "description": "UnknownPublishers: plugins of publishers that nobody trusts can be installed.",
+                    "type": "boolean"
                 }
             }
         },

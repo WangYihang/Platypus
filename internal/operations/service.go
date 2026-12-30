@@ -157,6 +157,8 @@ type Deps struct {
 	Disks *datadisk.Disks
 	// Checks say whether the server is well. Nil makes asking unavailable.
 	Checks *checks.List
+	// KeyWithData: see Protections.
+	KeyWithData bool
 	// Restores takes a backup that a new server restores. Nil refuses those
 	// operations.
 	Restores *backup.Incoming
@@ -275,6 +277,7 @@ type Service struct {
 	backups     *ServerBackups
 	disks       *datadisk.Disks
 	checks      *checks.List
+	keyWithData bool
 	restores    *backup.Incoming
 	chain       []Interceptor
 	specs       []Spec
@@ -573,6 +576,9 @@ type Service struct {
 	SecondFactorCoverage *Op[SettingsRequest, SecondFactorCoverage]
 	RemovePasskeys       *Op[RemovePasskeysRequest, Done]
 
+	GetProtections     *Op[SettingsRequest, Protections]
+	CountOldRecordings *Op[OldRecordingsRequest, OldRecordings]
+
 	ListPermissions  *Op[ListPermissionsRequest, Permissions]
 	ListRoles        *Op[ListRolesRequest, Roles]
 	GetRole          *Op[RoleRequest, RoleRow]
@@ -811,7 +817,7 @@ func New(d Deps) *Service {
 		secondFactorRequired: d.SecondFactorRequired, passkeys: d.Passkeys,
 		refresh: d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter, readWait: readShownAfter, serviceLook: serviceLookEvery,
 		enrollment: d.Enrollment, pki: d.PKI, ownHost: d.OwnHost,
-		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, checks: d.Checks, restores: d.Restores, now: time.Now, started: time.Now(),
+		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, checks: d.Checks, keyWithData: d.KeyWithData, restores: d.Restores, now: time.Now, started: time.Now(),
 		comparing: newPlaces(maxComparisons, "comparisons"), detached: newPlaces(maxDetached, "readings and actions"), follows: d.BulkTasks != nil,
 	}
 	// Half of a line of hosts waits: one or two always do on a busy server.
@@ -908,6 +914,7 @@ func New(d Deps) *Service {
 	s.registerEnrollment()
 	s.registerPKI()
 	s.registerSettings()
+	s.registerProtections()
 	s.registerAgents()
 	s.registerCertRenew()
 	s.registerReadAgain()

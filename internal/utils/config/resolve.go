@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/notify"
@@ -115,6 +116,27 @@ func (o *Options) ExternalAddrDefaulted() bool { return o.externalAddrDefaulted 
 // KEKDefaulted reports whether Resolve fell back to generating the KEK
 // at <data-dir>/ca.kek because no KEK source was configured.
 func (o *Options) KEKDefaulted() bool { return o.kekDefaulted }
+
+// KEKWithData reports whether the KEK is a file in the data directory, next to
+// the database it protects.
+func (o *Options) KEKWithData() bool {
+	file := o.CAKEKFile
+	if file == "" {
+		if o.CAKEK != "" || !o.Dev {
+			return false
+		}
+		file = o.CAKEKPath()
+	}
+	dir, err := filepath.Abs(o.DataDir)
+	if err != nil {
+		return false
+	}
+	if file, err = filepath.Abs(file); err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(dir, file)
+	return err == nil && filepath.IsLocal(rel)
+}
 
 // DefaultWebURL is the Web UI address without --web-url.
 func (o *Options) DefaultWebURL() string { return "https://" + o.ExternalAddr }

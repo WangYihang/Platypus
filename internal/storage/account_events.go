@@ -303,13 +303,25 @@ func (r *AlertsRepo) AccountEventsUnasked(ctx context.Context) (bool, error) {
 	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM server_state WHERE key = ?`, StateAccountEventsAnswered).Scan(&answered); err != nil || answered > 0 {
 		return false, err
 	}
-	channels, err := serverChannelEvents(ctx, r.db)
+	channels, err := serverChannelEvents(ctx, r.db, "")
 	for _, events := range channels {
 		if slices.ContainsFunc(events, isAccountEvent) {
 			return false, err
 		}
 	}
 	return len(channels) > 0, err
+}
+
+// AccountEventsTold reports whether a channel of the server that is on is told of
+// one of AccountEvents.
+func (r *AlertsRepo) AccountEventsTold(ctx context.Context) (bool, error) {
+	channels, err := serverChannelEvents(ctx, r.db, ` AND enabled = 1`)
+	for _, events := range channels {
+		if slices.ContainsFunc(events, isAccountEvent) {
+			return true, err
+		}
+	}
+	return false, err
 }
 
 // AnswerAccountEvents stores the answer, and with on has every channel of the
@@ -322,7 +334,7 @@ func (r *AlertsRepo) AnswerAccountEvents(ctx context.Context, on bool, by string
 		if err := setState(ctx, tx, StateAccountEventsAnswered, true); err != nil || !on {
 			return err
 		}
-		channels, err := serverChannelEvents(ctx, tx)
+		channels, err := serverChannelEvents(ctx, tx, "")
 		if err != nil {
 			return err
 		}
@@ -358,11 +370,12 @@ func noteAccountEventsChosen(ctx context.Context, db execer, w *AlertChannel) er
 	return setState(ctx, db, StateAccountEventsAnswered, true)
 }
 
-// serverChannelEvents are the events of each channel of the server, by its id.
+// serverChannelEvents are the events of each channel of the server that also
+// meets and, by its id.
 func serverChannelEvents(ctx context.Context, db interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}) (map[string][]string, error) {
-	rows, err := db.QueryContext(ctx, `SELECT id, events FROM alert_channels WHERE project_id IS NULL`)
+}, and string) (map[string][]string, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id, events FROM alert_channels WHERE project_id IS NULL`+and)
 	if err != nil {
 		return nil, err
 	}

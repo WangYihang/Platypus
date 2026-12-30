@@ -1151,6 +1151,8 @@ type AuthInfo struct {
 	// CanRestore is true while the server takes a backup instead of a first
 	// administrator.
 	CanRestore bool `json:"can_restore"`
+	// MinPasswordLength is the fewest characters of a new password.
+	MinPasswordLength int64 `json:"min_password_length"`
 	// Passkeys is true if somebody can sign in with one at the address that the
 	// request names.
 	Passkeys bool   `json:"passkeys"`
@@ -5782,6 +5784,10 @@ type Node struct {
 	TotalBytes int64  `json:"total_bytes,omitzero"`
 }
 
+type OldRecordings struct {
+	Count int64 `json:"count"`
+}
+
 type OldSecretJSON struct {
 	// LastUsedAt is when it was last used since there is a new one.
 	LastUsedAt string `json:"last_used_at,omitzero"`
@@ -6738,6 +6744,22 @@ type ProofBody struct {
 	// Passkey is what the browser answered to the options of
 	// /account/passkeys/confirm, in place of both.
 	Passkey map[string]any `json:"passkey,omitzero"`
+}
+
+type Protections struct {
+	// AccountMessages: a channel of the server is told what happens to accounts.
+	AccountMessages bool `json:"account_messages"`
+	// HostApproval: a new host waits until somebody approves it.
+	HostApproval bool `json:"host_approval"`
+	// KeyWithData: the key that encrypts the private keys is in the data directory.
+	KeyWithData bool `json:"key_with_data"`
+	// MinPasswordLength is how many characters a new password needs.
+	MinPasswordLength int64 `json:"min_password_length"`
+	// SecondFactor is of whom a second factor is required.
+	// One of: nobody, administrators, everybody
+	SecondFactor string `json:"second_factor"`
+	// UnknownPublishers: plugins of publishers that nobody trusts can be installed.
+	UnknownPublishers bool `json:"unknown_publishers"`
 }
 
 type PublicAddress struct {

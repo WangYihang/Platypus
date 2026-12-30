@@ -466,7 +466,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1CARoutes(rest, caH, rbac)
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)
 	api.RegisterV1IPInfoRoutes(rest, api.NewIPInfoHandler(), rbac)
-	api.RegisterV1AdminSettingsRoutes(rest, api.NewAdminSettingsHandler(settingsReg).WithDisks(ownDisks(cfg)).WithChecks(status), rbac)
+	api.RegisterV1AdminSettingsRoutes(rest, api.NewAdminSettingsHandler(settingsReg).WithDisks(ownDisks(cfg)).WithChecks(status).WithKeyWithData(cfg.KEKWithData()), rbac)
 	if err := startEdition(Host{
 		Context: ctx, Config: cfg, DB: db, Leader: cl.elector.Add, Checks: status,
 		Routes: rest, RBAC: rbac, Operations: authH.Operations(rbac), UserChanged: tokenVerifier.InvalidateUser,

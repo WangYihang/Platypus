@@ -150,6 +150,8 @@ admin:settings
 	GET /api/v1/admin/new-version
 	GET /api/v1/admin/checks
 	GET /api/v1/admin/storage
+	GET /api/v1/admin/protections
+	GET /api/v1/admin/old-recordings
 	POST /api/v1/admin/new-version/:version/hide
 	GET /api/v1/admin/second-factor
 	GET /api/v1/admin/settings
