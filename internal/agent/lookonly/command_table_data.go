@@ -97,6 +97,18 @@ var commandTable = map[string]map[string][]commandRule{
 		}},
 	},
 
+	// The package plugin detects its backend with /bin/sh probes, then runs that
+	// backend's read-only query for the method. Every program and argument is a
+	// plugin constant. list_upgradable and pending_updates share the update
+	// listing; pending_updates also runs the security-marking commands.
+	"com.platypus.sys-pkg-linux": {
+		"list_installed":   pkgInstalledRules,
+		"list_upgradable":  pkgUpdateRules,
+		"pending_updates":  append(append([]commandRule{}, pkgUpdateRules...), pkgSecurityRules...),
+		"changed_files":    pkgChangedRules,
+		"config_checksums": pkgChecksumRules,
+	},
+
 	// collect_devtools: rpm -qa with a fixed query format, then the compile-time
 	// package patterns (never a request value). The gate pins the flags and the
 	// format and checks each trailing pattern is a package glob that cannot be
@@ -174,6 +186,87 @@ var authTags = []string{"sshd", "sshd-session", "sshd-auth", "sudo", "sudo-rs", 
 // authFields is the --output-fields= value the plugin asks for (dropped only on
 // an old systemd that does not know the flag).
 const authFields = "--output-fields=MESSAGE,SYSLOG_IDENTIFIER,SYSLOG_PID,_PID,_UID,_EXE"
+
+// execRule is a host_exec rule for one program (plus fallback paths) with a
+// fixed argument vector.
+func execRule(programs []string, args ...string) commandRule {
+	return commandRule{via: ViaExec, programs: programs, args: fixedArgs(args)}
+}
+
+// matchPkgProbe accepts the detection the package plugin runs before any backend
+// command: `/bin/sh -c "command -v <manager>"` for each supported manager, and
+// `id -u`. Nothing else is a valid -c script here.
+func matchPkgProbe(args []string) bool {
+	if len(args) != 2 || args[0] != "-c" {
+		return false
+	}
+	switch args[1] {
+	case "command -v dpkg-query", "command -v dnf", "command -v yum",
+		"command -v zypper", "command -v pacman", "command -v apk", "id -u":
+		return true
+	}
+	return false
+}
+
+// Package-manager command rules. The programs and arguments are the plugin's
+// compile-time constants; no request value reaches any of them (list_installed's
+// query and config_checksums' paths filter the output, not the command line).
+var (
+	pkgProbe = commandRule{via: ViaExec, programs: []string{"/bin/sh"}, args: matcherFunc(matchPkgProbe)}
+
+	// list_installed, one per backend.
+	pkgInstalledRules = []commandRule{
+		pkgProbe,
+		execRule([]string{"/usr/bin/dpkg-query"}, "-W", `-f=${Package}\t${Version}\t${Architecture}\t${source:Package}\t${source:Version}\t${db:Status-Abbrev}\n`),
+		execRule([]string{"/usr/bin/rpm"}, "-qa", "--qf", `%{NAME}\t%|EPOCH?{%{EPOCH}:}:{}|%{VERSION}-%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n`),
+		execRule([]string{"/usr/bin/pacman"}, "-Q"),
+		execRule([]string{"/sbin/apk"}, "--no-network", "list", "--installed"),
+	}
+
+	// The updates listing (list_upgradable and pending_updates both run these).
+	pkgUpdateRules = []commandRule{
+		pkgProbe,
+		execRule([]string{"/usr/bin/apt"}, "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=", "list", "--upgradable", "-a"),
+		execRule([]string{"/usr/bin/apt-cache"}, "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=", "policy"),
+		execRule([]string{"/usr/bin/apt-config"}, "dump"),
+		execRule([]string{"/usr/bin/dnf"}, "-C", "-q", "--setopt=exit_on_lock=True", "list", "--upgrades"),
+		execRule([]string{"/usr/bin/dnf"}, "-C", "-q", "list", "--upgrades"),
+		execRule([]string{"/usr/bin/yum"}, "-C", "-q", "check-update"),
+		execRule([]string{"/usr/bin/zypper"}, "--non-interactive", "--no-refresh", "--xmlout", "list-updates"),
+		execRule([]string{"/usr/bin/setpriv"}, "--reuid=65534", "--regid=65534", "--clear-groups", "/usr/bin/zypper", "--non-interactive", "--no-refresh", "--xmlout", "list-updates"),
+		execRule([]string{"/usr/bin/pacman"}, "-Qu"),
+		execRule([]string{"/sbin/apk"}, "--no-network", "list", "--upgradable"),
+	}
+
+	// The extra commands pending_updates runs to mark which updates are security
+	// ones (advisories, patches, and the rpm key list).
+	pkgSecurityRules = []commandRule{
+		execRule([]string{"/usr/bin/dnf"}, "-C", "-q", "--setopt=exit_on_lock=True", "updateinfo", "list", "--updates"),
+		execRule([]string{"/usr/bin/dnf"}, "-C", "-q", "advisory", "list", "--updates", "--json"),
+		execRule([]string{"/usr/bin/zypper"}, "--non-interactive", "--no-refresh", "--xmlout", "list-patches"),
+		execRule([]string{"/usr/bin/setpriv"}, "--reuid=65534", "--regid=65534", "--clear-groups", "/usr/bin/zypper", "--non-interactive", "--no-refresh", "--xmlout", "list-patches"),
+		execRule([]string{"/usr/bin/rpm"}, "-q", "gpg-pubkey", "--qf", `>%{VERSION}\n%{PUBKEYS}\n`),
+		execRule([]string{"/usr/bin/rpm"}, "-qa", "--qf", `%{NAME}\t%|EPOCH?{%{EPOCH}:}:{}|%{VERSION}-%{RELEASE}\t%{ARCH}\t%{SOURCERPM}\n`),
+	}
+
+	// changed_files: the per-backend verify commands.
+	pkgChangedRules = []commandRule{
+		pkgProbe,
+		execRule([]string{"/usr/bin/dpkg"}, "--verify"),
+		execRule([]string{"/usr/bin/rpm"}, "-Va", "--nodeps", "--noscripts", "--nomtime", "--nomode", "--nouser", "--nogroup"),
+		execRule([]string{"/usr/bin/pacman"}, "-Qkk"),
+		execRule([]string{"/sbin/apk"}, "--no-network", "audit", "--system"),
+	}
+
+	// config_checksums: the per-backend config-file listings.
+	pkgChecksumRules = []commandRule{
+		pkgProbe,
+		execRule([]string{"/usr/bin/dpkg-query"}, "-W", "-f", `=${Package}\n${Conffiles}\n`),
+		execRule([]string{"/usr/bin/rpm"}, "-qa", "--configfiles", "--dump", "--qf", `=%{NAME}\n`),
+		execRule([]string{"/usr/bin/pacman"}, "-Qii"),
+		execRule([]string{"/sbin/apk"}, "--no-network", "audit", "--check-permissions", "/etc"),
+	}
+)
 
 // words makes a set from its arguments.
 func words(ws ...string) map[string]bool {
