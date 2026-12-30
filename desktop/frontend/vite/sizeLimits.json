@@ -23,7 +23,7 @@
         "src/pages/host/files/ImageViewer.tsx": 226,
         "src/pages/host/files/MarkdownViewer.tsx": 271,
         "src/pages/host/files/MediaViewer.tsx": 226,
-        "src/pages/host/files/PdfViewer.tsx": 418,
+        "src/pages/host/files/PdfViewer.tsx": 440,
         "src/pages/host/plugins/sys-containers/ContainersView.tsx": 187,
         "src/pages/host/plugins/sys-files-read/BackupsView.tsx": 182,
         "src/pages/host/plugins/sys-hardware/HardwareView.tsx": 184,
