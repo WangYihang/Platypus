@@ -1,0 +1,45 @@
+# Install end-to-end — runs the real install one-liner on each OS and checks the
+# whole install path (download + verify + detach + enroll + look-only + teardown).
+#
+# THIS FILE IS INERT ON PURPOSE. It lives under scripts/install-e2e/, NOT under
+# .github/workflows/, so GitHub never runs it. Move or copy it to
+# .github/workflows/install-e2e.yml to enable it — do that only once Actions
+# billing is settled (the account is currently billing-locked). Keeping it here
+# also keeps it out of the 2.13.0 release, which ships from another branch.
+#
+# It only calls the scripts; it holds no test logic of its own.
+name: install-e2e
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: install-e2e-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  install-e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install goreleaser
+        run: go install github.com/goreleaser/goreleaser/v2@latest
+      - name: Build artifacts (server + signed agent tree for this OS)
+        shell: bash
+        run: scripts/install-e2e/build-artifacts.sh
+      - name: Run (POSIX)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: scripts/install-e2e/run-posix.sh
+      - name: Run (Windows, elevated service path)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: scripts/install-e2e/run-windows.ps1
