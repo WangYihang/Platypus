@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { postJSON } from "../fixtures/api";
-import { confirmIdentity, fillLogin } from "../fixtures/auth";
+import { confirmIdentity, fillLogin, postAsAdmin } from "../fixtures/auth";
 import { ADMIN_PASSWORD, BACKEND_PORT, backendURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
 
@@ -29,7 +29,7 @@ const signOut = (page: Page) => page.evaluate(() => localStorage.removeItem("pla
 
 test("add a passkey, sign in with it, confirm with it, remove it", async ({ page }) => {
     const username = `passkey-${Date.now().toString(36)}`;
-    await postJSON(`${backendURL}/api/v1/users`, { username, password: ADMIN_PASSWORD, role: "viewer" }, process.env.PLATYPUS_E2E_ADMIN_TOKEN!);
+    await postAsAdmin("/api/v1/users", { username, password: ADMIN_PASSWORD, role: "viewer" });
     await open(page);
     await page.goto(`${SITE}/login`);
     await fillLogin(page, username, ADMIN_PASSWORD, SITE);

@@ -295,8 +295,8 @@ func renameRole(role *storage.Role, to *string) error {
 func (s *Service) updateRole(ctx context.Context, c *Call, req *UpdateRoleRequest) (*RoleRow, error) {
 	c.setTarget("role", req.Slug, req.Slug)
 	var before, role *storage.Role
-	err := s.withConfirmation(ctx, c, req.Proof, insteadOfEdit, func(confirmed bool) (err error) {
-		before, role, err = s.editRole(ctx, req, roleEdit{confirmed: confirmed})
+	err := s.withAnswer(ctx, c, req.Proof, insteadOfEdit, func(may mayChange) (err error) {
+		before, role, err = s.editRole(ctx, req, roleEdit{may: may})
 		return err
 	})
 	if err != nil {
@@ -319,11 +319,15 @@ func (s *Service) updateRole(ctx context.Context, c *Call, req *UpdateRoleReques
 
 // roleEdit is how editRole works. A dry run finds every refusal and keeps
 // nothing.
-type roleEdit struct{ dryRun, confirmed bool }
+type roleEdit struct {
+	dryRun bool
+	may    mayChange
+}
 
-// editRole changes a role and returns it as it was and as it is. Without
-// confirmed it is errUnconfirmed to add an admin permission to one in use, or to
-// take one out.
+// editRole changes a role and returns it as it was and as it is. Before the
+// caller may change all, it is errUnconfirmed to add an admin permission to one
+// in use, or to take one out, and errUnasked to make a role wider before they may
+// change others.
 func (s *Service) editRole(ctx context.Context, req *UpdateRoleRequest, how roleEdit) (before, after *storage.Role, err error) {
 	if req.Permissions != nil {
 		if err := s.validatePermissions(ctx, *req.Permissions); err != nil {
@@ -334,10 +338,13 @@ func (s *Service) editRole(ctx context.Context, req *UpdateRoleRequest, how role
 		Slug: req.Slug, AdminPerm: string(authz.ProjectsSettings), DryRun: how.dryRun,
 		Held: func(before, after *storage.Role) error {
 			differs := slices.ContainsFunc(after.Permissions, adminPermissionNotIn(before)) || slices.ContainsFunc(before.Permissions, adminPermissionNotIn(after))
-			if !how.confirmed && differs {
+			if how.may != mayAll && differs {
 				return errUnconfirmed
 			}
 			return nil
+		},
+		Allow: func(before, after *storage.Role) error {
+			return unaskedIf(how.may == mayNobody && widerRole(before, after))
 		},
 		Change: func(role *storage.Role) error {
 			was := *role
@@ -371,7 +378,7 @@ func roleEditError(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.As(err, &refused), errors.Is(err, errUnconfirmed):
+	case errors.As(err, &refused), asks(err):
 		return err
 	case errors.Is(err, storage.ErrNotFound):
 		return Errorf(apierror.CodeNotFound, "role not found")

@@ -134,7 +134,9 @@ func (h *UsersHandler) ListLinks(c *gin.Context) {
 // @Summary     Invite somebody with a link
 // @Description Whoever opens the link chooses a user name and a password. It works once, for
 // @Description seven days, and only while the caller may still give what is in it. The rights
-// @Description needed are those of create_user. It cannot make an administrator.
+// @Description needed are those of create_user. It cannot make an administrator. A signed-in session
+// @Description answers confirmation_required without the header X-Platypus-Confirmation: see
+// @Description confirm_identity.
 // @ID          create_invitation
 // @Tags        users
 // @Accept      json
@@ -142,7 +144,7 @@ func (h *UsersHandler) ListLinks(c *gin.Context) {
 // @Param       body body createInvitationRequest true "Whom it is for, and what they get"
 // @Success     201 {object} newLinkJSON
 // @Failure     400 {object} errorJSON "invalid body or role, or the role of an administrator"
-// @Failure     403 {object} deniedJSON "missing admin:users"
+// @Failure     403 {object} deniedJSON "confirmation_required, or missing admin:users"
 // @Failure     409 {object} errorJSON "too many open links"
 // @Security    BearerAuth
 // @Router      /api/v1/account-links [post]
@@ -169,7 +171,8 @@ func (h *UsersHandler) Invite(c *gin.Context) {
 // @Description is used; then the user is signed out everywhere and their tokens are revoked. A
 // @Description second factor stays. The rights needed are those of a new password by update_user;
 // @Description for an administrator it takes a signed-in session, with account_password (and code).
-// @Description So does remove_passkeys.
+// @Description So does remove_passkeys. For anybody else, a signed-in session answers
+// @Description confirmation_required without the header X-Platypus-Confirmation: see confirm_identity.
 // @ID          create_password_link
 // @Tags        users
 // @Accept      json

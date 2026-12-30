@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -24,6 +25,59 @@ var ErrLastProjectAdmin = errors.New("storage: the project's last admin")
 // that demotes the project's last admin or gives them an end or a limit
 // (ErrLastProjectAdmin).
 func (r *ProjectRepo) SetMemberKeepAdmin(ctx context.Context, userID string, m Membership, adminPerm string) error {
+	return r.ChangeMember(ctx, userID, m, adminPerm, nil)
+}
+
+// MemberRights are what a member may do in a project.
+type MemberRights struct {
+	Role   *Role
+	EndsAt time.Time // zero for never
+	Hosts  HostLimit // nil for all
+}
+
+// MemberCheck may refuse what a member is about to have. It sees both in the
+// transaction of the change; before is nil for somebody who is no member.
+type MemberCheck func(before, after *MemberRights) error
+
+func (check MemberCheck) of(ctx context.Context, tx *sql.Tx, userID string, m Membership) error {
+	if check == nil {
+		return nil
+	}
+	after, err := memberRights(ctx, tx, m)
+	if err != nil {
+		return err
+	}
+	var (
+		was  Membership
+		ends int64
+		tags string
+	)
+	err = tx.QueryRowContext(ctx, `SELECT m.role, m.ends_at, m.host_tags FROM project_members m
+		WHERE m.project_id = ? AND m.user_id = ? AND `+stillMember, m.ProjectID, userID, endsNow()).Scan(&was.Role, &ends, &tags)
+	if errors.Is(err, sql.ErrNoRows) {
+		return check(nil, after)
+	}
+	if err != nil {
+		return err
+	}
+	was.EndsAt, was.Hosts = endTime(ends), hostLimit(tags)
+	before, err := memberRights(ctx, tx, was)
+	if err != nil {
+		return err
+	}
+	if m.KeepHosts {
+		after.Hosts = before.Hosts
+	}
+	return check(before, after)
+}
+
+func memberRights(ctx context.Context, tx *sql.Tx, m Membership) (*MemberRights, error) {
+	role, err := roleInTx(ctx, tx, string(m.Role))
+	return &MemberRights{Role: role, EndsAt: m.EndsAt, Hosts: m.Hosts}, err
+}
+
+// ChangeMember is SetMemberKeepAdmin for what check allows.
+func (r *ProjectRepo) ChangeMember(ctx context.Context, userID string, m Membership, adminPerm string, check MemberCheck) error {
 	var lasting user.Role
 	// The last admin has no limit to keep.
 	if m.EndsAt.IsZero() && (m.KeepHosts || len(m.Hosts) == 0) {
@@ -31,6 +85,9 @@ func (r *ProjectRepo) SetMemberKeepAdmin(ctx context.Context, userID string, m M
 	}
 	return r.keepAdmin(ctx, m.ProjectID, userID, adminPerm, lasting, func(tx *sql.Tx) error {
 		if err := mustLive(ctx, tx, userID); err != nil {
+			return err
+		}
+		if err := check.of(ctx, tx, userID, m); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `

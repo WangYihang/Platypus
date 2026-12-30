@@ -3,7 +3,7 @@
 import { fetchWithin } from "../answer";
 import { ApiError } from "../apiError";
 import { authFetch, authJSON } from "../auth";
-import { withProof } from "../proof";
+import { confirmed } from "../confirmed";
 import { defaultServerURL } from "../servers";
 import type * as api from "./schema.gen";
 
@@ -13,9 +13,9 @@ export type LinkPurpose = api.LinkPurpose;
 /** A link just made: its secret cannot be had again. */
 export type NewLink = api.NewLinkJSON;
 
-const json = (body: object): RequestInit => ({
+const json = (body: object, headers?: Record<string, string>): RequestInit => ({
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
 });
 
@@ -24,11 +24,13 @@ export async function listAccountLinks(): Promise<OpenLink[]> {
 }
 
 export async function inviteUser(who: { recipient: string; role: string; projects: { project_id: string; role: string }[] }): Promise<NewLink> {
-    return authJSON("/api/v1/account-links", json(who));
+    return confirmed("invitation", (receipt) => authJSON("/api/v1/account-links", json(who, receipt)));
 }
 
 export async function newPasswordLink(userID: string, removePasskeys: boolean): Promise<NewLink> {
-    return withProof((proof) => authJSON(`/api/v1/users/${userID}/password-link`, json({ ...(removePasskeys && { remove_passkeys: true }), ...proof })));
+    return confirmed("new_password", (receipt, proof) =>
+        authJSON(`/api/v1/users/${userID}/password-link`, json({ ...(removePasskeys && { remove_passkeys: true }), ...proof }, receipt)),
+    );
 }
 
 export async function deleteAccountLink(id: string): Promise<void> {

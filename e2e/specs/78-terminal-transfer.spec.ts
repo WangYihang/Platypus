@@ -7,7 +7,7 @@ import * as path from "node:path";
 import { type Page, test as unwatched } from "@playwright/test";
 
 import { listProjects, postJSON } from "../fixtures/api";
-import { fillLogin, loginAsAdmin, openBaselineHost } from "../fixtures/auth";
+import { fillLogin, loginAsAdmin, openBaselineHost, postAsAdmin } from "../fixtures/auth";
 import { ADMIN_PASSWORD, backendURL, baseURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
 
@@ -219,11 +219,7 @@ unwatched("without files:read and files:write a terminal transfers nothing", asy
         { slug: name, name, is_project: true, permissions: ["projects:read", "hosts:read", "hosts:exec"] },
         token,
     );
-    await postJSON(
-        `${backendURL}/api/v1/users`,
-        { username: name, password: ADMIN_PASSWORD, role: "viewer", projects: [{ project_id: project.id, role: name }] },
-        token,
-    );
+    await postAsAdmin("/api/v1/users", { username: name, password: ADMIN_PASSWORD, role: "viewer", projects: [{ project_id: project.id, role: name }] });
     await page.goto(`${baseURL}/login`);
     await fillLogin(page, name, ADMIN_PASSWORD);
     await expect(page).toHaveURL(/\/projects/, { timeout: 15_000 });

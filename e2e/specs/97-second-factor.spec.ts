@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { postJSON } from "../fixtures/api";
-import { confirmIdentity, fillLogin, loginAsAdmin } from "../fixtures/auth";
+import { confirmIdentity, fillLogin, loginAsAdmin, postAsAdmin } from "../fixtures/auth";
 import { ADMIN_PASSWORD, backendURL, baseURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
 import { appCode } from "../fixtures/totp";
@@ -10,7 +10,7 @@ import { appCode } from "../fixtures/totp";
 
 async function newUser(role: string): Promise<string> {
     const username = `factor-${role}-${Date.now().toString(36)}`;
-    await postJSON(`${backendURL}/api/v1/users`, { username, password: ADMIN_PASSWORD, role }, process.env.PLATYPUS_E2E_ADMIN_TOKEN!);
+    await postAsAdmin("/api/v1/users", { username, password: ADMIN_PASSWORD, role });
     return username;
 }
 
@@ -128,6 +128,7 @@ test("requiring it leads others to the setup, and an administrator helps after a
     await row.getByRole("button", { name: "Remove second factor" }).click();
     await expect(page.getByText(`First make sure that it is really ${viewer} who asks`)).toBeVisible();
     await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await confirmIdentity(page, ADMIN_PASSWORD, codes[3]);
     await expect(row).toBeHidden();
     // To make another administrator takes the password and a code.
     await page.goto(`${baseURL}/admin/users`);

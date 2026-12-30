@@ -156,8 +156,9 @@ class Platypus:
     def operator(self, name):
         """A new operator with an access token; returns the user's id and
         session, and the token with its id."""
-        user = self.call("POST", "/users", {"username": name, "password": "correct horse 42", "role": "viewer"})["id"]
-        self.call("POST", f"/projects/{self.project}/members", {"user_id": user, "role": "operator"})
+        confirmation = self.call("POST", "/account/confirm", {"account_password": "correct horse 42"})["confirmation"]
+        user = self.call("POST", "/users", {"username": name, "password": "correct horse 42", "role": "viewer"}, None, confirmation)["id"]
+        self.call("POST", f"/projects/{self.project}/members", {"user_id": user, "role": "operator"}, None, confirmation)
         session = self.call("POST", "/auth/login", {"username": name, "password": "correct horse 42"})
         session, confirmation = session["session_token"], session["confirmation"]
         pat = self.call("POST", "/account/pat", {"name": "t", "scopes": ["tunnels:open"], "ttl_seconds": 3600}, session, confirmation)

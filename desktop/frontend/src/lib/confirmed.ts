@@ -1,17 +1,28 @@
-// Making an access token, or giving one more rights, asks who is there: a token
-// outlives the session. So does silencing a channel that tells of accounts. One answer counts for five minutes in this page, by the
-// receipt that the server gives for it. See docs/design/confirm-identity.md.
+// What outlives the session asks who is there: an access token, access for
+// somebody, and silencing a channel that tells of accounts. One answer counts
+// for five minutes in this page, by the receipt that the server gives for it.
+// See docs/design/confirm-identity.md.
 
+import { ApiError } from "./apiError";
 import { authJSON, justConfirmed, receiptOf } from "./auth";
 import type * as api from "./api/schema.gen";
-import { withProof } from "./proof";
+import { type Proof, type Question, withProof } from "./proof";
+
+const PEOPLE = ["new_user", "invitation", "new_password", "rights", "second_factor"];
 
 /** Sends the request with the receipt of this page, if there is one, and once
- *  more after asking the user if the server wants another. what goes into the
- *  activity log if the user cannot confirm. */
-export function confirmed<T>(what: api.ConfirmBody["for"], send: (receipt: Record<string, string>) => Promise<T>): Promise<T> {
+ *  more after asking the user if the server wants another. About an
+ *  administrator no receipt counts: then the server wants the answer in the
+ *  request, as proof. what goes into the activity log if the user cannot confirm. */
+export function confirmed<T>(what: NonNullable<api.ConfirmBody["for"]>, send: (receipt: Record<string, string>, proof?: Proof) => Promise<T>): Promise<T> {
+    let withRequest = false;
+    const about = (e: unknown): Question["about"] => {
+        withRequest = e instanceof ApiError && !e.body.confirm_at;
+        if (withRequest) return undefined;
+        return what === "channel" ? "channel" : PEOPLE.includes(what) ? "people" : "token";
+    };
     return withProof(async (proof) => {
-        if (proof) {
+        if (proof && !withRequest) {
             const { confirmation } = await authJSON<api.ConfirmResponse>("/api/v1/account/confirm", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -20,6 +31,6 @@ export function confirmed<T>(what: api.ConfirmBody["for"], send: (receipt: Recor
             justConfirmed(confirmation);
         }
         const receipt = receiptOf();
-        return send(receipt ? { "X-Platypus-Confirmation": receipt } : {});
-    }, what === "channel" ? "channel" : "token");
+        return send(receipt ? { "X-Platypus-Confirmation": receipt } : {}, withRequest ? proof : undefined);
+    }, about);
 }

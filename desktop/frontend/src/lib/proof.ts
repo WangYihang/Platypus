@@ -34,8 +34,8 @@ export interface Question {
     answer: (proof: Proof) => Promise<void>;
     /** Ends the request, by default because the user did not want to. */
     giveUp: (why?: unknown) => void;
-    /** "token", "channel": the answer counts for a few minutes (lib/confirmed.ts). */
-    about?: "token" | "channel";
+    /** With one, the answer counts for a few minutes (lib/confirmed.ts). */
+    about?: "token" | "channel" | "people";
 }
 
 let ask: ((q: Question) => void) | undefined;
@@ -49,7 +49,7 @@ export function askWith(asker: (q: Question) => void): () => void {
 }
 
 /** Sends the request, and once more with the password if the server wants it. */
-export async function withProof<T>(send: (proof?: Proof) => Promise<T>, about?: Question["about"]): Promise<T> {
+export async function withProof<T>(send: (proof?: Proof) => Promise<T>, about?: (refusal: unknown) => Question["about"]): Promise<T> {
     try {
         return await send();
     } catch (e) {
@@ -57,7 +57,7 @@ export async function withProof<T>(send: (proof?: Proof) => Promise<T>, about?: 
         if (!wantsProof(e) || !asker) throw e;
         return new Promise<T>((resolve, reject) => {
             asker({
-                about,
+                about: about?.(e),
                 answer: async (proof) => resolve(await send(proof)),
                 giveUp: (why = new Error(t("common:confirmIdentity.canceled"))) => reject(why instanceof Error ? why : new Error(String(why))),
             });

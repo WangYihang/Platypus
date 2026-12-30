@@ -2206,7 +2206,7 @@ type ConfirmBody struct {
 	// Code of the caller's second factor, or a recovery code, if they have one.
 	Code *string `json:"code,omitzero"`
 	// For is what you want to do then. It is only for the activity log, where a refused try has it.
-	// One of: new_token, new_secret, wider_token, cli_code, terminal_code, channel
+	// One of: new_token, new_secret, wider_token, cli_code, terminal_code, channel, new_user, invitation, new_password, rights, second_factor
 	For *string `json:"for,omitzero"`
 	// Passkey is what the browser answered to the options of
 	// /account/passkeys/confirm, in place of both.
@@ -2547,6 +2547,9 @@ type DeletedScript struct {
 type DeniedJSON struct {
 	// Code says it for programs, and is stable.
 	Code Code `json:"code"`
+	// ConfirmAt goes with confirmation_required if the answer is to go there, and
+	// its receipt along with this request. Else the answer goes with the request.
+	ConfirmAt string `json:"confirm_at,omitzero"`
 	// Error says what went wrong, for people. It may change.
 	Error      string `json:"error"`
 	Permission string `json:"permission,omitzero"`

@@ -202,6 +202,9 @@ The [usual steps](#upgrading-the-server) are enough, also with several replicas.
   ```
 
   More than 5 minutes after the sign-in, get another one with [`POST /api/v1/account/confirm`](api.md#tokens).
+- **Giving somebody access asks who you are**: [a new user or member, an invitation, a password for somebody else, more rights](permissions.md#what-asks-who-you-are).
+  Scripts with an access token do not change. A script that signs in with a password and does one of these gets 403 `confirmation_required`: it sends the same header as above.
+  A page that was open during the upgrade asks for each new user or password. For an invitation or a new member it shows an error until you reload it.
 - **A new password** on the account page now revokes the access tokens and links of the user, unless they choose to keep them. The API does it only with `"revoke_tokens": true`, as before.
 - **Channels of the server can tell of [accounts and rights](alerts.md#accounts-and-rights)**. The upgrade turns nothing on: *Admin → Server channels* asks once.
   With several replicas, answer when all are upgraded. A new channel has these messages on, also one made through the API without `events`.

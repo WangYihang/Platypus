@@ -12,7 +12,7 @@ import (
 type confirmBody struct {
 	proofBody
 	// For is what you want to do then. It is only for the activity log, where a refused try has it.
-	For string `json:"for,omitempty" enums:"new_token,new_secret,wider_token,cli_code,terminal_code,channel"`
+	For string `json:"for,omitempty" enums:"new_token,new_secret,wider_token,cli_code,terminal_code,channel,new_user,invitation,new_password,rights,second_factor"`
 }
 
 type confirmResponse struct {
@@ -24,12 +24,15 @@ type confirmResponse struct {
 // Confirm handles POST /api/v1/account/confirm.
 //
 // @Summary     Confirm who you are
-// @Description Making an access token, giving one a new secret or more rights, and signing a command
-// @Description line in answer 403 confirmation_required without a confirmation. Send the password of
+// @Description Making an access token, giving one a new secret or more rights, signing a command line
+// @Description in, and giving other people access (a new user or member, an invitation, a new password,
+// @Description more rights, the end of a second factor) answer 403 confirmation_required with
+// @Description confirm_at in a session without a confirmation. Send the password of
 // @Description your account here, with a code if you have a second factor, or a passkey. The answer goes
 // @Description into the header X-Platypus-Confirmation of those requests; it counts for five
 // @Description minutes, in this session only, and ends when your password or second factors change.
-// @Description Signing in with a password or a passkey gives one too.
+// @Description Signing in with a password or a passkey gives one too. A change to an administrator takes
+// @Description the password in its own request instead, and answers without confirm_at.
 // @ID          confirm_identity
 // @Tags        account
 // @Accept      json

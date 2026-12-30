@@ -128,7 +128,7 @@ func (s *Service) maySilence(ctx context.Context, c *Call, before, after *storag
 	default:
 		return nil, nil
 	}
-	if c.Caller.Token || c.Caller.Grant != nil {
+	if c.program() {
 		return nil, Errorf(apierror.CodeSessionRequired,
 			"the channel tells of accounts and rights: an access token cannot stop that or change its address, so sign in and use Admin → Server channels")
 	}

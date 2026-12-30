@@ -350,7 +350,9 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 // @Description of the role the member has; one whose own access ends gives and changes nothing
 // @Description that lasts longer. With ends_at the access ends by itself. With host_tags the member
 // @Description sees only the hosts with all of these tags, and what is about the whole project is
-// @Description refused. Needs projects:settings.
+// @Description refused. A new member, a wider role, a later end or other hosts answer
+// @Description confirmation_required to a signed-in session without the header
+// @Description X-Platypus-Confirmation: see confirm_identity. Needs projects:settings.
 // @ID          add_project_member
 // @Tags        projects
 // @Accept      json
@@ -359,7 +361,7 @@ func (h *ProjectsHandler) Update(c *gin.Context) {
 // @Param       body body addMemberRequest true "The user and the role"
 // @Success     204
 // @Failure     400 {object} errorJSON "invalid body or role, an end that has passed, or no user has the username"
-// @Failure     403 {object} deniedJSON "missing projects:settings"
+// @Failure     403 {object} deniedJSON "confirmation_required, or missing projects:settings"
 // @Failure     404 {object} errorJSON "no such project or user"
 // @Failure     409 {object} errorJSON "a member already, or the last admin whose access has no end and no limit"
 // @Failure     429 {object} errorJSON "too many added by username; Retry-After says how long to wait"

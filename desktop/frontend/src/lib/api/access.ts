@@ -2,7 +2,6 @@ import { t } from "@/i18n";
 
 import { authFetch, authJSON } from "../auth";
 import { confirmed } from "../confirmed";
-import { withProof } from "../proof";
 import type * as api from "./schema.gen";
 
 // Roles and tokens as JSON documents (docs/design/access-policies.md). The
@@ -48,10 +47,10 @@ export const createToken = (text: string) =>
 
 /** The change is refused if somebody saved another since etag. */
 export const changeRole = (slug: string, text: string, etag: string) =>
-    withProof((proof) => {
+    confirmed("rights", (receipt, proof) => {
         // Not parsed and written again: the server is to see the text as it is.
         const body = proof ? `{"document":${text},${JSON.stringify(proof).slice(1)}` : text;
-        return authFetch(rolePath(slug), documentRequest("PUT", body, { "If-Match": etag }));
+        return authFetch(rolePath(slug), documentRequest("PUT", body, { "If-Match": etag, ...receipt }));
     });
 export const changeToken = (id: string, text: string, etag: string) =>
     confirmed("wider_token", (receipt) => authFetch(tokenPath(id), documentRequest("PUT", text, { "If-Match": etag, ...receipt })));

@@ -15,6 +15,8 @@ interface ErrorBody {
     code?: string;
     /** forbidden: what the caller lacks. */
     permission?: string;
+    /** confirmation_required: where the answer goes, if not with the request. */
+    confirm_at?: string;
     /** plugin_not_installed */
     plugin_id?: string;
     /** needs_agent_upgrade, unsupported_plugin */

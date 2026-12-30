@@ -203,6 +203,24 @@ possible each minute, and each try is in the project's activity log.
 Both offer every role marked for projects, custom ones too, that holds no
 more than you do. A user without a project can sign in and sees none.
 
+## What asks who you are
+
+Giving somebody access lasts longer than your own session. So the page asks for your password, with the code of
+your [second factor](hardening.md#a-second-factor), or for a [passkey](passkeys.md), before you
+
+- create a user, or make an invitation or a link for a new password;
+- set the password of somebody else, or remove their second factor or passkeys;
+- give a user a role with more permissions;
+- add a member to a project, or give one a role with more permissions, a later end or other hosts;
+- add a permission to a role that exists, or change its [user on the hosts](#a-user-of-the-hosts-for-a-role).
+
+One answer counts for 5 minutes on this page, so you can add several people in a row. Right after signing in it does not
+ask. Taking something away does not ask: a smaller role, an earlier end, fewer hosts, removing a member. For a change to
+an administrator the page asks each time, also when it takes the rights away.
+
+An access token is not asked, because a program cannot answer. It needs `admin:users`, and it cannot change administrators,
+second factors or passkeys. A script that signs in with a password [confirms with one more call](api.md#tokens).
+
 ## Access that ends
 
 Access to a project can end by itself, for example that of a contractor. Choose when under

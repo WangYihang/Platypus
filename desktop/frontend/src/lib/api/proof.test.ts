@@ -4,7 +4,7 @@ import { ApiError } from "../apiError";
 import { askWith } from "../proof";
 
 const requests = vi.hoisted(() => vi.fn<(path: string, init: RequestInit) => Promise<unknown>>());
-vi.mock("../auth", () => ({ authFetch: requests, authJSON: requests, getSession: () => ({ serverURL: "https://p.example" }) }));
+vi.mock("../auth", () => ({ authFetch: requests, authJSON: requests, getSession: () => ({ serverURL: "https://p.example" }), receiptOf: () => undefined }));
 
 import { changeRole } from "./access";
 import { linkServerBackup, startServerBackup } from "./backup";

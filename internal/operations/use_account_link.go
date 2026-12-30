@@ -155,7 +155,7 @@ func (s *Service) usePasswordLink(ctx context.Context, c *Call, req *UsePassword
 	p := storage.PasswordReset{
 		UserID: u.ID, Hash: hashed, RemovePasskeys: l.RemovePasskeys, By: u.ID, Reason: "new password by a link", At: time.Now(),
 	}
-	done, err := s.db.AccountLinks().UseForPassword(s.checkRights(ctx, l.maker), l.AccountLink, s.now(), p, roleCheck(l.Confirmed))
+	done, err := s.db.AccountLinks().UseForPassword(s.checkRights(ctx, l.maker), l.AccountLink, s.now(), p, linkCheck(l.AccountLink))
 	if err := linkUsed(err, "update password"); err != nil {
 		return nil, err
 	}

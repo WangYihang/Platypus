@@ -1,5 +1,5 @@
 import { expect, test } from "../fixtures/test";
-import { loginAsAdmin } from "../fixtures/auth";
+import { confirmIdentity, loginAsAdmin } from "../fixtures/auth";
 import { baseURL } from "../fixtures/env";
 
 // The link of an invitation, from the dialog that shows it once to the account
@@ -11,6 +11,7 @@ test("somebody joins with an invitation link", async ({ page, browser }) => {
     await page.getByRole("button", { name: "New user" }).click();
     await page.getByLabel("For", { exact: true }).fill(username);
     await page.getByRole("button", { name: "Create link" }).click();
+    await confirmIdentity(page);
     const address = await page.getByRole("dialog").locator("code").innerText();
     await page.getByRole("button", { name: "I have saved this" }).click();
     await expect(page.getByTestId("account-links-table").getByText(username)).toBeVisible();

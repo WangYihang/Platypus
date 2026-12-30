@@ -141,8 +141,9 @@ func (h *UsersHandler) List(c *gin.Context) {
 // @Summary     Create a user
 // @Description role is the role on the server. projects gives roles in projects in the same
 // @Description step, and needs projects:settings in each. The caller must hold every
-// @Description permission of the roles. For an administrator it takes a signed-in session, with
-// @Description account_password (and code). Needs admin:users.
+// @Description permission of the roles. A signed-in session answers confirmation_required without the
+// @Description header X-Platypus-Confirmation: see confirm_identity. An administrator is only made in a
+// @Description signed-in session, with account_password (and code). Needs admin:users.
 // @ID          create_user
 // @Tags        users
 // @Accept      json
@@ -202,7 +203,9 @@ func (h *UsersHandler) Get(c *gin.Context) {
 // @Description admin:users. A personal access token cannot change its owner. To make somebody
 // @Description an administrator, or change the role or password of one, it takes a signed-in
 // @Description session, with account_password (and code). So does remove_passkeys, which
-// @Description goes with a new password for somebody else.
+// @Description goes with a new password for somebody else. For anybody else, a password or a wider
+// @Description role answers confirmation_required to a signed-in session without the header
+// @Description X-Platypus-Confirmation: see confirm_identity.
 // @ID          update_user
 // @Tags        users
 // @Accept      json

@@ -7,8 +7,8 @@ import (
 )
 
 // proofBody says once more who calls: needed for a backup of the server and
-// for a change to an administrator or to one's own second factor
-// (confirmation_required).
+// for a change to an administrator or to one's own second factor. For other
+// people the header X-Platypus-Confirmation is enough (confirmation_required).
 type proofBody struct {
 	// AccountPassword is that of the caller.
 	AccountPassword string `json:"account_password,omitempty"`

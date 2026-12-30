@@ -42,7 +42,9 @@ func (c *Client) AcknowledgeAlerts(ctx context.Context, pid string, body *AlertA
 // of the role the member has; one whose own access ends gives and changes nothing
 // that lasts longer. With ends_at the access ends by itself. With host_tags the member
 // sees only the hosts with all of these tags, and what is about the whole project is
-// refused. Needs projects:settings.
+// refused. A new member, a wider role, a later end or other hosts answer
+// confirmation_required to a signed-in session without the header
+// X-Platypus-Confirmation: see confirm_identity. Needs projects:settings.
 func (c *Client) AddProjectMember(ctx context.Context, pid string, body *AddMemberRequest) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/members", body: body})
 }
@@ -496,12 +498,15 @@ func (c *Client) ConfigAudit(ctx context.Context, pid string, hid string, body *
 }
 
 // ConfirmIdentity: Confirm who you are
-// Making an access token, giving one a new secret or more rights, and signing a command
-// line in answer 403 confirmation_required without a confirmation. Send the password of
+// Making an access token, giving one a new secret or more rights, signing a command line
+// in, and giving other people access (a new user or member, an invitation, a new password,
+// more rights, the end of a second factor) answer 403 confirmation_required with
+// confirm_at in a session without a confirmation. Send the password of
 // your account here, with a code if you have a second factor, or a passkey. The answer goes
 // into the header X-Platypus-Confirmation of those requests; it counts for five
 // minutes, in this session only, and ends when your password or second factors change.
-// Signing in with a password or a passkey gives one too.
+// Signing in with a password or a passkey gives one too. A change to an administrator takes
+// the password in its own request instead, and answers without confirm_at.
 func (c *Client) ConfirmIdentity(ctx context.Context, body *ConfirmBody) (*ConfirmResponse, error) {
 	return call[ConfirmResponse](ctx, c, request{method: "POST", path: "/api/v1/account/confirm", body: body})
 }
@@ -598,7 +603,9 @@ func (c *Client) CreateInspection(ctx context.Context, pid string, body *Inspect
 // CreateInvitation: Invite somebody with a link
 // Whoever opens the link chooses a user name and a password. It works once, for
 // seven days, and only while the caller may still give what is in it. The rights
-// needed are those of create_user. It cannot make an administrator.
+// needed are those of create_user. It cannot make an administrator. A signed-in session
+// answers confirmation_required without the header X-Platypus-Confirmation: see
+// confirm_identity.
 func (c *Client) CreateInvitation(ctx context.Context, body *CreateInvitationRequest) (*NewLinkJSON, error) {
 	return call[NewLinkJSON](ctx, c, request{method: "POST", path: "/api/v1/account-links", body: body})
 }
@@ -616,7 +623,8 @@ func (c *Client) CreateJoinKey(ctx context.Context, pid string, body *CreateJoin
 // is used; then the user is signed out everywhere and their tokens are revoked. A
 // second factor stays. The rights needed are those of a new password by update_user;
 // for an administrator it takes a signed-in session, with account_password (and code).
-// So does remove_passkeys.
+// So does remove_passkeys. For anybody else, a signed-in session answers
+// confirmation_required without the header X-Platypus-Confirmation: see confirm_identity.
 func (c *Client) CreatePasswordLink(ctx context.Context, id string, body *PasswordLinkRequest) (*NewLinkJSON, error) {
 	return call[NewLinkJSON](ctx, c, request{method: "POST", path: "/api/v1/users/" + url.PathEscape(id) + "/password-link", body: body})
 }
@@ -663,8 +671,9 @@ func (c *Client) CreateServerChannel(ctx context.Context, body *AlertChannelCrea
 // CreateUser: Create a user
 // role is the role on the server. projects gives roles in projects in the same
 // step, and needs projects:settings in each. The caller must hold every
-// permission of the roles. For an administrator it takes a signed-in session, with
-// account_password (and code). Needs admin:users.
+// permission of the roles. A signed-in session answers confirmation_required without the
+// header X-Platypus-Confirmation: see confirm_identity. An administrator is only made in a
+// signed-in session, with account_password (and code). Needs admin:users.
 func (c *Client) CreateUser(ctx context.Context, body *CreateUserRequest) (*UserBody, error) {
 	return call[UserBody](ctx, c, request{method: "POST", path: "/api/v1/users", body: body})
 }
@@ -4669,7 +4678,9 @@ func (c *Client) RemoveHost(ctx context.Context, pid string, hid string, body *A
 // RemovePasskeys: Remove the passkeys of a user
 // For somebody who lost a device. Signs them out everywhere; tokens stay. The
 // caller must hold every permission that the user has. Needs admin:users and a
-// signed-in session, for an administrator with account_password (and code).
+// signed-in session, for an administrator with account_password (and code). For anybody
+// else it answers confirmation_required without the header X-Platypus-Confirmation: see
+// confirm_identity.
 func (c *Client) RemovePasskeys(ctx context.Context, id string, body *ProofBody) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/users/" + url.PathEscape(id) + "/passkeys/remove", body: body})
 }
@@ -4684,7 +4695,9 @@ func (c *Client) RemoveProjectMember(ctx context.Context, pid string, uid string
 // RemoveSecondFactor: Remove the second factor of a user
 // For somebody who lost the phone. Signs them out everywhere; tokens stay. The
 // caller must hold every permission that the user has. Needs admin:users and a
-// signed-in session, for an administrator with account_password (and code).
+// signed-in session, for an administrator with account_password (and code). For anybody
+// else it answers confirmation_required without the header X-Platypus-Confirmation: see
+// confirm_identity.
 func (c *Client) RemoveSecondFactor(ctx context.Context, id string, body *ProofBody) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/users/" + url.PathEscape(id) + "/second-factor/remove", body: body})
 }
@@ -4721,6 +4734,8 @@ type ReplaceRoleBody map[string]any
 // of this role. A built-in role keeps its name and where it can be given. Needs
 // admin:roles. To add an admin permission to a role that somebody has on the
 // server, or take one out, sign in and send {"document": the document, "account_password": …, "code": …}.
+// For a permission more in another role, or another host_user, a signed-in session sends the
+// header X-Platypus-Confirmation: see confirm_identity.
 func (c *Client) ReplaceRole(ctx context.Context, slug string, q *ReplaceRoleQuery, body *ReplaceRoleBody) (*RoleDetail, error) {
 	return call[RoleDetail](ctx, c, request{method: "PUT", path: "/api/v1/admin/roles/" + url.PathEscape(slug), query: query(q), header: header(q), body: body})
 }
@@ -5435,7 +5450,8 @@ func (c *Client) UpdateRecording(ctx context.Context, pid string, id string, bod
 // permissions, if given, replaces all of them. A built-in role keeps its
 // name and where it can be given. To add an admin permission to a role that
 // somebody has on the server, or take one out, it takes a signed-in session, with account_password
-// (and code). Needs admin:roles.
+// (and code). A permission more in another role answers confirmation_required to a signed-in
+// session without the header X-Platypus-Confirmation: see confirm_identity. Needs admin:roles.
 func (c *Client) UpdateRole(ctx context.Context, slug string, body *UpdateRoleRequest) (*RoleDetail, error) {
 	return call[RoleDetail](ctx, c, request{method: "PATCH", path: "/api/v1/admin/roles/" + url.PathEscape(slug), body: body})
 }
@@ -5455,7 +5471,9 @@ func (c *Client) UpdateServerChannel(ctx context.Context, id string, body *Alert
 // admin:users. A personal access token cannot change its owner. To make somebody
 // an administrator, or change the role or password of one, it takes a signed-in
 // session, with account_password (and code). So does remove_passkeys, which
-// goes with a new password for somebody else.
+// goes with a new password for somebody else. For anybody else, a password or a wider
+// role answers confirmation_required to a signed-in session without the header
+// X-Platypus-Confirmation: see confirm_identity.
 func (c *Client) UpdateUser(ctx context.Context, id string, body *UpdateUserRequest) (*UserBody, error) {
 	return call[UserBody](ctx, c, request{method: "PATCH", path: "/api/v1/users/" + url.PathEscape(id), body: body})
 }

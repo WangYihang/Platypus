@@ -302,8 +302,8 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 		ID: uuid.NewString(), Username: name,
 		PasswordHash: hashed, Role: role, CreatedAt: time.Now().UTC(),
 	}
-	err = s.withConfirmation(ctx, c, req.Proof, insteadOfRole, func(confirmed bool) error {
-		return s.db.Users().CreateIf(ctx, u, roleCheck(confirmed), memberships...)
+	err = s.withAnswer(ctx, c, req.Proof, insteadOfRole, func(may mayChange) error {
+		return s.db.Users().CreateIf(ctx, u, roleCheck(may), memberships...)
 	})
 	if err != nil {
 		if _, refused := errors.AsType[*Error](err); refused {
@@ -392,13 +392,19 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 	}
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
-	confirmed := false // a code works once, for the role and the password
+	asked, err := s.receipts(ctx, c)
+	if err != nil {
+		return nil, err
+	}
 	if req.Role != nil && role != u.Role {
-		set := func(now bool) error {
-			confirmed = now
-			return s.setUserRole(ctx, u.ID, role, roleCheck(now))
+		set := func(may mayChange) error {
+			check := newRoleCheck(may)
+			if req.Password != nil {
+				check = roleCheck(may) // before the first of both
+			}
+			return s.setUserRole(ctx, u.ID, role, check)
 		}
-		if err := s.withConfirmation(ctx, c, req.Proof, insteadOfRole, set); err != nil {
+		if err := s.confirming(ctx, c, asked, req.Proof, insteadOfRole, set); err != nil {
 			return nil, err
 		}
 		c.rightsUsed = u.ID == c.Caller.UserID // their own password may follow
@@ -408,10 +414,10 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 		s.tellNewAdmin(ctx, c, u, before)
 	}
 	if req.Password != nil {
-		set := func(now bool) error {
-			return s.resetPassword(ctx, c, u, storage.PasswordReset{UserID: u.ID, Hash: hashed, RemovePasskeys: req.RemovePasskeys}, roleCheck(confirmed || now))
+		set := func(may mayChange) error {
+			return s.resetPassword(ctx, c, u, storage.PasswordReset{UserID: u.ID, Hash: hashed, RemovePasskeys: req.RemovePasskeys}, roleCheck(may))
 		}
-		if err := s.withConfirmation(ctx, c, req.Proof, insteadOfReset, set); err != nil {
+		if err := s.confirming(ctx, c, asked, req.Proof, insteadOfReset, set); err != nil {
 			return nil, err
 		}
 		c.setMeta("password_changed", true)
@@ -449,7 +455,7 @@ func errLastGlobalAdmin() error {
 // user's cached tokens must not keep the old role.
 func (s *Service) setUserRole(ctx context.Context, id string, role user.Role, check storage.RoleCheck) error {
 	if err := s.db.Users().UpdateRole(beforeUserChange(ctx, id, role), id, role, check); err != nil {
-		if _, refused := errors.AsType[*Error](err); refused || errors.Is(err, errUnconfirmed) {
+		if _, refused := errors.AsType[*Error](err); refused || asks(err) {
 			return err
 		}
 		if errors.Is(err, storage.ErrLastGlobalAdmin) {
@@ -469,7 +475,7 @@ func (s *Service) resetPassword(ctx context.Context, c *Call, u *user.User, p st
 	p.By, p.Reason, p.At = c.Caller.UserID, "admin password reset", time.Now()
 	done, err := s.db.Users().ResetPassword(ctx, p, check)
 	if err != nil {
-		if errors.Is(err, errUnconfirmed) {
+		if asks(err) {
 			return err
 		}
 		return userLookup(err, "update password")
@@ -516,8 +522,8 @@ func (s *Service) deleteUser(ctx context.Context, c *Call, req *DeleteUserReques
 		return nil, userLookup(err, "lookup user")
 	}
 	c.setTarget("user", u.ID, u.Username)
-	err = s.withConfirmation(ctx, c, req.Proof, insteadOfOthers, func(confirmed bool) error {
-		return s.db.Users().DeleteKeepAdmins(beforeUserChange(ctx, req.UserID, ""), req.UserID, string(authz.ProjectsSettings), roleCheck(confirmed))
+	err = s.withConfirmation(ctx, c, req.Proof, insteadOfOthers, func(may mayChange) error {
+		return s.db.Users().DeleteKeepAdmins(beforeUserChange(ctx, req.UserID, ""), req.UserID, string(authz.ProjectsSettings), roleCheck(may))
 	})
 	if _, refused := errors.AsType[*Error](err); refused {
 		return nil, err

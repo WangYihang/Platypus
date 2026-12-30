@@ -189,6 +189,7 @@ person.
 |---|---|
 | Making and downloading a backup of the server (#642) | The file has every secret |
 | A new access token, a new secret, wider rights, a sign-in of the CLI ([#706](confirm-identity.md)) | It stays when the session ends |
+| [Giving somebody else access](confirm-identity.md#other-people): a user, an invitation, a password, more rights, a member; removing a second factor. One answer counts for 5 minutes | It stays when the session ends |
 | Giving somebody the role `admin`, or a global role with an `admin:` permission | It stays when the session ends |
 | Taking such a role away, or deleting the user | It locks the others out. And a role taken away first would leave an ordinary account, whose password takes no question |
 | Setting the password or removing the second factor of such a user | The same, with their account |

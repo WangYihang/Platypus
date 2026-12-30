@@ -1,5 +1,6 @@
 import { WAIT } from "../answer";
 import { authFetch, authJSON } from "../auth";
+import { confirmed } from "../confirmed";
 import type { LogForwardLevel } from "./hostLogs";
 import type { RoleChoice } from "./users";
 import type * as api from "./schema.gen";
@@ -77,16 +78,18 @@ export async function addProjectMember(
     endsAt?: string | null,
     hosts?: readonly string[] | null,
 ): Promise<void> {
-    await authFetch(`/api/v1/projects/${pid}/members`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            ...user,
-            role,
-            ...(endsAt === null ? { no_end: true } : { ends_at: endsAt }),
-            ...(hosts === null ? { all_hosts: true } : { host_tags: hosts }),
+    await confirmed("rights", (receipt) =>
+        authFetch(`/api/v1/projects/${pid}/members`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...receipt },
+            body: JSON.stringify({
+                ...user,
+                role,
+                ...(endsAt === null ? { no_end: true } : { ends_at: endsAt }),
+                ...(hosts === null ? { all_hosts: true } : { host_tags: hosts }),
+            }),
         }),
-    });
+    );
 }
 
 export async function removeProjectMember(pid: string, userID: string): Promise<void> {

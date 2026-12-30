@@ -82,11 +82,16 @@ export async function loginAPI(
     return aliasAccess(r);
 }
 
-/** An access token of the user with this session: it takes their password again. */
-export async function issueAccessToken(backendURL: string, session: string, password: string, body: object): Promise<string> {
+/** postJSON for what a session only does after the password again: an access
+ *  token, a user, a member. */
+export async function postConfirmed<T>(backendURL: string, path: string, body: object, session: string, password: string): Promise<T> {
     const { confirmation } = await postJSON<{ confirmation: string }>(`${backendURL}/api/v1/account/confirm`, { account_password: password }, session);
-    const headers = { "X-Platypus-Confirmation": confirmation };
-    return (await postJSON<{ token: string }>(`${backendURL}/api/v1/account/pat`, body, session, headers)).token;
+    return postJSON<T>(`${backendURL}${path}`, body, session, { "X-Platypus-Confirmation": confirmation });
+}
+
+/** An access token of the user with this session. */
+export async function issueAccessToken(backendURL: string, session: string, password: string, body: object): Promise<string> {
+    return (await postConfirmed<{ token: string }>(backendURL, "/api/v1/account/pat", body, session, password)).token;
 }
 
 export async function createProject(

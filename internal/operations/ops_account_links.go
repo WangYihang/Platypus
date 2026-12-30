@@ -140,10 +140,16 @@ func (s *Service) createInvitation(ctx context.Context, c *Call, req *CreateInvi
 	}
 	c.setMeta("role", l.Role)
 	c.setMeta("projects", projectRoles(memberships))
-	secret, err := s.storeLink(ctx, c, l, InvitationTTL, noAdministrator)
-	if errors.Is(err, errUnconfirmed) {
-		return nil, errInvitesAdministrator()
-	}
+	var secret string
+	err = s.withAnswer(ctx, c, Proof{}, "", func(may mayChange) error {
+		secret, err = s.storeLink(ctx, c, l, InvitationTTL, func(role *storage.Role) error {
+			if noAdministrator(role) != nil {
+				return errInvitesAdministrator()
+			}
+			return roleCheck(may)(role)
+		})
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -166,9 +172,9 @@ func (s *Service) createPasswordLink(ctx context.Context, c *Call, req *CreatePa
 	}
 	var secret string
 	l := &storage.AccountLink{UserID: u.ID, RemovePasskeys: req.RemovePasskeys, Projects: []storage.LinkProject{}}
-	err = s.withConfirmation(ctx, c, req.Proof, insteadOfReset, func(confirmed bool) error {
-		l.Confirmed = confirmed
-		secret, err = s.storeLink(ctx, c, l, PasswordLinkTTL, roleCheck(confirmed))
+	err = s.withAnswer(ctx, c, req.Proof, insteadOfReset, func(may mayChange) error {
+		l.Confirmed = may == mayAll
+		secret, err = s.storeLink(ctx, c, l, PasswordLinkTTL, roleCheck(may))
 		return err
 	})
 	if err != nil {
@@ -192,7 +198,7 @@ func (s *Service) storeLink(ctx context.Context, c *Call, l *storage.AccountLink
 	l.CreatedAt = s.now().UTC()
 	l.ExpiresAt = l.CreatedAt.Add(ttl)
 	switch err := s.db.AccountLinks().Create(ctx, l, check); {
-	case errors.Is(err, errUnconfirmed):
+	case asks(err), KindOf(err) == apierror.CodeInvalidArgument:
 		return "", err
 	case errors.Is(err, storage.ErrTooManyAccountLinks):
 		return "", Errorf(apierror.CodeConflict, "there are %d open links: take back those that nobody needs", storage.MaxAccountLinks)
@@ -326,10 +332,18 @@ func (s *Service) sameAdministrator(ctx context.Context, l *storage.AccountLink)
 	if err != nil {
 		return err
 	}
-	if check := roleCheck(l.Confirmed); check != nil && check(role) != nil {
+	if check := linkCheck(l); check != nil && check(role) != nil {
 		return Errorf(apierror.CodeConflict, "it is about an administrator now")
 	}
 	return nil
+}
+
+// linkCheck is roleCheck for the use of a link: who made it was asked then.
+func linkCheck(l *storage.AccountLink) storage.RoleCheck {
+	if l.Confirmed {
+		return roleCheck(mayAll)
+	}
+	return roleCheck(mayOthers)
 }
 
 // broken makes a refusal a *brokenLink. A failed lookup stays what it is.

@@ -273,7 +273,11 @@ func (s *Service) tryRole(ctx context.Context, caller *Caller, slug string, edit
 		}
 		return nil
 	}
-	_, _, err := s.editRole(ctx, edit, roleEdit{dryRun: true, confirmed: !caller.Token})
+	may := mayAll
+	if caller.Token {
+		may = mayOthers
+	}
+	_, _, err := s.editRole(ctx, edit, roleEdit{dryRun: true, may: may})
 	if errors.Is(err, errUnconfirmed) {
 		doc.Add("/permissions", accessdoc.CodeRefused, "an access token cannot do this: "+insteadOfEdit)
 		return nil

@@ -7,7 +7,7 @@ import {
     backendURL,
     baseURL,
 } from "./env";
-import { listProjects, postJSON } from "./api";
+import { listProjects, postConfirmed } from "./api";
 
 // signedIn is what the browser keeps after this worker's first login.
 let signedIn: Awaited<ReturnType<BrowserContext["storageState"]>> | undefined;
@@ -48,18 +48,19 @@ export async function fillLogin(
     await page.getByRole("button", { name: "Log in", exact: true }).click();
 }
 
+/** A request of the administrator that takes their password again. */
+export async function postAsAdmin<T>(path: string, body: object): Promise<T> {
+    return postConfirmed(backendURL, path, body, process.env.PLATYPUS_E2E_ADMIN_TOKEN!, ADMIN_PASSWORD);
+}
+
 // loginAsMember logs in as a user of its own with this role, on the server
 // and in the default project.
 export async function loginAsMember(page: Page, role: "viewer" | "operator"): Promise<void> {
     const token = process.env.PLATYPUS_E2E_ADMIN_TOKEN!;
     const project = (await listProjects(backendURL, token)).find((p) => p.slug === "default")!;
     const username = `${role}-${Date.now().toString(36)}`;
-    const user = await postJSON<{ id: string }>(
-        `${backendURL}/api/v1/users`,
-        { username, password: ADMIN_PASSWORD, role },
-        token,
-    );
-    await postJSON(`${backendURL}/api/v1/projects/${project.id}/members`, { user_id: user.id, role }, token);
+    const { id } = await postAsAdmin<{ id: string }>("/api/v1/users", { username, password: ADMIN_PASSWORD, role });
+    await postAsAdmin(`/api/v1/projects/${project.id}/members`, { user_id: id, role });
     await page.goto(`${baseURL}/login`);
     await fillLogin(page, username, ADMIN_PASSWORD);
     await expect(page).toHaveURL(/\/projects/, { timeout: 15_000 });

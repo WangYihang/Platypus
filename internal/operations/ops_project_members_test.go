@@ -88,7 +88,7 @@ func TestMemberChangeNeedsTargetsPermissions(t *testing.T) {
 func TestBuiltinProjectAdminManagesMembers(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	admin := f.callers[string(user.RoleAdmin)]
+	admin := justConfirmed(t, f.db, f.callers[string(user.RoleAdmin)])
 	op := f.callers[string(user.RoleOperator)]
 	if _, err := f.svc.AddMember.Do(ctx, admin, &AddMemberRequest{Project: "A", UserID: op.UserID, Role: "admin"}); err != nil {
 		t.Fatalf("promote operator: %v", err)

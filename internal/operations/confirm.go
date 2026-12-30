@@ -24,6 +24,8 @@ type Proof struct {
 	Passkey []byte `json:"-"`
 }
 
+func (p Proof) empty() bool { return p.AccountPassword == "" && p.Code == "" && len(p.Passkey) == 0 }
+
 // confirmIdentity refuses a signed-in caller without the right proof. The
 // password comes first: a wrong one uses up no code.
 func (s *Service) confirmIdentity(ctx context.Context, c *Call, p Proof) error {
@@ -126,7 +128,7 @@ func (s *Service) confirmCode(ctx context.Context, c *Call, f *storage.SecondFac
 // confirmAdministrator is confirmIdentity for a change to who is an
 // administrator, or to the account of one. No token may do it; instead is the way left to a program.
 func (s *Service) confirmAdministrator(ctx context.Context, c *Call, p Proof, instead string) error {
-	if c.Caller.Token || c.Caller.Grant != nil {
+	if c.program() {
 		return Errorf(apierror.CodeSessionRequired, "an access token cannot do this to an administrator: %s", instead)
 	}
 	return s.confirmIdentity(ctx, c, p)
@@ -147,25 +149,4 @@ func noAdministrator(role *storage.Role) error {
 		return errUnconfirmed
 	}
 	return nil
-}
-
-func roleCheck(confirmed bool) storage.RoleCheck {
-	if confirmed {
-		return nil
-	}
-	return noAdministrator
-}
-
-// withConfirmation runs change, and once more with the proof if it is about an
-// administrator. The storage decides that in the transaction of the change, so
-// that a change of the role in between cannot slip through.
-func (s *Service) withConfirmation(ctx context.Context, c *Call, p Proof, instead string, change func(confirmed bool) error) error {
-	err := change(false)
-	if !errors.Is(err, errUnconfirmed) {
-		return err
-	}
-	if err := s.confirmAdministrator(ctx, c, p, instead); err != nil {
-		return err
-	}
-	return change(true)
 }

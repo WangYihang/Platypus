@@ -8,6 +8,7 @@ import EndDialog from "@/components/EndDialog";
 import HostsDialog from "@/components/HostsDialog";
 import HostLimitText from "@/components/HostLimitText";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import ConfirmIdentity from "@/components/ConfirmIdentity";
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
 import { field } from "@/components/tableField";
 import RoleHelpIcon from "@/components/RoleHelpIcon";
@@ -150,6 +151,7 @@ export default function ProjectMembers() {
                 onClose={() => setPendingRemove(null)}
                 onConfirm={confirmRemove}
             />
+            <ConfirmIdentity />
         </>
     );
 }

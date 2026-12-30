@@ -69,7 +69,7 @@ func (s *Service) ProjectRole(ctx context.Context, name string) (user.Role, erro
 // as it is.
 func (s *Service) CreateViewer(ctx context.Context, id, name string) (*user.User, error) {
 	u := &user.User{ID: id, Username: name, PasswordHash: user.NoPassword, Role: user.RoleViewer, CreatedAt: time.Now().UTC()}
-	return u, s.db.Users().CreateIf(ctx, u, roleCheck(false))
+	return u, s.db.Users().CreateIf(ctx, u, roleCheck(mayOthers))
 }
 
 // ConfirmIdentity takes the password of the caller again, or what stands in

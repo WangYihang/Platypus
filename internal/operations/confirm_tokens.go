@@ -14,7 +14,7 @@ import (
 
 // An access token outlives the session that made it, so making one, or giving
 // one more rights, asks who is there. So does silencing a channel that tells of
-// accounts and rights. One answer counts for a few minutes: the page gets a
+// accounts and rights, and giving somebody access (confirm_people.go). One answer counts for a few minutes: the page gets a
 // receipt for it and sends that along. Nothing else takes a receipt.
 // See docs/design/confirm-identity.md.
 
@@ -27,7 +27,8 @@ type ConfirmRequest struct {
 }
 
 // ConfirmFor lists what a client may say that it confirms for.
-var ConfirmFor = []string{"new_token", "new_secret", "wider_token", "cli_code", "terminal_code", "channel"}
+var ConfirmFor = []string{"new_token", "new_secret", "wider_token", "cli_code", "terminal_code", "channel",
+	"new_user", "invitation", "new_password", "rights", "second_factor"}
 
 func (*ConfirmRequest) scope() Scope { return Scope{} }
 
@@ -93,19 +94,27 @@ func (s *Service) justConfirmed(ctx context.Context, in *NewSession, with string
 // takeReceipt refuses a call that does not come with the receipt of its
 // session. The answer itself goes to confirm.
 func (s *Service) takeReceipt(ctx context.Context, c *Call) error {
-	of, err := s.receiptOf(ctx, c.Caller.TokenID, c.Caller.UserID)
+	with, err := s.checkReceipt(ctx, c)
+	if errors.Is(err, confirmation.ErrNotValid) {
+		c.skipAudit() // a client asks its user now
+		return errReceiptWanted()
+	}
 	if err != nil {
 		return err
 	}
-	with, err := confirmation.Check(c.Caller.Confirmation, of, s.now())
-	if errors.Is(err, confirmation.ErrNotValid) {
-		c.skipAudit() // a client asks its user now
-		return Errorf(apierror.CodeConfirmationRequired,
-			"this takes your password or passkey again: send it to /api/v1/account/confirm, and the answer along in %s", confirmation.Header)
-	}
-	if err != nil {
-		return &Error{Kind: apierror.CodeInternal, Msg: "check the receipt", Err: err}
-	}
 	c.confirmed(with)
 	return nil
+}
+
+// checkReceipt is how the caller confirmed, or confirmation.ErrNotValid.
+func (s *Service) checkReceipt(ctx context.Context, c *Call) (string, error) {
+	of, err := s.receiptOf(ctx, c.Caller.TokenID, c.Caller.UserID)
+	if err != nil {
+		return "", err
+	}
+	with, err := confirmation.Check(c.Caller.Confirmation, of, s.now())
+	if err != nil && !errors.Is(err, confirmation.ErrNotValid) {
+		return "", &Error{Kind: apierror.CodeInternal, Msg: "check the receipt", Err: err}
+	}
+	return with, err
 }

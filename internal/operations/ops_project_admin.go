@@ -315,7 +315,13 @@ func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest)
 		return nil, userLookup(err, "add member")
 	}
 	c.setTarget("user", u.ID, u.Username)
-	err = s.db.Projects().SetMemberKeepAdmin(ctx, u.ID, m, string(authz.ProjectsSettings))
+	err = s.withAnswer(ctx, c, Proof{}, "", func(may mayChange) error {
+		var check storage.MemberCheck
+		if may == mayNobody {
+			check = widerMember
+		}
+		return s.db.Projects().ChangeMember(ctx, u.ID, m, string(authz.ProjectsSettings), check)
+	})
 	if err != nil {
 		return nil, memberChanged(err, "add member")
 	}
@@ -330,6 +336,11 @@ func (s *Service) addMember(ctx context.Context, c *Call, req *AddMemberRequest)
 // not.
 func (s *Service) addMemberByName(ctx context.Context, c *Call, name string, m storage.Membership) (*Done, error) {
 	c.setTarget("user", "", name)
+	if !c.program() { // before the name, which is also not told then
+		if err := s.takeReceipt(ctx, c); err != nil {
+			return nil, err
+		}
+	}
 	if s.nameLimiter != nil && !s.nameLimiter.Allow(c.Caller.rateKey()) {
 		err := Errorf(apierror.CodeRateLimited, "too many users added by name: wait a minute, then try again")
 		err.RetryAfter = s.nameLimiter.RetryAfter(c.Caller.rateKey())
@@ -438,6 +449,9 @@ func (s *Service) removeMember(ctx context.Context, c *Call, req *RemoveMemberRe
 // keeps at least one admin (a member whose role holds
 // projects:settings).
 func memberChanged(err error, msg string) error {
+	if refused, ok := errors.AsType[*Error](err); ok {
+		return refused
+	}
 	switch {
 	case errors.Is(err, storage.ErrNotFound):
 		return Errorf(apierror.CodeNotFound, "member not found")

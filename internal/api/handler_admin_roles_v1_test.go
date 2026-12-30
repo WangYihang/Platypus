@@ -302,6 +302,7 @@ func TestAdminRoles_UpdateBuiltinPermissions(t *testing.T) {
 		"permissions": []string{
 			"hosts:read", "files:read", "projects:read", "activity:read", "enrollment:issue",
 		},
+		"account_password": "correct-horse",
 	})
 	if w.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())

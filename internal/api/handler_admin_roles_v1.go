@@ -281,7 +281,8 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 // @Description permissions, if given, replaces all of them. A built-in role keeps its
 // @Description name and where it can be given. To add an admin permission to a role that
 // @Description somebody has on the server, or take one out, it takes a signed-in session, with account_password
-// @Description (and code). Needs admin:roles.
+// @Description (and code). A permission more in another role answers confirmation_required to a signed-in
+// @Description session without the header X-Platypus-Confirmation: see confirm_identity. Needs admin:roles.
 // @ID          update_role
 // @Tags        roles
 // @Accept      json
@@ -326,6 +327,8 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 // @Description of this role. A built-in role keeps its name and where it can be given. Needs
 // @Description admin:roles. To add an admin permission to a role that somebody has on the
 // @Description server, or take one out, sign in and send {"document": the document, "account_password": …, "code": …}.
+// @Description For a permission more in another role, or another host_user, a signed-in session sends the
+// @Description header X-Platypus-Confirmation: see confirm_identity.
 // @ID          replace_role
 // @Tags        roles
 // @Accept      json

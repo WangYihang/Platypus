@@ -166,7 +166,9 @@ func (h *AuthHandler) TurnOffSecondFactor(c *gin.Context) {
 // @Summary     Remove the second factor of a user
 // @Description For somebody who lost the phone. Signs them out everywhere; tokens stay. The
 // @Description caller must hold every permission that the user has. Needs admin:users and a
-// @Description signed-in session, for an administrator with account_password (and code).
+// @Description signed-in session, for an administrator with account_password (and code). For anybody
+// @Description else it answers confirmation_required without the header X-Platypus-Confirmation: see
+// @Description confirm_identity.
 // @ID          remove_second_factor
 // @Tags        users
 // @Accept      json

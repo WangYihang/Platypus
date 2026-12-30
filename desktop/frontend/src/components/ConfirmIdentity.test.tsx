@@ -107,9 +107,12 @@ it("goes from the passkey to the password, and back", async () => {
     expect(await result).toBe("done");
 });
 
-it("says for a token how long the answer counts", async () => {
+it.each([
+    ["token", /to create an access token.*does not ask again for 5 minutes/i],
+    ["people", /to give somebody access.*does not ask again for 5 minutes/i],
+] as const)("says for a %s how long the answer counts", async (about, text) => {
     passkey.here = false;
     render(<ConfirmIdentity />);
-    withProof(server(), "token").catch(() => {});
-    expect(await screen.findByText(/does not ask again for 5 minutes/)).toBeInTheDocument();
+    withProof(server(), () => about).catch(() => {});
+    expect(await screen.findByText(text)).toBeInTheDocument();
 });

@@ -28,6 +28,9 @@ type errorJSON = apierror.Body
 type deniedJSON struct {
 	apierror.Body
 	Permission string `json:"permission,omitempty"`
+	// ConfirmAt goes with confirmation_required if the answer is to go there, and
+	// its receipt along with this request. Else the answer goes with the request.
+	ConfirmAt string `json:"confirm_at,omitempty" example:"/api/v1/account/confirm"`
 }
 
 // problemsJSON is the 400 body for the document of a role or a token.
@@ -148,10 +151,13 @@ func answerFor(err error, b errorJSON) apierror.Answer {
 		supervised   *operations.AgentSupervised
 		problems     *accessdoc.Problems
 		factor       *operations.SecondFactorRefused
+		receipt      *operations.ReceiptWanted
 	)
 	switch {
 	case authz.PermissionOf(err) != "":
 		return deniedJSON{Body: b, Permission: string(authz.PermissionOf(err))}
+	case errors.As(err, &receipt):
+		return deniedJSON{Body: b, ConfirmAt: "/api/v1/account/confirm"}
 	case errors.As(err, &problems):
 		return problemsJSON{Body: b, Problems: problems.List}
 	case errors.As(err, &factor):

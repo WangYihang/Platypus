@@ -8,11 +8,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Upgrading (next)
 
 - **A script that signs in with a password and then makes an access token** gets 403 `confirmation_required`. It has to call `POST /account/confirm` first; see [the guide](docs/upgrading.md#from-v2120-to-the-next-version). Existing tokens, programs that use them and older versions of `platypus-cli` go on working.
+- **A script that signs in with a password and then gives somebody access** (a user, an invitation, a password, a member, a wider role) gets the same 403 and needs the same header. Scripts with an access token do not change.
 - On the page, a new password now revokes your access tokens and links unless you tick *Keep these tokens and links*. The API keeps them, as before, unless `revoke_tokens` is `true`.
 
 ### Added (next)
 
-- (web, server) **[A new access token asks who you are](docs/hardening.md#a-second-factor)** (#706), with a passkey, or the password and the code: also a new secret, more rights for a token, and the code for `platypus-cli login` and its terminals. So a stolen session is not enough to make a token that works on without it. An administrator's stolen session can still [create ordinary users or set their passwords](docs/hardening.md#a-second-factor). The page asks once in 5 minutes, and not right after signing in.
+- (web, server) **[Giving somebody else access asks who you are too](docs/permissions.md#what-asks-who-you-are)** (#706): a new user or member, an invitation, a password for somebody else or a link for one, more rights, and removing a second factor or passkeys. So a stolen administrator session cannot leave an account behind. One answer is enough for several people in a row; about an administrator the page still asks each time.
+- (api) These calls take `X-Platypus-Confirmation` in a session. A 403 `confirmation_required` has `confirm_at` when this header is wanted; without it the password goes in the body, as before.
+- (web, server) **[A new access token asks who you are](docs/hardening.md#a-second-factor)** (#706), with a passkey, or the password and the code: also a new secret, more rights for a token, and the code for `platypus-cli login` and its terminals. So a stolen session is not enough to make a token that works on without it. The page asks once in 5 minutes, and not right after signing in.
 - (api) `POST /account/confirm` takes `account_password` and `code`, or `passkey`, and answers with `confirmation`. `for` says what it is for, for the activity log. The calls that make a token or widen one take it in the header `X-Platypus-Confirmation`. Signing in answers with `confirmation` too.
 - (server) The names of new access tokens and codes cannot have line breaks, control characters or characters that change the direction of the text.
 - (server) The activity log has `confirmed_with` for a new token, a new secret, more rights, a sign-in for terminals, a backup and a change to an administrator.

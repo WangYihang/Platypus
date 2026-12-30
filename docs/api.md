@@ -81,8 +81,9 @@ says once more who they are, so that nobody can do it with a stolen session:
 2. Send it as the header `X-Platypus-Confirmation` with `POST /api/v1/account/pat`.
 
 Without it the answer is 403 `confirmation_required`. The same holds for a new secret
-of a token, for more rights (a permission, project or address more), for the codes below, and for [stopping messages
-about accounts and rights](alerts.md#accounts-and-rights).
+of a token, for more rights (a permission, project or address more), for the codes below, for [stopping messages
+about accounts and rights](alerts.md#accounts-and-rights), and for [giving somebody else access](permissions.md#what-asks-who-you-are): a user, an
+invitation, a password, a member, a wider role. One `confirmation` is good for several calls. A call with an access token does not need it.
 
 A program on the user's computer gets a token without seeing the password or the
 session: the user opens **Account → Command line** in the web UI, chooses what
@@ -214,7 +215,7 @@ Every error is JSON with two fields that are always there:
 | `forbidden` | 403 | The role or the token does not allow this. `permission` names what is missing. | no |
 | `session_required` | 403 | An access token cannot do this: it changes the account of its owner, a second factor, or who must have one, or who is an administrator, or the account of one, or it backs up the server, or it makes the link of a [display](big-screen.md#a-display-on-a-wall). | after signing in |
 | `display_ended` | 403 | The link of a [display](big-screen.md#a-display-on-a-wall) does not work, or not any more. | with a new link |
-| `confirmation_required` | 403 | A signed-in user must say again who they are: `account_password`, the password of the account, is missing or wrong. With `reason` it is about `code`, the code of their second factor. It comes before [a change to an administrator](permissions.md) or to one's own second factor, and before backing up the server. Send both in the body. Before a new [access token](#tokens) it means that the header `X-Platypus-Confirmation` is missing or too old. For the others: for a role, `{"document": …, "account_password": …, "code": …}`. In a browser `passkey` can take the place of both: the answer to the options of `POST /account/passkeys/confirm`. | with account_password, and code if the answer has a reason |
+| `confirmation_required` | 403 | A signed-in user must say again who they are: `account_password`, the password of the account, is missing or wrong. With `reason` it is about `code`, the code of their second factor. It comes before [a change to an administrator](permissions.md) or to one's own second factor, and before backing up the server. With `confirm_at` the header `X-Platypus-Confirmation` is missing or too old: before a new [access token](#tokens), or before [giving somebody access](permissions.md#what-asks-who-you-are). Without `confirm_at` the fields go in the body of this call; for a role, `{"document": …, "account_password": …, "code": …}`. In a browser `passkey` can take the place of both: the answer to the options of `POST /account/passkeys/confirm`. | with account_password, and code if the answer has a reason |
 | `second_factor_setup_required` | 403 | The server requires a second factor and the signed-in user has none. Not for access tokens. | after setting one up on the account page |
 | `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |
 | `offline` | 404 | The host's agent is not connected. | once the host is back |

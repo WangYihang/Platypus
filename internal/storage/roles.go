@@ -218,6 +218,8 @@ type RoleEdit struct {
 	// Held, if set, may refuse the changed role when somebody has it on the
 	// server.
 	Held func(before, after *Role) error
+	// Allow, if set, may refuse the changed role after that.
+	Allow func(before, after *Role) error
 	// DryRun does everything and keeps nothing.
 	DryRun bool
 }
@@ -252,6 +254,11 @@ func (r *RoleRepo) Edit(ctx context.Context, e RoleEdit) error {
 	}
 	if err := e.askHeld(ctx, tx, &before, role); err != nil {
 		return err
+	}
+	if e.Allow != nil {
+		if err := e.Allow(&before, role); err != nil {
+			return err
+		}
 	}
 	if err := endDisplays(ctx, tx); err != nil {
 		return err

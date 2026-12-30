@@ -1,4 +1,5 @@
 import { authFetch, authJSON } from "../auth";
+import { confirmed } from "../confirmed";
 import { withProof } from "../proof";
 import type * as api from "./schema.gen";
 
@@ -10,9 +11,9 @@ export type NewSecondFactor = api.NewSecondFactor;
 
 const PATH = "/api/v1/account/second-factor";
 
-const json = (method: string, body: unknown): RequestInit => ({
+const json = (method: string, body: unknown, headers?: Record<string, string>): RequestInit => ({
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
 });
 
@@ -37,7 +38,7 @@ export async function turnOffSecondFactor(): Promise<void> {
 
 /** For somebody who lost the phone and the recovery codes. */
 export async function removeSecondFactorOf(userID: string): Promise<void> {
-    await withProof((proof) => authFetch(`/api/v1/users/${userID}/second-factor/remove`, json("POST", proof ?? {})));
+    await confirmed("second_factor", (receipt, proof) => authFetch(`/api/v1/users/${userID}/second-factor/remove`, json("POST", proof ?? {}, receipt)));
 }
 
 /** How many users have none. */

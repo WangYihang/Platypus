@@ -22,6 +22,7 @@ const DESCRIPTIONS = {
     account: "account:confirmIdentity.description",
     token: "account:confirmIdentity.forToken",
     channel: "account:confirmIdentity.forChannel",
+    people: "account:confirmIdentity.forPeople",
 } as const;
 
 interface AskProps {

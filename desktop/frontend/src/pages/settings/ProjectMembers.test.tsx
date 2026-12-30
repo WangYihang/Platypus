@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 import { ApiError } from "@/lib/apiError";
+import { withProof } from "@/lib/proof";
 import type { Permission } from "@/lib/permissions";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 
@@ -24,7 +25,7 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api", () => api);
-vi.mock("@/lib/auth", () => ({ getSessionUser: () => ({ id: "u-me", username: "me", role: "viewer" }) }));
+vi.mock("@/lib/auth", () => ({ getSessionUser: () => ({ id: "u-me", username: "me", role: "viewer" }), authJSON: vi.fn(), authFetch: vi.fn(), getSession: () => null }));
 vi.mock("@/layout/ProjectShell", () => ({
     useCurrentProject: () => ({ id: "p1", slug: "test", name: "Test" }),
 }));
@@ -67,6 +68,15 @@ describe("<ProjectMembers>", () => {
         api.listProjects.mockResolvedValue([{ id: "p1", slug: "test", name: "Test" }]);
         api.listHostFilters.mockResolvedValue({ tag: [{ value: "role=web", count: 2 }] });
         api.listHostPage.mockResolvedValue({ items: [{ id: "h1", hostname: "web-1" }, { id: "h2", hostname: "web-2" }], total: 2 });
+    });
+
+    it("asks who is there when the server wants that for a member", async () => {
+        as.role = PROJECT_ADMIN;
+        api.addProjectMember.mockImplementation(() => withProof(() => Promise.reject(new ApiError(403, '{"error":"x","code":"confirmation_required"}'))));
+        const user = open();
+        await user.click(await screen.findByRole("combobox", { name: "Role of ada" }));
+        await user.click(await screen.findByRole("option", { name: "Viewer" }));
+        expect(await screen.findByLabelText("Password of your account")).toBeInTheDocument();
     });
 
     it("limits a new member to hosts with tags, and says which these are now", async () => {

@@ -1,4 +1,5 @@
 import { authFetch, authJSON } from "../auth";
+import { confirmed } from "../confirmed";
 import { withProof } from "../proof";
 import type * as api from "./schema.gen";
 
@@ -25,10 +26,10 @@ export async function createUser(user: {
     role: string;
     projects: api.UserProjectRole[];
 }): Promise<void> {
-    await withProof((proof) =>
+    await confirmed("new_user", (receipt, proof) =>
         authJSON("/api/v1/users", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...receipt },
             body: JSON.stringify({ ...user, ...proof }),
         }),
     );
@@ -38,10 +39,10 @@ export async function updateUser(
     id: string,
     patch: { role?: string; password?: string; remove_passkeys?: boolean },
 ): Promise<void> {
-    await withProof((proof) =>
+    await confirmed(patch.password ? "new_password" : "rights", (receipt, proof) =>
         authJSON(`/api/v1/users/${id}`, {
             method: "PATCH",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", ...receipt },
             body: JSON.stringify({ ...patch, ...proof }),
         }),
     );

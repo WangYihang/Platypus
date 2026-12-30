@@ -51,9 +51,9 @@ func (s *Service) removeSecondFactor(ctx context.Context, c *Call, req *RemoveSe
 	if u.ID == c.Caller.UserID {
 		return nil, Errorf(apierror.CodeConflict, "change your own second factor on your account page")
 	}
-	err = s.withConfirmation(ctx, c, req.Proof, insteadOfOthers, func(confirmed bool) error {
+	err = s.withAnswer(ctx, c, req.Proof, insteadOfOthers, func(may mayChange) error {
 		return s.db.SecondFactors().Change(ctx, u.ID, func(t *storage.SecondFactorTx) error {
-			if err := t.CheckRole(roleCheck(confirmed)); err != nil {
+			if err := t.CheckRole(roleCheck(may)); err != nil {
 				return err
 			}
 			return t.Remove()

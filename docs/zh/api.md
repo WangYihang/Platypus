@@ -63,7 +63,8 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
    加上 `for`（例如 `new_token`）后，活动记录会显示被拒绝的确认是为了什么操作。
 2. 调用 `POST /api/v1/account/pat` 时，把它放在请求头 `X-Platypus-Confirmation` 中。
 
-缺少时返回 403 `confirmation_required`。更换令牌的密钥、扩大令牌的权限（增加权限、项目或地址），获取下面的代码，以及[关闭账号和权限消息](alerts.md#账号和权限)时，也是如此。
+缺少时返回 403 `confirmation_required`。更换令牌的密钥、扩大令牌的权限（增加权限、项目或地址），获取下面的代码，[关闭账号和权限消息](alerts.md#账号和权限)，以及[向他人授予访问权限](permissions.md#需要确认身份的操作)（创建用户、邀请、设置密码、添加成员、改为权限更大的角色）时，也是如此。
+同一个 `confirmation` 可用于多次调用。使用访问令牌的调用不需要它。
 
 用户电脑上的程序也可以取得令牌，而不接触密码或会话：用户在网页界面打开**账号 → 命令行**，选择程序的权限，
 然后复制代码。程序在一分钟内把代码发送到 `POST /api/v1/auth/cli-codes/exchange`，请求体是 `{"code": "…"}`，
@@ -159,7 +160,7 @@ echo "$SERVER/account/tokens/new#$(jq -rn --arg d "$doc" '$d|@uri')"
 | `forbidden` | 403 | 角色或令牌不允许这样做。`permission` 写明缺少哪个权限。 | 否 |
 | `session_required` | 403 | 访问令牌不能执行此操作。涉及的操作有：修改令牌所有者的账号或第二步验证，修改必须使用第二步验证的用户范围，增减管理员，修改管理员的账号，备份服务端，以及创建[大屏](big-screen.md#墙上的大屏)的链接。 | 登录后 |
 | `display_ended` | 403 | [大屏](big-screen.md#墙上的大屏)的链接无效，或者已经失效。 | 换用新链接后 |
-| `confirmation_required` | 403 | 已登录的用户必须再次证明是本人：缺少 `account_password`（账号密码），或者密码不对。响应中有 `reason` 时，说的是 `code`，也就是第二步验证的验证码。[改动管理员](permissions.md)、改动自己的第二步验证和备份服务端之前都会要求。创建[访问令牌](#令牌)之前返回它，表示请求头 `X-Platypus-Confirmation` 缺失或已过期。其他情况下，这两个字段放在请求体中；对于角色，请求体是 `{"document": …, "account_password": …, "code": …}`。在浏览器中可以用 `passkey` 代替这两个字段，内容是浏览器对 `POST /account/passkeys/confirm` 返回的选项给出的结果。 | 带上 `account_password`；响应中有 `reason` 时再带上 `code` |
+| `confirmation_required` | 403 | 已登录的用户必须再次证明是本人：缺少 `account_password`（账号密码），或者密码不对。响应中有 `reason` 时，说的是 `code`，也就是第二步验证的验证码。[改动管理员](permissions.md)、改动自己的第二步验证和备份服务端之前都会要求。响应中有 `confirm_at` 时，表示请求头 `X-Platypus-Confirmation` 缺失或已过期：创建[访问令牌](#令牌)或[向他人授予访问权限](permissions.md#需要确认身份的操作)之前会出现。没有 `confirm_at` 时，这两个字段放在本次调用的请求体中；对于角色，请求体是 `{"document": …, "account_password": …, "code": …}`。在浏览器中可以用 `passkey` 代替这两个字段，内容是浏览器对 `POST /account/passkeys/confirm` 返回的选项给出的结果。 | 带上 `account_password`；响应中有 `reason` 时再带上 `code` |
 | `second_factor_setup_required` | 403 | 服务端要求第二步验证，而登录的用户还没有设置。访问令牌不受影响。 | 在账号页面设置后 |
 | `not_found` | 404 | 不存在，或者调用者无权知道它存在。 | 否 |
 | `offline` | 404 | 主机的 agent 没有连接。 | 主机恢复在线后 |

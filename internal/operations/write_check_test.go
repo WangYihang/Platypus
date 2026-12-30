@@ -49,7 +49,7 @@ func (l *lateChange) signedIn(t *testing.T, id string, role, project user.Role) 
 	fine(l.db.AuthTokens().CreateSession(ctx, &storage.UserSession{
 		TokenID: "ses_" + id, SecretHash: []byte("x"), UserID: id, CreatedAt: now, ExpiresAt: now.Add(time.Hour), IdleExpiresAt: now.Add(time.Hour),
 	}))
-	return &Caller{UserID: id, Username: id, Role: role, TokenID: "ses_" + id, Origin: OriginREST}
+	return justConfirmed(t, l.db, &Caller{UserID: id, Username: id, Role: role, TokenID: "ses_" + id, Origin: OriginREST})
 }
 
 func onBothDatabases(t *testing.T, test func(*testing.T, *lateChange)) {

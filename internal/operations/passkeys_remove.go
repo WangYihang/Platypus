@@ -71,8 +71,8 @@ func (s *Service) removePasskeys(ctx context.Context, c *Call, req *RemovePasske
 		return nil, errOwnPasskeys()
 	}
 	var removed int64
-	err = s.withConfirmation(ctx, c, req.Proof, insteadOfOthers, func(confirmed bool) (err error) {
-		removed, err = s.db.Passkeys().RemoveAll(ctx, u.ID, roleCheck(confirmed))
+	err = s.withAnswer(ctx, c, req.Proof, insteadOfOthers, func(may mayChange) (err error) {
+		removed, err = s.db.Passkeys().RemoveAll(ctx, u.ID, roleCheck(may))
 		return err
 	})
 	if _, refused := errors.AsType[*Error](err); refused {

@@ -1,4 +1,5 @@
 import { authFetch, authJSON } from "../auth";
+import { confirmed } from "../confirmed";
 import { type Credential, withProof } from "../proof";
 import type * as api from "./schema.gen";
 
@@ -9,9 +10,9 @@ export type Passkey = api.PasskeyView;
 
 const PATH = "/api/v1/account/passkeys";
 
-const json = (method: string, body: unknown): RequestInit => ({
+const json = (method: string, body: unknown, headers?: Record<string, string>): RequestInit => ({
     method,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
 });
 
@@ -39,5 +40,5 @@ export async function removePasskey(id: string): Promise<void> {
 
 /** All those of a user who lost a device. */
 export async function removePasskeysOf(userID: string): Promise<void> {
-    await withProof((proof) => authFetch(`/api/v1/users/${userID}/passkeys/remove`, json("POST", proof ?? {})));
+    await confirmed("second_factor", (receipt, proof) => authFetch(`/api/v1/users/${userID}/passkeys/remove`, json("POST", proof ?? {}, receipt)));
 }

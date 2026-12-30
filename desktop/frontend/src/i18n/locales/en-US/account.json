@@ -419,6 +419,7 @@
         "submit": "Confirm",
         "forToken": "So that nobody else can use your signed-in browser to create an access token. After this, the page does not ask again for 5 minutes.",
         "forChannel": "So that nobody else can use your signed-in browser to stop messages about accounts and rights. After this, the page does not ask again for 5 minutes.",
+        "forPeople": "So that nobody else can use your signed-in browser to give somebody access. After this, the page does not ask again for 5 minutes.",
         "usePassword": "Use the password instead",
         "usePasskey": "Use a passkey instead"
     }

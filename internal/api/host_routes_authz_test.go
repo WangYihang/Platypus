@@ -85,6 +85,7 @@ func (e *hostAuthzEnv) call(t *testing.T, role, method, path, body string) (int,
 	}
 	if role != "" {
 		req.Header.Set("Authorization", "Bearer "+e.tokens[role])
+		JustConfirmed(req, e.tokens[role])
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

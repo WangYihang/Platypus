@@ -32,7 +32,7 @@ func (f *fixture) member(t *testing.T, name, global, project string) *Caller {
 	if err := f.db.Projects().AddMember(t.Context(), "A", u.ID, user.Role(project)); err != nil {
 		t.Fatal(err)
 	}
-	return &Caller{UserID: u.ID, Username: name, Role: u.Role, Origin: OriginREST}
+	return justConfirmed(t, f.db, &Caller{UserID: u.ID, Username: name, Role: u.Role, Origin: OriginREST})
 }
 
 // As whom somebody works on a host, by role and permission.
@@ -111,8 +111,9 @@ func TestOnlyTheSameHostUserIsGiven(t *testing.T) {
 	if _, err := f.svc.RemoveMember.Do(t.Context(), li, &RemoveMemberRequest{Project: "A", UserID: agent.UserID}); !authz.IsHostUser(err) {
 		t.Errorf("removed a member who works as the agent: %v", err)
 	}
+	admin := justConfirmed(t, f.db, f.callers["admin"])
 	for _, role := range []string{"deployer", "postgres", "as-agent"} {
-		if err := give(f.callers["admin"], wang, role); err != nil {
+		if err := give(admin, wang, role); err != nil {
 			t.Errorf("an admin gives %s: %v", role, err)
 		}
 	}
@@ -154,7 +155,7 @@ func TestHostUserOfARoleInUse(t *testing.T) {
 	if err != nil || len(check.Problems) != 1 || check.Problems[0].Path != "/host_user" || check.Problems[0].Code != accessdoc.CodeRefused {
 		t.Errorf("the check of the document: %+v, %v", check, err)
 	}
-	if err := edit(f.callers["global-admin"], UpdateRoleRequest{Slug: "deployer", HostUser: &none}); err != nil {
+	if err := edit(justConfirmed(t, f.db, f.callers["global-admin"]), UpdateRoleRequest{Slug: "deployer", HostUser: &none}); err != nil {
 		t.Errorf("a global admin: %v", err)
 	}
 }

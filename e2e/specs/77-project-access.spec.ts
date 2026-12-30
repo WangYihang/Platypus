@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
-import { listProjects, postJSON } from "../fixtures/api";
-import { fillLogin, loginAsAdmin } from "../fixtures/auth";
+import { listProjects } from "../fixtures/api";
+import { confirmIdentity, fillLogin, loginAsAdmin, postAsAdmin } from "../fixtures/auth";
 import { backendURL, baseURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
 
@@ -39,6 +39,7 @@ test("a user created for one project sees that project and no other", async ({ p
     await choose(page, "Project", "Staging");
     await choose(page, "Role in the project", "Operator");
     await page.getByRole("button", { name: "Create" }).click();
+    await confirmIdentity(page);
     await expect(page.getByRole("button", { name: `Projects of ${username}: Staging` })).toBeVisible();
 
     await signInAs(page, username);
@@ -53,12 +54,8 @@ test("a project's admin adds a user by name; without a project one sees none", a
     const token = process.env.PLATYPUS_E2E_ADMIN_TOKEN!;
     const staging = (await listProjects(backendURL, token)).find((p) => p.slug === "staging")!;
     const [lead, bob] = [unique("lead"), unique("bob")];
-    await postJSON(
-        `${backendURL}/api/v1/users`,
-        { username: lead, password: PASSWORD, role: "viewer", projects: [{ project_id: staging.id, role: "admin" }] },
-        token,
-    );
-    await postJSON(`${backendURL}/api/v1/users`, { username: bob, password: PASSWORD, role: "viewer" }, token);
+    await postAsAdmin("/api/v1/users", { username: lead, password: PASSWORD, role: "viewer", projects: [{ project_id: staging.id, role: "admin" }] });
+    await postAsAdmin("/api/v1/users", { username: bob, password: PASSWORD, role: "viewer" });
 
     await signInAs(page, bob);
     await page.goto(`${baseURL}/projects`);
@@ -70,6 +67,7 @@ test("a project's admin adds a user by name; without a project one sees none", a
     await page.getByRole("button", { name: "Add member" }).click();
     await page.getByLabel("User name").fill("nobody-here");
     await page.getByRole("button", { name: "Add", exact: true }).click();
+    await confirmIdentity(page, PASSWORD); // for bob too
     await expect(page.getByText("No user was added. Check the name with a server admin.")).toBeVisible();
     await page.getByLabel("User name").fill(bob);
     await page.getByRole("button", { name: "Add", exact: true }).click();

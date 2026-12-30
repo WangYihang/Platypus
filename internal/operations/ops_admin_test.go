@@ -220,7 +220,7 @@ func TestAdminOperationsCallHooks(t *testing.T) {
 		RoleChanged:     func(slug string) { roles = append(roles, slug) },
 		LogForwardLevel: func(_ string, l logfwd.Level) { level = l },
 	}})
-	ctx, ga := context.Background(), f.callers["global-admin"]
+	ctx, ga := context.Background(), justConfirmed(t, f.db, f.callers["global-admin"])
 	viewer, pw := string(user.RoleViewer), "correct-horse-battery"
 	if _, err := f.svc.UpdateUser.Do(ctx, ga, &UpdateUserRequest{UserID: "u-target", Role: &viewer}); err != nil {
 		t.Fatal(err)
