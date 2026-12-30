@@ -40,6 +40,7 @@ passkey the dialog of the account page.
 
 - **A passkey is offered only where it works**: at a domain name with a certificate that the browser trusts. Most new servers have
   neither in the first minute, so most people see the app only.
+- **With a new passkey, one more page asks to sign in with it once.** Then it is sure that it works, and the server lets only a session that was made with a passkey, or a user with an app, require one of others.
 - *Require this of everybody* is saved after the user's own second factor works, as the server demands that today. The default of the
   setting itself stays *nobody*: a server that is set up by a script has nobody to ask, and *Not now* must not lock out the next user.
 - **In daily use**: a code at each sign-in, at least once in 30 days. Each new user sets one up at the first sign-in. Tokens go on working. Who has only
@@ -98,7 +99,7 @@ the case and what can happen, and has one button that leads to the setting.
 
 - **It does not nag.** No number in the status bar, no colour elsewhere: an administrator may have chosen so. That a protection is off is not a
   fault, so it is not among the checks of *Server status*.
-- **The button** opens the settings at that row. The page has over 20 cards today and cannot be linked into.
+- **The button** opens the settings at that row, as `/admin/settings#auth.min_password_length`.
 - No button turns something on by itself: most of these need a look first.
 - With a second factor for administrators only, the row is off and says so.
 - Recordings have no row. Keeping them for ever is the default that was chosen, not a protection that is off.
