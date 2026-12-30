@@ -678,6 +678,7 @@
         "missing": {
             "onlyLinux": "只有在 Linux 上才能看到监听端口的进程。",
             "updatePlugin": "更新插件 sys-net-linux 后，可以看到监听端口的进程。",
+            "lookOnly_other": "此主机仅允许查看，agent 不查看 {{count}} 个进程的详情，因此部分端口可能没有对应的进程。",
             "unreadable_other": "agent 无权查看 {{count}} 个进程，因此部分端口可能没有对应的进程。以 root 运行 agent 后可以查看。",
             "tooMany": "主机打开的文件过多，没有全部检查，因此部分端口可能没有对应的进程。"
         },

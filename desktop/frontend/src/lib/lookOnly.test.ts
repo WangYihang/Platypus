@@ -36,6 +36,9 @@ describe("a look-only host", () => {
         expect(lookOnlyRefusal("agent_error: host_look_only: exec is refused")).toMatch(said);
         expect(humanizeError(new Error("rpc: host_look_only: exec is refused"))).toMatch(said);
         expect(terminalClosedMessage("shell_failed: host_look_only: terminals are refused")).toContain("This host is look only");
+        expect(lookOnlyRefusal("root:/root/.ssh/id_ed25519: host_look_only: path not readable on a look-only host for this method")).toBe(
+            "root:/root/.ssh/id_ed25519: not read, as the host is look only",
+        );
         expect(lookOnlyRefusal("permission denied")).toBeUndefined();
         expect(lookOnlyRefusal()).toBeUndefined();
     });

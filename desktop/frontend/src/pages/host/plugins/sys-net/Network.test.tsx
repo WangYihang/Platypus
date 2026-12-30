@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { type HostListeners, type Listener, listHostListeners } from "@/lib/api";
 import { invokePluginRPC } from "@/lib/api/agents/plugins";
 
+import { type HostContextValue, HostContextProvider } from "../../HostContext";
 import { Network } from "./Network";
 
 vi.mock("@/lib/api", async (original) => ({ ...(await original<object>()), listHostListeners: vi.fn() }));
@@ -53,14 +54,18 @@ const answer = (a: Partial<HostListeners> = {}): HostListeners => ({
     ...a,
 });
 
-function show(hostOS = "linux") {
+function show(hostOS = "linux", look_only = false) {
     render(
         <MemoryRouter initialEntries={["/hosts/h1/network"]}>
             <QueryClientProvider client={new QueryClient()}>
                 <Routes>
                     <Route
                         path="/hosts/h1/network"
-                        element={<Network projectID="p1" hostID="h1" agentID="a1" hostOS={hostOS} pluginID="com.platypus.sys-net-linux" active />}
+                        element={
+                            <HostContextProvider value={{ host: { look_only } } as HostContextValue}>
+                                <Network projectID="p1" hostID="h1" agentID="a1" hostOS={hostOS} pluginID="com.platypus.sys-net-linux" active />
+                            </HostContextProvider>
+                        }
                     />
                 </Routes>
             </QueryClientProvider>
@@ -107,6 +112,12 @@ it("says why processes are missing", async () => {
     show();
     expect(await screen.findByText(/may not look into 12 processes.*too many open files/)).toBeTruthy();
     expect(screen.getByText(/masks secrets \(2 masked\)/)).toBeTruthy();
+});
+
+it("does not advise root on a look-only host", async () => {
+    api.mockResolvedValue(answer({ unreadable_processes: 1 }));
+    show("linux", true);
+    expect(await screen.findByText("This host is look only: the agent does not look into 1 process, so a port may lack its process.")).toBeTruthy();
 });
 
 it.each([

@@ -696,6 +696,8 @@
         "missing": {
             "onlyLinux": "Which process listens is only known on Linux.",
             "updatePlugin": "Update the plugin sys-net-linux to see which process listens.",
+            "lookOnly_one": "This host is look only: the agent does not look into {{count}} process, so a port may lack its process.",
+            "lookOnly_other": "This host is look only: the agent does not look into {{count}} processes, so a port may lack its process.",
             "unreadable_one": "The agent may not look into {{count}} process, so a port may lack its process. As root it can.",
             "unreadable_other": "The agent may not look into {{count}} processes, so a port may lack its process. As root it can.",
             "tooMany": "The host has too many open files to look at all, so a port may lack its process."

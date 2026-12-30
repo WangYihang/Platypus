@@ -47,5 +47,11 @@ export function accessOnHost(access: Access, host?: { look_only: boolean }): Acc
 export const collectedKinds = <K extends string>(kinds: K[] | undefined, host: { look_only: boolean; os?: string }) =>
     host.look_only ? kinds?.filter((k) => host.os !== "windows" && k !== "environment") : kinds;
 
+/** A place that a collection may not read on such a host; what comes before says which. */
+const PLACE = /host_look_only: path not readable.*$/;
+
 /** What to say of an error that such a host answered; nothing if it is another one. */
-export const lookOnlyRefusal = (error?: string) => (error?.includes("host_look_only") ? t("common:lookOnly.refused") : undefined);
+export function lookOnlyRefusal(error?: string) {
+    if (!error?.includes("host_look_only")) return undefined;
+    return PLACE.test(error) ? error.replace(PLACE, t("common:lookOnly.notRead")) : t("common:lookOnly.refused");
+}
