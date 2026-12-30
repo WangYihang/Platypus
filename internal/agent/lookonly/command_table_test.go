@@ -239,6 +239,50 @@ func TestCheckExecCommand_Firewall(t *testing.T) {
 	}
 }
 
+// The container plugin's read-only commands, the id-bearing inspect commands,
+// and the acting/tampering commands the gate refuses.
+func TestCheckExecCommand_Containers(t *testing.T) {
+	const p, m = "com.platypus.sys-containers-linux", "collect_containers"
+	id := "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2" // 64 hex
+	allow := []struct {
+		program string
+		args    []string
+	}{
+		{"/usr/bin/docker", []string{"--version"}},
+		{"/snap/bin/docker", []string{"info", "--format", "{{json .ServerVersion}} {{json .Warnings}}"}},
+		{"/usr/bin/docker", []string{"ps", "--all", "--quiet", "--no-trunc"}},
+		{"/usr/bin/docker", []string{"inspect", "--type", "container", id}},
+		{"/usr/bin/docker", []string{"image", "inspect", id, "sha256:" + id}},
+		{"/usr/local/bin/podman", []string{"info", "--format", "{{json .Version.Version}} {{json .Host.Security.Rootless}}"}},
+		{"/usr/bin/crictl", []string{"version"}},
+		{"/usr/bin/crictl", []string{"inspect", "--output", "json", id}},
+		{"/usr/bin/crictl", []string{"images", "--output", "json"}},
+	}
+	for _, c := range allow {
+		if reason := CheckExecCommand(p, m, c.program, c.args); reason != "" {
+			t.Errorf("refused a real command %s %v: %s", c.program, c.args, reason)
+		}
+	}
+	refuse := []struct {
+		program string
+		args    []string
+	}{
+		{"/usr/bin/docker", []string{"run", "-it", "alpine", "sh"}},                                     // acting
+		{"/usr/bin/docker", []string{"inspect", "--type", "container", "; rm -rf"}},                     // not an id
+		{"/usr/bin/docker", []string{"inspect", "--type", "container", "-f{{.}}"}},                      // option-like id
+		{"/usr/bin/docker", []string{"inspect", "--type", "container"}},                                 // no id
+		{"/usr/bin/docker", []string{"inspect", "--type", "container", id + "x"}},                       // 65 chars
+		{"/usr/bin/docker", []string{"inspect", "--type", "image", id}},                                 // wrong inspect type
+		{"/usr/bin/crictl", []string{"info", "--format", "{{json .ServerVersion}} {{json .Warnings}}"}}, // docker's version arg on crictl
+		{"/usr/bin/containerd", []string{"--version"}},                                                  // unlisted program
+	}
+	for _, c := range refuse {
+		if CheckExecCommand(p, m, c.program, c.args) == "" {
+			t.Errorf("allowed a command it should refuse: %s %v", c.program, c.args)
+		}
+	}
+}
+
 // A method with no entry, an unattributed call, and the wrong host function are
 // all refused.
 func TestCheckExecCommand_Structure(t *testing.T) {

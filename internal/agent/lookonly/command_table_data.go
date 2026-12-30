@@ -109,6 +109,13 @@ var commandTable = map[string]map[string][]commandRule{
 		"config_checksums": pkgChecksumRules,
 	},
 
+	// collect_containers: the read-only docker/podman/crictl commands, per
+	// runtime. Only the inspect commands take arguments beyond the constants —
+	// container and image ids, each 64 hex digits (optionally sha256:-prefixed).
+	"com.platypus.sys-containers-linux": {
+		"collect_containers": containerRules,
+	},
+
 	// The firewall plugin probes for its tools with /bin/sh, then reads the
 	// ruleset. Both methods read the same tools (nft, iptables-save/ip6tables-save
 	// with an optional -V, ufw status, firewall-cmd --list-all).
@@ -310,6 +317,51 @@ var firewallRules = []commandRule{
 	execRule([]string{"/usr/sbin/ufw"}, "status", "numbered"),
 	execRule([]string{"/usr/bin/firewall-cmd"}, "--list-all"),
 }
+
+// reContainerID is a container or image id the container plugin may append to
+// an inspect command: 64 lowercase hex digits, optionally with a sha256: prefix
+// (the plugin's own valid_id). Nothing else in collected output becomes an
+// argument.
+var reContainerID = regexp.MustCompile(`^(sha256:)?[0-9a-f]{64}$`)
+
+// idsRule is a host_exec rule whose fixed prefix is followed by one or more
+// container/image ids.
+func idsRule(programs []string, prefix ...string) commandRule {
+	return commandRule{via: ViaExec, programs: programs, args: fixedThenEach{prefix: prefix, tail: reContainerID, min: 1}}
+}
+
+// containerRules are the read-only commands of the container plugin, per
+// runtime. Only the two inspect commands take ids; every other argument is a
+// constant. The pinned PATH and DOCKER_HOST keep a command from being pointed at
+// another machine.
+var (
+	dockerPaths = []string{"/usr/bin/docker", "/usr/local/bin/docker", "/snap/bin/docker"}
+	podmanPaths = []string{"/usr/bin/podman", "/usr/local/bin/podman"}
+	crictlPaths = []string{"/usr/bin/crictl", "/usr/local/bin/crictl"}
+
+	containerRules = []commandRule{
+		// docker
+		execRule(dockerPaths, "--version"),
+		execRule(dockerPaths, "info", "--format", "{{json .ServerVersion}} {{json .Warnings}}"),
+		execRule(dockerPaths, "ps", "--all", "--quiet", "--no-trunc"),
+		idsRule(dockerPaths, "inspect", "--type", "container"),
+		execRule(dockerPaths, "image", "ls", "--quiet", "--no-trunc"),
+		idsRule(dockerPaths, "image", "inspect"),
+		// podman (same but for the version format)
+		execRule(podmanPaths, "--version"),
+		execRule(podmanPaths, "info", "--format", "{{json .Version.Version}} {{json .Host.Security.Rootless}}"),
+		execRule(podmanPaths, "ps", "--all", "--quiet", "--no-trunc"),
+		idsRule(podmanPaths, "inspect", "--type", "container"),
+		execRule(podmanPaths, "image", "ls", "--quiet", "--no-trunc"),
+		idsRule(podmanPaths, "image", "inspect"),
+		// crictl
+		execRule(crictlPaths, "--version"),
+		execRule(crictlPaths, "version"),
+		execRule(crictlPaths, "ps", "--all", "--quiet", "--no-trunc"),
+		idsRule(crictlPaths, "inspect", "--output", "json"),
+		execRule(crictlPaths, "images", "--output", "json"),
+	}
+)
 
 // words makes a set from its arguments.
 func words(ws ...string) map[string]bool {
