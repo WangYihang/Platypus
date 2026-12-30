@@ -127,7 +127,7 @@ const current = (href: string) => (href === "/" ? page === "/" : page.startsWith
         <nav class="tabs" aria-label={t.main}>
           {tabs.map((href, i) => <>
             <a href={inLang(lang, href)} hreflang={href === demoIn(lang) ? lang : undefined} aria-current={current(href) ? "page" : undefined}>{t.tabs[i]}</a>
-            {href === demoIn(lang) && t.videos && <a class="wide" href="/zh/videos/" aria-current={current("/videos/") ? "page" : undefined}>{t.videos}</a>}
+            {href === demoIn(lang) && <a class="wide" href={inLang(lang, "/videos/")} aria-current={current("/videos/") ? "page" : undefined}>{t.videos}</a>}
           </>)}
         </nav>
       </div>
@@ -137,7 +137,7 @@ const current = (href: string) => (href === "/" ? page === "/" : page.startsWith
       <div class="wrap">
         <span class="about"><Logo size={24} />{t.foot[0]}</span>
         <a href={REPOSITORY}>{t.foot[1]}</a>
-        {t.videos && <a href="/zh/videos/">{t.videos}</a>}
+        <a href={inLang(lang, "/videos/")}>{t.videos}</a>
         <a href={inLang(lang, "/changelog/")}>{t.foot[2]}</a>
         {shownPosts().length > 0 && <a href={inLang(lang, "/blog/")}>{t.blog}</a>}
         <a href={inLang(lang, "/sponsor/")}>{t.foot[3]}</a>

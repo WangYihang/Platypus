@@ -5,13 +5,18 @@ import { upTo } from "./util.ts";
 
 /** All films in this language, each with the guide it belongs to. `tag` is the release that the page is about, if it is about one. */
 export function allFilms(lang: Lang, tag?: string, films: Film[] = readFilms(), newest = readRelease().tag) {
-    return films.flatMap(({ id, release, on, more, en, zh }) => {
+    return films.flatMap(({ id, release, on, more, replaced_by, en, zh }) => {
         const words = lang === "en" ? en : zh, [page, heading] = on.split("#");
-        return words && upTo(release, newest) && upTo(release, tag ?? newest) ? [{ id, page, more, heading, guide: page === "/" ? more : on, ...words }] : [];
+        return words && upTo(release, newest) && upTo(release, tag ?? newest) ? [{ id, page, more, replaced_by, heading, guide: page === "/" ? more : on, ...words }] : [];
     });
 }
+/** Those on the page of all films: without the replaced ones, whose ids the other film has in `instead`. */
+export function listed(...which: Parameters<typeof allFilms>) {
+    const films = allFilms(...which);
+    return films.filter((film) => !film.replaced_by).map((film) => ({ ...film, instead: films.filter((x) => x.replaced_by === film.id).map(({ id }) => id) }));
+}
 /** Those of them at `place`, the first page or a file of docs/. */
-export const filmsOn = (place: string, ...which: Parameters<typeof allFilms>) => allFilms(...which).filter((film) => film.page === place);
+export const filmsOn = (place: string, ...which: Parameters<typeof allFilms>) => allFilms(...which).filter((film) => film.page === place && !film.only_listed);
 export type Shown = ReturnType<typeof filmsOn>[number];
 
 /** Where a film goes in the HTML of a guide: below its heading, or before the first section. -1 when the heading is not there. */

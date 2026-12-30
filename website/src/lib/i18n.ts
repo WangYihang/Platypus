@@ -6,7 +6,7 @@ import { has, translatedIn, versions } from "./guides.ts";
 
 export const ZH = "zh-Hans";
 export type Lang = "en" | typeof ZH;
-export const TRANSLATED = ["/", "/features/", "/quickstart/", "/try/", "/platforms/", "/download/", "/plugins/", "/changelog/", "/sponsor/", "/v1/", "/404.html", ...versions.flatMap((v) => translatedIn(v).filter((f) => has(v, f)).map((f) => `/${v.path}/${slugOf(f)}/`))];
+export const TRANSLATED = ["/", "/features/", "/quickstart/", "/try/", "/platforms/", "/download/", "/plugins/", "/changelog/", "/sponsor/", "/videos/", "/v1/", "/404.html", ...versions.flatMap((v) => translatedIn(v).filter((f) => has(v, f)).map((f) => `/${v.path}/${slugOf(f)}/`))];
 export const isTranslated = (url: string) => TRANSLATED.includes(url) || /^\/(plugins\/[\w.-]+|blog(\/[a-z0-9-]+)?|docs(\/v[\w.-]+)?\/api-reference(\/[a-z-]+)?)\/$/.test(url);
 /** The address of an English page in a language, if it exists there. */
 export const inLang = (lang: Lang, url: string) => (lang === ZH && isTranslated(url) ? `/zh${url}` : url);
@@ -24,7 +24,7 @@ const english = {
     search: "Search", searchLabel: "Search the docs and plugins", searchHint: "Type to search.", found: "pages found", noIndex: "Search needs a full build: pnpm build.",
     copy: "Copy", copyWhat: " the command", copied: "Copied", film: "Play the video: {title}, {seconds} seconds", filmFailed: "The video could not be loaded.", filmAgain: "Try again", filmFile: "Open the file",
     foot: ["Platypus is free software under the LGPL.", "Source", "Changelog", "Sponsor", "Report a vulnerability"], blog: "Blog",
-    docs: "Docs", docsTitle: "Platypus docs", menu: "Docs menu", toc: "On this page", related: "Related", correction: "Correction to this page", turn: "Next and previous page", previous: "Previous", next: "Next", onGitHub: "This page on GitHub", codeLanguage: "Language of the code",
+    docs: "Docs", docsTitle: "Platypus docs", menu: "Docs menu", toc: "On this page", related: "Related", correction: "Correction to this page", turn: "Next and previous page", previous: "Previous", next: "Next", onGitHub: "This page on GitHub", codeLanguage: "Language of the code", videos: "Videos",
 };
 const chinese = {
     skip: "跳至正文", main: "主导航", tabs: ["概览", "功能", "在线演示", "快速开始", "兼容性", "插件", "文档", "下载"],

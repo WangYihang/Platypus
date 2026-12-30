@@ -1,4 +1,4 @@
-# The films, in the order in which a page shows them. /zh/videos/ has them all. They lie at MEDIA
+# The films, in the order in which a page shows them. /videos/ and /zh/videos/ have them all. They lie at MEDIA
 # (site.config.ts), not in the repository. A changed film gets a new file name,
 # -v2, as browsers keep the old one. Its cover is public/films/<the same name>.webp,
 # 1280 px wide and below 60 kB: a short title with the logo, the same for all films.
@@ -11,10 +11,44 @@
 #           docs/: at the end of its introduction, or below the heading with the English
 #           id after the "#".
 # seconds   the length, rounded; the button says it.
+# replaced_by  another film that tells the same. This one is then only at "on", and its
+#           address on the page of all films leads to the other.
 # more      the page of docs/, or its section, that a film on the first page belongs to.
-# en, zh    a page shows only a film in its own language.
+# en, zh    a page shows only a film in its own language. With "only_listed: true" it is on
+#           the page of all films and not at "on", which is still its guide.
+- id: guest-wifi
+  release: v2.2.0
+  on: hosts-behind-hosts.md
+  en:
+    file: guest-wifi-en-v1.mp4
+    seconds: 70
+    title: A firewall rule locks out its author
+    text: The same slip with SSH and with Platypus, where the host next to it relays. Connecting through other hosts is off by default.
+    only_listed: true
+  zh:
+    file: guest-wifi-zh-v1.mp4
+    seconds: 70
+    title: 防火墙规则写错，自己也被拦
+    text: 同样写错规则，对比使用 SSH 和 Platypus；后者改由旁边的主机中转。经由其他主机连接默认关闭。
+    only_listed: true
+- id: two-networks
+  release: v2.2.0
+  on: hosts-behind-hosts.md
+  en:
+    file: two-networks-en-v1.mp4
+    seconds: 68
+    title: Machines in another network
+    text: Two machines that the office cannot reach directly, first by hopping with SSH, then with Platypus through a host in both networks. This is off by default.
+    only_listed: true
+  zh:
+    file: two-networks-zh-v1.mp4
+    seconds: 68
+    title: 管理另一个网里的机器
+    text: 办公室无法直接连接的两台机器，先用 SSH 跳转登录，再用 Platypus 经由同时接入两个网的主机连接。此功能默认关闭。
+    only_listed: true
 - id: wrong-rule
   release: v2.2.0
+  replaced_by: guest-wifi
   on: /
   more: hosts-behind-hosts.md
   zh:
@@ -26,6 +60,12 @@
   release: v2.2.0
   on: "/#cloud-agent"
   more: mcp.md#cloud-agents
+  en:
+    file: cloud-agent-en-v1.mp4
+    seconds: 69
+    title: Manage hosts with a cloud agent
+    text: A cloud agent finds out why a disk is full and, once it is allowed to, empties a log.
+    only_listed: true
   zh:
     file: cloud-agent-zh-v2.mp4
     seconds: 60
@@ -50,6 +90,12 @@
 - id: side-by-side
   release: v2.2.0
   on: hosts.md#search-logs
+  en:
+    file: side-by-side-en-v1.mp4
+    seconds: 41
+    title: Three jobs on 15 hosts
+    text: On the left SSH, host by host, on the right Platypus. Not compared with tools for many hosts, such as Ansible.
+    only_listed: true
   zh:
     file: side-by-side-zh-v2.mp4
     seconds: 39
