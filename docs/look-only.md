@@ -64,10 +64,13 @@ To remove such a host, archive it on its page and delete the agent
 
 ## Passwords can still show
 
-System logs and the full command lines of processes, scheduled tasks and
-containers can still be read. They may contain passwords, tokens and other
-secrets. Whoever may see the host in Platypus with the
+System logs and the full command lines of processes, scheduled tasks, autostart
+entries and containers can still be read. They may contain passwords, tokens and
+other secrets. Whoever may see the host in Platypus with the
 [permissions](permissions.md) for these pages sees them.
+
+In tests, passwords in Git addresses, in the configuration of web servers and SSH,
+in shell files, package sources and credential files did not show.
 
 ## In a container, or as a service of your own
 

@@ -22,7 +22,7 @@
         "secrets": "Read environment variables, command history and container logs",
         "end": "Stop or remove the agent, change plugins"
     },
-    "logs": "System logs and the full command lines of processes, scheduled tasks and containers can still be read. They may contain passwords, tokens and other secrets.",
+    "logs": "System logs and the full command lines of processes, scheduled tasks, autostart entries and containers can still be read. They may contain passwords, tokens and other secrets.",
     "logsMac": "System logs and the full command lines of processes can still be read. They may contain passwords, tokens and other secrets.",
     "windows": {
         "title": "Not available yet on a look-only Windows host",
