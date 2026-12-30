@@ -98,7 +98,7 @@ func (h *HostsHandler) GetHostEnvironmentSummary(c *gin.Context) {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.HostEnvironmentResult
-// @Success     202 {object} stillReadingJSON "it takes longer: the result will be stored, and the inventory status says when"
+// @Success     202 {object} stillReadingJSON "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when"
 // @Failure     403 {object} deniedJSON "missing inventory:refresh"
 // @Failure     404 {object} errorJSON
 // @Failure     429 {object} errorJSON "rate limited"
@@ -173,7 +173,7 @@ func parsePositiveInt(raw string, fallback int) int {
 // @Param       pid path string true "Project ID"
 // @Param       hid path string true "Host ID"
 // @Success     200 {object} operations.RefreshHistoryResult
-// @Success     202 {object} stillReadingJSON "it takes longer: the result will be stored, and the inventory status says when"
+// @Success     202 {object} stillReadingJSON "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when"
 // @Failure     403 {object} deniedJSON "missing inventory:refresh"
 // @Failure     404 {object} errorJSON
 // @Failure     429 {object} errorJSON "rate limited"

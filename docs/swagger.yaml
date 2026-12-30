@@ -8729,6 +8729,11 @@ definitions:
         description: 'ReadingSinceUnix: somebody asked to collect it now, and it is
           not done.'
         type: integer
+      waiting_task_id:
+        description: |-
+          WaitingTaskID: all places of the server are taken, and it waits for one
+          since then, as this task.
+        type: string
       warnings:
         description: |-
           Warnings: what the last successful collection could not cover,
@@ -10146,6 +10151,8 @@ definitions:
         type: string
       reading_since_unix:
         type: integer
+      waiting_task_id:
+        type: string
     required:
     - last_attempt_unix
     - last_success_unix
@@ -11800,6 +11807,11 @@ definitions:
         description: 'SinceUnix may be before the request: somebody else asked for
           it.'
         type: integer
+      waiting_task_id:
+        description: |-
+          WaitingTaskID: all places of the server are taken, and it waits for one
+          as this task.
+        type: string
     required:
     - read
     - reading_since_unix
@@ -30726,8 +30738,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthEventsRefreshed'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -30960,8 +30972,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AutostartRefreshed'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -31115,8 +31127,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostBackups'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -31324,8 +31336,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RefreshHistoryResult'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -32046,8 +32058,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainersRefreshed'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -32304,8 +32316,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -32473,8 +32485,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -32703,8 +32715,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -33084,8 +33096,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostFileIntegrity'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -33260,8 +33272,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -33434,8 +33446,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -33910,8 +33922,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -34083,8 +34095,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -34276,8 +34288,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageFileCheck'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -34408,8 +34420,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -35470,8 +35482,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AuditRefreshed'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -35640,8 +35652,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHAuditRefreshed'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":
@@ -36147,8 +36159,8 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostVulnerabilityCheck'
         "202":
-          description: 'it takes longer: the result will be stored, and the inventory
-            status says when'
+          description: 'it takes longer, or waits until the server is less busy: the
+            result will be stored, and the inventory status says when'
           schema:
             $ref: '#/definitions/internal_api.stillReadingJSON'
         "403":

@@ -117,7 +117,7 @@ func (h *HostsHandler) ListHostContainerImages(c *gin.Context) {
 // @Param       hid    path  string true  "Host ID"
 // @Param       opened query bool   false "A page that was opened asks: no row in the activity log"
 // @Success     200 {object} operations.ContainersRefreshed
-// @Success     202 {object} stillReadingJSON "it takes longer: the result will be stored, and the inventory status says when"
+// @Success     202 {object} stillReadingJSON "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when"
 // @Failure     403 {object} deniedJSON "missing inventory:refresh"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "collector missing, or collection disabled by policy"

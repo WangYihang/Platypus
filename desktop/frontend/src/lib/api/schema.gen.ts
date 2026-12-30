@@ -5254,6 +5254,11 @@ export interface InventoryKindStatus {
     /** ReadingSinceUnix: somebody asked to collect it now, and it is not done. */
     reading_since_unix?: number;
     /**
+     * WaitingTaskID: all places of the server are taken, and it waits for one
+     * since then, as this task.
+     */
+    waiting_task_id?: string;
+    /**
      * Warnings: what the last successful collection could not cover,
      * e.g. a home whose history it was denied (#512).
      */
@@ -7269,6 +7274,7 @@ export interface ReadStatus {
     last_success_unix: number;
     read: "package_files" | "list_packages" | "list_services" | "list_listeners";
     reading_since_unix?: number;
+    waiting_task_id?: string;
 }
 
 export interface ReadyScript {
@@ -8698,6 +8704,11 @@ export interface StillReading {
     read: string;
     /** SinceUnix may be before the request: somebody else asked for it. */
     reading_since_unix: number;
+    /**
+     * WaitingTaskID: all places of the server are taken, and it waits for one
+     * as this task.
+     */
+    waiting_task_id?: string;
 }
 
 export interface StillReadingJSON {

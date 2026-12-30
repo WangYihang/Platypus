@@ -418,7 +418,7 @@ func (c *Client) CheckAccessDocument(ctx context.Context, q *CheckAccessDocument
 // CheckHostPackageFilesAnswer has one of its fields set.
 type CheckHostPackageFilesAnswer struct {
 	PackageFileCheck *PackageFileCheck
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4189,7 +4189,7 @@ func (c *Client) ReadyScriptList(ctx context.Context, pid string) (*ReadyScripts
 // RefreshAuthEventsAnswer has one of its fields set.
 type RefreshAuthEventsAnswer struct {
 	AuthEventsRefreshed *AuthEventsRefreshed
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4217,7 +4217,7 @@ func (c *Client) RefreshAuthEvents(ctx context.Context, pid string, hid string) 
 // RefreshCommandHistoryAnswer has one of its fields set.
 type RefreshCommandHistoryAnswer struct {
 	RefreshHistoryResult *RefreshHistoryResult
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4244,7 +4244,7 @@ func (c *Client) RefreshCommandHistory(ctx context.Context, pid string, hid stri
 // RefreshHostAutostartAnswer has one of its fields set.
 type RefreshHostAutostartAnswer struct {
 	AutostartRefreshed *AutostartRefreshed
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4272,7 +4272,7 @@ func (c *Client) RefreshHostAutostart(ctx context.Context, pid string, hid strin
 // RefreshHostBackupsAnswer has one of its fields set.
 type RefreshHostBackupsAnswer struct {
 	HostBackups *HostBackups
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4305,7 +4305,7 @@ type RefreshHostContainersQuery struct {
 // RefreshHostContainersAnswer has one of its fields set.
 type RefreshHostContainersAnswer struct {
 	ContainersRefreshed *ContainersRefreshed
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4333,7 +4333,7 @@ func (c *Client) RefreshHostContainers(ctx context.Context, pid string, hid stri
 // RefreshHostCredentialFilesAnswer has one of its fields set.
 type RefreshHostCredentialFilesAnswer struct {
 	AuditRefreshed *AuditRefreshed
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4361,7 +4361,7 @@ func (c *Client) RefreshHostCredentialFiles(ctx context.Context, pid string, hid
 // RefreshHostDeveloperToolsAnswer has one of its fields set.
 type RefreshHostDeveloperToolsAnswer struct {
 	AuditRefreshed *AuditRefreshed
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4388,7 +4388,7 @@ func (c *Client) RefreshHostDeveloperTools(ctx context.Context, pid string, hid 
 // RefreshHostEnvironmentAnswer has one of its fields set.
 type RefreshHostEnvironmentAnswer struct {
 	HostEnvironmentResult *HostEnvironmentResult
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4415,7 +4415,7 @@ func (c *Client) RefreshHostEnvironment(ctx context.Context, pid string, hid str
 // RefreshHostFileIntegrityAnswer has one of its fields set.
 type RefreshHostFileIntegrityAnswer struct {
 	HostFileIntegrity *HostFileIntegrity
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4442,7 +4442,7 @@ func (c *Client) RefreshHostFileIntegrity(ctx context.Context, pid string, hid s
 // RefreshHostGitRepositoriesAnswer has one of its fields set.
 type RefreshHostGitRepositoriesAnswer struct {
 	AuditRefreshed *AuditRefreshed
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4470,7 +4470,7 @@ func (c *Client) RefreshHostGitRepositories(ctx context.Context, pid string, hid
 // RefreshHostHardwareAnswer has one of its fields set.
 type RefreshHostHardwareAnswer struct {
 	AuditRefreshed *AuditRefreshed
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4498,7 +4498,7 @@ func (c *Client) RefreshHostHardware(ctx context.Context, pid string, hid string
 // RefreshHostNeighboursAnswer has one of its fields set.
 type RefreshHostNeighboursAnswer struct {
 	AuditRefreshed *AuditRefreshed
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4527,7 +4527,7 @@ func (c *Client) RefreshHostNeighbours(ctx context.Context, pid string, hid stri
 // RefreshHostNetworkSecurityAnswer has one of its fields set.
 type RefreshHostNetworkSecurityAnswer struct {
 	AuditRefreshed *AuditRefreshed
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4555,7 +4555,7 @@ func (c *Client) RefreshHostNetworkSecurity(ctx context.Context, pid string, hid
 // RefreshHostPackageAuditAnswer has one of its fields set.
 type RefreshHostPackageAuditAnswer struct {
 	AuditRefreshed *AuditRefreshed
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4583,7 +4583,7 @@ func (c *Client) RefreshHostPackageAudit(ctx context.Context, pid string, hid st
 // RefreshHostServicesAnswer has one of its fields set.
 type RefreshHostServicesAnswer struct {
 	AuditRefreshed *AuditRefreshed
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4610,7 +4610,7 @@ func (c *Client) RefreshHostServices(ctx context.Context, pid string, hid string
 // RefreshHostSSHAuditAnswer has one of its fields set.
 type RefreshHostSSHAuditAnswer struct {
 	SSHAuditRefreshed *SSHAuditRefreshed
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 
@@ -4638,7 +4638,7 @@ func (c *Client) RefreshHostSSHAudit(ctx context.Context, pid string, hid string
 // RefreshHostVulnerabilitiesAnswer has one of its fields set.
 type RefreshHostVulnerabilitiesAnswer struct {
 	HostVulnerabilityCheck *HostVulnerabilityCheck
-	// it takes longer: the result will be stored, and the inventory status says when
+	// it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when
 	StillReadingJSON *StillReadingJSON
 }
 

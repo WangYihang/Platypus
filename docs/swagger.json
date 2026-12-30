@@ -15519,7 +15519,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -15843,7 +15843,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -15979,7 +15979,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -16361,7 +16361,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -16990,7 +16990,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -17761,7 +17761,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -17996,7 +17996,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -18314,7 +18314,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -18853,7 +18853,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -19100,7 +19100,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -19341,7 +19341,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -20011,7 +20011,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -20252,7 +20252,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -20527,7 +20527,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -20709,7 +20709,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -22225,7 +22225,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -22467,7 +22467,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -23184,7 +23184,7 @@
                         }
                     },
                     "202": {
-                        "description": "it takes longer: the result will be stored, and the inventory status says when",
+                        "description": "it takes longer, or waits until the server is less busy: the result will be stored, and the inventory status says when",
                         "schema": {
                             "$ref": "#/definitions/internal_api.stillReadingJSON"
                         }
@@ -44724,6 +44724,10 @@
                     "description": "ReadingSinceUnix: somebody asked to collect it now, and it is not done.",
                     "type": "integer"
                 },
+                "waiting_task_id": {
+                    "description": "WaitingTaskID: all places of the server are taken, and it waits for one\nsince then, as this task.",
+                    "type": "string"
+                },
                 "warnings": {
                     "description": "Warnings: what the last successful collection could not cover,\ne.g. a home whose history it was denied (#512).",
                     "type": "array",
@@ -46567,6 +46571,9 @@
                 },
                 "reading_since_unix": {
                     "type": "integer"
+                },
+                "waiting_task_id": {
+                    "type": "string"
                 }
             }
         },
@@ -48725,6 +48732,10 @@
                 "reading_since_unix": {
                     "description": "SinceUnix may be before the request: somebody else asked for it.",
                     "type": "integer"
+                },
+                "waiting_task_id": {
+                    "description": "WaitingTaskID: all places of the server are taken, and it waits for one\nas this task.",
+                    "type": "string"
                 }
             }
         },

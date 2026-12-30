@@ -4925,6 +4925,9 @@ type InventoryKindStatus struct {
 	PluginID string `json:"plugin_id"`
 	// ReadingSinceUnix: somebody asked to collect it now, and it is not done.
 	ReadingSinceUnix int64 `json:"reading_since_unix,omitzero"`
+	// WaitingTaskID: all places of the server are taken, and it waits for one
+	// since then, as this task.
+	WaitingTaskID string `json:"waiting_task_id,omitzero"`
 	// Warnings: what the last successful collection could not cover,
 	// e.g. a home whose history it was denied (#512).
 	Warnings []string `json:"warnings,omitzero"`
@@ -6811,6 +6814,7 @@ type ReadStatus struct {
 	// One of: package_files, list_packages, list_services, list_listeners
 	Read             string `json:"read"`
 	ReadingSinceUnix int64  `json:"reading_since_unix,omitzero"`
+	WaitingTaskID    string `json:"waiting_task_id,omitzero"`
 }
 
 type ReadyScript struct {
@@ -8172,6 +8176,9 @@ type StillReading struct {
 	Read string `json:"read"`
 	// SinceUnix may be before the request: somebody else asked for it.
 	ReadingSinceUnix int64 `json:"reading_since_unix"`
+	// WaitingTaskID: all places of the server are taken, and it waits for one
+	// as this task.
+	WaitingTaskID string `json:"waiting_task_id,omitzero"`
 }
 
 type StillReadingJSON struct {
