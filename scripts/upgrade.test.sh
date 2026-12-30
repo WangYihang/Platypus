@@ -20,6 +20,7 @@ case "$*" in
   "compose config --hash platypus-server") echo "platypus-server ${HASH:-same}" ;;
   "inspect -f {{index"*config-hash*) echo same ;;
   "inspect -f {{index"*) echo /srv/a.yaml,/srv/b.yaml ;;
+  "inspect -f {{range .Mounts"*) echo "${DATA:-}" ;;
   "compose ps "*) echo container ;;
   "inspect -f {{.Image}} container") echo image ;;
   "image inspect "*) echo repo/server@sha256:old ;;
@@ -71,6 +72,20 @@ old='A=1\nB=2\nPLATYPUS_VERSION=v1@sha256:old'
 ARGS=--dry-run expect "dry run changes nothing" 0 "" "$same"
 ARGS="--yes v2" expect "good version" 0 "backup,up v2@sha256:new" "$new"
 ARGS="--yes --with-recordings" expect "with the recordings" 0 "backup with recordings,up v2@sha256:new" "$new"
+says() { grep -qF "$1" out || { echo "FAIL  it does not say: $1"; cat out; failed=1; }; }
+says "the space for them is not checked"
+mkdir -p data/recordings && head -c 3000000 /dev/zero >data/recordings/a.cast
+ARGS="--yes --with-recordings" DATA=$PWD/data expect "with the size of the recordings" 0 "backup with recordings,up v2@sha256:new" "$new"
+says "up to 4 MB, not encrypted"
+# More than any disk has.
+printf '#!/bin/sh\necho 99999999999 x\n' >"$T/bin/du" && chmod +x "$T/bin/du"
+ARGS="--yes --with-recordings" DATA=$PWD/data expect "no space for the recordings" 1 "" "$same"
+says "there is not enough space"
+ARGS=--yes DATA=$PWD/data expect "but enough without them" 0 "backup,up v2@sha256:new" "$new"
+rm "$T/bin/du"
+mkdir empty
+ARGS="--yes --with-recordings" DATA=$PWD/empty expect "no recordings yet" 0 "backup with recordings,up v2@sha256:new" "$new"
+says "up to 1 MB, not encrypted"
 ARGS="--yes --with-recordings" BACK=dump expect "recordings, but PostgreSQL" 1 "" "$same"
 ARGS="--dry-run v2" expect "dry run of a version" 0 "" "$same"
 grep -q "sh upgrade.sh --with-recordings v2\$" out || { echo "FAIL  it does not say how to include the recordings"; failed=1; }

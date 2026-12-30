@@ -35,6 +35,7 @@ die() { say "upgrade.sh: $*"; exit 1; }
 #   switch new|old sets the version for the next start
 #   start          starts it and waits until it is ready
 #   starting       is it still at it, with migrations perhaps?
+#   data           the folder of its data on this machine
 #   logs, restore
 
 # ---------- Docker Compose ----------
@@ -89,6 +90,8 @@ compose_start() { docker compose up -d --wait "$SERVICE" >&2; }
 compose_starting() {
   [ "$(docker inspect -f '{{.State.Status}} {{.RestartCount}}' "$(docker compose ps -aq "$SERVICE")")" = "running 0" ]
 }
+# The image has no du, so the size of the recordings is that of the volume.
+compose_data() { docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app/data"}}{{.Source}}{{end}}{{end}}' "$CONTAINER"; }
 compose_logs() { docker compose logs --no-log-prefix --tail 5 "$SERVICE" >&2; }
 compose_restore() {
   docker compose stop "$SERVICE" >&2
@@ -140,6 +143,7 @@ systemd_start() {
   return 1
 }
 systemd_starting() { [ "$(systemctl show -p ActiveState -p NRestarts --value "$SERVICE" | sort | xargs)" = "0 active" ]; }
+systemd_data() { echo /var/lib/platypus; }
 systemd_logs() { journalctl -u "$SERVICE" -n 5 -o cat --no-pager >&2; }
 systemd_restore() {
   systemctl stop "$SERVICE"
@@ -149,6 +153,14 @@ systemd_restore() {
 # ---------- The same for both ----------
 
 value() { printf '%s\n' "$PLAN" | sed -n "s/^$1=//p"; }
+
+# The MB of the recordings, or an error where they cannot be measured.
+recordings_mb() {
+  data=$("${KIND}_data") && [ -n "$data" ] && [ -r "$data" ] && [ -x "$data" ] || return 1
+  [ -e "$data/recordings" ] || { echo 0; return; }
+  size=$(du -sk "$data/recordings/" 2>/dev/null) || return 1
+  echo $((${size%%[!0-9]*} / 1024 + 1))
+}
 
 ask() {
   [ "$YES" = 0 ] || return 0
@@ -224,10 +236,17 @@ main() {
   say "Hosts         ${WAS#* }"
   if [ "$(value back)" != dump ]; then
     BACKUP="$PWD/platypus-$(value from)-$(date +%Y%m%d-%H%M%S).tar.gz"
-    say "Backup        $BACKUP, up to $(value need_mb) MB${RECORDINGS:+ and the recordings}, not encrypted"
+    need=$(value need_mb)
+    more=""
+    if [ -n "$RECORDINGS" ]; then
+      # upgrade-check of the old server does not count them.
+      if mb=$(recordings_mb); then need=$((need + mb)); else more=" and the recordings"; fi
+    fi
+    say "Backup        $BACKUP, up to $need MB$more, not encrypted"
+    [ -z "$more" ] || say "Recordings    in the backup. Their size cannot be read here, so the space for them is not checked"
     [ -n "$RECORDINGS" ] || say "Recordings    not in the backup, as they can be large. To include them: sh upgrade.sh --with-recordings${TO:+ $TO}
               If you go back later without them, the old version may not play the recordings"
-    [ "$(df -Pk . | awk 'NR == 2 { print int($4 / 1024) }')" -gt "$(value need_mb)" ] || die "there is not enough space for the backup here"
+    [ "$(df -Pk . | awk 'NR == 2 { print int($4 / 1024) }')" -gt "$need" ] || die "there is not enough space for the backup here"
   elif [ -n "$RECORDINGS" ]; then
     die "with PostgreSQL this script makes no backup, so --with-recordings has no effect. Make one by hand: $GUIDE"
   fi
