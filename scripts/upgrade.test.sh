@@ -51,6 +51,7 @@ cd "$T/srv"
 failed=0
 expect() {
   rm -f log changed platypus-*
+  [ -z "${KEEP:-}" ] || touch platypus-v0-20260101-000000.tar.gz
   printf 'A=1\nPLATYPUS_VERSION=v1\nB=2' >.env
   code=0
   # shellcheck disable=SC2086 # several arguments
@@ -74,6 +75,11 @@ ARGS="--yes v2" expect "good version" 0 "backup,up v2@sha256:new" "$new"
 ARGS="--yes --with-recordings" expect "with the recordings" 0 "backup with recordings,up v2@sha256:new" "$new"
 says() { grep -qF "$1" out || { echo "FAIL  it does not say: $1"; cat out; failed=1; }; }
 says "the space for them is not checked"
+backup=$(ls "$PWD"/platypus-*.tar.gz)
+says "rm -- '$backup'"
+says "holds the whole database, with its secrets, and is not encrypted"
+[ "$(stat -c %a "$backup" 2>/dev/null || stat -f %Lp "$backup")" = 600 ] || { echo "FAIL  others can read the backup"; failed=1; }
+! grep -q "earlier upgrades" out || { echo "FAIL  it names backups that are not there"; failed=1; }
 mkdir -p data/recordings && head -c 3000000 /dev/zero >data/recordings/a.cast
 ARGS="--yes --with-recordings" DATA=$PWD/data expect "with the size of the recordings" 0 "backup with recordings,up v2@sha256:new" "$new"
 says "up to 4 MB, not encrypted"
@@ -91,6 +97,12 @@ ARGS="--dry-run v2" expect "dry run of a version" 0 "" "$same"
 grep -q "sh upgrade.sh --with-recordings v2\$" out || { echo "FAIL  it does not say how to include the recordings"; failed=1; }
 ARGS=--yes EMPTY=1 expect "runs, but with an empty database" 1 "backup,up v2@sha256:new,up v1@sha256:old" "$old"
 ARGS=--yes BROKEN=1 expect "broken version" 1 "backup,up v2@sha256:new,up v1@sha256:old" "$old"
+says "v2 did not start. v1 runs again, and nothing is lost"
+says "rm -- '$(ls "$PWD"/platypus-*.tar.gz)'"
+KEEP=1 ARGS=--yes expect "with a backup of before" 0 "backup,up v2@sha256:new" "$new"
+says "earlier upgrades"
+says "rm -- '$PWD/platypus-v0-20260101-000000.tar.gz'"
+[ -e platypus-v0-20260101-000000.tar.gz ] || { echo "FAIL  it deleted the backup of before"; failed=1; }
 ARGS=--yes BROKEN=1 CONTRACT=1 BACK=backup \
   expect "broken after a contract migration" 1 "backup,up v2@sha256:new,up v1@sha256:old,restore data,up v1@sha256:old" "$old"
 ARGS=--yes BROKEN=1 CONTRACT=1 BACK=dump expect "PostgreSQL is never restored" 1 "up v2@sha256:new,up v1@sha256:old" "$old"

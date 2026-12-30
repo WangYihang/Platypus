@@ -170,13 +170,29 @@ ask() {
   case "$answer" in y | Y | yes) ;; *) die "stopped; nothing was changed" ;; esac
 }
 
+# Where the backup is, what is in it, and how to delete it: the last thing that is said.
+remind() {
+  [ -n "${BACKUP:-}" ] || return 0
+  say "
+Delete the backup once everything works. It holds the whole database, with its secrets, and is not encrypted:
+    rm -- '$BACKUP'"
+  older=""
+  for file in "$PWD"/platypus-*-[0-9]*-[0-9]*.tar.gz; do
+    [ ! -f "$file" ] || [ "$file" = "$BACKUP" ] || older="$older '$file'"
+  done
+  [ -z "$older" ] || say "Backups of earlier upgrades are still here, and are not encrypted either:
+    rm --$older"
+}
+
 # The key that agents know the server by, which is in the database, and the number of hosts.
 identity() { "${KIND}_server" upgrade-check --identity; }
 # Running is not enough: with an empty database a server runs too.
 same_server() { NOW=$(identity) && [ "${NOW% *}" = "${WAS% *}" ]; }
 runs_again() {
   same_server || die "$(value from) runs again, but not with the data of before, as its link key is another one${BACKUP:+; the backup is $BACKUP}. $GUIDE#when-an-upgrade-fails"
-  die "$(value to) $1. $(value from) runs again, $2. It is the same server for its agents; hosts: ${NOW#* }"
+  say "$(value to) $1. $(value from) runs again, $2. It is the same server for its agents; hosts: ${NOW#* }"
+  remind
+  exit 1
 }
 
 not_ready() {
@@ -261,6 +277,8 @@ main() {
     TAKEN=$(date '+%Y-%m-%d %H:%M:%S')
     trap 'rm -f "$BACKUP.part"; die "interrupted; nothing was changed"' HUP INT TERM
     "${KIND}_server" backup --no-encryption ${RECORDINGS:+"$RECORDINGS"} >"$BACKUP.part" || { rm -f "$BACKUP.part"; die "no backup, so no upgrade; nothing was changed"; }
+    # umask has done it, unless the file was there before.
+    chmod 600 "$BACKUP.part"
     mv "$BACKUP.part" "$BACKUP"
   fi
   step "Starting $(value to)"
@@ -270,8 +288,8 @@ main() {
   same_server || go_back "runs without the data of before"
 
   step "$("${KIND}_server" --version) runs. It is the same server for its agents; hosts: ${NOW#* }"
-  [ -z "${BACKUP:-}" ] || say "Delete the backup when everything works; it is not encrypted: $BACKUP"
   say "Next, upgrade the agents: $GUIDE#upgrading-agents"
+  remind
 }
 
 main "$@"
