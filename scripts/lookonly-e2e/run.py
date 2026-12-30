@@ -215,10 +215,23 @@ ALLOWED_GET = [
     ("files-read/stat", "fs/stat?path=/etc/hostname"),
 ]
 
+# A unit name no collector ever names, so that if the refused unit_action below
+# were (wrongly) carried out, its `systemctl start <marker>.service` would stand
+# out in the recorded argv. See the "ran no acting command" check.
+REFUSED_MARKER = "lo-e2e-refused-acted"
+
+# systemctl verbs that ACT. A look-only host must run none of them; a read-only
+# collector (collect_services) only ever reads (list-units/show/is-enabled/...),
+# so one of these as a systemctl argument marks a command that should not run.
+SYSTEMCTL_ACTIONS = {
+    "start", "stop", "restart", "try-restart", "reload", "reload-or-restart",
+    "enable", "disable", "mask", "unmask", "kill",
+}
+
 # Refused methods on INSTALLED plugins, driven generically: each must come back
 # host_look_only from the agent gate (the lying-server property).
 REFUSED_GENERIC = [
-    ("com.platypus.sys-systemd-linux", "unit_action", {"name": "cron.service", "action": "start"}),
+    ("com.platypus.sys-systemd-linux", "unit_action", {"name": REFUSED_MARKER + ".service", "action": "start"}),
     ("com.platypus.sys-config-audit", "config_audit", {}),
 ]
 
@@ -404,9 +417,6 @@ def main():
             else:
                 record("allowed-get", label, "answer", f"http {code}", code in (200, 201, 202))
 
-        # ---- shim argv snapshot (before refused calls) ----
-        argv_before = docker("exec", PREFIX + "agent", "sh", "-c", "cat /lo/shim.argv 2>/dev/null | wc -l", check=False)
-
         # ---- REFUSED methods on installed plugins (generic) ----
         for pid, method, payload in REFUSED_GENERIC:
             row = s.plugin_call(agent_id, pid, method, payload)
@@ -425,11 +435,25 @@ def main():
         code, text = s.raw_bytes("PUT", f"{ag_path}/fs/write?path=/tmp/lo-e2e-proof", b"x")
         record("refused-action", "fs/write /tmp/lo-e2e-proof", LOOK, f"http {code}: {text[:45]}", LOOK in text)
 
-        # ---- no side effect: acting file not written, no new acting command ran ----
+        # ---- no side effect: acting file not written, no acting command ran ----
         wrote = docker("exec", PREFIX + "agent", "sh", "-c", "test -e /tmp/lo-e2e-proof && echo yes || echo no", check=False)
         record("no-side-effect", "fs/write left no file", "no", wrote, wrote == "no")
-        argv_after = docker("exec", PREFIX + "agent", "sh", "-c", "cat /lo/shim.argv 2>/dev/null | wc -l", check=False)
-        record("no-side-effect", "refused calls ran no command", f"argv lines {argv_before}", argv_after, argv_before == argv_after)
+        # Not a count of all recorded commands: a read-only collector
+        # (collect_services) runs `systemctl` between any two snapshots, so a
+        # count races it. Look instead for what only an ACTING command leaves:
+        # the refused unit_action's marker unit, or any systemctl action verb.
+        # A look-only host should run neither, however many read-only commands
+        # the collectors run.
+        argv = docker("exec", PREFIX + "agent", "sh", "-c", "cat /lo/shim.argv 2>/dev/null", check=False)
+        acted = []
+        for line in argv.splitlines():
+            fields = line.split("\x1f")  # shim writes $0 then \037-delimited args
+            tool, args = fields[0].rsplit("/", 1)[-1], fields[1:]
+            if REFUSED_MARKER in line or (tool == "systemctl" and any(a in SYSTEMCTL_ACTIONS for a in args)):
+                acted.append(line.replace("\x1f", " "))
+        record("no-side-effect", "refused calls ran no acting command",
+               "no marker unit, no systemctl action verb in recorded argv",
+               (acted[0][:70] if acted else "none"), not acted)
 
         # ---- plugins that must not be installed on a look-only host ----
         logs = docker("logs", PREFIX + "agent", check=False)
