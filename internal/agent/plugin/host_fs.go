@@ -587,15 +587,8 @@ func (pctx *pluginCtx) openFSDir(path string) (*fsDir, string, error) {
 func (pctx *pluginCtx) statFS(path string) (fs.FileInfo, error) {
 	t, err := pctx.findFSRead(path)
 	if isUnresolved(err) {
-		if link, lerr := pctx.checkFSReadlinkPath(path); lerr == nil {
-			if cerr := pctx.lookOnlyReadCheck(path, link, opStat); cerr != nil {
-				return nil, cerr
-			}
-			st, err := lstatChecked(link, pctx.fsReadAllowed)
-			if err != nil {
-				return nil, fmt.Errorf("stat: %w", err)
-			}
-			return st, nil
+		if st, cerr, handled := pctx.statFSUnresolved(path); handled {
+			return st, cerr
 		}
 	}
 	if err != nil {
@@ -610,15 +603,46 @@ func (pctx *pluginCtx) statFS(path string) (fs.FileInfo, error) {
 		return nil, fmt.Errorf("stat: %w", err)
 	}
 	if st.Mode()&fs.ModeIrregular != 0 {
-		// EvalSymlinks follows no junctions, opening one does.
-		if f, err := t.open(pctx.fsReadAllowed); err == nil {
-			defer f.Close()
-			if followed, err := f.Stat(); err == nil {
-				return followed, nil
-			}
+		if followed, ok := t.followIrregular(pctx.fsReadAllowed); ok {
+			return followed, nil
 		}
 	}
 	return st, nil
+}
+
+// statFSUnresolved stats a readable path that resolves only through a readlink
+// (an allowlisted symlink whose chain findFSRead could not walk). handled is
+// false when the path is not such a readlink, so the caller reports the
+// original error.
+func (pctx *pluginCtx) statFSUnresolved(path string) (info fs.FileInfo, err error, handled bool) {
+	link, lerr := pctx.checkFSReadlinkPath(path)
+	if lerr != nil {
+		return nil, nil, false
+	}
+	if cerr := pctx.lookOnlyReadCheck(path, link, opStat); cerr != nil {
+		return nil, cerr, true
+	}
+	st, serr := lstatChecked(link, pctx.fsReadAllowed)
+	if serr != nil {
+		return nil, fmt.Errorf("stat: %w", serr), true
+	}
+	return st, nil, true
+}
+
+// followIrregular re-stats an irregular entry (a Windows junction) by opening
+// it: EvalSymlinks follows no junctions, but opening one does. ok is false when
+// it cannot be opened or re-stated, so the caller keeps the lstat result.
+func (t *fsTarget) followIrregular(allow allowFunc) (fs.FileInfo, bool) {
+	f, err := t.open(allow)
+	if err != nil {
+		return nil, false
+	}
+	defer f.Close()
+	followed, err := f.Stat()
+	if err != nil {
+		return nil, false
+	}
+	return followed, true
 }
 
 // statEntry is statFS in its wire shape.

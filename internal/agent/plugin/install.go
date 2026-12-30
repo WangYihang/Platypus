@@ -140,26 +140,8 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 	if code, err := checkManifestForInstall(manifest, params); err != nil {
 		return failBytes(code, err)
 	}
-	// A reserved id (com.platypus.*) must be signed by this agent's trusted
-	// system key, whatever key the server sends with it. Without this a server
-	// installs its own program under the name of a shipped reader and reaches
-	// the host through that reader's capabilities. Applies to every agent.
-	if !pluginbundle.ReservedSignerOK(manifest.ID, pk, r.systemPK) {
-		return failBytes("reserved_id_untrusted_signer",
-			fmt.Errorf("plugin id %q is reserved for the system publisher, but its bundle is signed with a different key", manifest.ID))
-	}
-	// A plugin installed as a system plugin is never replaced by a bundle
-	// signed with anything but the system key.
-	if existing, ok := r.catalog.Get(params.PluginID); ok && existing.System && !r.isSystemKey(pk) {
-		return failBytes("system_entry_protected",
-			fmt.Errorf("plugin %q is installed as a system plugin; a bundle signed with a different publisher key cannot replace it", params.PluginID))
-	}
-	// A look-only host does not install a plugin older than the version its
-	// commands were audited against (fail fast; the per-call gate enforces it too).
-	if lookonly.Active() {
-		if reason := lookonly.VersionFloorRefusal(params.PluginID, manifest.Version); reason != "" {
-			return failBytes("look_only_version_floor", fmt.Errorf("%s", reason))
-		}
+	if code, err := r.checkInstallAllowed(manifest, pk, params); err != nil {
+		return failBytes(code, err)
 	}
 
 	if !r.changes.TryRLock() {
@@ -236,6 +218,36 @@ func (r *Registry) putInPlace(ctx context.Context, params InstallParams, entry C
 	replaced := r.plugins[entry.ID]
 	r.plugins[entry.ID] = loaded
 	return replaced, "", nil
+}
+
+// checkInstallAllowed applies the trust and look-only guards that run after a
+// bundle verifies: a reserved id must carry the system key, a system entry is
+// not replaced by another key, and a look-only host refuses a version below its
+// audited floor. It returns the install error code with the error, or "" and
+// nil when the install may proceed.
+func (r *Registry) checkInstallAllowed(manifest *pluginbundle.Manifest, pk minisign.PublicKey, params InstallParams) (string, error) {
+	// A reserved id (com.platypus.*) must be signed by this agent's trusted
+	// system key, whatever key the server sends with it. Without this a server
+	// installs its own program under the name of a shipped reader and reaches
+	// the host through that reader's capabilities. Applies to every agent.
+	if !pluginbundle.ReservedSignerOK(manifest.ID, pk, r.systemPK) {
+		return "reserved_id_untrusted_signer",
+			fmt.Errorf("plugin id %q is reserved for the system publisher, but its bundle is signed with a different key", manifest.ID)
+	}
+	// A plugin installed as a system plugin is never replaced by a bundle
+	// signed with anything but the system key.
+	if existing, ok := r.catalog.Get(params.PluginID); ok && existing.System && !r.isSystemKey(pk) {
+		return "system_entry_protected",
+			fmt.Errorf("plugin %q is installed as a system plugin; a bundle signed with a different publisher key cannot replace it", params.PluginID)
+	}
+	// A look-only host does not install a plugin older than the version its
+	// commands were audited against (fail fast; the per-call gate enforces it too).
+	if lookonly.Active() {
+		if reason := lookonly.VersionFloorRefusal(params.PluginID, manifest.Version); reason != "" {
+			return "look_only_version_floor", fmt.Errorf("%s", reason)
+		}
+	}
+	return "", nil
 }
 
 // checkManifestForInstall checks a parsed manifest against the install

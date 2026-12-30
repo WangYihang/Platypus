@@ -107,15 +107,8 @@ func (pctx *pluginCtx) lookOnlyReadCheck(requested, resolved string, op readOp) 
 		return nil
 	}
 	cleanReq := filepath.Clean(requested)
-	if procAlwaysDenied.MatchString(cleanReq) || (resolved != "" && procAlwaysDenied.MatchString(resolved)) {
+	if pctx.procReadDenied(cleanReq, resolved, op) {
 		return errLookOnlyRead
-	}
-	// /proc/<pid>/fd is denied too, except the narrow socket-lookup give-back;
-	// even then the table row must still list the fd globs (checked below).
-	if procFDPath.MatchString(cleanReq) || (resolved != "" && procFDPath.MatchString(resolved)) {
-		if !pctx.netFDGiveBack(op) {
-			return errLookOnlyRead
-		}
 	}
 	id := ""
 	if pctx.manifest != nil {
@@ -125,17 +118,37 @@ func (pctx *pluginCtx) lookOnlyReadCheck(requested, resolved string, op readOp) 
 	if !hasRow {
 		return errLookOnlyRead
 	}
-	switch op.class() {
-	case lookonly.ReadLook:
-		if anyLook || pctx.matchesReadGlob(resolved, look) {
-			return nil
-		}
-	case lookonly.ReadContent:
-		if pctx.matchesReadGlob(resolved, content) {
-			return nil
-		}
+	if pctx.readRuleAllows(op, resolved, look, content, anyLook) {
+		return nil
 	}
 	return errLookOnlyRead
+}
+
+// procReadDenied reports whether the always-denied /proc rules refuse this read:
+// the sensitive /proc entries are never readable, and /proc/<pid>/fd only
+// through the narrow socket-lookup give-back (and even then the table row must
+// still list the fd globs, which lookOnlyReadCheck checks afterwards).
+func (pctx *pluginCtx) procReadDenied(cleanReq, resolved string, op readOp) bool {
+	if procAlwaysDenied.MatchString(cleanReq) || (resolved != "" && procAlwaysDenied.MatchString(resolved)) {
+		return true
+	}
+	if procFDPath.MatchString(cleanReq) || (resolved != "" && procFDPath.MatchString(resolved)) {
+		return !pctx.netFDGiveBack(op)
+	}
+	return false
+}
+
+// readRuleAllows reports whether the method's table row allows this read: a look
+// op against the look globs (or an any-look row), a content op against the
+// content globs.
+func (pctx *pluginCtx) readRuleAllows(op readOp, resolved string, look, content []string, anyLook bool) bool {
+	switch op.class() {
+	case lookonly.ReadLook:
+		return anyLook || pctx.matchesReadGlob(resolved, look)
+	case lookonly.ReadContent:
+		return pctx.matchesReadGlob(resolved, content)
+	}
+	return false
 }
 
 // matchesReadGlob reports whether resolved is covered by any of the table
