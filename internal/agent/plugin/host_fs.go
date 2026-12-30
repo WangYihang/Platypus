@@ -17,6 +17,7 @@ import (
 
 	extism "github.com/extism/go-sdk"
 
+	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
@@ -549,6 +550,9 @@ func (pctx *pluginCtx) openFSRead(path string) (*os.File, error) {
 		return nil, unresolvedAs("open", err)
 	}
 	defer t.close()
+	if err := pctx.lookOnlyReadCheck(path, t.path, lookonly.ReadContent); err != nil {
+		return nil, err
+	}
 	f, err := t.open(pctx.fsReadAllowed)
 	if err != nil {
 		if errors.Is(err, errNotTheirFile) {
@@ -567,6 +571,9 @@ func (pctx *pluginCtx) openFSDir(path string) (*fsDir, string, error) {
 		return nil, "", unresolvedAs("readdir", err)
 	}
 	defer t.close()
+	if err := pctx.lookOnlyReadCheck(path, t.path, lookonly.ReadLook); err != nil {
+		return nil, "", err
+	}
 	d, err := t.openDir(pctx.fsReadAllowed)
 	if err != nil {
 		return nil, "", fmt.Errorf("readdir: %w", err)
@@ -581,6 +588,9 @@ func (pctx *pluginCtx) statFS(path string) (fs.FileInfo, error) {
 	t, err := pctx.findFSRead(path)
 	if isUnresolved(err) {
 		if link, lerr := pctx.checkFSReadlinkPath(path); lerr == nil {
+			if cerr := pctx.lookOnlyReadCheck(path, link, lookonly.ReadLook); cerr != nil {
+				return nil, cerr
+			}
 			st, err := lstatChecked(link, pctx.fsReadAllowed)
 			if err != nil {
 				return nil, fmt.Errorf("stat: %w", err)
@@ -592,6 +602,9 @@ func (pctx *pluginCtx) statFS(path string) (fs.FileInfo, error) {
 		return nil, unresolvedAs("stat", err)
 	}
 	defer t.close()
+	if err := pctx.lookOnlyReadCheck(path, t.path, lookonly.ReadLook); err != nil {
+		return nil, err
+	}
 	st, err := t.lstat(pctx.fsReadAllowed)
 	if err != nil {
 		return nil, fmt.Errorf("stat: %w", err)
@@ -669,6 +682,9 @@ func (pctx *pluginCtx) fsReadlink(path string) envelope {
 	link, err := pctx.checkFSReadlinkPath(path)
 	if err != nil {
 		return failed(err.Error())
+	}
+	if cerr := pctx.lookOnlyReadCheck(path, link, lookonly.ReadLook); cerr != nil {
+		return failed(cerr.Error())
 	}
 	st, err := lstatChecked(link, pctx.fsReadAllowed)
 	if err != nil {
