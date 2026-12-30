@@ -8129,7 +8129,10 @@ export interface ScriptFields {
 
 export interface ScriptHosts {
     hosts: number;
+    /** LeftOut have another system than the interpreter is for. */
     left_out: number;
+    /** LookOnly have the system, but are set to look only. */
+    look_only: number;
 }
 
 export interface ScriptRun {

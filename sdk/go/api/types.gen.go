@@ -7638,8 +7638,11 @@ type ScriptFields struct {
 }
 
 type ScriptHosts struct {
-	Hosts   int64 `json:"hosts"`
+	Hosts int64 `json:"hosts"`
+	// LeftOut have another system than the interpreter is for.
 	LeftOut int64 `json:"left_out"`
+	// LookOnly have the system, but are set to look only.
+	LookOnly int64 `json:"look_only"`
 }
 
 type ScriptRun struct {

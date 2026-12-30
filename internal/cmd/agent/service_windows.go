@@ -18,6 +18,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/ending"
+	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/pkg/options"
@@ -124,6 +125,13 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) (er
 			return err
 		}
 		defer oldLock.release()
+	}
+	// The service does not get this environment. Without the mark the host would
+	// not be what the command asked for, so then nothing is installed.
+	if lookOnlyEnvRequested() {
+		if err := lookonly.Enable(data, time.Now()); err != nil {
+			return fmt.Errorf("nothing was installed, and the token can still be used: set the host to look only: %w", err)
+		}
 	}
 	pending := false
 	joins, err := leaveJoinKey(opts, data)

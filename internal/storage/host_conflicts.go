@@ -5,7 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 )
 
 // ErrNoHostConflict: the host is not marked as conflicting with the
@@ -180,6 +183,18 @@ func encodeAgentSupport(h *Host) any {
 		return nil
 	}
 	return string(b)
+}
+
+// decodeAgentSupport is what encodeAgentSupport made; nil if nothing is stored.
+func decodeAgentSupport(stored sql.NullString) (*plugincompat.Advertisement, error) {
+	if stored.String == "" {
+		return nil, nil
+	}
+	var adv plugincompat.Advertisement
+	if err := json.Unmarshal([]byte(stored.String), &adv); err != nil {
+		return nil, fmt.Errorf("hosts: decode agent_support: %w", err)
+	}
+	return &adv, nil
 }
 
 func laterOf(a, b time.Time) time.Time {

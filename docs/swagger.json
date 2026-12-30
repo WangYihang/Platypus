@@ -47776,13 +47776,19 @@
             "type": "object",
             "required": [
                 "hosts",
-                "left_out"
+                "left_out",
+                "look_only"
             ],
             "properties": {
                 "hosts": {
                     "type": "integer"
                 },
                 "left_out": {
+                    "description": "LeftOut have another system than the interpreter is for.",
+                    "type": "integer"
+                },
+                "look_only": {
+                    "description": "LookOnly have the system, but are set to look only.",
                     "type": "integer"
                 }
             }
