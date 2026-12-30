@@ -156,6 +156,12 @@ type hostResponse struct {
 	// TakesFiles: a file can be sent to it with others (files_send): it runs
 	// Linux, and the agent is new enough.
 	TakesFiles bool `json:"takes_files"`
+	// LookOnly: the agent advertised that the host is set to look only
+	// (docs/design/look-only.md), so it answers what looks and refuses all
+	// that runs, writes, connects or installs. The web UI shows this and
+	// leaves the host out of what it would refuse; the agent refuses
+	// regardless of what the server knows.
+	LookOnly bool `json:"look_only"`
 
 	// A new host is pending unless its enrollment token approves by itself.
 	ApprovalStatus    string     `json:"approval_status" enums:"pending,approved,rejected"`
@@ -279,6 +285,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 		ForwardsPorts:       plugincompat.Resolve(h.AgentSupport).HasFeature(plugincompat.FeatureTCPConnect),
 		ServesSSH:           plugincompat.Resolve(h.AgentSupport).HasFeature(plugincompat.FeatureSSH),
 		TakesFiles:          operations.TakesFiles(h),
+		LookOnly:            plugincompat.Resolve(h.AgentSupport).HasFeature(plugincompat.FeatureLookOnly),
 		ID:                  h.ID,
 		ProjectID:           h.ProjectID,
 		MachineID:           h.MachineID,
