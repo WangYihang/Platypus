@@ -6,7 +6,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
@@ -47,11 +46,7 @@ func (h *AdminSettingsHandler) Protections(c *gin.Context) {
 // @Security    BearerAuth
 // @Router      /api/v1/admin/old-recordings [get]
 func (h *AdminSettingsHandler) OldRecordings(c *gin.Context) {
-	days, err := strconv.Atoi(c.Query("days"))
-	if err != nil {
-		writeError(c, operations.Errorf(apierror.CodeInvalidArgument, "days must be from 1 to 36500"))
-		return
-	}
+	days, _ := strconv.Atoi(c.Query("days")) // 0 is refused, after the right is checked
 	res, err := h.ops.CountOldRecordings.Do(c.Request.Context(), restCaller(c), &operations.OldRecordingsRequest{Days: days})
 	if err != nil {
 		writeError(c, err)
