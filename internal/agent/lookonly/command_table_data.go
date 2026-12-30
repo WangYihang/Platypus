@@ -109,6 +109,14 @@ var commandTable = map[string]map[string][]commandRule{
 		"config_checksums": pkgChecksumRules,
 	},
 
+	// The firewall plugin probes for its tools with /bin/sh, then reads the
+	// ruleset. Both methods read the same tools (nft, iptables-save/ip6tables-save
+	// with an optional -V, ufw status, firewall-cmd --list-all).
+	"com.platypus.sys-firewall-linux": {
+		"list_firewall_rules": firewallRules,
+		"firewall_state":      firewallRules,
+	},
+
 	// collect_devtools: rpm -qa with a fixed query format, then the compile-time
 	// package patterns (never a request value). The gate pins the flags and the
 	// format and checks each trailing pattern is a package glob that cannot be
@@ -267,6 +275,41 @@ var (
 		execRule([]string{"/sbin/apk"}, "--no-network", "audit", "--check-permissions", "/etc"),
 	}
 )
+
+// firewallProbePaths are the absolute tool paths the firewall plugin probes for
+// with `/bin/sh -c "command -v <path> >/dev/null 2>&1"`.
+var firewallProbePaths = []string{
+	"/usr/sbin/nft", "/sbin/nft",
+	"/sbin/iptables-save", "/usr/sbin/iptables-save",
+	"/sbin/ip6tables-save", "/usr/sbin/ip6tables-save",
+	"/usr/sbin/ufw", "/usr/bin/firewall-cmd",
+}
+
+// firewallProbeScripts is the set of -c scripts the firewall probe may run.
+var firewallProbeScripts = func() map[string]bool {
+	m := make(map[string]bool, len(firewallProbePaths))
+	for _, p := range firewallProbePaths {
+		m["command -v "+p+" >/dev/null 2>&1"] = true
+	}
+	return m
+}()
+
+func matchFirewallProbe(args []string) bool {
+	return len(args) == 2 && args[0] == "-c" && firewallProbeScripts[args[1]]
+}
+
+// firewallRules are the firewall plugin's read-only commands, shared by
+// list_firewall_rules and firewall_state (both read the same tools).
+var firewallRules = []commandRule{
+	{via: ViaExec, programs: []string{"/bin/sh"}, args: matcherFunc(matchFirewallProbe)},
+	execRule([]string{"/usr/sbin/nft", "/sbin/nft"}, "list", "ruleset"),
+	execRule([]string{"/sbin/iptables-save", "/usr/sbin/iptables-save"}),
+	execRule([]string{"/sbin/iptables-save", "/usr/sbin/iptables-save"}, "-V"),
+	execRule([]string{"/sbin/ip6tables-save", "/usr/sbin/ip6tables-save"}),
+	execRule([]string{"/sbin/ip6tables-save", "/usr/sbin/ip6tables-save"}, "-V"),
+	execRule([]string{"/usr/sbin/ufw"}, "status", "numbered"),
+	execRule([]string{"/usr/bin/firewall-cmd"}, "--list-all"),
+}
 
 // words makes a set from its arguments.
 func words(ws ...string) map[string]bool {

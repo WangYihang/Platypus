@@ -201,6 +201,44 @@ func TestCheckExecCommand_Packages(t *testing.T) {
 	}
 }
 
+// The firewall plugin's tool probes and read-only ruleset commands, and the
+// acting commands the gate refuses.
+func TestCheckExecCommand_Firewall(t *testing.T) {
+	const p = "com.platypus.sys-firewall-linux"
+	for _, m := range []string{"list_firewall_rules", "firewall_state"} {
+		type call struct {
+			program string
+			args    []string
+		}
+		for _, c := range []call{
+			{"/bin/sh", []string{"-c", "command -v /usr/sbin/nft >/dev/null 2>&1"}},
+			{"/bin/sh", []string{"-c", "command -v /usr/bin/firewall-cmd >/dev/null 2>&1"}},
+			{"/usr/sbin/nft", []string{"list", "ruleset"}},
+			{"/sbin/iptables-save", nil},
+			{"/sbin/iptables-save", []string{"-V"}},
+			{"/usr/sbin/ip6tables-save", nil},
+			{"/usr/sbin/ufw", []string{"status", "numbered"}},
+			{"/usr/bin/firewall-cmd", []string{"--list-all"}},
+		} {
+			if reason := CheckExecCommand(p, m, c.program, c.args); reason != "" {
+				t.Errorf("%s refused %s %v: %s", m, c.program, c.args, reason)
+			}
+		}
+		for _, c := range []call{
+			{"/bin/sh", []string{"-c", "command -v /usr/sbin/nft; cat /etc/shadow"}},  // probe plus more
+			{"/bin/sh", []string{"-c", "command -v /usr/bin/python >/dev/null 2>&1"}}, // path not a firewall tool
+			{"/usr/sbin/nft", []string{"flush", "ruleset"}},                           // acting
+			{"/usr/sbin/nft", []string{"list", "ruleset", "table"}},                   // extra arg
+			{"/usr/sbin/ufw", []string{"disable"}},                                    // acting
+			{"/usr/bin/firewall-cmd", []string{"--reload"}},                           // acting
+		} {
+			if CheckExecCommand(p, m, c.program, c.args) == "" {
+				t.Errorf("%s allowed %s %v, should refuse", m, c.program, c.args)
+			}
+		}
+	}
+}
+
 // A method with no entry, an unattributed call, and the wrong host function are
 // all refused.
 func TestCheckExecCommand_Structure(t *testing.T) {
