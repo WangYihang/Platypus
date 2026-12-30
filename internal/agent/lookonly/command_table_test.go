@@ -283,6 +283,50 @@ func TestCheckExecCommand_Containers(t *testing.T) {
 	}
 }
 
+// The macOS readers' fixed commands and the log-show matcher.
+func TestCheckExecCommand_Darwin(t *testing.T) {
+	allow := []struct {
+		plugin, method, program string
+		args                    []string
+	}{
+		{"com.platypus.sys-procs-darwin", "process_list", "/bin/ps", []string{"-axwwo", "pid,ppid,user,%cpu,%mem,rss,stat,comm,args"}},
+		{"com.platypus.sys-services-darwin", "list_units", "/bin/launchctl", []string{"list"}},
+		{"com.platypus.sys-pkg-darwin", "list_installed", "/opt/homebrew/bin/brew", []string{"list", "--versions"}},
+		{"com.platypus.sys-pkg-darwin", "list_upgradable", "/usr/local/bin/brew", []string{"outdated", "--json=v2"}},
+		{"com.platypus.sys-disk-darwin", "list_filesystems", "/bin/df", []string{"-k", "-P"}},
+		{"com.platypus.sys-mounts-darwin", "list_mounts", "/sbin/mount", nil},
+		{"com.platypus.sys-users-darwin", "list_users", "/usr/bin/dscl", []string{".", "-readall", "/Groups", "PrimaryGroupID", "GroupMembership", "RecordName"}},
+		{"com.platypus.sys-net-darwin", "list_connections", "/usr/sbin/netstat", []string{"-anv", "-p", "tcp"}},
+		{"com.platypus.sys-firewall-darwin", "list_firewall_rules", "/sbin/pfctl", []string{"-sr"}},
+		{"com.platypus.sys-firewall-darwin", "list_firewall_rules", "/sbin/pfctl", []string{"-s", "info"}},
+		// log show: boot, since, predicate, cursor-derived end.
+		{"com.platypus.sys-log-darwin", "query", "/usr/bin/log", []string{"show", "--style", "ndjson", "--info", "--debug", "--last", "boot", "--max", "200"}},
+		{"com.platypus.sys-log-darwin", "query", "/usr/bin/log", []string{"show", "--style", "ndjson", "--info", "--debug", "--start", "2026-01-31 08:00", "--predicate", `eventMessage CONTAINS[c] "fail"`, "--max", "200"}},
+		{"com.platypus.sys-log-darwin", "query", "/usr/bin/log", []string{"show", "--style", "ndjson", "--info", "--debug", "--end", "2026-01-31 08:00:00.000000", "--max", "10"}},
+	}
+	for _, c := range allow {
+		if reason := CheckExecCommand(c.plugin, c.method, c.program, c.args); reason != "" {
+			t.Errorf("%s/%s refused %s %v: %s", c.plugin, c.method, c.program, c.args, reason)
+		}
+	}
+	refuse := []struct {
+		plugin, method, program string
+		args                    []string
+	}{
+		{"com.platypus.sys-services-darwin", "list_units", "/bin/launchctl", []string{"kickstart", "-k", "system/x"}},                                           // acting
+		{"com.platypus.sys-pkg-darwin", "list_installed", "/opt/homebrew/bin/brew", []string{"install", "wget"}},                                                // acting
+		{"com.platypus.sys-firewall-darwin", "list_firewall_rules", "/sbin/pfctl", []string{"-f", "/etc/pf.conf"}},                                              // load rules
+		{"com.platypus.sys-log-darwin", "query", "/usr/bin/log", []string{"show", "--style", "ndjson", "--info", "--debug", "--max", "200", "/extra"}},          // trailing
+		{"com.platypus.sys-log-darwin", "query", "/usr/bin/log", []string{"show", "--style", "ndjson", "--info", "--debug", "--start", "@123", "--max", "200"}}, // bad time
+		{"com.platypus.sys-log-darwin", "query", "/usr/bin/log", []string{"show", "--style", "ndjson", "--info", "--debug"}},                                    // no --max
+	}
+	for _, c := range refuse {
+		if CheckExecCommand(c.plugin, c.method, c.program, c.args) == "" {
+			t.Errorf("%s/%s allowed %s %v, should refuse", c.plugin, c.method, c.program, c.args)
+		}
+	}
+}
+
 // A method with no entry, an unattributed call, and the wrong host function are
 // all refused.
 func TestCheckExecCommand_Structure(t *testing.T) {

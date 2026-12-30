@@ -97,6 +97,44 @@ var commandTable = map[string]map[string][]commandRule{
 		}},
 	},
 
+	// macOS readers. Each runs one fixed command, except sys-log-darwin query
+	// (log show) whose start/end/predicate/max vary — matchLogDarwin checks them.
+	"com.platypus.sys-procs-darwin": {
+		"process_list": {execRule([]string{"/bin/ps"}, "-axwwo", "pid,ppid,user,%cpu,%mem,rss,stat,comm,args")},
+	},
+	"com.platypus.sys-services-darwin": {
+		"list_units": {execRule([]string{"/bin/launchctl"}, "list")},
+	},
+	"com.platypus.sys-pkg-darwin": {
+		"list_installed":  {execRule([]string{"/opt/homebrew/bin/brew", "/usr/local/bin/brew"}, "list", "--versions")},
+		"list_upgradable": {execRule([]string{"/opt/homebrew/bin/brew", "/usr/local/bin/brew"}, "outdated", "--json=v2")},
+	},
+	"com.platypus.sys-disk-darwin": {
+		"list_filesystems": {execRule([]string{"/bin/df"}, "-k", "-P")},
+	},
+	"com.platypus.sys-mounts-darwin": {
+		"list_mounts": {execRule([]string{"/sbin/mount"})},
+	},
+	"com.platypus.sys-users-darwin": {
+		"list_users": {
+			execRule([]string{"/usr/bin/dscl"}, ".", "-readall", "/Users", "RealName", "UniqueID", "PrimaryGroupID", "NFSHomeDirectory", "UserShell", "RecordName"),
+			execRule([]string{"/usr/bin/dscl"}, ".", "-readall", "/Groups", "PrimaryGroupID", "GroupMembership", "RecordName"),
+		},
+	},
+	"com.platypus.sys-net-darwin": {
+		"list_listeners":   {execRule([]string{"/usr/sbin/netstat"}, "-anv", "-p", "tcp")},
+		"list_connections": {execRule([]string{"/usr/sbin/netstat"}, "-anv", "-p", "tcp")},
+	},
+	"com.platypus.sys-firewall-darwin": {
+		"list_firewall_rules": {
+			execRule([]string{"/sbin/pfctl"}, "-sr"),
+			execRule([]string{"/sbin/pfctl"}, "-s", "info"),
+		},
+	},
+	"com.platypus.sys-log-darwin": {
+		"query": {{via: ViaExec, programs: []string{"/usr/bin/log"}, args: matcherFunc(matchLogDarwin)}},
+	},
+
 	// The package plugin detects its backend with /bin/sh probes, then runs that
 	// backend's read-only query for the method. Every program and argument is a
 	// plugin constant. list_upgradable and pending_updates share the update
@@ -189,6 +227,9 @@ var (
 	reSinceAbsolute = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$`)
 	// reSinceRelative is the relative form the plugin documents ("1 hour ago").
 	reSinceRelative = regexp.MustCompile(`^\d{1,9} (second|seconds|minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years) ago$`)
+	// reDarwinTS is the "log show" timestamp the darwin plugin derives from a
+	// cursor: "YYYY-MM-DD HH:MM:SS.uuuuuu".
+	reDarwinTS = regexp.MustCompile(`^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}$`)
 	// rePkgPattern is an rpm query pattern: it begins with an alphanumeric (so it
 	// is never read as an option) and otherwise uses package-name characters and
 	// the glob the plugin builds from its compile-time list ("python[0-9]*").
@@ -558,6 +599,58 @@ func matchAuthEvents(args []string) bool {
 		}
 	}
 	return true
+}
+
+// validLogTime accepts a "log show" --start/--end value: the UI's since forms
+// or the darwin timestamp the plugin derives from a cursor.
+func validLogTime(s string) bool {
+	return validSince(s) || reDarwinTS.MatchString(s)
+}
+
+// matchLogDarwin accepts `log show` in the darwin plugin's emission order: the
+// fixed head, then an optional --start <time> or --last boot, an optional
+// --end <time>, an optional --predicate (a composed read-only query string, a
+// value that cannot be read as an option), and the required --max <n>.
+func matchLogDarwin(args []string) bool {
+	head := []string{"show", "--style", "ndjson", "--info", "--debug"}
+	if len(args) < len(head)+2 {
+		return false
+	}
+	for i, h := range head {
+		if args[i] != h {
+			return false
+		}
+	}
+	rest := args[len(head):]
+	i := 0
+	if i < len(rest) && rest[i] == "--start" {
+		if i+1 >= len(rest) || !validLogTime(rest[i+1]) {
+			return false
+		}
+		i += 2
+	} else if i+1 < len(rest) && rest[i] == "--last" && rest[i+1] == "boot" {
+		i += 2
+	}
+	if i < len(rest) && rest[i] == "--end" {
+		if i+1 >= len(rest) || !validLogTime(rest[i+1]) {
+			return false
+		}
+		i += 2
+	}
+	if i < len(rest) && rest[i] == "--predicate" {
+		if i+1 >= len(rest) || !reGrep.MatchString(rest[i+1]) {
+			return false
+		}
+		i += 2
+	}
+	if i >= len(rest) || rest[i] != "--max" {
+		return false
+	}
+	if i+1 >= len(rest) || !reLines.MatchString(rest[i+1]) {
+		return false
+	}
+	i += 2
+	return i == len(rest)
 }
 
 // cutPrefix is strings.CutPrefix, inlined to keep this file's imports minimal.
