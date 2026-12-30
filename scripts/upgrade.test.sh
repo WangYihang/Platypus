@@ -30,6 +30,7 @@ case "$*" in
   *"upgrade-check"*) printf 'from=v1\nto=v2\nimage=sha256:new\nback=%s\nneed_mb=1\n' "${BACK:-plain}" ;;
   *" backup --no-encryption") echo backup >>log; [ -z "${NO_BACKUP:-}" ] || exit 1; echo data
     [ "${CTRL_C:-}" != backup ] || kill -INT "$PPID" ;;
+  *" backup --no-encryption --recordings") echo "backup with recordings" >>log; echo data ;;
   *" restore --replace") echo "restore $(cat)" >>log; rm -f changed ;;
   "compose up "*)
     echo "up $version" >>log
@@ -69,6 +70,10 @@ old='A=1\nB=2\nPLATYPUS_VERSION=v1@sha256:old'
 
 ARGS=--dry-run expect "dry run changes nothing" 0 "" "$same"
 ARGS="--yes v2" expect "good version" 0 "backup,up v2@sha256:new" "$new"
+ARGS="--yes --with-recordings" expect "with the recordings" 0 "backup with recordings,up v2@sha256:new" "$new"
+ARGS="--yes --with-recordings" BACK=dump expect "recordings, but PostgreSQL" 1 "" "$same"
+ARGS="--dry-run v2" expect "dry run of a version" 0 "" "$same"
+grep -q "sh upgrade.sh --with-recordings v2\$" out || { echo "FAIL  it does not say how to include the recordings"; failed=1; }
 ARGS=--yes EMPTY=1 expect "runs, but with an empty database" 1 "backup,up v2@sha256:new,up v1@sha256:old" "$old"
 ARGS=--yes BROKEN=1 expect "broken version" 1 "backup,up v2@sha256:new,up v1@sha256:old" "$old"
 ARGS=--yes BROKEN=1 CONTRACT=1 BACK=backup \

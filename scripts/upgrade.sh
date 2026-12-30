@@ -9,8 +9,9 @@
 # It backs up, starts the new version, and goes back by itself when that one
 # does not start. docs/upgrading.md
 #
-#   --dry-run   say what would happen, and stop
-#   --yes       do not ask
+#   --dry-run          say what would happen, and stop
+#   --yes              do not ask
+#   --with-recordings  back up the recordings of terminals and desktops too
 
 set -eu
 umask 077
@@ -19,6 +20,7 @@ SERVICE=platypus-server
 GUIDE="https://github.com/WangYihang/Platypus/blob/main/docs/upgrading.md"
 DRY_RUN=0
 YES=0
+RECORDINGS=""
 TO=""
 
 say() { printf '%s\n' "$*" >&2; }
@@ -198,7 +200,8 @@ main() {
     case "$arg" in
       --dry-run) DRY_RUN=1 ;;
       --yes) YES=1 ;;
-      -h | --help) say "usage: upgrade.sh [--dry-run] [--yes] [version]   $GUIDE"; exit 0 ;;
+      --with-recordings) RECORDINGS=--recordings ;;
+      -h | --help) say "usage: upgrade.sh [--dry-run] [--yes] [--with-recordings] [version]   $GUIDE"; exit 0 ;;
       -*) die "unknown argument $arg" ;;
       *) TO=$arg ;;
     esac
@@ -221,8 +224,12 @@ main() {
   say "Hosts         ${WAS#* }"
   if [ "$(value back)" != dump ]; then
     BACKUP="$PWD/platypus-$(value from)-$(date +%Y%m%d-%H%M%S).tar.gz"
-    say "Backup        $BACKUP, up to $(value need_mb) MB, not encrypted"
+    say "Backup        $BACKUP, up to $(value need_mb) MB${RECORDINGS:+ and the recordings}, not encrypted"
+    [ -n "$RECORDINGS" ] || say "Recordings    not in the backup, as they can be large. To include them: sh upgrade.sh --with-recordings${TO:+ $TO}
+              If you go back later without them, the old version may not play the recordings"
     [ "$(df -Pk . | awk 'NR == 2 { print int($4 / 1024) }')" -gt "$(value need_mb)" ] || die "there is not enough space for the backup here"
+  elif [ -n "$RECORDINGS" ]; then
+    die "with PostgreSQL this script makes no backup, so --with-recordings has no effect. Make one by hand: $GUIDE"
   fi
   say "Away          from the restart until the migrations are done, usually for seconds"
   [ "$DRY_RUN" = 0 ] || { step "Nothing was changed"; exit 0; }
@@ -234,7 +241,7 @@ main() {
     step "Backing up"
     TAKEN=$(date '+%Y-%m-%d %H:%M:%S')
     trap 'rm -f "$BACKUP.part"; die "interrupted; nothing was changed"' HUP INT TERM
-    "${KIND}_server" backup --no-encryption >"$BACKUP.part" || { rm -f "$BACKUP.part"; die "no backup, so no upgrade; nothing was changed"; }
+    "${KIND}_server" backup --no-encryption ${RECORDINGS:+"$RECORDINGS"} >"$BACKUP.part" || { rm -f "$BACKUP.part"; die "no backup, so no upgrade; nothing was changed"; }
     mv "$BACKUP.part" "$BACKUP"
   fi
   step "Starting $(value to)"

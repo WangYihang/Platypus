@@ -68,6 +68,7 @@ going back would lose data, where the backup goes. The second one asks, and then
 
 Without a version, as in `sh upgrade.sh v2.2.0`, it takes the newest one.
 Release candidates count only if the server runs one. `--yes` does not ask.
+The backup has no recordings of terminals and desktops, as they can be large; `--with-recordings` includes them.
 With Compose the script writes the version and the digest of the image into
 `PLATYPUS_VERSION` in `.env`, and nothing else; with systemd it keeps the old program as
 `platypus-server.old`.
@@ -188,7 +189,7 @@ stay, with a button for a new one.
 The [usual steps](#upgrading-the-server) are enough, also with several replicas.
 
 **To go back you need a [backup](backup.md) from before the upgrade, made with `--recordings`**: v2.11.0 cannot play the recordings that this version packs.
-[One command](#with-one-command) makes its backup without them, so make this one yourself first.
+[One command](#with-one-command) makes such a backup with `sh upgrade.sh --with-recordings`.
 
 What changes by itself:
 
