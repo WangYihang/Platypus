@@ -34692,6 +34692,7 @@
                         "invalid",
                         "future",
                         "plugin",
+                        "look_only",
                         "no_services",
                         "no_results",
                         "no_run"

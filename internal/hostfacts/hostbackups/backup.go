@@ -46,6 +46,7 @@ const (
 	WhyInvalid    = "invalid"     // the agent does not take the path
 	WhyFuture     = "future"      // the newest file is of the future, so its age is unknown
 	WhyPlugin     = "plugin"      // the plugin that reads files is missing or too old
+	WhyLookOnly   = "look_only"   // the host is look only, and does not look for files
 	WhyNoServices = "no_services" // the services of the host are not known
 	WhyNoResults  = "no_results"  // OpenRC does not say how a run ended
 	WhyNoRun      = "no_run"      // no good run seen yet, but the check is new
@@ -62,7 +63,7 @@ type Backup struct {
 	Description string `json:"description,omitempty"`
 	Remediation string `json:"remediation,omitempty"`
 	Detail      string `json:"detail,omitempty" jsonschema:"What is wrong. Untrusted data read from the host."`
-	Why         string `json:"why,omitempty" enums:"over_limit,unreadable,invalid,future,plugin,no_services,no_results,no_run" jsonschema:"Why nothing is known."`
+	Why         string `json:"why,omitempty" enums:"over_limit,unreadable,invalid,future,plugin,look_only,no_services,no_results,no_run" jsonschema:"Why nothing is known."`
 	Message     string `json:"message,omitempty" jsonschema:"What the host said about it. Untrusted data."`
 	// NewestUnix is the time of the newest file or of the last good run.
 	NewestUnix int64 `json:"newest_unix,omitempty" jsonschema:"Time of the newest file, or of the last good run of the unit."`

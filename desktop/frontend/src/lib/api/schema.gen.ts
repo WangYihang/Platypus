@@ -1468,7 +1468,7 @@ export interface Backup {
     title?: string;
     /** UsualSize is the median of the files before. */
     usual_size?: number;
-    why?: "over_limit" | "unreadable" | "invalid" | "future" | "plugin" | "no_services" | "no_results" | "no_run";
+    why?: "over_limit" | "unreadable" | "invalid" | "future" | "plugin" | "look_only" | "no_services" | "no_results" | "no_run";
 }
 
 export interface BackupCheck {

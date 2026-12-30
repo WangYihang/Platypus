@@ -390,6 +390,10 @@ func (s *Service) reportSource(ctx context.Context, c *Call, kind reportSection,
 			return &Error{Kind: apierror.CodeInternal, Msg: "load config audits", Err: err}
 		}
 		if len(audits) == 0 {
+			if lookOnly(c.Host.AgentSupport) {
+				sec.notGiven()
+				return nil
+			}
 			sec.note(sentence.Of("report_never_audited", "The configuration files were never checked."))
 			return nil
 		}
@@ -403,6 +407,11 @@ func (s *Service) reportSource(ctx context.Context, c *Call, kind reportSection,
 	return nil
 }
 
+// notGiven is of what a look-only host refuses.
+func (sec *ReportSection) notGiven() {
+	sec.note(sentence.Of("report_look_only", "This host is look only and does not provide this."))
+}
+
 // describeCollection adds what the collection status says.
 func (sec *ReportSection) describeCollection(st *InventoryKindStatus) {
 	sec.CollectedAtUnix = max(sec.CollectedAtUnix, st.LastSuccessUnix)
@@ -411,6 +420,8 @@ func (sec *ReportSection) describeCollection(st *InventoryKindStatus) {
 		sec.note(sentence.Of("report_held_back", "The collector is not installed: %s.", "reason", st.HeldBack.Reason))
 	case st.CollectorMissing:
 		sec.note(sentence.Of("report_no_collector", "The collector is missing or disabled on the host."))
+	case strings.Contains(st.LastError, "host_look_only"):
+		sec.notGiven()
 	case st.LastError != "":
 		sec.note(sentence.Of("report_collection_failed", "The last collection failed: %s", "error", st.LastError))
 	case sec.CollectedAtUnix == 0:

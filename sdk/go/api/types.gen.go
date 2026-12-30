@@ -1308,7 +1308,7 @@ type Backup struct {
 	Title string `json:"title,omitzero"`
 	// UsualSize is the median of the files before.
 	UsualSize int64 `json:"usual_size,omitzero"`
-	// One of: over_limit, unreadable, invalid, future, plugin, no_services, no_results, no_run
+	// One of: over_limit, unreadable, invalid, future, plugin, look_only, no_services, no_results, no_run
 	Why string `json:"why,omitzero"`
 }
 

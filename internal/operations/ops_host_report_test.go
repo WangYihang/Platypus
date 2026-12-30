@@ -442,3 +442,14 @@ func TestHostReportVersions(t *testing.T) {
 		t.Errorf("without rpc:invoke: %s", got)
 	}
 }
+
+// What a look-only host refuses is no failure of the collection.
+func TestHostReportSaysWhatALookOnlyHostDoesNotGive(t *testing.T) {
+	var sec ReportSection
+	sec.describeCollection(&InventoryKindStatus{AutoCollect: true, LastError: lookonlyRefusal})
+	if !slices.Equal(sec.Notes, []string{"This host is look only and does not provide this."}) {
+		t.Errorf("notes: %q", sec.Notes)
+	}
+}
+
+const lookonlyRefusal = "host_look_only: this host is set to look only, so it answers what looks and refuses this."
