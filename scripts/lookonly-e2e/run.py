@@ -263,12 +263,11 @@ def scenario_mode_on_ends_open_streams(s):
     PLATYPUS_LOOK_ONLY=1 re-enables the mark from the environment on every
     restart, so it cannot be driven normal->look-only by `off` then `on`).
 
-    A caveat this run surfaces honestly: the in-place SIGHUP restart needs a
-    discoverable agent pid, which a SERVICE-installed agent has but this
-    FOREGROUND container agent does not — so here `look-only on` sets the mark
-    and reports that it takes effect on the next start, and we trigger that
-    restart explicitly (docker restart). The effect the design promises — open
-    streams gone, host refusing — is what we then assert."""
+    The foreground container agent has no pid for the `look-only on` command to
+    signal (it reports "takes effect next start"), but the agent watches the
+    mark itself and re-execs within a few seconds — so no external restart is
+    needed here. We assert the effect the design promises: the open command
+    ends and the host comes back refusing."""
     trust = s.call("GET", "/install/trust")
     token = s.call("POST", f"{s.project}/pat-tokens",
                    {"description": "e2e-normal", "ttl_seconds": 3600, "max_uses": 1})["token"]
@@ -306,23 +305,22 @@ def scenario_mode_on_ends_open_streams(s):
     th.start()
     time.sleep(3)  # let the command be running on the link
 
-    # Turn the mode on. On a service agent this restarts it in place; a
-    # foreground agent reports that it takes effect at the next start.
+    # Turn the mode on. The command only writes the mark here (a foreground
+    # agent has no pid for it to signal, so it reports "takes effect next
+    # start") — but the running agent watches the mark itself and re-execs
+    # within a few seconds, with no external restart.
     on_out = docker("exec", name, "/build/platypus-agent", "look-only", "on", "--data-dir", "/agent", check=False)
-    last = on_out.splitlines()[-1] if on_out else "(none)"
-    record("mode-on", "turning on sets the mark and restarts (or restarts next start)",
-           "names ending streams, or taking effect next start", last,
-           "forwarded ports end" in on_out or "next start" in on_out)
+    record("mode-on", "turning on sets the mark", "look only: on",
+           (on_out.splitlines()[0] if on_out else "(none)"), "look only: on" in on_out)
 
-    # Apply the restart the mark asks for, then confirm the open command ended
-    # with the link and the host now refuses to run.
-    docker("restart", name)
+    # No docker restart: the agent's own watcher should drop the link, so the
+    # open command ends and the host comes back refusing.
     th.join(timeout=90)
     elapsed = result.get("elapsed")
-    record("mode-on", "the open command ended when the agent restarted",
-           "ended well before its 300s sleep (link dropped)",
+    record("mode-on", "the agent picked up the mark live and the open command ended",
+           "ended within seconds, no external restart",
            (f"ended after {elapsed:.0f}s ({result.get('text', '')})" if elapsed is not None else "still running"),
-           elapsed is not None and elapsed < 90)
+           elapsed is not None and elapsed < 60)
 
     wait("normal agent back online", lambda: next((x for x in s.hosts() if x["id"] == h2["id"] and x.get("online")), None), seconds=120)
 
@@ -448,10 +446,19 @@ def main():
         mark = docker("exec", PREFIX + "agent", "cat", "/agent/look-only", check=False)
         record("scenario", "look-only mark survives restart", "present", ("present" if mark else "absent"), bool(mark))
 
-        # ---- scenario: look-only off only on the host itself ----
-        off = docker("exec", PREFIX + "agent", "/build/platypus-agent", "look-only", "off", "--data-dir", "/agent", check=False)
+        # ---- scenario: off refuses while the switch is set (decision 1a) ----
+        # agent1 was provisioned with PLATYPUS_LOOK_ONLY=1 in its container env,
+        # which `docker exec` inherits, so `off` must refuse and name the
+        # variable rather than pretend to lift it (it would be re-set next start).
+        off = docker("exec", PREFIX + "agent", "sh", "-c",
+                     "/build/platypus-agent look-only off --data-dir /agent 2>&1", check=False)
+        record("scenario", "off refuses while the switch is set",
+               "names PLATYPUS_LOOK_ONLY and says to remove it first",
+               (off.splitlines()[-1] if off else "(none)"),
+               "PLATYPUS_LOOK_ONLY" in off and "remove" in off.lower())
         status = docker("exec", PREFIX + "agent", "/build/platypus-agent", "look-only", "--data-dir", "/agent", check=False)
-        record("scenario", "look-only off on host", "look only: off", status.splitlines()[-1] if status else "(none)", "off" in status)
+        record("scenario", "look-only stays on while the switch is set", "on",
+               status.splitlines()[-1] if status else "(none)", "on" in status.lower())
 
         # ---- scenario: turning the mode ON ends open streams (#2) ----
         scenario_mode_on_ends_open_streams(s)
