@@ -1,6 +1,6 @@
 import { expect, test } from "../fixtures/test";
 
-import { backendURL, baseURL } from "../fixtures/env";
+import { ADMIN_PASSWORD, backendURL, baseURL } from "../fixtures/env";
 
 // 00-bootstrap-flow covers the user-visible path on a fresh install:
 // the Bootstrap admin tab exists, accepts the bootstrap_secret the
@@ -48,7 +48,7 @@ test.describe("bootstrap", () => {
         await page.goto(`${baseURL}/login`);
         await page.getByLabel("Server URL", { exact: true }).fill(backendURL);
         await page.getByLabel("Username", { exact: true }).fill("admin");
-        await page.getByLabel("Password", { exact: true }).fill("admin12345");
+        await page.getByLabel("Password", { exact: true }).fill(ADMIN_PASSWORD);
         await page.getByRole("button", { name: "Log in", exact: true }).click();
         await expect(page).toHaveURL(/\/projects/, { timeout: 15_000 });
     });

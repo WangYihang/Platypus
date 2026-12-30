@@ -33,7 +33,7 @@ test("a wrong server secret is said inline", async ({ page }) => {
     await page.getByTestId("onboarding-url").fill(backendURL);
     await page.getByTestId("onboarding-probe").click();
     await page.getByTestId("onboarding-secret").fill("nope");
-    await page.locator('input[type="password"]').nth(1).fill("admin12345");
+    await page.locator('input[type="password"]').nth(1).fill(ADMIN_PASSWORD);
     await page.getByRole("button", { name: "Create admin" }).click();
     await expect(page.getByRole("alert").getByText("Wrong server secret")).toBeVisible();
     await expect(page.getByText(/session expired/i)).toHaveCount(0);

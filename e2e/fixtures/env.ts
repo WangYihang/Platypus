@@ -40,7 +40,7 @@ export const DEV_PORT = 5174;
 
 // Seeded admin credentials. Specs log in via the UI with these.
 export const ADMIN_USERNAME = "admin";
-export const ADMIN_PASSWORD = "admin12345";
+export const ADMIN_PASSWORD = "a harness, not a secret";
 
 // Two seeded projects.
 export const SEEDED_PROJECTS = [
