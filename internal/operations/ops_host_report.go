@@ -385,24 +385,28 @@ func (s *Service) reportSource(ctx context.Context, c *Call, kind reportSection,
 	case "alerts":
 		sec.CollectedAtUnix = now.Unix()
 	case "config":
-		audits, err := s.db.ConfigAudits().ListAuditsForHost(ctx, c.Host.ID, 1)
-		if err != nil {
-			return &Error{Kind: apierror.CodeInternal, Msg: "load config audits", Err: err}
-		}
-		if len(audits) == 0 {
-			if lookOnly(c.Host.AgentSupport) {
-				sec.notGiven()
-				return nil
-			}
-			sec.note(sentence.Of("report_never_audited", "The configuration files were never checked."))
-			return nil
-		}
-		sec.CollectedAtUnix = audits[0].StartedAtUnix
+		return s.reportConfigSource(ctx, c, sec)
 	default:
 		sec.CollectedAtUnix = times[kind.kind]
 		if sec.CollectedAtUnix == 0 && kind.needs == authz.RPCInvoke {
 			sec.note(sentence.Of("report_never_read", "The list was never read from the host."))
 		}
+	}
+	return nil
+}
+
+// reportConfigSource is reportSource of the configuration files.
+func (s *Service) reportConfigSource(ctx context.Context, c *Call, sec *ReportSection) error {
+	audits, err := s.db.ConfigAudits().ListAuditsForHost(ctx, c.Host.ID, 1)
+	switch {
+	case err != nil:
+		return &Error{Kind: apierror.CodeInternal, Msg: "load config audits", Err: err}
+	case len(audits) > 0:
+		sec.CollectedAtUnix = audits[0].StartedAtUnix
+	case lookOnly(c.Host.AgentSupport):
+		sec.notGiven()
+	default:
+		sec.note(sentence.Of("report_never_audited", "The configuration files were never checked."))
 	}
 	return nil
 }
@@ -469,6 +473,10 @@ func (sec *ReportSection) partial(why sentence.Text) {
 func (sec *ReportSection) incomplete(why ...string) {
 	sec.Incomplete = true
 	for _, note := range why {
+		if place, _, refused := strings.Cut(note, ": "+bulkCodeLookOnly+":"); refused {
+			sec.note(sentence.Of("report_look_only_place", "%s: not read, as the host is look only.", "place", place))
+			continue
+		}
 		sec.note(sentence.Of("report_collector", "%s", "reason", note))
 	}
 }
