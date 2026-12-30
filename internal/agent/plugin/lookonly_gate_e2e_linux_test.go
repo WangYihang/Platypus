@@ -91,15 +91,24 @@ var toolMissingMarkers = []string{
 	"no package manager", "failed to resolve", "exec:",
 }
 
-func classifyLookOnly(blob string) string {
-	if strings.Contains(blob, lookonly.RefuseCode) {
+// classifyLookOnly labels a method's result. A host_look_only in the envelope
+// ERROR is a real gate refusal (the whole method was turned away) — "REFUSED".
+// The same code inside the PAYLOAD means the method ran and H1.4's read-path
+// table bounded some of its reads (e.g. credential-files reports where a file
+// is but not its content) — "bounded", which still counts as having reached
+// the gate. Only the error decides REFUSED.
+func classifyLookOnly(errStr, payload string) string {
+	if strings.Contains(errStr, lookonly.RefuseCode) {
 		return "REFUSED"
 	}
-	low := strings.ToLower(blob)
+	low := strings.ToLower(errStr + "\x1f" + payload)
 	for _, m := range toolMissingMarkers {
 		if strings.Contains(low, m) {
 			return "tool-missing"
 		}
+	}
+	if strings.Contains(payload, lookonly.RefuseCode) {
+		return "bounded"
 	}
 	return "gate-reached"
 }
@@ -148,9 +157,8 @@ func TestLookOnly_AllowedLinuxMethods_NeverSelfRefused(t *testing.T) {
 	for _, p := range plugins {
 		for _, meth := range p.methods {
 			r := p.reg.Invoke(ctx, &v2pb.PluginCallRequest{PluginId: p.id, Method: meth, Payload: []byte("{}")})
-			blob := r.GetError() + "\x1f" + string(r.GetPayload())
-			status := classifyLookOnly(blob)
-			if status == "gate-reached" {
+			status := classifyLookOnly(r.GetError(), string(r.GetPayload()))
+			if status == "gate-reached" || status == "bounded" {
 				reached++
 			}
 			detail := r.GetError()
