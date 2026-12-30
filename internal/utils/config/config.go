@@ -218,7 +218,7 @@ type Options struct {
 
 	Dev bool `name:"dev" env:"PLATYPUS_DEV" help:"Development mode: accepts cross-origin WebSocket upgrades (Vite dev server), falls back to <data-dir>/ca.kek for the CA key and auto-detects <data-dir>/plugin-marketplace/index.json. Never enable in production."`
 
-	SystemPluginsCustomKey bool `name:"system-plugins-custom-key" env:"PLATYPUS_SYSTEM_PLUGINS_CUSTOM_KEY" help:"Accept a system-plugin override under <data-dir>/system-plugins/ whose publisher.pub differs from the system publisher key built into the server and the agents. Without it the server refuses to start with such an override, so a key dropped onto the data volume cannot silently become the trust anchor every agent installs system plugins from. Agents built from this tree pin the built-in key's id, so a custom key needs its own key id. An override signed with the built-in key needs no flag."`
+	SystemPluginsCustomKey bool `name:"system-plugins-custom-key" env:"PLATYPUS_SYSTEM_PLUGINS_CUSTOM_KEY" help:"Accept a system-plugin override under <data-dir>/system-plugins/ whose publisher.pub differs from the system publisher key built into the server and the agents. Without it the server refuses to start with such an override, so a key dropped onto the data volume cannot silently become the trust anchor every agent installs system plugins from. Agents built from this tree pin the built-in key's id, so a custom key needs its own key id. An override signed with the built-in key needs no flag. Agents accept a reserved com.platypus.* plugin only when it is signed by their own built-in key, so a custom-key override's system plugins are refused by a stock agent and need agents rebuilt with that key."`
 
 	// --- Unattended first-start provisioning --------------------------
 

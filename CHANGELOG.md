@@ -8,6 +8,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Upgrading
 
 - Install commands now check the server by default and, when the server has its own CA, carry it, so a host behind a private CA still trusts the server. The carried CA is added to the trust and the name is always checked; on most systems (Debian's curl and wget among them) the public roots stay in play alongside it, while Windows PowerShell 5.1 trusts the carried CA alone. Commands handed out before keep working, and nothing needs to change.
+- System plugins signed with a custom publisher key (`--system-plugins-custom-key`) now need agents built with that key. An agent accepts a reserved `com.platypus.*` plugin only when it is signed by the agent's own built-in system key, so a stock agent refuses a custom-key override's system plugins (`reserved_id_untrusted_signer`); until now a stock agent accepted them. A deployment that relies on custom-key system plugins must ship a matching agent build alongside the server. One that uses the built-in key, or no override, needs no change.
 
 ### Added
 
