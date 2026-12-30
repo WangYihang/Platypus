@@ -70,6 +70,18 @@ func envWithout(env []string, key string) []string {
 	return out
 }
 
+// restartEnv is the environment in which this agent starts itself again. Until
+// the host is enrolled it has what takeEnrollEnv took, or the new process
+// could not go on enrolling. A join key left by a command since then is newer.
+func restartEnv(opts *options.Options) []string {
+	env := envWithout(os.Environ(), daemonChildEnv)
+	dir := agent.ResolveIdentityDir(opts.DataDir)
+	if hasGoodIdentity(dir) || fileExists(filepath.Join(dir, joinKeyFile)) {
+		return env
+	}
+	return append(env, enrollEnv...)
+}
+
 // restartFn is how the upgrade runner starts the new binary at bin: in
 // place of this process, with the same pid, session and terminal. That is
 // right for every way an agent is started. A supervisor and a container
@@ -77,7 +89,7 @@ func envWithout(env []string, key string) []string {
 // nobody would start again, stays up.
 func restartFn(opts *options.Options, bin string) func() error {
 	return func() error {
-		env := envWithout(os.Environ(), daemonChildEnv)
+		env := restartEnv(opts)
 		if opts.Detach {
 			env = append(env, daemonChildEnv+"=1")
 		}

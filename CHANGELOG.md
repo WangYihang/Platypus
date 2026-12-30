@@ -25,6 +25,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web) The *Recordings* page always says how long recordings are kept, and that they can contain typed passwords (#708). They are still kept for ever unless you set a time.
 - (server) `scripts/upgrade.sh` ends with where its backup lies, that it holds the whole database without encryption, and the command that deletes it. It also names backups of earlier upgrades in the same folder (#708).
 - (server) The install commands and scripts give the token to the agent in its environment. It is no longer an argument of a process. Install commands handed out before, and older agents, keep working.
+- (agent) An agent that starts itself again before its host is enrolled, as after `platypus-agent look-only on`, keeps the install token or the join key that it was given in the environment, and goes on enrolling. Before, it ended.
 
 ### API and SDK (v2.14.0)
 

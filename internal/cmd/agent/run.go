@@ -45,13 +45,7 @@ func run(ctx context.Context, opts *options.Options, logTo io.Writer) (stopped b
 func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *ending.Ender {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	// The bootstrap script passes the install token via env; clear it
-	// as soon as options are parsed so child processes spawned through
-	// plugins cannot inherit it. The parsed opts.Token remains usable
-	// for enrollment/retry.
-	_ = os.Unsetenv(options.EnvInstallToken)
-	_ = os.Unsetenv(options.EnvEnrollThrough)
-	_ = os.Unsetenv(options.EnvJoinKey)
+	takeEnrollEnv()
 	hostname, _ := os.Hostname()
 	logger, logShipper := setupLogging(logTo, opts.LogFormat, hostname)
 	for _, name := range opts.WithoutEffect {
