@@ -11,6 +11,7 @@ import (
 
 	extism "github.com/extism/go-sdk"
 
+	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
@@ -44,6 +45,14 @@ func (pctx *pluginCtx) command(ctx context.Context, name string) envelope {
 	c, ok := pctx.manifest.Capabilities.Commands.Find(name)
 	if !ok {
 		return denied(fmt.Sprintf("commands: the manifest has no %q", name))
+	}
+	// On a look-only host, only a named command the command table mirrors may
+	// run — the same program candidates and the same fixed arguments the
+	// manifest declares, for this plugin and the method in flight (#710 c).
+	if lookonly.Active() {
+		if reason := lookonly.CheckFixedCommand(pctx.id, pctx.method(), c.Program, c.Args); reason != "" {
+			return denied(reason)
+		}
 	}
 	resp, err := runCommand(ctx, c)
 	if err != nil {

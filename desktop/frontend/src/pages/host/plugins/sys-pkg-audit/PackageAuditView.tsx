@@ -4,11 +4,11 @@ import { PackageCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import DataList from "@/components/DataList";
+import GatedButton from "@/components/GatedButton";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
 import { asDialog, lazyPart } from "@/components/lazyPart";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import type { Tone } from "@/layout/theme";
 import { type HostAudit, type InventoryFinding, type PackageAuditItem, type PendingUpdates, packageAudit } from "@/lib/api";
 import { systemOf } from "@/lib/hostSystem";
@@ -177,9 +177,9 @@ function InstallUpdates({ projectID, hostID, active }: HostProps) {
     if (!host || !can("hosts:exec") || !UPDATED_HERE.includes(manager)) return null;
     return (
         <>
-            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+            <GatedButton why={host.look_only ? t("common:lookOnly.updates") : ""} size="sm" variant="outline" onClick={() => setOpen(true)}>
                 {t("hosts:bulk.updates.menu")}
-            </Button>
+            </GatedButton>
             {open && <BulkUpdatesDialog projectID={projectID} hosts={[host]} selector="" open onOpenChange={setOpen} />}
         </>
     );

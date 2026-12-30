@@ -165,7 +165,8 @@ type BulkTaskHostView struct {
 	Hostname string `json:"hostname"`
 	State    string `json:"state" enums:"queued,running,succeeded,failed,offline,cancelled,unknown"`
 	// Code refines state for programs, such as exit_nonzero, not_sent,
-	// no_reply, server_stopped, forbidden, host_archived, those of a
+	// no_reply, server_stopped, forbidden, host_archived, host_look_only (the
+	// host is set to look only: it was left out, or its agent refused it), those of a
 	// connection check, busy (another
 	// batch is upgrading the agent), needs_approval, incompatible or
 	// up_to_date.

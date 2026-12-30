@@ -50,7 +50,7 @@ func (s *Service) newHostsOf(ctx context.Context, v *storage.Script) ([]string, 
 	hosts = slices.DeleteFunc(hosts, func(h *storage.Host) bool {
 		_, online := s.links.Get(h.AgentID)
 		known := h.MachineID != "" && h.ConflictHostID == ""
-		return !online || !runsOn(v.Interpreter, h.OS) || (!known && now.Sub(h.FirstSeenAt) < newHostSettles)
+		return !online || !runsOn(v.Interpreter, h.OS) || lookOnly(h.AgentSupport) || (!known && now.Sub(h.FirstSeenAt) < newHostSettles)
 	})
 	if err := s.dropClones(ctx, hosts, now); err != nil {
 		return nil, err

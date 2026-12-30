@@ -10,7 +10,7 @@ import { isDrive } from "../../files/paths";
 import { formatBytes } from "../../format";
 import { useHostContext } from "../../HostContext";
 import type { PluginUIProps } from "../registry";
-import { linkClass, useMayOpen } from "../shared/FileLink";
+import { linkClass } from "../shared/FileLink";
 import { field, without } from "@/components/tableField";
 import PluginTable, { type PluginAnswer } from "../shared/PluginTable";
 import { type T, useT } from "@/i18n";
@@ -63,8 +63,8 @@ async function volumesInFolders(projectID: string, hostID: string): Promise<File
 // Leads to what uses the space, where the caller may see it.
 function SpaceLink({ fs }: { fs: Filesystem }) {
     const t = useT();
-    const { host } = useHostContext();
-    if (!useMayOpen() || host.os !== "linux" || !fs.source.startsWith("/dev/")) return fs.mountpoint;
+    const { host, access } = useHostContext();
+    if (!access.can("files:read") || host.os !== "linux" || !fs.source.startsWith("/dev/")) return fs.mountpoint;
     return (
         <Link to={`../disk-space?mount=${encodeURIComponent(fs.mountpoint)}`} relative="path" title={t("system:disks.whatUses")} className={linkClass}>
             {fs.mountpoint}

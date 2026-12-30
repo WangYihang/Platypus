@@ -6,9 +6,10 @@ import { IssueInstallResponse } from "../../../../lib/api";
 import StateSign from "@/components/StateSign";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import DownloaderPicker, { defaultDownloader } from "../DownloaderPicker";
-import CopyBlock from "@/components/CopyBlock";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
+import InstallCommand from "@/pages/enrollment/install/InstallCommand";
+import LookOnlySwitch from "@/pages/enrollment/install/LookOnlySwitch";
 import SkipTLSSwitch from "@/pages/enrollment/install/SkipTLSSwitch";
 import ThroughHosts from "@/pages/enrollment/install/ThroughHosts";
 
@@ -28,6 +29,7 @@ export default function RunStep({ result }: Props) {
         defaultDownloader(result.target_os),
     );
     const [skipTLS, setSkipTLS] = useState(result.skip_tls_verify);
+    const [lookOnly, setLookOnly] = useState(false);
     const isWindows = (result.target_os ?? "").toLowerCase() === "windows";
     // i18n-ignore: shell commands
     const scriptTabLabel = isWindows ? "iwr | iex" : "curl | sh";
@@ -80,6 +82,7 @@ export default function RunStep({ result }: Props) {
                 {(result.max_uses ?? 1) > 1 &&
                     t("common:space") + t("enrollment:issued.times", { count: result.max_uses ?? 1 })}
             </div>
+            <LookOnlySwitch os={result.target_os} checked={lookOnly} onChange={setLookOnly} />
             <Tabs value={tab} onValueChange={(v) => setTab(v as "script" | "bundle")}>
                 <TabsList>
                     <TabsTrigger value="script">{scriptTabLabel}</TabsTrigger>
@@ -94,7 +97,7 @@ export default function RunStep({ result }: Props) {
                         skipTLS={skipTLS}
                         onSkipTLSChange={setSkipTLS}
                     />
-                    <CopyBlock text={scriptOneLiner} />
+                    <InstallCommand text={scriptOneLiner} lookOnly={lookOnly} />
                 </TabsContent>
                 <TabsContent value="bundle" className="mt-3 space-y-2">
                     <div style={{ fontSize: font.size.xs, color: palette.textMuted }}>
@@ -108,10 +111,10 @@ export default function RunStep({ result }: Props) {
                         skipTLS={skipTLS}
                         onSkipTLSChange={setSkipTLS}
                     />
-                    <CopyBlock text={bundleOneLiner} />
+                    <InstallCommand text={bundleOneLiner} lookOnly={lookOnly} />
                 </TabsContent>
             </Tabs>
-            <ThroughHosts result={result} />
+            <ThroughHosts result={result} lookOnly={lookOnly} />
             <p role="status" className="flex items-center gap-2 text-sm text-text-secondary">
                 <StateSign state="running" />
                 {t("prepare:arrived.waiting")}

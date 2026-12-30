@@ -41,6 +41,12 @@ export function useWhyNot(...needs: Permission[]): string {
     return whyNot(useContext(HostContextInternal)?.access, ...needs);
 }
 
+/** Why the host refuses to be changed, or "" if it does not (#710). */
+export function useLookOnly(): string {
+    const t = useT();
+    return useContext(HostContextInternal)?.host.look_only ? t("common:lookOnly.why") : "";
+}
+
 // HostActionButton is a button that makes the host do something. While the
 // host is offline, or the caller lacks the permission for it, it is disabled and
 // says why. So it is when there is another reason, otherwise.

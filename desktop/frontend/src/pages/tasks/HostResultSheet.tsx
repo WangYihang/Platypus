@@ -18,7 +18,7 @@ import ConnectionResult from "./ConnectionResult";
 import PackageChanges from "./PackageChanges";
 import { RemovedPaths } from "./removedPaths";
 import SSHKeyFiles from "./SSHKeyFiles";
-import { HOST_OUTCOMES, decodeOutput, hostOutcome, hostSentence, outcomeLabel } from "./tasks";
+import { HOST_OUTCOMES, LOOK_ONLY, decodeOutput, hostOutcome, hostSentence, outcomeLabel } from "./tasks";
 import { t } from "@/i18n";
 
 // HostResultSheet is all that is known of one host of a task. A command's
@@ -104,7 +104,7 @@ function facts(kind: BulkTaskKind, h: BulkTaskHost): DataListItem[] {
     }
     // The sentence is for people; the server's own words help to look
     // further.
-    if (h.error && h.exit_code === undefined && !h.connection && !hostSentence(kind, h).includes(h.error)) {
+    if (h.error && h.exit_code === undefined && !h.connection && h.code !== LOOK_ONLY && !hostSentence(kind, h).includes(h.error)) {
         out.push({ label: t("tasks:reported"), value: <span className="font-mono text-xs break-all">{h.error}</span> });
     }
     return out;

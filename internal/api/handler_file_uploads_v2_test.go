@@ -100,7 +100,7 @@ func writePlugin(t *testing.T) *agentplugin.Registry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg, err := agentplugin.New(agentplugin.Options{Paths: paths})
+	reg, err := agentplugin.New(agentplugin.Options{Paths: paths, SystemPublisherKey: pub})
 	if err != nil {
 		t.Fatal(err)
 	}

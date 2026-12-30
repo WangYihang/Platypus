@@ -55,6 +55,7 @@ const host = (hostname: string, over: Partial<Host> = {}): Host => ({
     forwards_ports: false,
     serves_ssh: false,
     takes_files: false,
+    look_only: false,
     hostname,
     os: "linux",
     platform: "ubuntu",

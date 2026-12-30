@@ -105,7 +105,7 @@ func hasGoodIdentity(dir string) bool {
 // sameDir reports whether a and b are one existing file or directory.
 func sameDir(a, b string) bool {
 	x, errA := os.Stat(a)
-	y, errB := os.Stat(b)
+	y, errB := os.Stat(b) //nolint:gosec // G703: the operator's own directories
 	return errA == nil && errB == nil && os.SameFile(x, y)
 }
 

@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jedisct1/go-minisign"
+
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -49,14 +51,15 @@ func installSourceInventoryPluginCaps(
 	t *testing.T, crate, pluginID, entry string, caps []pluginbundle.CapabilityID,
 ) *plugin.Registry {
 	t.Helper()
-	reg, paths := newInventoryRegistry(t)
-	addSourceInventoryPlugin(t, reg, paths, crate, pluginID, entry, caps)
+	reg, paths, sk, pk := newInventoryRegistry(t)
+	addSourceInventoryPlugin(t, reg, paths, sk, pk, crate, pluginID, entry, caps)
 	return reg
 }
 
-// addSourceInventoryPlugin installs one more, for a kind that asks two.
+// addSourceInventoryPlugin installs one more, for a kind that asks two. All
+// plugins in one registry are signed with its trusted system key (sk, pk).
 func addSourceInventoryPlugin(
-	t *testing.T, reg *plugin.Registry, paths plugin.Paths, crate, pluginID, entry string, caps []pluginbundle.CapabilityID,
+	t *testing.T, reg *plugin.Registry, paths plugin.Paths, sk pluginbundle.SecretKey, pk minisign.PublicKey, crate, pluginID, entry string, caps []pluginbundle.CapabilityID,
 ) {
 	t.Helper()
 	src := filepath.Join("..", "..", "..", "plugins", "system", crate)
@@ -76,37 +79,40 @@ func addSourceInventoryPlugin(
 	if m == nil {
 		t.Fatal("no version in plugin.yaml")
 	}
-	addInventoryPluginBytes(t, reg, paths, pluginID, string(m[1]), entry, wasm, manifest, caps)
+	addInventoryPluginBytes(t, reg, paths, sk, pk, pluginID, string(m[1]), entry, wasm, manifest, caps)
 }
 
 func installInventoryPluginBytes(
 	t *testing.T, pluginID, version, entry string, wasm, manifestBytes []byte, caps []pluginbundle.CapabilityID,
 ) *plugin.Registry {
 	t.Helper()
-	reg, paths := newInventoryRegistry(t)
-	addInventoryPluginBytes(t, reg, paths, pluginID, version, entry, wasm, manifestBytes, caps)
+	reg, paths, sk, pk := newInventoryRegistry(t)
+	addInventoryPluginBytes(t, reg, paths, sk, pk, pluginID, version, entry, wasm, manifestBytes, caps)
 	return reg
 }
 
-func newInventoryRegistry(t *testing.T) (*plugin.Registry, plugin.Paths) {
+// newInventoryRegistry makes a registry whose trusted system key is a throwaway
+// keypair it returns, so every reserved-id plugin added to it is signed with
+// that same key.
+func newInventoryRegistry(t *testing.T) (*plugin.Registry, plugin.Paths, pluginbundle.SecretKey, minisign.PublicKey) {
 	t.Helper()
 	paths := plugin.NewPaths(t.TempDir())
-	reg, err := plugin.New(plugin.Options{Paths: paths})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { reg.Close(context.Background()) })
-	return reg, paths
-}
-
-func addInventoryPluginBytes(
-	t *testing.T, reg *plugin.Registry, paths plugin.Paths, pluginID, version, entry string, wasm, manifestBytes []byte, caps []pluginbundle.CapabilityID,
-) {
-	t.Helper()
 	sk, pk, err := pluginbundle.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
 	}
+	reg, err := plugin.New(plugin.Options{Paths: paths, SystemPublisherKey: []byte(pluginbundle.EncodePublicKey(pk, ""))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { reg.Close(context.Background()) })
+	return reg, paths, sk, pk
+}
+
+func addInventoryPluginBytes(
+	t *testing.T, reg *plugin.Registry, paths plugin.Paths, sk pluginbundle.SecretKey, pk minisign.PublicKey, pluginID, version, entry string, wasm, manifestBytes []byte, caps []pluginbundle.CapabilityID,
+) {
+	t.Helper()
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}

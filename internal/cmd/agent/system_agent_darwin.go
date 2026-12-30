@@ -43,3 +43,13 @@ func runningDataDir(pid int) string {
 	}
 	return dir
 }
+
+// dirOfAgent is the data directory of the agent pid, "" if it is another
+// program or what it runs with cannot be read.
+func dirOfAgent(pid int) string {
+	proc, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
+	if err != nil || !strings.HasPrefix(unix.ByteSliceToString(proc.Proc.P_comm[:]), "platypus-agent") {
+		return ""
+	}
+	return runningDataDir(pid)
+}

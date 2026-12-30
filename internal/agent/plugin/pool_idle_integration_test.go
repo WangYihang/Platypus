@@ -127,10 +127,7 @@ func upgradeSysFilesRead(t *testing.T, reg *plugin.Registry, version string) {
 	t.Helper()
 	old := stagedVersion(t, filesReadID)
 	wasm := stagedWasmBytes(t, filesReadID, old, "sys_files_read.wasm")
-	sk, pk, err := pluginbundle.GenerateKeyPair()
-	if err != nil {
-		t.Fatal(err)
-	}
+	sk, pk := filesReadSysKey()
 	manifest := rewriteManifestKeyID(string(stagedManifestBytes(t, filesReadID, old)), pluginbundle.HumanKeyID(pk))
 	manifest = strings.Replace(manifest, "\nversion: "+old, "\nversion: "+version, 1)
 	sig, err := pluginbundle.SignPackage(sk, []byte(manifest), wasm)

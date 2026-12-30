@@ -24,6 +24,20 @@ versions:
       upgrade:
         - "已有的令牌和 `platypus-cli` 可以继续使用。"
         - "使用密码登录并创建令牌的脚本，[需要增加一次调用](docs/upgrading.md#from-v2120-to-the-next-version)。"
+  - heading: Unreleased
+    slug: unreleased
+    en:
+      new:
+        - "The install command carries the server's own CA and is checked against it, so a host with the wrong address or a changed certificate downloads and runs nothing. A certificate renewed under the same CA keeps working."
+        - "There is no fallback to the public roots behind a carried CA, so no impostor — self-signed or publicly issued — slips through. The public roots check the server only when its certificate is from a public authority. *Skip TLS verification* starts off, folded away."
+      upgrade:
+        - "Install commands now check the server by default. Commands handed out before keep working, and nothing needs to change."
+    zh:
+      new:
+        - "安装命令带上服务器自己的 CA 并用它校验服务器，因此地址不对、或证书已更换的主机不会下载、也不会运行任何内容。在同一个 CA 下续期的证书仍然可用。"
+        - "带了 CA 时不会再回退到公共根证书，因此任何冒充者（无论自签名还是由公共机构签发）都无法蒙混过关。只有当证书由公共机构签发时，才用公共根证书校验服务器。“跳过 TLS 校验”默认关闭，并折叠收起。"
+      upgrade:
+        - "安装命令现在默认会校验服务器。之前发出的命令仍然可用，无需做任何改动。"
   - heading: v2.12.0
     slug: v2.12.0
     en:

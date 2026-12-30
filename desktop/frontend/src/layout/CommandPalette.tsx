@@ -11,6 +11,7 @@ import { hostName } from "@/lib/hostName";
 import { onCloseAutoFocus } from "@/lib/returnFocus";
 import { keyLabel } from "@/lib/shortcuts";
 import { useHostSuggestions, useHostsOfProjects } from "@/lib/queries/hosts";
+import { accessOnHost } from "@/lib/lookOnly";
 import type { Access } from "@/lib/permissions";
 import { readPreference } from "@/lib/preferences";
 import { severalServers } from "@/lib/servers";
@@ -217,7 +218,7 @@ const mentions = (h: Host, query: string) =>
 
 function hostViewCommands(h: Host, access: Access, here: boolean, run: (view: string) => () => void): Command[] {
     const name = hostName(h);
-    return hostViews(h.os ?? "", access).map((v) => ({
+    return hostViews(h, accessOnHost(access, h)).map((v) => ({
         id: `view-${h.id}-${v.key}`,
         group: name,
         // On the host's own page the view alone says enough.

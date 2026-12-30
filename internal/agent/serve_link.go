@@ -10,6 +10,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -177,6 +178,16 @@ func withLink(ctx, link context.Context) (context.Context, func()) {
 // dispatchStream handles the server's notices, forwarded connections, direct ones
 // and the end of the agent, and passes every other stream to dispatchAgentStream.
 func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser, deps AgentHandlerDeps) {
+	// On a look-only host every stream the server opens is checked against the
+	// list before anything else (docs/design/look-only.md). A refused type
+	// gets the host_look_only reject here, including the notice types the
+	// server only tells (e.g. RELAY_HOSTS) and before any handler sees it.
+	// Allowed and Inspect types fall through; Inspect (RPC, PLUGIN_MGMT) is
+	// looked at deeper, by its method or operation.
+	if lookonly.Active() && lookonly.StreamVerdict(hdr.GetType()) == lookonly.Refuse {
+		rejectStream(stream, lookonly.RefuseCode, lookonly.RefuseMessage())
+		return
+	}
 	if takeNotice(hdr, stream, deps) {
 		return
 	}
@@ -270,6 +281,12 @@ func dispatchAgentStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.
 		}
 	}
 
+	serveStreamByType(ctx, hdr, stream, deps)
+}
+
+// serveStreamByType routes a stream the plugin claim did not handle to its
+// legacy built-in handler, by stream type.
+func serveStreamByType(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser, deps AgentHandlerDeps) {
 	switch hdr.Type {
 	case v2pb.StreamType_STREAM_TYPE_RPC:
 		if err := ServeRPCStream(ctx, stream, deps.RPC); err != nil {
@@ -278,6 +295,9 @@ func dispatchAgentStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.
 	case v2pb.StreamType_STREAM_TYPE_AGENT_UPGRADE:
 		serveRequest(ctx, hdr, stream, "upgrade", deps.Upgrade)
 	case v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT:
+		if lookonly.Active() && !lookOnlyAllowsMgmt(hdr, stream) {
+			return
+		}
 		serveRequest(ctx, hdr, stream, "plugin-mgmt", deps.PluginMgmt)
 	case v2pb.StreamType_STREAM_TYPE_DISK_SPACE:
 		serveRequest(ctx, hdr, stream, "disk-space", deps.DiskSpace)
@@ -327,6 +347,54 @@ func serveRequest[T any, M interface {
 	}
 	if err := handle(ctx, stream, req); err != nil {
 		log.Warn("agent: %s stream for %s: %v", what, hdr.CorrelationId, err)
+	}
+}
+
+// lookOnlyAllowsMgmt decides a plugin-management request on a look-only host.
+// list and get_logs are allowed; uninstall, enable and configure are refused;
+// install is allowed only for a plugin on the list, so a taken-over server
+// cannot install one that runs commands. It reports whether to serve the
+// request, and writes the reject frame itself when not.
+func lookOnlyAllowsMgmt(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) bool {
+	req := &v2pb.PluginMgmtRequest{}
+	if err := proto.Unmarshal(hdr.GetMetadata(), req); err != nil {
+		rejectStream(stream, "malformed_metadata", fmt.Sprintf("parse PluginMgmtRequest: %v", err))
+		return false
+	}
+	op, target := mgmtOp(req)
+	switch lookonly.MgmtVerdict(op) {
+	case lookonly.Allow:
+		return true
+	case lookonly.Inspect: // install: only the plugins of the list
+		if lookonly.PluginAllowed(target) {
+			return true
+		}
+		rejectStream(stream, lookonly.RefuseCode, lookonly.RefuseMessage())
+		return false
+	default: // Refuse
+		rejectStream(stream, lookonly.RefuseCode, lookonly.RefuseMessage())
+		return false
+	}
+}
+
+// mgmtOp names the operation of a plugin-management request and, for an
+// install, the plugin it targets.
+func mgmtOp(req *v2pb.PluginMgmtRequest) (op, target string) {
+	switch {
+	case req.GetInstall() != nil:
+		return "install", req.GetInstall().GetPluginId()
+	case req.GetUninstall() != nil:
+		return "uninstall", ""
+	case req.GetList() != nil:
+		return "list", ""
+	case req.GetEnable() != nil:
+		return "enable", ""
+	case req.GetGetLogs() != nil:
+		return "get_logs", ""
+	case req.GetConfigure() != nil:
+		return "configure", ""
+	default:
+		return "", ""
 	}
 }
 

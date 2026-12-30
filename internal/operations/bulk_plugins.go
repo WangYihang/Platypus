@@ -271,7 +271,7 @@ func (b *BulkTasks) sweepBuilds(ctx context.Context, old time.Time) (int, error)
 // pluginKind is plugin installs, or upgrades, as bulk tasks.
 func (b *BulkTasks) pluginKind(upgrade bool) bulkKind {
 	return bulkKind{
-		action: authz.PluginsManage, category: storage.CategoryAgent,
+		action: authz.PluginsManage, category: storage.CategoryAgent, lookOnly: true,
 		prepare: func(ctx context.Context, t *storage.BulkTask, _ string) (*bulkWork, error) {
 			var req pluginTask
 			if err := json.Unmarshal([]byte(t.Request), &req); err != nil {
@@ -343,6 +343,9 @@ func pluginOutcome(r BulkInstallReply) bulkOutcome {
 		r.Progress = r.Progress[n:]
 	}
 	r.Error = string(clipUTF8([]byte(r.Error), maxStoredText))
+	if refusedAsLookOnly(r.Code + ": " + r.Error) {
+		r.Code = bulkCodeLookOnly
+	}
 	for i := range r.Progress {
 		p := &r.Progress[i]
 		p.ErrorMessage = string(clipUTF8([]byte(p.ErrorMessage), maxStoredText))
@@ -366,6 +369,8 @@ func pluginOutcome(r BulkInstallReply) bulkOutcome {
 		out.code = BulkInstallNeedsApproval
 	case r.Status == BulkInstallIncompatible:
 		out.code = BulkInstallIncompatible
+	case r.Code == bulkCodeLookOnly:
+		out.code = bulkCodeLookOnly
 	case len(r.Progress) > 0: // the agent answered: r.Code is its own
 		out.code = bulkCodeAgentError
 	case r.Code != "":

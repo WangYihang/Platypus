@@ -63,8 +63,13 @@ func CheckPluginCall(pluginID, method string, payload []byte) error {
 		if err != nil || !ok || dec.Decode(&value) != nil {
 			return notObject
 		}
-		if field, wrong := checkArgument(rules, name, value); wrong != "" {
-			return &PluginArgumentError{field + " of " + method + " " + wrong}
+		for field, rule := range rules {
+			if !strings.EqualFold(field, name) {
+				continue
+			}
+			if wrong := rule(value); wrong != "" {
+				return &PluginArgumentError{field + " of " + method + " " + wrong}
+			}
 		}
 	}
 	if _, err := dec.Token(); err != nil {
@@ -74,20 +79,6 @@ func CheckPluginCall(pluginID, method string, payload []byte) error {
 		return notObject
 	}
 	return nil
-}
-
-// checkArgument says what is wrong with the value of name, and what the field is
-// called in rules: a plugin takes it in any case.
-func checkArgument(rules map[string]argumentRule, name string, value json.RawMessage) (field, wrong string) {
-	for field, rule := range rules {
-		if !strings.EqualFold(field, name) {
-			continue
-		}
-		if wrong := rule(value); wrong != "" {
-			return field, wrong
-		}
-	}
-	return "", ""
 }
 
 func checkRPC(req *v2pb.RpcRequest) error {

@@ -11,6 +11,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/WangYihang/Platypus/internal/agent"
+	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/telemetry"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -56,6 +57,16 @@ func (r *Registry) invoke(ctx context.Context, req *v2pb.PluginCallRequest) *v2p
 		r.audit(req, resp, start, "")
 		return resp
 	}
+	// On a look-only host, refuse a plugin older than the version its commands
+	// were audited against (lookonly.versionFloors): its methods may run
+	// commands the gate does not expect.
+	if lookonly.Active() {
+		if reason := lookonly.VersionFloorRefusal(req.GetPluginId(), l.manifest.Version); reason != "" {
+			resp.Error = reason
+			r.audit(req, resp, start, "")
+			return resp
+		}
+	}
 
 	cctx := ctx
 	if req.GetTimeoutMs() > 0 {
@@ -68,6 +79,7 @@ func (r *Registry) invoke(ctx context.Context, req *v2pb.PluginCallRequest) *v2p
 	var out []byte
 	err := l.pool.do(cctx, func(inst *instance) error {
 		inst.pctx.setCorrelationID(corr)
+		inst.pctx.setMethod(req.GetMethod())
 		var err error
 		out, err = inst.call(cctx, req.GetMethod(), req.GetPayload())
 		return err

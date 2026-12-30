@@ -62,7 +62,7 @@ func (h *InstallTokensHandler) WithSettings(reg *settings.Registry) *InstallToke
 // decide whether they skip the check of it. known tells the server's own
 // addresses, HOST:PORT; it connects to no other.
 func (h *InstallTokensHandler) WithCertificateCheck(known func(context.Context, string) bool) *InstallTokensHandler {
-	h.cert = &certificateCheck{known: known}
+	h.cert = &certificateCheck{known: known, ownCA: core.InstallTLSCA}
 	return h
 }
 
@@ -115,9 +115,16 @@ type issueInstallResponse struct {
 	TargetOS       string    `json:"target_os,omitempty"`
 	TargetArch     string    `json:"target_arch,omitempty"`
 	// Certificate is how the server saw the certificate at the address in the
-	// commands. "unknown": it does not reach that address itself, or it is
+	// commands. "carried_ca": it is the server's own, so the commands carry the
+	// server's CA. "unknown": it does not reach that address itself, or it is
 	// none of its own.
-	Certificate string `json:"certificate" enums:"trusted,untrusted,wrong_name,expired,unknown"`
+	Certificate string `json:"certificate" enums:"trusted,untrusted,wrong_name,expired,unknown,carried_ca"`
+	// CarriesServerCA is whether the strict commands carry the server's own CA.
+	// It is true for "carried_ca", and also for "unknown" when the server could
+	// not reach the address to check but has a CA of its own: the command then
+	// carries it so a new host still trusts the server, which the page says so a
+	// host behind a public-certificate proxy knows the download may fail there.
+	CarriesServerCA bool `json:"carries_server_ca"`
 	// SkipTLSVerify is whether to use the commands that do not check the
 	// certificate: only where the check would fail.
 	SkipTLSVerify bool `json:"skip_tls_verify"`
@@ -268,9 +275,20 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		return
 	}
 
-	scriptInsecure, scriptStrict, command, strictCommand := renderInstallCommands(res.ServerEndpoint, res.PlaintextDownloadToken, res.TargetOS)
-	bundleInsecure, bundleStrict, _, _ := renderBundleCommands(c.Request.Context(), res.ServerEndpoint, res.PlaintextDownloadToken, res.TargetOS)
-	through, throughUntil := installThrough(res)
+	// The commands carry the server's own CA only when the certificate at the
+	// address is the server's own; behind a public certificate, a proxy, or a
+	// plaintext listener they carry nothing and lean on the system's roots.
+	certificate := h.cert.of(c.Request.Context(), res.ServerEndpoint)
+	caPEM := h.cert.carriedCA(c.Request.Context(), res.ServerEndpoint)
+	scriptInsecure, scriptStrict, command, strictCommand := renderInstallCommands(res.ServerEndpoint, res.PlaintextDownloadToken, res.TargetOS, caPEM)
+	bundleInsecure, bundleStrict, _, _ := renderBundleCommands(c.Request.Context(), res.ServerEndpoint, res.PlaintextDownloadToken, res.TargetOS, caPEM)
+	// The through-command's gateway reaches the server over its own link and
+	// ignores the command's address, so the certificate that arrives is the
+	// server's own (behind its CA) even when the address is a public proxy.
+	// Carry the server's own CA whenever there is one — the command tries it
+	// first, then the system roots — whatever the address check made of the
+	// direct command.
+	through, throughUntil := installThrough(res, core.InstallTLSCA())
 	out := issueInstallResponse{
 		ThroughHosts:          through,
 		ThroughExpiresAt:      throughUntil,
@@ -288,7 +306,8 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 		BundleCommandsStrict:  bundleStrict,
 		BundleURL:             installURL(res.ServerEndpoint, res.PlaintextDownloadToken) + "?format=bundle",
 	}
-	out.Certificate = h.cert.of(c.Request.Context(), res.ServerEndpoint)
+	out.Certificate = certificate
+	out.CarriesServerCA = caPEM != ""
 	out.SkipTLSVerify = skipTLSVerify(out.Certificate)
 	if out.InstallCommand = strictCommand; out.SkipTLSVerify {
 		out.InstallCommand = command
@@ -309,7 +328,7 @@ func installURL(endpoint, token string) string {
 // The token has only base32 characters, "." and "_", so it needs no escaping in
 // a URL.
 func renderInstallCommands(
-	endpoint, token, targetOS string,
+	endpoint, token, targetOS, caPEM string,
 ) (insecure, strict map[string]string, insecureDefault, strictDefault string) {
 	url := installURL(endpoint, token)
 	if downloaderOSFamily(targetOS) == osFamilyWindows {
@@ -324,19 +343,23 @@ func renderInstallCommands(
 	} else {
 		insecureURL += "?download_tls=insecure"
 	}
-	return renderCommandsForURLs(insecureURL, url, targetOS, false, "")
+	// The strict commands carry caPEM, the server's own CA, when the
+	// certificate at the address is the server's own (the caller decides); a
+	// public certificate leaves it empty and the system roots check it.
+	return renderCommandsForURLs(insecureURL, url, targetOS, false, "", caPEM)
 }
 
 // renderBundleCommands is the same for bundles: `?format=bundle` returns only
 // the pinst_ token, and the command gives that to platypus-agent instead of
-// piping a script to a shell. A bundle is the same for every system.
+// piping a script to a shell. A bundle is the same for every system; it carries
+// the same CA as the script commands do.
 func renderBundleCommands(
-	ctx context.Context, endpoint, token, targetOS string,
+	ctx context.Context, endpoint, token, targetOS, caPEM string,
 ) (insecure, strict map[string]string, insecureDefault, strictDefault string) {
 	bundleURL := installURL(endpoint, token) + "?format=bundle"
 	// Best effort: without the key the bundle's own copy applies.
 	serverKey, _ := core.InstallServerKey(ctx)
-	return renderBundleCommandsFor(bundleURL, targetOS, serverKey)
+	return renderBundleCommandsFor(bundleURL, targetOS, serverKey, caPEM)
 }
 
 // List handles GET /projects/:pid/install-artifacts.

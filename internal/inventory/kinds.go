@@ -6,6 +6,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -161,6 +162,15 @@ func Wanted(ctx context.Context, db *storage.DB, hostID, kind string) bool {
 // canAsk is false for a host whose agent never collects kind itself. A missing
 // plugin is found out by asking: one for another OS may come.
 func canAsk(kind, os string) bool { return PluginFor(kind, os) != "" || Collects(kind, os) }
+
+// refusedByLookOnly reports whether a host that is set to look only (#710)
+// refuses the collector of kind, so asking would fail for ever. Of the files it
+// gives no contents, and nothing yet on Windows (docs/design/look-only.md).
+func refusedByLookOnly(kind, os string) bool {
+	return os == "windows" || kind == storage.InventoryKindFileIntegrity || lookOnlySupport.RefusesPlugin(PluginFor(kind, os))
+}
+
+var lookOnlySupport = plugincompat.Resolve(&plugincompat.Advertisement{Features: []string{plugincompat.FeatureLookOnly}})
 
 // PluginFor is the system plugin that collects kind on a host running
 // os; "" for an unknown kind.

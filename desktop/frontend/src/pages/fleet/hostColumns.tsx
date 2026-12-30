@@ -129,6 +129,11 @@ export function hostColumns({
             cell: (h) => (
                 <span className="flex flex-wrap items-center gap-1">
                     <HostStatus host={h} />
+                    {h.look_only && (
+                        <Badge tone="info" title={t("common:lookOnly.hint")}>
+                            {t("common:lookOnly.mark")}
+                        </Badge>
+                    )}
                     {h.conflict_host_id && (
                         <Badge tone="warning" title={t("hosts:reinstalled.badgeHint")}>
                             {t("hosts:reinstalled.badge")}

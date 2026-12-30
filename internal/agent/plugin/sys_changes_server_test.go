@@ -25,7 +25,7 @@ import (
 func TestInventoryChanges_RealCollectors(t *testing.T) {
 	// The problems of the hardware are kept under a digest.
 	t.Setenv(cryptobox.EnvVar, strings.Repeat("ab", 32))
-	reg, paths := newInventoryRegistry(t)
+	reg, paths, sk, pk := newInventoryRegistry(t)
 	for _, p := range []struct{ crate, id, wasm string }{
 		{"sys-net-security-linux", inventory.NetworkSecurityPluginID, "sys_net_security_linux.wasm"},
 		{"sys-credential-files-linux", inventory.CredentialFilesPluginID, "sys_credential_files_linux.wasm"},
@@ -34,7 +34,7 @@ func TestInventoryChanges_RealCollectors(t *testing.T) {
 		{"sys-git-repos-linux", inventory.PluginFor(storage.InventoryKindGitRepositories, "linux"), "sys_git_repos_linux.wasm"},
 		{"sys-pkg-audit-linux", inventory.PluginFor(storage.InventoryKindPackageAudit, "linux"), "sys_pkg_audit_linux.wasm"},
 	} {
-		addSourceInventoryPlugin(t, reg, paths, p.crate, p.id, p.wasm, []pluginbundle.CapabilityID{"fs.read"})
+		addSourceInventoryPlugin(t, reg, paths, sk, pk, p.crate, p.id, p.wasm, []pluginbundle.CapabilityID{"fs.read"})
 	}
 	const agent = "agent-changes"
 	db, host := serverWithHost(t, agent)

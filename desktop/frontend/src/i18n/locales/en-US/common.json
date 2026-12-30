@@ -853,5 +853,15 @@
         "confirm": "Change tag",
         "failed": "Could not check who can access the hosts"
     },
-    "asHostUser": "as <user>{{user}}</user>"
+    "asHostUser": "as <user>{{user}}</user>",
+    "lookOnly": {
+        "mark": "Look only",
+        "hint": "This host only lets itself be looked at. Only the host itself can lift that, with platypus-agent look-only off.",
+        "why": "This host is look only, so its agent refuses this",
+        "refused": "This host is look only, so its agent refused this. That can only be changed on the host itself.",
+        "notRead": "not read, as the host is look only",
+        "updates": "Look only: install updates on the host itself",
+        "count_one": "{{count}} look only",
+        "count_other": "{{count}} look only"
+    }
 }

@@ -1321,7 +1321,7 @@ type Backup struct {
 	Title string `json:"title,omitzero"`
 	// UsualSize is the median of the files before.
 	UsualSize int64 `json:"usual_size,omitzero"`
-	// One of: over_limit, unreadable, invalid, future, plugin, no_services, no_results, no_run
+	// One of: over_limit, unreadable, invalid, future, plugin, look_only, no_services, no_results, no_run
 	Why string `json:"why,omitzero"`
 }
 
@@ -1674,7 +1674,8 @@ type BulkTagHostsResult struct {
 type BulkTaskHostResponse struct {
 	AgentID string `json:"agent_id"`
 	// Code refines state for programs, such as exit_nonzero, not_sent,
-	// no_reply, server_stopped, forbidden, host_archived, those of a
+	// no_reply, server_stopped, forbidden, host_archived, host_look_only (the
+	// host is set to look only: it was left out, or its agent refused it), those of a
 	// connection check, busy (another
 	// batch is upgrading the agent), needs_approval, incompatible or
 	// up_to_date.
@@ -1724,7 +1725,8 @@ type BulkTaskHostResponse struct {
 type BulkTaskHostView struct {
 	AgentID string `json:"agent_id"`
 	// Code refines state for programs, such as exit_nonzero, not_sent,
-	// no_reply, server_stopped, forbidden, host_archived, those of a
+	// no_reply, server_stopped, forbidden, host_archived, host_look_only (the
+	// host is set to look only: it was left out, or its agent refused it), those of a
 	// connection check, busy (another
 	// batch is upgrading the agent), needs_approval, incompatible or
 	// up_to_date.
@@ -4132,6 +4134,12 @@ type HostResponse struct {
 	// while the host is offline or not measured yet. In the list it is at
 	// most about two minutes old.
 	LatencyMs int64 `json:"latency_ms,omitzero"`
+	// LookOnly: the agent advertised that the host is set to look only
+	// (docs/design/look-only.md), so it answers what looks and refuses all
+	// that runs, writes, connects or installs. The web UI shows this and
+	// leaves the host out of what it would refuse; the agent refuses
+	// regardless of what the server knows.
+	LookOnly bool `json:"look_only"`
 	// Machine is what tells the machine that the host runs on. Single host
 	// only, not in the list.
 	Machine   *HostMachineView `json:"machine,omitzero"`
@@ -5069,10 +5077,17 @@ type IssueInstallResponse struct {
 	// token underneath — choosing the script path or the bundle
 	// path consumes it identically.
 	BundleURL string `json:"bundle_url"`
+	// CarriesServerCA is whether the strict commands carry the server's own CA.
+	// It is true for "carried_ca", and also for "unknown" when the server could
+	// not reach the address to check but has a CA of its own: the command then
+	// carries it so a new host still trusts the server, which the page says so a
+	// host behind a public-certificate proxy knows the download may fail there.
+	CarriesServerCA bool `json:"carries_server_ca"`
 	// Certificate is how the server saw the certificate at the address in the
-	// commands. "unknown": it does not reach that address itself, or it is
+	// commands. "carried_ca": it is the server's own, so the commands carry the
+	// server's CA. "unknown": it does not reach that address itself, or it is
 	// none of its own.
-	// One of: trusted, untrusted, wrong_name, expired, unknown
+	// One of: trusted, untrusted, wrong_name, expired, unknown, carried_ca
 	Certificate string `json:"certificate"`
 	DownloadID  string `json:"download_id"`
 	// dl_<id>.<secret>
@@ -5373,7 +5388,8 @@ type LogSearchEvent struct {
 type LogSearchHost struct {
 	AgentID string `json:"agent_id"`
 	// Code is no_journal, no_file, not_a_file, not_readable, no_container,
-	// no_tool, not_reached (the search ended before its turn), or that of an error.
+	// no_tool, not_reached (the search ended before its turn), host_look_only
+	// (the host is set to look only and was not asked), or that of an error.
 	Code string `json:"code,omitzero"`
 	// Entries are the newest first; those without a time come last.
 	Entries []LogEntry `json:"entries"`
@@ -7663,8 +7679,11 @@ type ScriptFields struct {
 }
 
 type ScriptHosts struct {
-	Hosts   int64 `json:"hosts"`
+	Hosts int64 `json:"hosts"`
+	// LeftOut have another system than the interpreter is for.
 	LeftOut int64 `json:"left_out"`
+	// LookOnly have the system, but are set to look only.
+	LookOnly int64 `json:"look_only"`
 }
 
 type ScriptRun struct {

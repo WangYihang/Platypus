@@ -39,6 +39,12 @@ type pluginCtx struct {
 	// instance, stamped on host_log lines; set per call.
 	corr atomic.Pointer[string]
 
+	// curMethod is the plugin method of the call in flight on this instance,
+	// set per call beside corr. The look-only command gate reads it to decide
+	// which commands this call may run; a host function reached with none set
+	// (a background goroutine the plugin spawned, say) is refused there.
+	curMethod atomic.Pointer[string]
+
 	// activeStreamPtr is the stream of the call in flight, for host_stream_*.
 	// One is enough: an instance runs one call at a time.
 	activeStreamPtr atomic.Pointer[streamCtx]
@@ -171,7 +177,7 @@ func (pctx *pluginCtx) buildHostFunctions() []extism.HostFunction {
 type hostMethod func(*pluginCtx, context.Context, *extism.CurrentPlugin, []uint64)
 
 func (pctx *pluginCtx) newHostFunc(name string, params, returns []api.ValueType, m hostMethod) extism.HostFunction {
-	hf := extism.NewHostFunctionWithStack(name, pctx.route(asUser(name, m), params, returns), params, returns)
+	hf := extism.NewHostFunctionWithStack(name, pctx.route(lookOnlyGuard(name, asUser(name, m)), params, returns), params, returns)
 	hf.SetNamespace(hostNamespace)
 	return hf
 }
@@ -231,6 +237,20 @@ func (pctx *pluginCtx) setCorrelationID(id string) {
 // correlationID is the id of the call in flight, or "".
 func (pctx *pluginCtx) correlationID() string {
 	if v := pctx.corr.Load(); v != nil {
+		return *v
+	}
+	return ""
+}
+
+// setMethod records the plugin method of the call starting on this instance.
+func (pctx *pluginCtx) setMethod(method string) {
+	pctx.curMethod.Store(&method)
+}
+
+// method is the plugin method of the call in flight, or "" when none is set
+// (so the look-only command gate refuses a call it cannot attribute).
+func (pctx *pluginCtx) method() string {
+	if v := pctx.curMethod.Load(); v != nil {
 		return *v
 	}
 	return ""

@@ -106,6 +106,7 @@ export function explainBulkInstallRow(row: BulkInstallRow): string {
         case "up_to_date":
             return t("plugins:bulk.upToDate");
     }
+    if (row.code === "host_look_only") return t("common:lookOnly.refused");
     const hint = row.code ? agentHint(row.code) : null;
     return hint ?? (row.error ? t("plugins:bulk.failedWhy", { error: row.error }) : t("plugins:bulk.failed"));
 }

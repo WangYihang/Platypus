@@ -60,7 +60,7 @@ function show(path: string, over: Partial<Script> = {}, save: () => unknown = ()
         }
         const one = { ...script, ...over };
         if (url.includes("/ready_scripts")) return { scripts: READY };
-        if (url.includes("/script_hosts")) return { hosts: 3, left_out: 1 };
+        if (url.includes("/script_hosts")) return { hosts: 3, left_out: 1, look_only: 2 };
         if (url.includes("/bulk_tasks")) return { tasks: [] };
         if (url.includes("/scripts?")) return { scripts: [one] };
         if (url.includes("/scripts/")) return one;

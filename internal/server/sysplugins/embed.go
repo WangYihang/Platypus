@@ -69,7 +69,7 @@ func Resolve(dataDir string, allowCustomKey bool) (fs.FS, error) {
 		log.Info("system plugins: using the override in %s (built-in publisher key)", dir)
 		return disk, nil
 	case allowCustomKey:
-		log.Warn("system plugins: using the override in %s, signed with a CUSTOM publisher key (--system-plugins-custom-key)", dir)
+		log.Warn("system plugins: using the override in %s, signed with a CUSTOM publisher key (--system-plugins-custom-key); stock agents refuse reserved com.platypus.* plugins not signed by their built-in key (reserved_id_untrusted_signer), so rebuild the agents with this publisher key", dir)
 		return disk, nil
 	case err != nil:
 		return nil, fmt.Errorf("%w: %s/publisher.pub: %v; remove the override or start with --system-plugins-custom-key", ErrCustomPublisherKey, dir, err)

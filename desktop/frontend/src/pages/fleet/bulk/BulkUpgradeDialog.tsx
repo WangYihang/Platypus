@@ -33,6 +33,7 @@ export default function BulkUpgradeDialog(props: BulkDialogProps) {
                 label: t("hosts:upgrades.do"),
                 description: t("hosts:upgrades.steps"),
             }}
+            lookOnly={false}
             start={(agentIDs) =>
                 startBulkAgentUpgrade(props.projectID, {
                     agent_ids: agentIDs,

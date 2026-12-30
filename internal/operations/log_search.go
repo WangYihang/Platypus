@@ -53,6 +53,9 @@ func (s *Service) searchHostLogs(ctx context.Context, h *storage.Host, red *inve
 	case h.OS != "" && h.OS != "linux":
 		out.Code = string(apierror.CodeUnsupported)
 		return out
+	case lookOnly(h.AgentSupport): // reading them needs a command
+		out.Code = bulkCodeLookOnly
+		return out
 	}
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)

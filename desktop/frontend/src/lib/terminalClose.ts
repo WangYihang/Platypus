@@ -4,6 +4,8 @@
 // gone; a new terminal reaches the agent wherever it reconnected.
 import { t } from "@/i18n";
 
+import { lookOnlyRefusal } from "./lookOnly";
+
 export const CONNECTION_MOVED = "connection_moved";
 
 // Of this page, not of the server: the connection broke, and when it was there
@@ -71,6 +73,8 @@ export function terminalClosedMessage(reason?: string): string {
     if (reason === CONNECTION_LOST) {
         return line(t("common:terminalClosed.lost"));
     }
+    const refused = lookOnlyRefusal(reason);
+    if (refused) return line(refused);
     const failed = shellFailure(reason);
     if (failed !== null) {
         return line(t("common:terminalClosed.shellFailed", { error: failed }));

@@ -39,7 +39,7 @@ interface Props {
 export default function RequiresPlugins({ projectID, agentID, view, children }: Props) {
     const t = useT();
     const { host, live, installed, preparing, access } = useHostContext();
-    const missing = missingPlugins(view, host.os ?? "", installed);
+    const missing = missingPlugins(view, host, installed);
 
     if (view.needs && !access.can(view.needs)) {
         return access.known ? (

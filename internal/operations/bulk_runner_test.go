@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -704,7 +705,7 @@ func TestBulkExecOutcome(t *testing.T) {
 	f := newFixtureOn(t, storagetest.OpenDB(t))
 	hosts := map[string]*storage.Host{}
 	var all []*storage.Host
-	for _, n := range []string{"ok", "exit", "agent-error", "exec-error", "odd", "hangup", "closed", "offline"} {
+	for _, n := range []string{"ok", "exit", "agent-error", "exec-error", "odd", "hangup", "closed", "offline", "refuses", "look-only"} {
 		hosts[n] = mkTestHost(t, f, "A", n, "ag-"+n)
 		all = append(all, hosts[n])
 	}
@@ -719,6 +720,12 @@ func TestBulkExecOutcome(t *testing.T) {
 	answer("exit", fixed(execReply(3, "")))
 	answer("agent-error", fixed(&v2pb.RpcResponse{Error: "no"}))
 	answer("exec-error", fixed(&v2pb.RpcResponse{Payload: &v2pb.RpcResponse_Exec{Exec: &v2pb.ExecResponse{Error: "timed out"}}}))
+	answer("refuses", fixed(&v2pb.RpcResponse{Error: lookonlyRefusal}))
+	answer("look-only", func(*v2pb.RpcRequest) *v2pb.RpcResponse {
+		t.Error("a command went to a look-only host")
+		return nil
+	})
+	setLookOnly(t, f.db, hosts["look-only"].AgentID)
 	answer("odd", fixed(&v2pb.RpcResponse{}))
 	answer("hangup", func(*v2pb.RpcRequest) *v2pb.RpcResponse {
 		sess, _ := links.Get(hosts["hangup"].AgentID)
@@ -740,6 +747,8 @@ func TestBulkExecOutcome(t *testing.T) {
 		"hangup":      {storage.BulkUnknown, bulkCodeNoReply},
 		"closed":      {storage.BulkFailed, bulkCodeNotSent},
 		"offline":     {storage.BulkOffline, ""},
+		"refuses":     {storage.BulkFailed, bulkCodeLookOnly},
+		"look-only":   {storage.BulkCancelled, bulkCodeLookOnly},
 	} {
 		if h := got[hosts[n].AgentID]; h.State != want[0] || h.Code != want[1] {
 			t.Errorf("%s = %s/%s (%s), want %v", n, h.State, h.Code, h.Error, want)
@@ -906,5 +915,43 @@ func TestBulkHostPanic(t *testing.T) {
 	}
 	if h := hosts[f.dbA.AgentID]; h.State != storage.BulkSucceeded {
 		t.Errorf("other host = %+v", h)
+	}
+}
+
+// setLookOnly makes agentID one whose host is set to look only.
+func setLookOnly(t *testing.T, db *storage.DB, agentID string) {
+	t.Helper()
+	if err := db.Hosts().SetAgentSupport(t.Context(), agentID, &plugincompat.Advertisement{Features: []string{plugincompat.FeatureLookOnly}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Only the tasks that a look-only agent accepts are sent to it.
+func TestBulkKindsForLookOnlyHosts(t *testing.T) {
+	f := newFixtureOn(t, storagetest.OpenDB(t))
+	s := newBulkServer(f.db, core.NewAgentLinkService(), "s/1", "")
+	var got []string
+	for name, k := range s.svc.bulk.kinds {
+		if k.lookOnly {
+			got = append(got, name)
+		}
+	}
+	slices.Sort(got)
+	if want := []string{bulkKindAgentUpgrade, bulkKindHostReport, bulkKindPluginInstall, bulkKindPluginUpgrade}; !slices.Equal(got, want) {
+		t.Errorf("sent to look-only hosts: %q, want %q", got, want)
+	}
+}
+
+// What a plugin install came to keeps the code of the refusal, wherever the
+// agent put it.
+func TestPluginOutcome_LookOnly(t *testing.T) {
+	for _, r := range []BulkInstallReply{
+		{Status: BulkInstallFailed, Error: lookonlyRefusal},
+		{Status: BulkInstallFailed, Code: bulkCodeLookOnly, Error: "refused", Progress: make([]InstallProgress, 1)},
+	} {
+		out := pluginOutcome(r)
+		if stored := pluginResultOf(&storage.BulkTaskHost{Result: out.result}); out.code != bulkCodeLookOnly || stored.Code != bulkCodeLookOnly {
+			t.Errorf("%+v: %s, stored %+v", r, out.code, stored)
+		}
 	}
 }

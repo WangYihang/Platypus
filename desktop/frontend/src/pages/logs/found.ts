@@ -43,6 +43,7 @@ const FAILED: Record<string, TextKey> = {
     not_readable: "logSearch:failed.notReadable",
     no_container: "logSearch:failed.noContainer",
     no_tool: "logSearch:failed.noTool",
+    host_look_only: "logSearch:failed.lookOnly",
     plugin_not_installed: "logSearch:failed.noPlugin",
 };
 

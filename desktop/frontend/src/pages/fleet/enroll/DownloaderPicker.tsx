@@ -21,14 +21,20 @@ const DISPLAY_LABELS: Record<string, string> = {
     "ftp-openbsd": "ftp (OpenBSD)",
     "ftp-netbsd": "ftp (NetBSD)",
     powershell: "PowerShell (Windows PS 5.1+)",
-    pwsh: "pwsh (PowerShell 7+)",
 };
+
+// The API still ships a pwsh (PowerShell 7+) one-liner, but the picker
+// does not offer it: the PowerShell 5.1 command runs on 7+ too and is
+// the one that can carry the server's CA, so it is the single Windows
+// choice. Hidden keys are kept out of the ordered list and the
+// unknown-key fallback alike.
+const HIDDEN = new Set<string>(["pwsh"]);
 
 // Per-OS-family ordering. The first entry is the family default —
 // matches the server's defaultCmd selection so the picker opens on
 // the same one-liner the legacy install_command field carries.
 const UNIX_ORDER = ["curl", "wget", "python3", "php", "ruby", "fetch", "ftp-openbsd", "ftp-netbsd"];
-const WINDOWS_ORDER = ["powershell", "pwsh"];
+const WINDOWS_ORDER = ["powershell"];
 
 export function downloaderOrder(targetOS?: string): string[] {
     return isWindowsTarget(targetOS) ? WINDOWS_ORDER : UNIX_ORDER;
@@ -64,8 +70,9 @@ export default function DownloaderPicker({ value, onChange, available, targetOS 
         ...order.filter((k) => available.includes(k)),
         // Surface server-side downloaders we don't have an explicit
         // order entry for at the bottom — keeps the picker honest if
-        // the server adds one ahead of the FE.
-        ...available.filter((k) => !order.includes(k)),
+        // the server adds one ahead of the FE. Hidden keys (e.g. pwsh)
+        // stay out even when the server ships them.
+        ...available.filter((k) => !order.includes(k) && !HIDDEN.has(k)),
     ];
     return (
         <Select value={value} onValueChange={onChange}>

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { hostHref } from "@/layout/nav";
 import {
+    type Host,
     type TimelineEvent,
     type TimelineFilter,
     type TimelinePage,
@@ -189,7 +190,7 @@ function filterOf({ q, filters }: State, can: Access["can"]): TimelineFilter {
 export default function TimelineTab({ projectID, hostID, active }: Pick<PluginUIProps, "projectID" | "hostID" | "active">) {
     const t = useT();
     const project = useCurrentProject();
-    const { access } = useHostContext();
+    const { access, host } = useHostContext();
     const columns = useMemo(() => columnsOf(t), [t]);
     const state = useTableState(FILTERS);
     const { filters } = state;
@@ -246,7 +247,7 @@ export default function TimelineTab({ projectID, hostID, active }: Pick<PluginUI
                     />
                 }
             />
-            {page.first && <Footer page={page.first} filter={filter} state={state} history={hostHref(project.slug, hostID, "history")} />}
+            {page.first && <Footer host={host} page={page.first} filter={filter} state={state} history={hostHref(project.slug, hostID, "history")} />}
         </div>
     );
 }
@@ -277,7 +278,7 @@ function Notices({ page, state, at }: { page?: TimelinePage; state: State; at?: 
 
 // Footer says what the list does not have, so that nothing there is not taken
 // for nothing happened.
-function Footer({ page, filter, state, history }: { page: TimelinePage; filter: TimelineFilter; state: State; history: string }) {
+function Footer({ host, page, filter, state, history }: { host: Host; page: TimelinePage; filter: TimelineFilter; state: State; history: string }) {
     const t = useT();
     const lines: ReactNode[] = missingSources(page.sources);
     if (filter.q && !filter.since && page.since_unix) {
@@ -308,7 +309,7 @@ function Footer({ page, filter, state, history }: { page: TimelinePage; filter: 
             </>,
         );
     }
-    lines.push(reach(page.sources));
+    lines.push(reach(page.sources, host));
     if (page.sources.some((s) => s.shown && s.source === "changes")) {
         lines.push(t("host:timeline.changesNote"));
     }

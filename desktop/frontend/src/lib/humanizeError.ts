@@ -5,6 +5,7 @@ import { NoAnswerError } from "./answer";
 import { ApiError, deniedPermission } from "./apiError";
 import { codeRefused, codeRefusedText } from "./codeRefused";
 import { reasonText } from "./detailText";
+import { lookOnlyRefusal } from "./lookOnly";
 import { formatSeconds } from "./time";
 import { t, translated } from "@/i18n";
 
@@ -60,6 +61,9 @@ export function humanizeError(e: unknown): string {
     if (isNetworkError(e)) {
         return t("common:error.network");
     }
+
+    const lookOnly = lookOnlyRefusal(e instanceof ApiError ? `${e.code} ${e.message}` : errorText(e));
+    if (lookOnly) return lookOnly;
 
     // Plugin-gated capability: the agent rejected a stream because
     // the operator's baseline allowlist (or post-enroll opt-in)

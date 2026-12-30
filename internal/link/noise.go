@@ -155,7 +155,39 @@ func CheckEndpoint(endpoint string) error {
 	if err != nil || host == "" {
 		return fmt.Errorf("%q is not HOST:PORT", endpoint)
 	}
+	// A hostname, an IPv4 or an IPv6 address (brackets already stripped, so it
+	// may carry ":"). Nothing else: the endpoint is pasted into install
+	// commands, and a quote or a space there would break out of them. A "%zone"
+	// is allowed only on an IPv6 address (which has ":"), and only once with a
+	// non-empty zone, so "%" cannot appear in an ordinary hostname. An
+	// internationalised name must be given in its xn-- (punycode) form.
+	name := host
+	if before, zone, found := strings.Cut(host, "%"); found {
+		if !strings.Contains(before, ":") || zone == "" || strings.ContainsRune(zone, '%') {
+			return fmt.Errorf("host %q is not a hostname or IP address", host)
+		}
+		name = before + zone // the rest is checked below, with the "%" removed
+	}
+	if i := strings.IndexFunc(name, func(r rune) bool { return !endpointHostRune(r) }); i >= 0 {
+		return fmt.Errorf("host %q is not a hostname or IP address", host)
+	}
 	return CheckPort(port)
+}
+
+// endpointHostRune reports whether r may appear in an endpoint host: ASCII
+// letters and digits, and . : - _ (so a hostname, an IPv4 or an IPv6 address).
+// Anything else is refused — a quote or space would break out of the install
+// commands the endpoint is pasted into, and an internationalised name must be
+// given in its xn-- (punycode) form.
+func endpointHostRune(r rune) bool {
+	switch {
+	case r >= '0' && r <= '9', r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
+		return true
+	case r == '.' || r == ':' || r == '-' || r == '_':
+		return true
+	default:
+		return false
+	}
 }
 
 // SameEndpoint reports whether a and b, both HOST:PORT, are the same address.

@@ -90,6 +90,7 @@ func (r *Registry) DispatchPluginStream(ctx context.Context, stream io.ReadWrite
 // both pumps are done.
 func runStreamOnInstance(ctx context.Context, stream io.ReadWriteCloser, inst *instance, method string, payload []byte) invokerResult {
 	inst.pctx.setCorrelationID(agent.CorrelationIDFromContext(ctx))
+	inst.pctx.setMethod(method)
 	// runActiveStream sets the instance's active stream before the
 	// invoker runs so the host_stream_* primitives find a valid
 	// streamCtx.

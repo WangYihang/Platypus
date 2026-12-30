@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 )
 
 // Why a run that was due was left out (Script.Skipped).
@@ -259,6 +261,8 @@ func notFoundIsNil(err error) error {
 // ScriptHost is a host that a script may run on.
 type ScriptHost struct {
 	ID, AgentID, Name, OS string
+	// AgentSupport is as in Host.
+	AgentSupport *plugincompat.Advertisement
 }
 
 // Hosts are the project's approved hosts in reach and in scope by name, or with
@@ -271,7 +275,7 @@ func (r *ScriptsRepo) Hosts(ctx context.Context, reach HostReach, projectID stri
 		q, args = ` AND agent_id IN (`+in+`)`+reached, append(ids, reachArgs...)
 	}
 	//nolint:gosec // G202: constant fragments, values bound
-	rows, err := r.db.QueryContext(ctx, `SELECT id, agent_id, `+hostNameExpr+` AS name, os`+inAlertScope+q+` ORDER BY name, id`, append([]any{projectID}, args...)...)
+	rows, err := r.db.QueryContext(ctx, `SELECT id, agent_id, `+hostNameExpr+` AS name, os, agent_support`+inAlertScope+q+` ORDER BY name, id`, append([]any{projectID}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("scripts: hosts: %w", err)
 	}
@@ -279,7 +283,11 @@ func (r *ScriptsRepo) Hosts(ctx context.Context, reach HostReach, projectID stri
 	var out []ScriptHost
 	for rows.Next() {
 		var h ScriptHost
-		if err := rows.Scan(&h.ID, &h.AgentID, &h.Name, &h.OS); err != nil {
+		var support sql.NullString
+		if err := rows.Scan(&h.ID, &h.AgentID, &h.Name, &h.OS, &support); err != nil {
+			return nil, err
+		}
+		if h.AgentSupport, err = decodeAgentSupport(support); err != nil {
 			return nil, err
 		}
 		out = append(out, h)

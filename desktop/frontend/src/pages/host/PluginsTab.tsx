@@ -51,14 +51,16 @@ import PublisherBadge from "./plugins/PublisherBadge";
 import { usePluginLatest } from "./plugins/usePluginLatest";
 import InstallFromMarketplaceDialog from "./plugins/InstallFromMarketplaceDialog";
 import InstallFromFilesDialog from "./plugins/InstallFromFilesDialog";
+import { refusedPlugin } from "./lookonly/refusedPlugins";
 import { viewsNeedingPlugin } from "./views";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import GatedButton from "@/components/GatedButton";
 import InlineError from "@/components/InlineError";
 import { Alert } from "@/components/ui/alert";
 import CapabilityConfirmDialog from "@/components/CapabilityConfirmDialog";
 import CheckboxLabel from "@/components/CheckboxLabel";
-import { HostActionButton, useWhyNot } from "./HostContext";
+import { HostActionButton, useLookOnly, useWhyNot } from "./HostContext";
 import { useStartedTask } from "./plugins/useStartedTask";
 import PluginItem from "./PluginItem";
 import { lazyPart } from "@/components/lazyPart";
@@ -174,6 +176,7 @@ export default function PluginsTab({
     const upgradeTask = useStartedTask(!!upgrading, () => setUpgrading(null));
     // Newest marketplace version per installed plugin (#475).
     const latestOf = usePluginLatest(projectID, active && agentID !== "");
+    const lookOnly = useLookOnly();
     const mayNotSave = useWhyNot("plugins:manage");
     const mayNotChoose = useWhyNot("projects:secrets");
     const [configuring, setConfiguring] = useState<InstalledPlugin | null>(null);
@@ -242,10 +245,10 @@ export default function PluginsTab({
     const available = useMemo<SystemPlugin[]>(() => {
         const catalog = systemCatalog.data ?? [];
         return catalog.filter((p) => {
-            if (installedIDs.has(p.id)) return false;
+            if (installedIDs.has(p.id) || (lookOnly && refusedPlugin(p.id))) return false;
             return runsOn(p.os_targets, hostOS);
         });
-    }, [systemCatalog.data, installedIDs, hostOS]);
+    }, [systemCatalog.data, installedIDs, hostOS, lookOnly]);
     // The plugins that a host has if somebody chose them: their permissions can be changed.
     const chosen = useMemo(() => new Map(systemCatalog.data?.filter((p) => p.optional).map((p) => [p.id, p])), [systemCatalog.data]);
     const asked = useAsked(systemCatalog, hostOS, !!plugins.data);
@@ -272,16 +275,20 @@ export default function PluginsTab({
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: space[3] }}>
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: space[2] }}>
-                <Button size="sm" variant="outline" onClick={() => setFilesInstallerOpen(true)}>
-                    <Upload className="size-3.5" />
-                    {t("host:plugins.fromFiles")}
-                </Button>
-                <Button size="sm" onClick={() => setInstallerOpen(true)}>
-                    <Plus className="size-3.5" />
-                    {t("host:plugins.fromMarketplace")}
-                </Button>
-            </div>
+            {lookOnly ? (
+                <p className="text-sm text-text-secondary">{t("host:lookOnly.plugins")}</p>
+            ) : (
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: space[2] }}>
+                    <Button size="sm" variant="outline" onClick={() => setFilesInstallerOpen(true)}>
+                        <Upload className="size-3.5" />
+                        {t("host:plugins.fromFiles")}
+                    </Button>
+                    <Button size="sm" onClick={() => setInstallerOpen(true)}>
+                        <Plus className="size-3.5" />
+                        {t("host:plugins.fromMarketplace")}
+                    </Button>
+                </div>
+            )}
             <InlineError error={plugins.error} onRetry={plugins.refetch} />
             {list.length === 0 ? (
                 <StateView state="empty"
@@ -520,6 +527,7 @@ function PluginRow({
     // In the panel, whose host is that of the page.
     const { log, showLog } = useTerminals();
     const mayNotRead = useWhyNot("hosts:logs");
+    const lookOnly = useLookOnly();
     const lacks = onPermissions ? withheld(plugin) : [];
     return (
         <PluginItem
@@ -562,6 +570,8 @@ function PluginRow({
                         id={`enable-${plugin.id}`}
                         aria-label={t("host:plugins.enabled")}
                         checked={plugin.enabled}
+                        disabled={!!lookOnly}
+                        title={lookOnly || undefined}
                         onCheckedChange={(next) => onToggle(next)}
                     />
                     <DropdownMenu>
@@ -579,29 +589,14 @@ function PluginRow({
                                 <ScrollText className="size-4" />
                                 {t("host:plugins.logs")}
                             </DropdownMenuItem>
-                            {plugin.takes_settings && (
-                                <DropdownMenuItem onClick={onSettings}>
-                                    <Settings2 className="size-4" />
-                                    {t("host:plugins.settings")}
-                                </DropdownMenuItem>
+                            {!lookOnly && (
+                                <Changes
+                                    onSettings={plugin.takes_settings ? onSettings : undefined}
+                                    onPermissions={onPermissions}
+                                    onUpgrade={onUpgrade}
+                                    onUninstall={onUninstall}
+                                />
                             )}
-                            {onPermissions && (
-                                <DropdownMenuItem onClick={onPermissions}>
-                                    <ShieldCheck className="size-4" />
-                                    {t("host:plugins.permissions")}
-                                </DropdownMenuItem>
-                            )}
-                            <DropdownMenuItem onClick={onUpgrade}>
-                                <History className="size-4" />
-                                {t("host:plugins.changeVersion")}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                onClick={onUninstall}
-                                variant="destructive"
-                            >
-                                <Trash2 className="size-4" />
-                                {t("host:plugins.uninstall.do")}
-                            </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </>
@@ -642,15 +637,54 @@ function PluginRow({
                     className="mt-1"
                     title={t("plugins:withdrawn.title")}
                     action={
-                        <Button size="sm" variant="destructive" onClick={onUninstall}>
+                        <GatedButton why={lookOnly} size="sm" variant="destructive" onClick={onUninstall}>
                             {t("host:plugins.uninstall.do")}
-                        </Button>
+                        </GatedButton>
                     }
                 >
                     {t("plugins:withdrawn.installed", { reason: plugin.withdrawn_reason })}
                 </Alert>
             )}
         </PluginItem>
+    );
+}
+
+/** What the menu of a plugin changes on the host. */
+function Changes({
+    onSettings,
+    onPermissions,
+    onUpgrade,
+    onUninstall,
+}: {
+    onSettings?: () => void;
+    onPermissions?: () => void;
+    onUpgrade: () => void;
+    onUninstall: () => void;
+}) {
+    const t = useT();
+    return (
+        <>
+            {onSettings && (
+                <DropdownMenuItem onClick={onSettings}>
+                    <Settings2 className="size-4" />
+                    {t("host:plugins.settings")}
+                </DropdownMenuItem>
+            )}
+            {onPermissions && (
+                <DropdownMenuItem onClick={onPermissions}>
+                    <ShieldCheck className="size-4" />
+                    {t("host:plugins.permissions")}
+                </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onClick={onUpgrade}>
+                <History className="size-4" />
+                {t("host:plugins.changeVersion")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onUninstall} variant="destructive">
+                <Trash2 className="size-4" />
+                {t("host:plugins.uninstall.do")}
+            </DropdownMenuItem>
+        </>
     );
 }
 

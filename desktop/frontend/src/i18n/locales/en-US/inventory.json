@@ -266,6 +266,8 @@
         "others_other": "Also look on the {{count}} other Linux hosts of the project",
         "othersHint": "This also removes keys that were added since the last collection.",
         "lastWayIn": "A host where nobody could sign in by SSH afterwards stays as it is and waits for your approval on the page of the task.",
-        "tooMany": "These are {{n}} hosts; at most {{max}} can be changed at once."
+        "tooMany": "These are {{n}} hosts; at most {{max}} can be changed at once.",
+        "lookOnly_one": "{{count}} host with these keys is look only, so they stay there. Remove them on the host itself.",
+        "lookOnly_other": "{{count}} hosts with these keys are look only, so they stay there. Remove them on the hosts themselves."
     }
 }

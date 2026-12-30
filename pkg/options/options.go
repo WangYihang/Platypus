@@ -98,6 +98,12 @@ const (
 	EnvTLSCA            = "PLATYPUS_TLS_CA"
 	EnvTLSCAFile        = "PLATYPUS_TLS_CA_FILE"
 	EnvEnrollThrough    = "PLATYPUS_ENROLL_THROUGH"
+	// EnvLookOnly, set to 1 in the install command, marks the host look only on
+	// its first start (docs/design/look-only.md). It is not a flag: the mark is
+	// then kept in a file and read on every start, so a restart or a new
+	// install command without it does not lift it. There is no cli field for
+	// it, on purpose; the agent reads this variable directly at startup.
+	EnvLookOnly = "PLATYPUS_LOOK_ONLY"
 )
 
 var (
@@ -209,7 +215,8 @@ func parseArgs(argv []string) (*Options, error) {
 	var c cli
 	parser, err := kong.New(&c,
 		kong.Name("platypus-agent"),
-		kong.Description("Platypus managed-host agent. Run with an install token on first boot; subsequent runs reuse the persisted identity."),
+		kong.Description("Platypus managed-host agent. Run with an install token on first boot; subsequent runs reuse the persisted identity.\n\n"+
+			EnvLookOnly+"=1 with the install token or join key sets the host to look only. 'platypus-agent look-only [on|off]' says or changes that later."),
 		kong.Vars{"version": version.Version},
 		kong.UsageOnError(),
 	)

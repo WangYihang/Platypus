@@ -17,6 +17,7 @@ import (
 
 	extism "github.com/extism/go-sdk"
 
+	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
@@ -549,6 +550,9 @@ func (pctx *pluginCtx) openFSRead(path string) (*os.File, error) {
 		return nil, unresolvedAs("open", err)
 	}
 	defer t.close()
+	if err := pctx.lookOnlyReadCheck(path, t.path, opRead); err != nil {
+		return nil, err
+	}
 	f, err := t.open(pctx.fsReadAllowed)
 	if err != nil {
 		if errors.Is(err, errNotTheirFile) {
@@ -567,6 +571,9 @@ func (pctx *pluginCtx) openFSDir(path string) (*fsDir, string, error) {
 		return nil, "", unresolvedAs("readdir", err)
 	}
 	defer t.close()
+	if err := pctx.lookOnlyReadCheck(path, t.path, opListDir); err != nil {
+		return nil, "", err
+	}
 	d, err := t.openDir(pctx.fsReadAllowed)
 	if err != nil {
 		return nil, "", fmt.Errorf("readdir: %w", err)
@@ -580,32 +587,62 @@ func (pctx *pluginCtx) openFSDir(path string) (*fsDir, string, error) {
 func (pctx *pluginCtx) statFS(path string) (fs.FileInfo, error) {
 	t, err := pctx.findFSRead(path)
 	if isUnresolved(err) {
-		if link, lerr := pctx.checkFSReadlinkPath(path); lerr == nil {
-			st, err := lstatChecked(link, pctx.fsReadAllowed)
-			if err != nil {
-				return nil, fmt.Errorf("stat: %w", err)
-			}
-			return st, nil
+		if st, cerr, handled := pctx.statFSUnresolved(path); handled {
+			return st, cerr
 		}
 	}
 	if err != nil {
 		return nil, unresolvedAs("stat", err)
 	}
 	defer t.close()
+	if err := pctx.lookOnlyReadCheck(path, t.path, opStat); err != nil {
+		return nil, err
+	}
 	st, err := t.lstat(pctx.fsReadAllowed)
 	if err != nil {
 		return nil, fmt.Errorf("stat: %w", err)
 	}
 	if st.Mode()&fs.ModeIrregular != 0 {
-		// EvalSymlinks follows no junctions, opening one does.
-		if f, err := t.open(pctx.fsReadAllowed); err == nil {
-			defer f.Close()
-			if followed, err := f.Stat(); err == nil {
-				return followed, nil
-			}
+		if followed, ok := t.followIrregular(pctx.fsReadAllowed); ok {
+			return followed, nil
 		}
 	}
 	return st, nil
+}
+
+// statFSUnresolved stats a readable path that resolves only through a readlink
+// (an allowlisted symlink whose chain findFSRead could not walk). handled is
+// false when the path is not such a readlink, so the caller reports the
+// original error.
+func (pctx *pluginCtx) statFSUnresolved(path string) (info fs.FileInfo, err error, handled bool) {
+	link, lerr := pctx.checkFSReadlinkPath(path)
+	if lerr != nil {
+		return nil, nil, false
+	}
+	if cerr := pctx.lookOnlyReadCheck(path, link, opStat); cerr != nil {
+		return nil, cerr, true
+	}
+	st, serr := lstatChecked(link, pctx.fsReadAllowed)
+	if serr != nil {
+		return nil, fmt.Errorf("stat: %w", serr), true
+	}
+	return st, nil, true
+}
+
+// followIrregular re-stats an irregular entry (a Windows junction) by opening
+// it: EvalSymlinks follows no junctions, but opening one does. ok is false when
+// it cannot be opened or re-stated, so the caller keeps the lstat result.
+func (t *fsTarget) followIrregular(allow allowFunc) (fs.FileInfo, bool) {
+	f, err := t.open(allow)
+	if err != nil {
+		return nil, false
+	}
+	defer f.Close()
+	followed, err := f.Stat()
+	if err != nil {
+		return nil, false
+	}
+	return followed, true
 }
 
 // statEntry is statFS in its wire shape.
@@ -670,6 +707,9 @@ func (pctx *pluginCtx) fsReadlink(path string) envelope {
 	if err != nil {
 		return failed(err.Error())
 	}
+	if cerr := pctx.lookOnlyReadCheck(path, link, opReadlink); cerr != nil {
+		return failed(cerr.Error())
+	}
 	st, err := lstatChecked(link, pctx.fsReadAllowed)
 	if err != nil {
 		return failed("readlink: " + err.Error())
@@ -680,6 +720,14 @@ func (pctx *pluginCtx) fsReadlink(path string) envelope {
 	target, err := readlinkChecked(link, pctx.fsReadAllowed)
 	if err != nil {
 		return failed("readlink: " + err.Error())
+	}
+	// Under look-only the /proc/<pid>/fd give-back (netFDGiveBack) lets the two
+	// socket readers map a socket to its process; it must not disclose the path
+	// of any other kind of open file, so an fd link is answered only when it
+	// names a socket. Other readers never reach an fd link (the check above
+	// refuses it), so this narrows only the give-back.
+	if fdReadlinkWithheld(lookonly.Active(), link, target) {
+		return failed("not_found")
 	}
 	return okData(fsReadlinkResult{Target: target})
 }

@@ -137,5 +137,6 @@ it("names what is not shown, and how far back the rest goes", () => {
         "Logins, failed logins and commands are not shown: you need inventory:history.",
         "Some alerts are not shown: you need inventory:history.",
     ]);
-    expect(reach(all)).toBe("Goes back to: changes 9 Dec 2026, Platypus 1 Dec 2026. Nothing recorded: connections, alerts. Changes not collected yet: SSH. Environment: the host has more than is compared, so some changes are missing.");
+    expect(reach(all, { look_only: true })).not.toContain("Environment");
+    expect(reach(all, { look_only: false })).toBe("Goes back to: changes 9 Dec 2026, Platypus 1 Dec 2026. Nothing recorded: connections, alerts. Changes not collected yet: SSH. Environment: the host has more than is compared, so some changes are missing.");
 });

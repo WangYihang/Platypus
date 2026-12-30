@@ -48,7 +48,7 @@ func TestPluginSyncCompressesForAgentsThatUnpack(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, takesGzip := range []bool{true, false} {
-		reg, err := agentplugin.New(agentplugin.Options{Paths: agentplugin.NewPaths(t.TempDir())})
+		reg, err := agentplugin.New(agentplugin.Options{Paths: agentplugin.NewPaths(t.TempDir()), SystemPublisherKey: []byte(bundlePublisher(t).Pubkey)})
 		if err != nil {
 			t.Fatal(err)
 		}

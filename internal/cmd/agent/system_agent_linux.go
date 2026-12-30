@@ -63,3 +63,13 @@ func inContainer(proc string) bool {
 	line, _, _ := strings.Cut(rest, "\n")
 	return len(strings.Fields(line)) > 1
 }
+
+// dirOfAgent is the data directory of the agent pid, "" if it is another
+// program or what it runs with cannot be read.
+func dirOfAgent(pid int) string {
+	exe, err := os.Readlink(filepath.Join("/proc", strconv.Itoa(pid), "exe"))
+	if err != nil || !strings.HasPrefix(filepath.Base(exe), "platypus-agent") {
+		return ""
+	}
+	return runningDataDir("/proc", pid)
+}

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -118,6 +119,41 @@ func TestInstanceLock_SecondProcessRefusedUntilTheFirstDies(t *testing.T) {
 	time.AfterFunc(300*time.Millisecond, func() { _ = first.Process.Kill() })
 	if err := l.acquire(10 * time.Second); err != nil {
 		t.Fatalf("after the first process was killed: %v", err)
+	}
+}
+
+// `look-only off` restarts the agent that runs, or it would stay look only.
+func TestLookOnlyMain_SignalsTheRunningAgent(t *testing.T) {
+	dir := t.TempDir()
+	first := startHelper(t, "hold", []string{options.EnvDataDir + "=" + dir}, dir)
+	if pid, err := runningAgent(dir); err != nil || pid != first.Process.Pid {
+		t.Fatalf("runningAgent = %d, %v; want %d", pid, err, first.Process.Pid)
+	}
+	if rc := lookOnlyMain([]string{"off", "--data-dir", dir}); rc != 0 {
+		t.Fatalf("rc = %d", rc)
+	}
+	// The helper does not listen for the signal, so it ends.
+	if err := newInstanceLock(quietLogger(), dir).acquire(10 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if pid, err := runningAgent(t.TempDir()); err != nil || pid != 0 {
+		t.Fatalf("an agent %d for an empty directory, %v", pid, err)
+	}
+}
+
+// Who holds the lock of a directory may be in another container, where its pid
+// is another process: that one gets no signal.
+func TestRunningAgent_SignalsNobodyItDoesNotKnow(t *testing.T) {
+	dir := t.TempDir()
+	startHelper(t, "hold", []string{options.EnvDataDir + "=" + t.TempDir()}, dir)
+	if pid, err := runningAgent(dir); err == nil {
+		t.Fatalf("took %d for the agent of %s", pid, dir)
+	}
+	if err := os.WriteFile(filepath.Join(dir, instanceLockFile), []byte(strconv.Itoa(os.Getpid())), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if pid, err := runningAgent(dir); err == nil {
+		t.Fatalf("took %d for the agent of %s", pid, dir)
 	}
 }
 

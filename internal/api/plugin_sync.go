@@ -345,9 +345,12 @@ func prepareCode(ctx context.Context, last *v2pb.PluginInstallProgress, err erro
 	return operations.PrepareOther
 }
 
-// fits reports whether the build is for the system of the agent.
+// fits reports whether the build is for the agent: its system, and a look-only host takes only some.
 func (r *systemReconcile) fits(id string, info systemPluginInfo) bool {
 	if r.agentOS == "windows" && slices.Contains(notOnWindows, id) {
+		return false
+	}
+	if r.gate.support.RefusesPlugin(id) {
 		return false
 	}
 	if !platformMatches(info.OSTargets, r.agentOS) {

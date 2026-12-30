@@ -85,7 +85,8 @@ type LogSearchHost struct {
 	// OwnOnly: the agent may not read the entries of others in the journal.
 	OwnOnly bool `json:"own_only,omitempty"`
 	// Code is no_journal, no_file, not_a_file, not_readable, no_container,
-	// no_tool, not_reached (the search ended before its turn), or that of an error.
+	// no_tool, not_reached (the search ended before its turn), host_look_only
+	// (the host is set to look only and was not asked), or that of an error.
 	Code  string `json:"code,omitempty"`
 	Error string `json:"error,omitempty"`
 

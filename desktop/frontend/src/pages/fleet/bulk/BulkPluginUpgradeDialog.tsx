@@ -35,6 +35,7 @@ export default function BulkPluginUpgradeDialog({
                 label: t("hosts:upgrades.do"),
                 description: t("hosts:bulk.plugin.why"),
             }}
+            lookOnly={false}
             start={(agentIDs) =>
                 startBulkPluginUpgrade(
                     props.projectID,

@@ -100,3 +100,23 @@ it("offers a search that broke off again, and keeps the form over a reload", asy
     expect(screen.getByLabelText("Text")).toHaveValue("a-1 & b");
     expect(screen.getAllByRole("combobox")[0]).toHaveTextContent("Chosen hosts (1)");
 });
+
+it("leaves look-only hosts out, and says how many", async () => {
+    const lookOnly = (id: string) => ({ ...host(id), look_only: true });
+    vi.mocked(listMatchingHosts).mockResolvedValue([host("web"), lookOnly("db")]);
+    vi.mocked(searchLogs).mockImplementation((_, __, { onHost }) => {
+        onHost(web);
+        return Promise.resolve({ hosts: 1, entries: 2, masked_values: 0 });
+    });
+    const user = userEvent.setup();
+    open();
+    await user.type(screen.getByLabelText("Text"), "a-1");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText(/^1 host is look only and was not searched\./)).toBeInTheDocument();
+    expect(vi.mocked(searchLogs).mock.calls[0]?.[1]).toMatchObject({ agent_ids: ["a-web"] });
+
+    vi.mocked(listMatchingHosts).mockResolvedValue([lookOnly("db")]);
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText(/^These hosts are look only and cannot be searched\./)).toBeInTheDocument();
+    expect(searchLogs).toHaveBeenCalledTimes(1);
+});

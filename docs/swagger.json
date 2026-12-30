@@ -34819,6 +34819,7 @@
                         "invalid",
                         "future",
                         "plugin",
+                        "look_only",
                         "no_services",
                         "no_results",
                         "no_run"
@@ -39155,7 +39156,7 @@
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, those of a\nconnection check, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, host_look_only (the\nhost is set to look only: it was left out, or its agent refused it), those of a\nconnection check, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
                     "type": "string"
                 },
                 "connection": {
@@ -44858,7 +44859,7 @@
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code is no_journal, no_file, not_a_file, not_readable, no_container,\nno_tool, not_reached (the search ended before its turn), or that of an error.",
+                    "description": "Code is no_journal, no_file, not_a_file, not_readable, no_container,\nno_tool, not_reached (the search ended before its turn), host_look_only\n(the host is set to look only and was not asked), or that of an error.",
                     "type": "string"
                 },
                 "entries": {
@@ -47939,13 +47940,19 @@
             "type": "object",
             "required": [
                 "hosts",
-                "left_out"
+                "left_out",
+                "look_only"
             ],
             "properties": {
                 "hosts": {
                     "type": "integer"
                 },
                 "left_out": {
+                    "description": "LeftOut have another system than the interpreter is for.",
+                    "type": "integer"
+                },
+                "look_only": {
+                    "description": "LookOnly have the system, but are set to look only.",
                     "type": "integer"
                 }
             }
@@ -51268,7 +51275,7 @@
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, those of a\nconnection check, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, host_look_only (the\nhost is set to look only: it was left out, or its agent refused it), those of a\nconnection check, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
                     "type": "string"
                 },
                 "connection": {
@@ -54122,6 +54129,7 @@
                 "forwards_ports",
                 "id",
                 "last_seen_at",
+                "look_only",
                 "online",
                 "project_id",
                 "serves_ssh",
@@ -54244,6 +54252,10 @@
                 "latency_ms": {
                     "description": "LatencyMS is the round trip between the server and the agent, in\nmilliseconds, measured on the link with every heartbeat. Absent\nwhile the host is offline or not measured yet. In the list it is at\nmost about two minutes old.",
                     "type": "integer"
+                },
+                "look_only": {
+                    "description": "LookOnly: the agent advertised that the host is set to look only\n(docs/design/look-only.md), so it answers what looks and refuses all\nthat runs, writes, connects or installs. The web UI shows this and\nleaves the host out of what it would refuse; the agent refuses\nregardless of what the server knows.",
+                    "type": "boolean"
                 },
                 "machine": {
                     "description": "Machine is what tells the machine that the host runs on. Single host\nonly, not in the list.",
@@ -55156,6 +55168,7 @@
                 "bundle_commands",
                 "bundle_commands_strict",
                 "bundle_url",
+                "carries_server_ca",
                 "certificate",
                 "download_id",
                 "download_token",
@@ -55186,15 +55199,20 @@
                     "description": "BundleURL is the alternative single-string bootstrap form.\n`curl -fsSL \u003cbundle_url\u003e` returns a `pinst_\u003cbase64\u003e` token the\noperator pastes straight into `platypus-agent`. Use when the\ntarget machine can't pipe to a shell or when the operator\nwants to inspect the bundle before running it. Same install\ntoken underneath — choosing the script path or the bundle\npath consumes it identically.",
                     "type": "string"
                 },
+                "carries_server_ca": {
+                    "description": "CarriesServerCA is whether the strict commands carry the server's own CA.\nIt is true for \"carried_ca\", and also for \"unknown\" when the server could\nnot reach the address to check but has a CA of its own: the command then\ncarries it so a new host still trusts the server, which the page says so a\nhost behind a public-certificate proxy knows the download may fail there.",
+                    "type": "boolean"
+                },
                 "certificate": {
-                    "description": "Certificate is how the server saw the certificate at the address in the\ncommands. \"unknown\": it does not reach that address itself, or it is\nnone of its own.",
+                    "description": "Certificate is how the server saw the certificate at the address in the\ncommands. \"carried_ca\": it is the server's own, so the commands carry the\nserver's CA. \"unknown\": it does not reach that address itself, or it is\nnone of its own.",
                     "type": "string",
                     "enum": [
                         "trusted",
                         "untrusted",
                         "wrong_name",
                         "expired",
-                        "unknown"
+                        "unknown",
+                        "carried_ca"
                     ]
                 },
                 "download_id": {

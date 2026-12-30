@@ -36,7 +36,8 @@
             "journal": "Service (optional)",
             "file": "Path of the file",
             "container": "Name of the container"
-        }
+        },
+        "onlyLookOnly": "These hosts are look only and cannot be searched. See the system logs on the page of the host, under Logs."
     },
     "broken": "The search did not finish",
     "progress_one": "{{done}} of {{count}} host done. If you stop, what was found stays.",
@@ -88,6 +89,7 @@
         "notReadable": "The agent may not read {{name}}.",
         "noContainer": "There is no container named {{name}}.",
         "noTool": "It lacks the command setsid.",
+        "lookOnly": "Look only, not searched.",
         "noPlugin": "The process plugin is not installed on it.",
         "other": "Not searched: {{error}}"
     },
@@ -118,5 +120,7 @@
         "cut": "cut",
         "more_one": "Show {{count}} more",
         "more_other": "Show {{count}} more"
-    }
+    },
+    "lookOnly_one": "{{count}} host is look only and was not searched. Its system logs are on its own page, under Logs, unless it runs Windows.",
+    "lookOnly_other": "{{count}} hosts are look only and were not searched. Their system logs are on their own pages, under Logs, unless they run Windows."
 }

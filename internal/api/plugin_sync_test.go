@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -1114,5 +1115,29 @@ func TestSystemCatalogVerifiesPackages(t *testing.T) {
 	}
 	if want := map[string]string{"com.example.good": "1.0.0"}; !maps.Equal(got, want) {
 		t.Errorf("catalog = %v, want %v", got, want)
+	}
+}
+
+// A look-only host gets the plugins it answers, and none that it refuses.
+func TestReconcileSystemPlugins_LookOnly(t *testing.T) {
+	adv := currentAdvertisement()
+	adv.Features = append(slices.Clone(adv.Features), plugincompat.FeatureLookOnly)
+	gate := &pluginGate{support: plugincompat.Resolve(adv), now: time.Now, warnf: t.Logf, reqs: plugincompat.NewCache()}
+	sess, refused := &fakeSession{}, specsOf("com.platypus.sys-env-linux", "com.platypus.sys-file-caps-linux")
+	if err := reconcileSystemPlugins(t.Context(), sess, "agent-1", refused, "linux", "amd64", sysplugins.PrebuiltFS(), gate); err != nil {
+		t.Fatal(err)
+	}
+	var sent []string
+	for _, call := range sess.calls {
+		if call.pluginID == "" {
+			continue
+		}
+		sent = append(sent, call.pluginID)
+		if !lookonly.PluginAllowed(call.pluginID) {
+			t.Errorf("%s was sent to a look-only host", call.pluginID)
+		}
+	}
+	if !slices.Contains(sent, "com.platypus.sys-info") || !slices.Contains(sent, "com.platypus.sys-systemd-linux") {
+		t.Errorf("sent only %v", sent)
 	}
 }

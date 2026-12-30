@@ -9,6 +9,7 @@ import { qk } from "@/lib/queryKeys";
 import { useTableState } from "@/lib/useTableState";
 import { systemOf } from "@/lib/hostSystem";
 
+import { useHostContext } from "../../HostContext";
 import type { PluginUIProps } from "../registry";
 import { RedactionNotice } from "../shared/InventoryNotice";
 import LiveTable, { type LiveRows } from "../shared/LiveTable";
@@ -25,6 +26,7 @@ const REFRESH_MS = 15_000;
 // and container behind each port.
 export default function Listeners({ projectID, hostID, agentID, pluginID, hostOS, active }: PluginUIProps) {
     const t = useT();
+    const { host } = useHostContext();
     const { effectiveMs, chooseInterval } = useRefreshInterval(pluginID, agentID, REFRESH_MS);
     const state = useTableState(FILTERS, BY_PORT);
     const query = useQuery({
@@ -51,7 +53,7 @@ export default function Listeners({ projectID, hostID, agentID, pluginID, hostOS
                 intervalMs={effectiveMs}
                 onIntervalChange={chooseInterval}
             />
-            {answer && <Missing answer={answer} os={hostOS} />}
+            {answer && <Missing answer={answer} os={hostOS} lookOnly={host.look_only} />}
             <RedactionNotice redaction={answer?.redaction} masked={answer?.masked_values} />
             <LiveTable<Listener>
                 id="listeners"
@@ -71,7 +73,7 @@ export default function Listeners({ projectID, hostID, agentID, pluginID, hostOS
 }
 
 // Missing says why a listener may be without a process.
-function Missing({ answer, os }: { answer: HostListeners; os: string }) {
+function Missing({ answer, os, lookOnly }: { answer: HostListeners; os: string; lookOnly: boolean }) {
     const t = useT();
     const why = [];
     if (!answer.owners_supported) {
@@ -82,7 +84,7 @@ function Missing({ answer, os }: { answer: HostListeners; os: string }) {
         );
     }
     if (answer.unreadable_processes > 0) {
-        why.push(t("system:network.missing.unreadable", { count: answer.unreadable_processes }));
+        why.push(t(lookOnly ? "system:network.missing.lookOnly" : "system:network.missing.unreadable", { count: answer.unreadable_processes }));
     }
     if (answer.owners_limited) why.push(t("system:network.missing.tooMany"));
     return why.length > 0 && <Alert>{why.join(t("common:space"))}</Alert>;

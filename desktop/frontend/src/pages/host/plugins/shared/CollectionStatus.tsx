@@ -158,7 +158,7 @@ function CollectionWarnings({ warnings }: { warnings: string[] }) {
             <span>{t("system:shared.status.gapsBelow")}</span>
             <ul style={{ margin: 0, paddingLeft: space[4] }}>
                 {warnings.map((w) => (
-                    <li key={w}>{w}</li>
+                    <li key={w}>{reasonText(w)}</li>
                 ))}
             </ul>
         </div>

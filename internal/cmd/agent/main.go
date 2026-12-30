@@ -18,6 +18,9 @@ func Main() int {
 	if len(os.Args) > 1 && os.Args[1] == sshserve.Command {
 		return sshserve.Main(os.Args[2:])
 	}
+	if len(os.Args) > 1 && os.Args[1] == lookOnlyCommand {
+		return lookOnlyMain(os.Args[2:])
+	}
 	opts, err := options.InitOptions()
 	if err != nil {
 		printUsage(err)

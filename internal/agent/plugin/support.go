@@ -6,6 +6,7 @@ import (
 	"sort"
 	"sync/atomic"
 
+	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/internal/agent/runas"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
@@ -121,6 +122,12 @@ func SupportedFeatures() []string {
 		features = append(features, plugincompat.FeatureNeighbours)
 		// host_command (internal/agent/plugin/host_command.go).
 		features = append(features, plugincompat.FeatureFixedCommands)
+	}
+	if lookonly.Active() {
+		// The host is look only (docs/design/look-only.md): said at each
+		// connection so the server shows it and leaves the host out of what it
+		// would refuse. The agent refuses regardless of what the server knows.
+		features = append(features, plugincompat.FeatureLookOnly)
 	}
 	return features
 }

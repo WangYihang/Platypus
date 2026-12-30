@@ -122,14 +122,18 @@
         "bundleHint": "For offline or scripted hosts where <code>| sh</code> isn't appropriate. The downloader returns a self-contained <code>pinst_</code> token; pipe it straight to <code>platypus-agent</code> (binary must already be on the host).",
         "downloader": "Downloader",
         "skipTlsWhy": "Downloads the script and the agent without checking the server's certificate. Anyone on the way can then replace them, so turn it on only where the check cannot work.",
-        "skipTls": "Skip TLS verification"
+        "skipTls": "Skip TLS verification",
+        "trustDetails": "Having trouble with the certificate?",
+        "macosCurlCa": "On macOS the built-in curl may not read a certificate the server made. If this command reports a certificate error, pick another downloader above, such as Ruby, or install through a host that reaches the server."
     },
     "certificate": {
-        "trusted": "The server's certificate is trusted, so there is no need to skip the check.",
-        "untrusted": "The server's certificate is not from a public authority, for example self-signed: a new host cannot check it.",
+        "trusted": "The server's certificate is from a public authority, so the command checks it with the system's roots.",
+        "carried_ca": "The certificate at the address is the server's own, so the command carries the server's CA and a new host trusts the server through it.",
+        "untrusted": "The server's certificate is not from a public authority and is not one the server can hand over here, for example self-signed, a private CA the server does not have, or an incomplete chain. The check would fail: if a proxy with a trusted certificate is in front, turn this on.",
         "wrong_name": "The server's certificate does not name the address in the command, so the check would fail.",
         "expired": "The server's certificate has expired or is not valid yet, so the check would fail.",
-        "unknown": "The server cannot check the certificate at the address in the command. If the command reports a certificate error, turn this on.",
+        "unknown": "The server cannot check the certificate at the address in the command, and has no CA of its own to carry, so the command checks the server with the system's roots. If it reports a certificate error, fix the server's certificate or how the server reaches the address; turning this on is a last resort.",
+        "unknownCarries": "The server cannot reach the address to check the certificate, so the command carries the server's own CA: a new host that reaches the address and finds the server's own certificate trusts it through the CA. If a proxy with a public certificate is in front instead, the download may fail, because the carried CA does not vouch for it — fix how the server reaches the address, or its certificate, rather than turning this on. The quick way out is to let the server reach its own address and then make a new link after a minute, because the result of the check is kept that long.",
         "unknownSkip": "The server cannot check the certificate at the address in the command. Its own is not from a public authority: if a proxy with a trusted certificate is in front, turn this off."
     },
     "through": {
@@ -310,5 +314,11 @@
         "linux-amd64": "Default for Linux servers and containers.",
         "windows-amd64": "Default for Windows hosts.",
         "darwin-arm64": "Default for Macs with Apple silicon."
+    },
+    "lookOnly": {
+        "label": "Look only",
+        "what": "The server can show the state, software, logs and security problems of this host, but cannot run commands, read or write files or open a terminal. Afterwards, only the host itself can change this.",
+        "whatWindows": "The server can show the system information and usage of this host, but cannot run commands, read or write files or open a terminal. Afterwards, only the host itself can change this.",
+        "unknown": "The option cannot be added to this command. Install the agent without it, then run platypus-agent look-only on on the host."
     }
 }

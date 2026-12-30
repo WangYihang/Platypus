@@ -101,6 +101,29 @@ func TestRenderInstallScript_VerifiesSHA256(t *testing.T) {
 	}
 }
 
+// The served script is one function that only its last line calls, so a
+// download cut short — a tool that returns a partial body (PHP returns 0 even
+// then), or a closed connection — runs none of it. Every proper prefix of the
+// script must run nothing, where the whole script runs the agent.
+func TestRenderInstallScript_CutRunsNothing(t *testing.T) {
+	binDir := prepareChecksumScriptEnv(t)
+	sum := sha256.Sum256([]byte(fakeAgentBody))
+	platforms := []ManifestArtifact{{OS: "linux", Arch: "amd64", SHA256: hex.EncodeToString(sum[:])}}
+	env := map[string]string{"FAKE_UNAME_S": "Linux", "FAKE_UNAME_M": "x86_64"}
+	full := renderInstallScriptForPlatforms(testConsume(), installPins{ServerKey: testServerKey}, "distributor.example.com", false, platforms)
+
+	if out, err := runGeneratedScript(t, full, binDir, env); err != nil || !strings.Contains(out, "AGENT_RAN") {
+		t.Fatalf("the whole script did not run the agent: err=%v\n%s", err, out)
+	}
+	lines := strings.Split(strings.TrimRight(full, "\n"), "\n")
+	for i := 1; i < len(lines); i++ {
+		cut := strings.Join(lines[:i], "\n") + "\n"
+		if out, _ := runGeneratedScript(t, cut, binDir, env); strings.Contains(out, "AGENT_RAN") {
+			t.Fatalf("a script cut after line %d of %d ran the agent:\n%s", i, len(lines), out)
+		}
+	}
+}
+
 // The download TLS mode is never handed to the agent: a forced
 // insecure bootstrap download must not end up in anything persisted.
 func TestRenderInstallScript_DoesNotExportDownloadTLS(t *testing.T) {

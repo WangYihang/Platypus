@@ -108,6 +108,8 @@
         "windows_one": "{{count}} Windows host does not run it.",
         "windows_other": "{{count}} Windows hosts do not run it.",
         "others_one": "{{count}} host without Windows does not run it.",
-        "others_other": "{{count}} hosts without Windows do not run it."
+        "others_other": "{{count}} hosts without Windows do not run it.",
+        "lookOnly_one": "{{count}} more is look only and is left out.",
+        "lookOnly_other": "{{count}} more are look only and are left out."
     }
 }

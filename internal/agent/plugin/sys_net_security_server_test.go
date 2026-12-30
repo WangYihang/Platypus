@@ -90,9 +90,9 @@ func expiredCertificate(t *testing.T) (path, key string) {
 // against the two real plugins: this machine, plus two sockets and a
 // certificate of its own.
 func TestSysNetSecurityLinux_CollectedByServer(t *testing.T) {
-	reg, paths := newInventoryRegistry(t)
-	addSourceInventoryPlugin(t, reg, paths, "sys-net-security-linux", inventory.NetworkSecurityPluginID, "sys_net_security_linux.wasm", []pluginbundle.CapabilityID{"fs.read"})
-	addSourceInventoryPlugin(t, reg, paths, "sys-firewall-linux", "com.platypus.sys-firewall-linux", "sys_firewall_linux.wasm", []pluginbundle.CapabilityID{"exec"})
+	reg, paths, sk, pk := newInventoryRegistry(t)
+	addSourceInventoryPlugin(t, reg, paths, sk, pk, "sys-net-security-linux", inventory.NetworkSecurityPluginID, "sys_net_security_linux.wasm", []pluginbundle.CapabilityID{"fs.read"})
+	addSourceInventoryPlugin(t, reg, paths, sk, pk, "sys-firewall-linux", "com.platypus.sys-firewall-linux", "sys_firewall_linux.wasm", []pluginbundle.CapabilityID{"exec"})
 	path, key := expiredCertificate(t)
 	tcp, err := net.Listen("tcp4", "0.0.0.0:0")
 	if err != nil {

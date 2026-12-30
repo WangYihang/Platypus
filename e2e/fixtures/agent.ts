@@ -72,6 +72,8 @@ interface SpawnAgentOpts {
     asOnHost?: boolean;
     // What the agent finds instead of this machine's; see canPretend.
     machine?: Machine;
+    // Install it so that the host only lets itself be looked at.
+    lookOnly?: boolean;
 }
 
 interface Machine {
@@ -126,9 +128,11 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
     ];
     args.push(creds.pat);
 
-    const env = opts.ownHome
-        ? { ...creds.trustEnv, HOME: fs.mkdtempSync(path.join(os.tmpdir(), "platypus-e2e-home-")) }
-        : creds.trustEnv;
+    const env = {
+        ...creds.trustEnv,
+        ...(opts.ownHome && { HOME: fs.mkdtempSync(path.join(os.tmpdir(), "platypus-e2e-home-")) }),
+        ...(opts.lookOnly && { PLATYPUS_LOOK_ONLY: "1" }),
+    };
     const before = opts.machine
         ? pretend(opts.machine)
         : opts.asOnHost && fs.existsSync("/run/systemd/container") && canPretend()

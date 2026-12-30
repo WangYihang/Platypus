@@ -1,5 +1,7 @@
 import { detailForms } from "@/i18n";
 
+import { lookOnlyRefusal } from "./lookOnly";
+
 // The details of problems come in English without codes, in a closed list of
 // forms. internal/translate/details.go reads the same list.
 
@@ -53,7 +55,7 @@ function byForm(sent: string, of?: "changes"): string | undefined {
 
 /** Why something failed, in the user's language if it has a form. It is often
  *  text of a program, which must stay whole. */
-export const reasonText = (sent: string) => byForm(sent) ?? sent;
+export const reasonText = (sent: string) => lookOnlyRefusal(sent) ?? byForm(sent) ?? sent;
 
 /** What changed on a host, as internal/changes names it. */
 export const changeTitle = (sent: string) => byForm(sent, "changes") ?? sent;

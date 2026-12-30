@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/hardwareid"
@@ -357,12 +356,8 @@ func scanHostRow(s rowScanner) (*Host, error) {
 	h.ConflictHostID, h.ConflictField, h.ConflictKeptHostID = conflictHostID.String, conflictField.String, conflictKept.String
 	h.ConflictKeptField, h.HardwareMissing = keptField.String, hwMissing.String
 	h.Hardware = hardwareid.Values{UUID: hwUUID.String, Serial: hwSerial.String, Model: hwModel.String}
-	if agentSupport.Valid && agentSupport.String != "" {
-		var adv plugincompat.Advertisement
-		if err := json.Unmarshal([]byte(agentSupport.String), &adv); err != nil {
-			return nil, fmt.Errorf("hosts: decode agent_support: %w", err)
-		}
-		h.AgentSupport = &adv
+	if h.AgentSupport, err = decodeAgentSupport(agentSupport); err != nil {
+		return nil, err
 	}
 	if archivedAt.Valid {
 		t := archivedAt.Time
