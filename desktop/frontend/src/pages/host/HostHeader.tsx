@@ -33,10 +33,10 @@ import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 import type { HostEnd } from "./AgentEnd";
 import { latencyText } from "./format";
 import HostTags from "./HostTags";
-import { LookOnlyMark } from "./lookonly/LookOnlyNote";
 import Trans from "@/i18n/Trans";
 import { useT, withTexts } from "@/i18n";
 
+const LookOnlyMark = withoutSpinner(lazyPart(() => import("./lookonly/LookOnlyMark")));
 const AgentEnd = withoutSpinner(lazyPart(withTexts(() => import("./AgentEnd"), "host")));
 const ReportDialog = lazyPart(withTexts(() => import("./ReportDialog"), "alerts", "findings", "host", "inventory"), ({ onClose }) => ({
     open: true,

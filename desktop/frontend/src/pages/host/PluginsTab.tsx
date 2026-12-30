@@ -589,29 +589,13 @@ function PluginRow({
                                 <ScrollText className="size-4" />
                                 {t("host:plugins.logs")}
                             </DropdownMenuItem>
-                            {plugin.takes_settings && !lookOnly && (
-                                <DropdownMenuItem onClick={onSettings}>
-                                    <Settings2 className="size-4" />
-                                    {t("host:plugins.settings")}
-                                </DropdownMenuItem>
-                            )}
-                            {onPermissions && !lookOnly && (
-                                <DropdownMenuItem onClick={onPermissions}>
-                                    <ShieldCheck className="size-4" />
-                                    {t("host:plugins.permissions")}
-                                </DropdownMenuItem>
-                            )}
                             {!lookOnly && (
-                                <>
-                                    <DropdownMenuItem onClick={onUpgrade}>
-                                        <History className="size-4" />
-                                        {t("host:plugins.changeVersion")}
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={onUninstall} variant="destructive">
-                                        <Trash2 className="size-4" />
-                                        {t("host:plugins.uninstall.do")}
-                                    </DropdownMenuItem>
-                                </>
+                                <Changes
+                                    onSettings={plugin.takes_settings ? onSettings : undefined}
+                                    onPermissions={onPermissions}
+                                    onUpgrade={onUpgrade}
+                                    onUninstall={onUninstall}
+                                />
                             )}
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -662,6 +646,45 @@ function PluginRow({
                 </Alert>
             )}
         </PluginItem>
+    );
+}
+
+/** What the menu of a plugin changes on the host. */
+function Changes({
+    onSettings,
+    onPermissions,
+    onUpgrade,
+    onUninstall,
+}: {
+    onSettings?: () => void;
+    onPermissions?: () => void;
+    onUpgrade: () => void;
+    onUninstall: () => void;
+}) {
+    const t = useT();
+    return (
+        <>
+            {onSettings && (
+                <DropdownMenuItem onClick={onSettings}>
+                    <Settings2 className="size-4" />
+                    {t("host:plugins.settings")}
+                </DropdownMenuItem>
+            )}
+            {onPermissions && (
+                <DropdownMenuItem onClick={onPermissions}>
+                    <ShieldCheck className="size-4" />
+                    {t("host:plugins.permissions")}
+                </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onClick={onUpgrade}>
+                <History className="size-4" />
+                {t("host:plugins.changeVersion")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onUninstall} variant="destructive">
+                <Trash2 className="size-4" />
+                {t("host:plugins.uninstall.do")}
+            </DropdownMenuItem>
+        </>
     );
 }
 

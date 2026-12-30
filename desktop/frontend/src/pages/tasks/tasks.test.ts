@@ -119,6 +119,9 @@ describe("what became of a host", () => {
     });
 
     it("explains codes, plugin outcomes, exit codes and falls back to the server's text", () => {
+        expect(hostSentence("exec", host("failed", { code: "agent_error", error: "host_look_only: exec is refused" }))).toBe(
+            "This host is look only, so its agent refused this. That can only be changed on the host itself.",
+        );
         expect(hostSentence("exec", host("offline"))).toBe("The agent was not connected. Nothing was sent.");
         expect(hostSentence("agent_upgrade", host("failed", { code: "busy", error: "x" }))).toBe(
             "Another task was already upgrading this agent.",

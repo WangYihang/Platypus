@@ -34,6 +34,14 @@ describe("host views", () => {
         expect(titles("linux", false)).toEqual(titles("linux").filter((t) => !["Files", "Disk space", "Reachability", "Port forwarding", "Remote desktop", "SSH tools"].includes(t)));
     });
 
+    it("leave out what a look-only host refuses", () => {
+        const keys = (os: string) => hostViews({ os, look_only: true }, { can: () => true }).map((v) => v.key);
+        for (const key of ["files", "environment", "history", "mounts", "file-integrity"]) expect(keys("linux"), key).not.toContain(key);
+        for (const key of ["info", "services", "packages", "users", "logs", "security"]) expect(keys("linux"), key).toContain(key);
+        // What takes PowerShell is not there yet.
+        expect(keys("windows")).toEqual(["info", "timeline", "usage", "reports", "plugins"]);
+    });
+
     it("know which plugins are missing, per OS", () => {
         const processes = findView("processes").view!;
         const installed = new Set(["com.platypus.sys-process"]);

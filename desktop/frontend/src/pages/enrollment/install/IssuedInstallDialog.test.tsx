@@ -66,3 +66,20 @@ it("keeps the choice made by hand", async () => {
     await user.click(screen.getByRole("tab", { name: "offline bundle" }));
     expect(screen.getByText("bundle-loose")).toBeInTheDocument();
 });
+
+it("adds the look-only option to the command, or says that it cannot", async () => {
+    const curl = "sh -c 'curl \"$1\" | sh' sh 'https://srv.example/i'";
+    const { unmount } = render(dialog({ ...issued("trusted", false), target_os: "linux", install_commands_strict: { curl } }));
+    await userEvent.click(screen.getByRole("switch", { name: "Look only" }));
+    expect(screen.getByText(`env PLATYPUS_LOOK_ONLY=1 ${curl}`)).toBeInTheDocument();
+    expect(await screen.findByTestId("look-only-rules")).toHaveTextContent(/System logs can still be read/);
+    unmount();
+
+    render(dialog({ ...issued("trusted", false), target_os: "windows", install_commands_strict: { powershell: "strict" } }));
+    await userEvent.click(screen.getByRole("switch", { name: "Look only" }));
+    expect(screen.queryByText("strict")).toBeNull();
+    expect(screen.getByText(/cannot be added to this command/)).toBeInTheDocument();
+    const rules = await screen.findByTestId("look-only-rules");
+    expect(rules).toHaveTextContent(/Not available yet on a look-only Windows host/);
+    expect(rules).toHaveTextContent(/Services/);
+});

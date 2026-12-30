@@ -1,6 +1,6 @@
 {
     "title": "Look only",
-    "about": "The agent on this host answers what looks, and refuses everything else. The server cannot change that.",
+    "about": "The agent on this host only lets the server look, and refuses everything else. The server cannot change that.",
     "seen": {
         "title": "Allowed",
         "system": "See system information and usage",

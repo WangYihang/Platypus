@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -29,10 +29,10 @@ const host = {
     last_seen_at: new Date().toISOString(),
 } as Host;
 
-const show = (role: string | Permission[], live = true) =>
+const show = (role: string | Permission[], live = true, look_only = false) =>
     renderWithQueryClient(
         <MemoryRouter>
-            <HostHeader host={host} access={accessAs(role)} live={live} />
+            <HostHeader host={{ ...host, look_only }} access={accessAs(role)} live={live} />
         </MemoryRouter>,
     );
 const terminal = () => screen.queryByRole("button", { name: "Open terminal" });
@@ -49,6 +49,16 @@ describe("<HostHeader>", () => {
         show("admin");
         expect(terminal()).toBeEnabled();
         expect(await menu()).toEqual(["Mute alerts…", "Stop agent…", "Remove host…"]);
+    });
+
+    it("offers no terminal and no stop on a look-only host, and says what it is", async () => {
+        show("admin", true, true);
+        expect(terminal()).toBeNull();
+        await userEvent.click(await screen.findByRole("button", { name: "Look only" }));
+        const dialog = await screen.findByRole("dialog", { name: "Look only" });
+        expect(dialog).toHaveTextContent("sudo platypus-agent look-only off");
+        await userEvent.click(within(dialog).getAllByRole("button", { name: "Close" })[0]!);
+        expect(await menu()).toEqual(["Mute alerts…", "Remove host…"]);
     });
 
     it("offers an admin to archive or remove what is offline", async () => {

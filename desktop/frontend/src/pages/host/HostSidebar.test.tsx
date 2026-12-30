@@ -19,3 +19,14 @@ it("says that a view lacks its plugin only when that does not come any more", ()
     rerender(sidebar(false));
     expect(screen.getByTestId("host-view-services")).toHaveTextContent(/Needs plugin/);
 });
+
+it("has no empty group on a look-only Windows host", () => {
+    render(
+        <MemoryRouter>
+            <HostSidebar host={{ os: "windows", look_only: true }} access={access} href={(key) => key} installed={new Set()} preparing={false} reports={[]} liveSessions={0} pending={false} />
+        </MemoryRouter>,
+    );
+    expect(screen.getAllByRole("list").map((l) => l.children.length)).not.toContain(0);
+    expect(screen.queryByTestId("host-view-services")).toBeNull();
+    expect(screen.getByTestId("host-view-usage")).toBeInTheDocument();
+});

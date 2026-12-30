@@ -9,6 +9,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - Install commands now check the server by default and, when the server has its own CA, carry it, so a host behind a private CA still trusts the server. The carried CA is added to the trust and the name is always checked; on most systems (Debian's curl and wget among them) the public roots stay in play alongside it, while Windows PowerShell 5.1 trusts the carried CA alone. Commands handed out before keep working, and nothing needs to change.
 
+### Added
+
+- (web, server) **Look-only hosts in the web UI** (#710): a host whose agent is set to look only has a mark in the list and on its page, with what it allows, what it refuses and how to end that on the host. What the agent would refuse is not offered, a refusal that still comes is one sentence, and tasks, scripts and log searches on several hosts leave these hosts out and say how many. *Look only* beside the install command installs a new host this way. On Windows such a host shows only its system information and usage for now.
+- (api) `look_only` of a host, and of `GET …/script_hosts`: how many hosts a script leaves out for this.
+
 ### Changed
 
 - (web, server) **The install command checks the server** (#709): the command a new host runs carries the server's own CA and checks the server against it, with the name always checked, so a certificate for the wrong name — or one that neither the carried CA nor the system roots vouch for — downloads and runs nothing, while a certificate renewed under the same CA keeps working. On most systems the system roots stay in play alongside the carried CA, so a publicly-issued certificate for the right name is also accepted; Windows PowerShell 5.1 trusts the carried CA alone. The "through another host" command tries the carried CA first and then the system roots, both checking the name, so a gateway that reaches the server by a different path still enrolls. The fetched script goes to a file and runs only once it arrived whole (its end marker present), for every download tool. *Skip TLS verification* starts off and is folded away; turn it on for a certificate that is expired or for another name, or a proxy whose CA the server cannot get.

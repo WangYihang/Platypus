@@ -51,45 +51,8 @@ export default function IssuedInstallDialog({
         });
     }
 
-    // Pick the per-flavour map for both the script and bundle tabs.
-    // Both are server-rendered; the FE just selects by downloader
-    // key. Older server builds without these maps fall back to the
-    // legacy install_command for the script side and degrade the
-    // bundle one-liner gracefully.
-    const scriptCommands = useMemo<Record<string, string>>(() => {
-        if (!result) return {};
-        const fromServer = skipTLS
-            ? result.install_commands
-            : result.install_commands_strict;
-        if (fromServer && Object.keys(fromServer).length > 0) {
-            return fromServer;
-        }
-        return { [defaultDownloader(result.target_os)]: result.install_command };
-    }, [result, skipTLS]);
-
-    const bundleCommands = useMemo<Record<string, string>>(() => {
-        if (!result) return {};
-        const fromServer = skipTLS
-            ? result.bundle_commands
-            : result.bundle_commands_strict;
-        return fromServer ?? {};
-    }, [result, skipTLS]);
-
-    const scriptOneLiner = result
-        ? scriptCommands[downloader] ?? result.install_command
-        : "";
-    const bundleOneLiner = bundleCommands[downloader] ?? "";
+    const { scriptCommands, scriptOneLiner, bundleOneLiner, macosCurl } = useCommands(result, skipTLS, downloader);
     const uses = result?.max_uses ?? 1;
-
-    // macOS ships only curl among these tools, and its built-in curl has
-    // not always read a CA that the server made. Warn before the user hits
-    // a certificate error, but only when the command actually carries a CA
-    // (the server made its own) and the check is on.
-    const macosCurlCaveat =
-        tab === "script" &&
-        result?.target_os === "darwin" &&
-        !skipTLS &&
-        (scriptCommands.curl ?? "").includes("--cacert");
 
     return (
         <SecretDialog
@@ -129,7 +92,7 @@ export default function IssuedInstallDialog({
             </div>
             <LookOnlySwitch os={result?.target_os} checked={lookOnly} onChange={setLookOnly} />
             <InstallCommand text={tab === "script" ? scriptOneLiner : bundleOneLiner} lookOnly={lookOnly} />
-            {macosCurlCaveat && (
+            {tab === "script" && macosCurl && (
                 <p className="text-xs text-text-muted" data-testid="macos-curl-ca">
                     {t("enrollment:issued.macosCurlCa")}
                 </p>
@@ -137,4 +100,44 @@ export default function IssuedInstallDialog({
             {result && <ThroughHosts result={result} lookOnly={lookOnly} />}
         </SecretDialog>
     );
+}
+
+function useCommands(result: IssueInstallResponse | null, skipTLS: boolean, downloader: string) {
+    // Pick the per-flavour map for both the script and bundle tabs.
+    // Both are server-rendered; the FE just selects by downloader
+    // key. Older server builds without these maps fall back to the
+    // legacy install_command for the script side and degrade the
+    // bundle one-liner gracefully.
+    const scriptCommands = useMemo<Record<string, string>>(() => {
+        if (!result) return {};
+        const fromServer = skipTLS
+            ? result.install_commands
+            : result.install_commands_strict;
+        if (fromServer && Object.keys(fromServer).length > 0) {
+            return fromServer;
+        }
+        return { [defaultDownloader(result.target_os)]: result.install_command };
+    }, [result, skipTLS]);
+
+    const bundleCommands = useMemo<Record<string, string>>(() => {
+        if (!result) return {};
+        const fromServer = skipTLS
+            ? result.bundle_commands
+            : result.bundle_commands_strict;
+        return fromServer ?? {};
+    }, [result, skipTLS]);
+
+    const scriptOneLiner = result
+        ? scriptCommands[downloader] ?? result.install_command
+        : "";
+    const bundleOneLiner = bundleCommands[downloader] ?? "";
+    // macOS ships only curl among these tools, and its built-in curl has
+    // not always read a CA that the server made. Warn before the user hits
+    // a certificate error, but only when the command actually carries a CA
+    // (the server made its own) and the check is on.
+    const macosCurl =
+        result?.target_os === "darwin" &&
+        !skipTLS &&
+        (scriptCommands.curl ?? "").includes("--cacert");
+    return { scriptCommands, scriptOneLiner, bundleOneLiner, macosCurl };
 }

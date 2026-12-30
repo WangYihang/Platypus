@@ -1,4 +1,4 @@
-import { Suspense, useId } from "react";
+import { useId } from "react";
 
 import { lazyPart, withoutSpinner } from "@/components/lazyPart";
 import { Switch } from "@/components/ui/switch";
@@ -30,11 +30,7 @@ export default function LookOnlySwitch({ os, checked, onChange }: Props) {
                     </p>
                 </div>
             </div>
-            {checked && (
-                <Suspense fallback={null}>
-                    <LookOnlyRules os={os} />
-                </Suspense>
-            )}
+            {checked && <LookOnlyRules os={os} />}
         </div>
     );
 }

@@ -32,7 +32,6 @@ import { useApprovalMutations } from "./fleet/useApprovalMutations";
 import { HostContextProvider } from "./host/HostContext";
 import HostHeader from "./host/HostHeader";
 import HostSidebar from "./host/HostSidebar";
-import LookOnlyNote from "./host/lookonly/LookOnlyNote";
 import RequiresPlugins from "./host/RequiresPlugins";
 import { HOST_VIEW_COMPONENTS, loadFiles, prepareView } from "./host/plugins/registry";
 import { type HostView as View, type HostViewKey, findView, lookOnlyRefuses, viewPlugins } from "./host/views";
@@ -42,6 +41,7 @@ import { lazyPart, withoutSpinner } from "@/components/lazyPart";
 
 const StartCommand = withoutSpinner(lazyPart(withTexts(() => import("./host/StartCommand"), "host")));
 
+const LookOnlyNote = withoutSpinner(lazyPart(withTexts(() => import("./host/lookonly/LookOnlyNote"), "host")));
 const RefusedView = lazyPart(withTexts(() => import("./host/lookonly/RefusedView"), "host", "lookOnly"));
 
 // How soon the page notices that a host went away without a word.
@@ -140,23 +140,37 @@ export default function HostView({ projectID, hostID, view: segment, bare }: Pro
                         </div>
                         <Banner host={host} live={live} canDecide={access.can("hosts:manage")} />
                         <HostHeader host={host} access={access} live={live} view={shown} />
-                        {host.look_only && shown?.key === "info" && <LookOnlyNote host={host} />}
                         {preparation && <Prepared host={host} p={preparation} access={mine} />}
-                        {!shown ? (
-                            <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
-                        ) : lookOnlyRefuses(shown, host) ? (
-                            <Suspense fallback={<StateView state="loading" />}>
-                                <RefusedView view={shown} os={os} href={hostHref(project.slug, hostID)} />
-                            </Suspense>
-                        ) : pending && shown.key !== "info" ? (
-                            <StateView state="empty" title={t("host:page.nothingYet")} description={t("host:page.approveFirst")} />
+                        {shown ? (
+                            <Shown view={shown} host={host} pending={pending} href={hostHref(project.slug, hostID)} />
                         ) : (
-                            <Views active={shown} host={host} projectID={projectID} />
+                            <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
                         )}
                     </div>
                 </div>
             </div>
         </HostContextProvider>
+    );
+}
+
+// Shown is the view, or why the host has nothing for it.
+function Shown({ view, host, pending, href }: { view: View; host: Host; pending: boolean; href: string }) {
+    const t = useT();
+    if (lookOnlyRefuses(view, host)) {
+        return (
+            <Suspense fallback={<StateView state="loading" />}>
+                <RefusedView view={view} os={host.os} href={href} />
+            </Suspense>
+        );
+    }
+    if (pending && view.key !== "info") {
+        return <StateView state="empty" title={t("host:page.nothingYet")} description={t("host:page.approveFirst")} />;
+    }
+    return (
+        <>
+            {host.look_only && view.key === "info" && <LookOnlyNote host={host} />}
+            <Views active={view} host={host} projectID={host.project_id} />
+        </>
     );
 }
 
