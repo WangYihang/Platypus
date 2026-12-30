@@ -60,7 +60,7 @@ func sourceBuiltSysFilesRead(t *testing.T) *agentplugin.Registry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg, err := agentplugin.New(agentplugin.Options{Paths: paths})
+	reg, err := agentplugin.New(agentplugin.Options{Paths: paths, SystemPublisherKey: []byte(pluginbundle.EncodePublicKey(pk, ""))})
 	if err != nil {
 		t.Fatal(err)
 	}
