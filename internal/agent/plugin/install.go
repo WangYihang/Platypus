@@ -9,6 +9,7 @@ import (
 
 	"github.com/jedisct1/go-minisign"
 
+	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -138,6 +139,13 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 	}
 	if code, err := checkManifestForInstall(manifest, params); err != nil {
 		return failBytes(code, err)
+	}
+	// A look-only host does not install a plugin older than the version its
+	// commands were audited against (fail fast; the per-call gate enforces it too).
+	if lookonly.Active() {
+		if reason := lookonly.VersionFloorRefusal(params.PluginID, manifest.Version); reason != "" {
+			return failBytes("look_only_version_floor", fmt.Errorf("%s", reason))
+		}
 	}
 
 	if !r.changes.TryRLock() {
