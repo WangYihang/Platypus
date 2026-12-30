@@ -1,6 +1,6 @@
-# What is new in 2.12.0
+# What is new in 2.13.0
 
-What v2.12.0 has for you, if you come from v2.11.0. Every change, with its routes and
+What the next release has for you, if you come from v2.11.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
 - **From v2.10.0**: read [what v2.11.0 brought](whats-new.md#before-you-upgrade-to-2110) as well.
@@ -15,18 +15,36 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ## Before you upgrade
 
-[Upgrading](upgrading.md#from-v2110-to-v2120) has the steps, and how to go back.
+[Upgrading](upgrading.md#from-v2110-to-v2130) has the steps, and how to go back.
 
-- **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
-- **Recordings of terminals are packed**, and v2.11.0 cannot play those. So go back only with the backup, and upgrade several replicas soon after each other.
-- **Upgrade `platypus-cli` too**, to come back to a terminal with it.
-- **Then upgrade the agents.** The ones you have go on working.
+- **Back up first**, with the [recordings](upgrading.md#from-v2110-to-v2130). Recordings of terminals are packed, and v2.11.0 cannot play those, so go back only with this backup. Upgrade several replicas soon after each other.
+- **Scripts that sign in with a password** and make a token, or give somebody access, [send one more header](upgrading.md#scripts-that-sign-in-with-a-password). Access tokens go on working.
+- **System plugins signed with a key of your own** need [agents built with the same key](upgrading.md#from-v2110-to-v2130).
+- **Then upgrade the agents and `platypus-cli`.** The agents you have go on working, but only new ones can be set to look only.
 
 ## What is new since v2.11.0
 
 ### Sign in
 
 - [Sign in with a passkey](passkeys.md): a fingerprint, your face or the PIN of the device in place of the password and the code. It needs a domain name and a certificate that browsers trust.
+
+### Look-only hosts
+
+- [A host can be set to look only](look-only.md): its agent shows what is there, and refuses terminals, commands and changes, whoever asks. This can be turned off only on the host.
+- Turn it on beside the install command, or on the host with `platypus-agent look-only on`. The host has a mark in the list and on its page.
+- Tasks, scripts and log searches on several hosts leave these hosts out, and say how many before you start.
+
+### Tokens, users and rights
+
+- [A new access token asks who you are](hardening.md#a-second-factor), with a passkey, or the password and the code. So does [giving somebody else access](permissions.md#what-asks-who-you-are): a new user, an invitation, a password for somebody else, more rights. A stolen session is not enough for these any more.
+- One answer is enough for 5 minutes. For administrators the page asks each time.
+- A new password revokes your access tokens and links, unless you choose to keep them. The page lists them first.
+- [Channels of the server can tell of accounts and rights](alerts.md#accounts-and-rights): a new administrator, a token with wide rights, an administrator who signs in from a new network, many failed sign-ins.
+- *Admin → Activity* shows the activity log of the server.
+
+### Add a host
+
+- [The install command checks the server](agent-link.md#when-the-certificate-is-not-checked). It carries the CA of the server if it has one of its own, so a host that reaches the wrong server downloads and runs nothing.
 
 ### Fix a vulnerability
 

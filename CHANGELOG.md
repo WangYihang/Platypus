@@ -5,93 +5,67 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
-### Upgrading (next)
+### Upgrading (v2.13.0)
 
-- **A script that signs in with a password and then makes an access token** gets 403 `confirmation_required`. It has to call `POST /account/confirm` first; see [the guide](docs/upgrading.md#from-v2120-to-the-next-version). Existing tokens, programs that use them and older versions of `platypus-cli` go on working.
+- This version follows v2.11.0. [The guide](docs/upgrading.md#from-v2110-to-v2130) has the steps, and how to go back.
+- **To go back, you need the backup from before the upgrade, made with the recordings.** v2.11.0 cannot play recordings of terminals that this version has packed. Upgrade all replicas soon after each other.
+- **A script that signs in with a password and then makes an access token** gets 403 `confirmation_required`. It has to send the `confirmation` of the sign-in, or that of `POST /account/confirm`. Existing tokens, programs that use them and older versions of `platypus-cli` go on working.
 - **A script that signs in with a password and then gives somebody access** (a user, an invitation, a password, a member, a wider role) gets the same 403 and needs the same header. Scripts with an access token do not change.
+- **System plugins signed with a key of your own** (`--system-plugins-custom-key`) need agents built with the same key. Other agents now refuse them with `reserved_id_untrusted_signer`. Nothing changes for the plugins that come with the server.
 - On the page, a new password now revokes your access tokens and links unless you tick *Keep these tokens and links*. The API keeps them, as before, unless `revoke_tokens` is `true`.
+- Install commands now check the certificate of the server. Those handed out before keep working.
+- Four migrations, 000163 to 000166, add columns and three empty tables, and take no time. The last one clears the boot time of Linux hosts, which was wrong; the right one comes when a host connects.
+- Upgrade the agents too: only new ones can be set to look only.
 
-### Added (next)
+### Added (v2.13.0)
 
-- (web, server) **[Giving somebody else access asks who you are too](docs/permissions.md#what-asks-who-you-are)** (#706): a new user or member, an invitation, a password for somebody else or a link for one, more rights, and removing a second factor or passkeys. So a stolen administrator session cannot leave an account behind. One answer is enough for several people in a row; about an administrator the page still asks each time.
-- (api) These calls take `X-Platypus-Confirmation` in a session. A 403 `confirmation_required` has `confirm_at` when this header is wanted; without it the password goes in the body, as before.
+- (web, server) **[Sign in with a passkey](docs/passkeys.md)** (#699): a fingerprint, your face or the PIN of the device in place of the password and the code. It needs a domain name and a certificate that browsers trust. A passkey counts as a second factor where one is required, and confirms who you are where the password is asked for again.
+- (web, server, agent) **[Look-only hosts](docs/look-only.md)** (#710): the agent of such a host shows what is there and refuses terminals, commands and changes, whoever asks. It is turned on beside the install command, or on the host with `platypus-agent look-only on`, and turned off only on the host. The host has a mark in the list and on its page. What the agent would refuse is not offered, and tasks, scripts and log searches on several hosts leave these hosts out and say how many. On Windows such a host shows only its system information and usage for now.
 - (web, server) **[A new access token asks who you are](docs/hardening.md#a-second-factor)** (#706), with a passkey, or the password and the code: also a new secret, more rights for a token, and the code for `platypus-cli login` and its terminals. So a stolen session is not enough to make a token that works on without it. The page asks once in 5 minutes, and not right after signing in.
-- (api) `POST /account/confirm` takes `account_password` and `code`, or `passkey`, and answers with `confirmation`. `for` says what it is for, for the activity log. The calls that make a token or widen one take it in the header `X-Platypus-Confirmation`. Signing in answers with `confirmation` too.
-- (server) The names of new access tokens and codes cannot have line breaks, control characters or characters that change the direction of the text.
+- (web, server) **[Giving somebody else access asks who you are too](docs/permissions.md#what-asks-who-you-are)** (#706): a new user or member, an invitation, a password for somebody else or a link for one, more rights, and removing a second factor or passkeys. One answer is enough for several people in a row; about an administrator the page still asks each time.
+- (web, server) **[Channels of the server tell of accounts and rights](docs/alerts.md#accounts-and-rights)** (#707): a new administrator, a second factor or passkeys removed by somebody else, an access token with wide rights, an administrator who signs in from a new network, and many failed sign-ins. They are on in new channels. An upgrade turns nothing on; the page asks once.
+- (web, server) **[Fix a known vulnerability from its page](docs/inventory/software.md#fix-a-vulnerability)** (#700): *Fix…* checks and then updates its package on the hosts that have a repair, and says where the vulnerability is gone, what needs a restart, and which hosts cannot be updated, with the reason.
+- (cli, server) **[Come back to a terminal from the command line](docs/command-line.md#leave-a-terminal-and-come-back)** (#701): `platypus-cli terminal list`, `attach` and `end` for your open terminals, also those of the web UI, and `terminal HOST --keep` for a shell that goes on without the command line.
+- (web, server) *Remove passkeys* under *Admin → Users*, and `platypus-server user remove-passkeys NAME`, for somebody who lost a device. When an administrator resets a password, the passkeys of the user can go with it, also with `platypus-server user set-password NAME --remove-passkeys` and `remove_passkeys` in the API.
+- (web) *Admin → Activity* shows the activity log of the server: sign-ins, accounts, rights and settings.
+- (web) *Account → Command line* lists where `platypus-cli` is signed in for terminals, and ends it.
 - (server) The activity log has `confirmed_with` for a new token, a new secret, more rights, a sign-in for terminals, a backup and a change to an administrator.
+- (agent) `platypus-agent look-only on` and `off` restart the running agent, and say so if nothing was restarted. An installation that asks for look only stops if it cannot be set, or if the agent is too old to know it. The agent of such a Linux host writes its job for the start after a reboot itself.
 
-### Changed (next)
+### Changed (v2.13.0)
 
+- (web, server) **[The install command checks the server](docs/agent-link.md#when-the-certificate-is-not-checked)** (#709). It carries the CA of the server if it has one of its own, and always checks the name, so a host that reaches the wrong server downloads and runs nothing. A certificate that is renewed under the same CA keeps working. On most systems a certificate for the right name from a public authority is accepted too; Windows PowerShell 5.1 trusts only the CA in the command. The downloaded script runs only once it has arrived whole. *Skip TLS verification* starts off and is folded away: it is for a certificate that has expired or is for another name, and for a proxy whose CA the server cannot get.
+- (server) **[Recordings of terminals are packed](docs/object-storage.md#packed-recordings)** (#702), on the disk and in S3, about 5 to 9 times smaller. Old ones are packed over time. Playing and both downloads give the same as before; the size on the *Recordings* page is that of the packed file.
+- (web, server) Turning off or deleting a channel that tells of accounts and rights, taking one of these events away or changing its address asks who you are, and an access token cannot do it. A last message goes to where the channel sent until now. After five such changes of a channel in an hour, more are refused; deleting it always works.
 - (web) Whoever has a passkey for this address is asked for it first, wherever the password was asked for again. The password is one click away.
 - (web) *Change password* lists the access tokens that go with the old password, with their last use.
-
-### Fixed (next)
-
-- (server) A server that stops waits for the recording of a desktop that is just closing.
-
-### Messages about accounts (next)
-
-- (web, server) **[Channels of the server tell of accounts and rights](docs/alerts.md#accounts-and-rights)** (#707): a new administrator, a second factor or passkeys removed by somebody else, an access token with wide rights, an administrator who signs in from a new network, and many failed sign-ins. They are on in new channels. An upgrade turns nothing on; the page asks once.
-- (web, server) Turning such a channel off, deleting it, taking one of these events away or changing its address asks who you are, and an access token cannot do it. A last message goes to where the channel sent until now. After five such changes of a channel in an hour, more are refused; deleting it always works.
-- (server) Tests of the server's mail channels have a limit of their own, 30 mails an hour, and mails about accounts and rights still go out when others have used up `--smtp-hourly-limit`.
-- (web) *Admin → Activity* shows the activity log of the server: sign-ins, accounts, rights and settings.
-- (api) `GET /activities?id=` finds one entry. `POST /admin/alert_channels/account_events` turns these messages on or off in all channels of the server. JSON messages have `account`, and their channels take the setting `addresses`.
-- (api) `GET /account/access` without a project says whether you may read the activity log of the server.
-- (web) The dialog of a channel fits a narrow screen again.
-
-### Upgrading
-
-- Install commands now check the server by default and, when the server has its own CA, carry it, so a host behind a private CA still trusts the server. The carried CA is added to the trust and the name is always checked; on most systems (Debian's curl and wget among them) the public roots stay in play alongside it, while Windows PowerShell 5.1 trusts the carried CA alone. Commands handed out before keep working, and nothing needs to change.
-- System plugins signed with a custom publisher key (`--system-plugins-custom-key`) now need agents built with that key. An agent accepts a reserved `com.platypus.*` plugin only when it is signed by the agent's own built-in system key, so a stock agent refuses a custom-key override's system plugins (`reserved_id_untrusted_signer`); until now a stock agent accepted them. A deployment that relies on custom-key system plugins must ship a matching agent build alongside the server. One that uses the built-in key, or no override, needs no change.
-
-### Added
-
-- (web, server) **Look-only hosts in the web UI** (#710): a host whose agent is set to look only has a mark in the list and on its page, with what it allows, what it refuses and how to end that on the host. What the agent would refuse is not offered, a refusal that still comes is one sentence, and tasks, scripts and log searches on several hosts leave these hosts out and say how many. *Look only* beside the install command installs a new host this way. On Windows such a host shows only its system information and usage for now.
-- (api) `look_only` of a host, and of `GET …/script_hosts`: how many hosts a script leaves out for this. In the results of tasks, plugin installs and log searches, `host_look_only` is the code of a host that was left out for this or whose agent refused.
-- (agent) `platypus-agent look-only on` and `off` restart the running agent, and say so if nothing was restarted. An installation that asks for look only stops if it cannot be set, or if the agent is too old to know it. The agent of such a Linux host writes its job for the start after a reboot itself.
-- (server) A look-only host is not asked on a schedule for what it refuses. In a host report, and in the checks of backups, it says so in place of an error.
-- (docs) [Look-only hosts](docs/look-only.md).
-
-### Changed
-
-- (web, server) **The install command checks the server** (#709): the command a new host runs carries the server's own CA and checks the server against it, with the name always checked, so a certificate for the wrong name — or one that neither the carried CA nor the system roots vouch for — downloads and runs nothing, while a certificate renewed under the same CA keeps working. On most systems the system roots stay in play alongside the carried CA, so a publicly-issued certificate for the right name is also accepted; Windows PowerShell 5.1 trusts the carried CA alone. The "through another host" command tries the carried CA first and then the system roots, both checking the name, so a gateway that reaches the server by a different path still enrolls. The fetched script goes to a file and runs only once it arrived whole (its end marker present), for every download tool. *Skip TLS verification* starts off and is folded away; turn it on for a certificate that is expired or for another name, or a proxy whose CA the server cannot get.
-
-## v2.12.0 (2026-12-29)
-
-### Upgrading (next)
-
-- A version before this one cannot play recordings of terminals that this one has packed. Upgrade all replicas soon after each other, and go back only with the backup.
-- Migration 000163 adds two columns to a small table and takes no time.
-- Migration 000164 adds three empty tables and 000165 a column; they take no time. Passkeys can be added when all replicas are new. Nothing changes for who has no passkey.
-- Migration 000166 adds three columns to `host_vulnerable_packages` and takes no time. It clears the boot time of Linux hosts, which was wrong; the right one comes when a host connects.
-
-### Added (next)
-
-- (web, server) **[Sign in with a passkey](docs/passkeys.md)** (#699): a fingerprint, your face or the PIN of the device in place of the password and the code. It needs a domain name and a certificate that browsers trust.
-- (web, server) A passkey counts as a second factor where one is required, and confirms who you are where the password is asked for again.
-- (web, server) *Remove passkeys* under *Admin → Users*, and `platypus-server user remove-passkeys NAME`, for somebody who lost a device.
-- (web, server) When an administrator resets a password, the passkeys of the user can go with it, also with `platypus-server user set-password NAME --remove-passkeys` and `remove_passkeys` in the API.
-- (api) `GET`, `POST /account/passkeys` and the routes below it, `POST /auth/passkey/options`, `POST /auth/passkey` and `POST /users/{id}/passkeys/remove`. The own ones need a sign-in, not an access token.
-- (api) `passkey` in place of `account_password` and `code`; `passkeys` of a user and of `/auth/info?address=`; `passkey_hosts` when signing in with the password needs a passkey.
-- (web, server) **[Fix a known vulnerability from its page](docs/inventory/software.md#fix-a-vulnerability)** (#700): *Fix…* checks and then updates its package on the hosts that have a repair, and says where the vulnerability is gone, what needs a restart, and which hosts cannot be updated, with the reason.
-- (api) `POST …/package_updates/check` takes `vulnerability` and `packages`; the hosts of the task have `packages.fix`. The hosts of a vulnerability have `waits` (`host` or `services`) and `services`, the vulnerability `waiting`. The filter `state` of the hosts of a task takes several codes: `failed:held|blocked`, `failed:!held`.
-- (cli, server) **[Come back to a terminal from the command line](docs/command-line.md#leave-a-terminal-and-come-back)** (#701): `platypus-cli terminal list`, `attach` and `end` for your open terminals, also those of the web UI, and `terminal HOST --keep` for a shell that goes on without the command line.
-- (web) *Account → Command line* lists where `platypus-cli` is signed in for these terminals, and ends it.
-- (api) `POST /account/terminal-codes` and `POST /auth/terminal-codes/exchange` make that sign-in, which opens terminals and nothing else. `GET /terminals` has the name of the host, the title of the window, and whether this sign-in had it last.
-- (sdk) Go: `Keep` and `AttachTerminal`.
-
-### Changed (next)
-
-- (server) **[Recordings of terminals are packed](docs/object-storage.md#packed-recordings)** (#702), on the disk and in S3, about 5 to 9 times smaller. Old ones are packed over time. Playing and both downloads give the same as before; the size on the *Recordings* page is that of the packed file.
-- (api) `download_url` of a recording answers 404 to a client whose `Accept-Encoding` has no `zstd`, once the recording is packed. `cast_with_input` works for all.
-- (cli) `logout` asks first if terminals end with it. `--yes` answers.
 - (server) [The test message of a channel](docs/alerts.md#channels) (#704) names the channel and who sent it, says what the channel receives, and links to the list of channels. In a JSON webhook, `text` and `url` of a test change with it; the fields stay.
+- (server) Tests of the server's mail channels have a limit of their own, 30 mails an hour, and mails about accounts and rights still go out when others have used up `--smtp-hourly-limit`.
+- (server) A look-only host is not asked on a schedule for what it refuses. In a host report, and in the checks of backups, it says so in place of an error.
+- (server) The names of new access tokens and codes cannot have line breaks, control characters or characters that change the direction of the text.
+- (cli) `logout` asks first if terminals end with it. `--yes` answers.
 
-### Fixed (next)
+### Fixed (v2.13.0)
 
+- (server) The server checks more of what it sends to plugins itself, whatever the age of the plugin on a host. Upgrade soon if roles or tokens of your own hold `rpc:invoke` without `hosts:exec`.
 - (server) The check of all updates on hosts with dnf shows the packages that are replaced (#700).
 - (server) The time a Linux host started is kept up to date. It stayed the one of the enrollment, so an alert never said that such a host was restarted.
-- (server) The server now checks some arguments of two system plugins' list methods itself — the listing of file capabilities and of systemd units — whatever the age of the plugin on a host. Deployments whose own roles or tokens hold `rpc:invoke` without `hosts:exec` should upgrade.
+- (server) A server that stops waits for the recording of a desktop that is just closing.
+- (web) The dialog of a channel fits a narrow screen again.
+
+### API and SDK (v2.13.0)
+
+- (api) `POST /account/confirm` takes `account_password` and `code`, or `passkey`, and answers with `confirmation`. `for` says what it is for, for the activity log. In a session, the calls that make or widen a token or give somebody access take it in the header `X-Platypus-Confirmation`. Signing in answers with `confirmation` too.
+- (api) A 403 `confirmation_required` has `confirm_at` when this header is wanted; without it the password goes in the body, as before.
+- (api) `GET`, `POST /account/passkeys` and the routes below it, `POST /auth/passkey/options`, `POST /auth/passkey` and `POST /users/{id}/passkeys/remove`. The own ones need a sign-in, not an access token.
+- (api) `passkey` in place of `account_password` and `code`; `passkeys` of a user and of `/auth/info?address=`; `passkey_hosts` when signing in with the password needs a passkey.
+- (api) `look_only` of a host, and of `GET …/script_hosts`: how many hosts a script leaves out for this. In the results of tasks, plugin installs and log searches, `host_look_only` is the code of a host that was left out for this or whose agent refused.
+- (api) `GET /activities?id=` finds one entry. `POST /admin/alert_channels/account_events` turns the messages about accounts and rights on or off in all channels of the server. JSON messages have `account`, and their channels take the setting `addresses`.
+- (api) `GET /account/access` without a project says whether you may read the activity log of the server.
+- (api) `POST …/package_updates/check` takes `vulnerability` and `packages`; the hosts of the task have `packages.fix`. The hosts of a vulnerability have `waits` (`host` or `services`) and `services`, the vulnerability `waiting`. The filter `state` of the hosts of a task takes several codes: `failed:held|blocked`, `failed:!held`.
+- (api) `POST /account/terminal-codes` and `POST /auth/terminal-codes/exchange` make the sign-in of `platypus-cli` for terminals, which opens terminals and nothing else. `GET /terminals` has the name of the host, the title of the window, and whether this sign-in had it last.
+- (api) `download_url` of a recording answers 404 to a client whose `Accept-Encoding` has no `zstd`, once the recording is packed. `cast_with_input` works for all.
+- (sdk) Go: `Keep` and `AttachTerminal`.
 
 ## v2.11.0 (2026-12-29)
 

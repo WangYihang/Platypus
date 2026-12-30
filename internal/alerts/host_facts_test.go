@@ -65,7 +65,7 @@ func TestHostMessageHasWhatIsKnown(t *testing.T) {
 }
 
 // A host whose boot time was not known before was not restarted for all we know,
-// as every Linux host after the upgrade to 2.12.0.
+// as every Linux host after the upgrade to 2.13.0.
 func TestHostMessageFirstBootTime(t *testing.T) {
 	r, ch, ids := hostWorld(t, 1)
 	r.knownHost(ids[0])

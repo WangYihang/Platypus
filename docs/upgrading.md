@@ -183,51 +183,69 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again. The upgrade ends open terminals; their tabs
 stay, with a button for a new one.
 
-## From v2.12.0 to the next version
+## From v2.11.0 to v2.13.0
 
 The [usual steps](#upgrading-the-server) are enough, also with several replicas.
 
-- **Existing access tokens go on working**, and so do the programs and AI clients that use them. So does the `platypus-cli` that you have, also to sign in again.
-- **Making a token asks who you are**: with a [passkey](passkeys.md), or the password and the code of a second factor. A page that was open during
-  the upgrade shows an error at a new token until you reload it. With several replicas, a new token may take a second try until the last one is upgraded,
-  and a replica that is not upgraded yet still makes tokens without asking.
-- **A script that signs in with a password and makes a token** needs the answer of the sign-in, or one more call:
+**To go back you need a [backup](backup.md) from before the upgrade, made with `--recordings`**: v2.11.0 cannot play the recordings that this version packs.
+[One command](#with-one-command) makes its backup without them, so make this one yourself first.
 
-  ```bash
-  login=$(curl -fsS "$URL/api/v1/auth/login" -H 'Content-Type: application/json' -d @login.json)
-  curl -fsS "$URL/api/v1/account/pat" -H 'Content-Type: application/json' \
-    -H "Authorization: Bearer $(jq -r .session_token <<<"$login")" \
-    -H "X-Platypus-Confirmation: $(jq -r .confirmation <<<"$login")" \
-    -d '{"name": "nightly", "scopes": ["hosts:read"], "ttl_seconds": 3600}'
-  ```
-
-  More than 5 minutes after the sign-in, get another one with [`POST /api/v1/account/confirm`](api.md#tokens).
-- **Giving somebody access asks who you are**: [a new user or member, an invitation, a password for somebody else, more rights](permissions.md#what-asks-who-you-are).
-  Scripts with an access token do not change. A script that signs in with a password and does one of these gets 403 `confirmation_required`: it sends the same header as above.
-  A page that was open during the upgrade asks for each new user or password. For an invitation or a new member it shows an error until you reload it.
-- **A new password** on the account page now revokes the access tokens and links of the user, unless they choose to keep them. The API does it only with `"revoke_tokens": true`, as before.
-- **Channels of the server can tell of [accounts and rights](alerts.md#accounts-and-rights)**. The upgrade turns nothing on: *Admin → Server channels* asks once.
-  With several replicas, answer when all are upgraded. A new channel has these messages on, also one made through the API without `events`.
-  Once a channel has them, an access token can no longer turn it off, delete it, take these events away or change its address: a script that does so gets 403 `session_required`.
-
-## From v2.11.0 to v2.12.0
-
-The [usual steps](#upgrading-the-server) are enough, also with several replicas.
+What changes by itself:
 
 - **The database**: four migrations, 000163 to 000166. They add columns to the tables of work on hosts, of links and of known vulnerabilities, and three empty tables. They take no time. The last one also forgets when Linux hosts started, as that was the time of their enrollment; each host sends the right one when it connects again.
 - **Recordings of terminals are packed**, also old ones, from a minute after the start. v2.11.0 cannot play a packed one:
   the player shows an error picture, and the downloaded file is empty or unreadable. The recording itself stays as it is.
-- **With several replicas**, upgrade all of them soon after each other. While both versions run, a packed recording does not
-  play when a replica with v2.11.0 answers, and `platypus-cli terminal list` may ask for a code again. Both are over after the last replica.
-  Terminals that you open meanwhile work with either version.
-- **To go back to v2.11.0, restore the [backup](backup.md)** from before the upgrade; what the server stored since then is
-  lost. v2.11.0 also starts with the new database and says nothing, but then the packed recordings do not play.
-- **Recordings after going back**: they are in a backup only with `--recordings`. Without it, v2.11.0 says that the file of a
+- **Plugin call arguments are now checked by the server.** Upgrade soon if any of your own roles or tokens hold `rpc:invoke` without `hosts:exec`. With several replicas, the check holds once all of them are new.
+- **A new password** on the account page now revokes the access tokens and links of the user, unless they choose to keep them. The API does it only with `"revoke_tokens": true`, as before.
+- **[Install commands](agent-link.md#when-the-certificate-is-not-checked) check the certificate of the server.** Those handed out before keep working.
+
+What you may have to do:
+
+- **System plugins signed with a key of your own** ([`--system-plugins-custom-key`](plugins/SECURITY.md)) need agents built with the same key.
+  A new agent takes a system plugin only if it is signed with the key that is built into the agent, and otherwise refuses it with `reserved_id_untrusted_signer`. Upgrade
+  the hosts to an agent of your own build. Without this option nothing changes.
+- **A script that signs in with a password** and makes a token, or gives somebody access, sends [one more header](#scripts-that-sign-in-with-a-password). Existing access tokens go on working, and so do the
+  programs and AI clients that use them and the `platypus-cli` that you have.
+- **Messages about [accounts and rights](alerts.md#accounts-and-rights)**: the upgrade turns nothing on, *Admin → Server channels* asks once.
+  With several replicas, answer when all are upgraded. A new channel has these messages on, also one made through the API without `events`.
+  Once a channel has them, an access token can no longer turn it off, delete it, take these events away or change its address: a script that does so gets 403 `session_required`.
+- **[Passkeys](passkeys.md)** can be added once all replicas are new.
+- **Then upgrade the agents and `platypus-cli`.** The agents that you have go on working. Only new ones can be set to [look only](look-only.md).
+  `platypus-cli` needs the new version to [come back to a terminal](command-line.md#leave-a-terminal-and-come-back).
+
+**With several replicas**, upgrade all of them soon after each other. While both versions run:
+
+- A packed recording does not play when a replica with v2.11.0 answers, and `platypus-cli terminal list` may ask for a code again. Terminals that you open meanwhile work with either version.
+- A new token may take a second try, and a replica that is not upgraded yet still makes tokens without asking who you are.
+
+**A page that was open during the upgrade** shows an error at a new token, an invitation or a new member until you reload it, and asks for each new user or password.
+
+### Going back to v2.11.0
+
+- **Restore the [backup](backup.md)** from before the upgrade; what the server stored since then is lost. v2.11.0 also starts with the new database and says nothing, but then the packed recordings do not play.
+- **Recordings** are in a backup only with `--recordings`. Without it, v2.11.0 says that the file of a
   packed one was removed. It is still there: it plays again after the next upgrade, or in v2.11.0 once you unpack it. On the disk,
   `zstd -d --rm recordings/*.cast.zst` in the data directory unpacks all.
-- **[Passkeys](passkeys.md)** can be added once all replicas are new. v2.11.0 does not offer them, so who goes back signs in with the password.
-- **Plugin call arguments are now checked by the server.** Upgrade if any of your own roles or tokens hold `rpc:invoke` without `hosts:exec`. With several replicas, the check holds once all of them are new.
-- **Then upgrade the agents.** All of this works with the ones you have too. `platypus-cli` needs the new version to [come back to a terminal](command-line.md#leave-a-terminal-and-come-back).
+- **Passkeys** do not work in v2.11.0: sign in with the password.
+- **New agents** can stay. A host that is set to look only goes on refusing, and v2.11.0 shows these refusals as errors.
+
+### Scripts that sign in with a password
+
+Making a token asks who you are: with a [passkey](passkeys.md), or the password and the code of a second factor. So does
+[giving somebody access](permissions.md#what-asks-who-you-are): a new user or member, an invitation, a password for somebody else, more rights.
+Without the header, a script that signs in with a password gets 403 `confirmation_required`. Scripts with an access token do not change.
+
+The answer of the sign-in has what the header needs:
+
+```bash
+login=$(curl -fsS "$URL/api/v1/auth/login" -H 'Content-Type: application/json' -d @login.json)
+curl -fsS "$URL/api/v1/account/pat" -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $(jq -r .session_token <<<"$login")" \
+  -H "X-Platypus-Confirmation: $(jq -r .confirmation <<<"$login")" \
+  -d '{"name": "nightly", "scopes": ["hosts:read"], "ttl_seconds": 3600}'
+```
+
+More than 5 minutes after the sign-in, get another one with [`POST /api/v1/account/confirm`](api.md#tokens).
 
 ## From v2.10.0 to v2.11.0
 

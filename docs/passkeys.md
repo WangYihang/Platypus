@@ -74,5 +74,5 @@ A new password does not remove passkeys, and one of them may be from the other p
 
 - The server keeps only the public key, so nobody can sign in with what is in its database or a backup.
 - After [restoring a backup](backup.md), passkeys are those of the backup.
-- With several replicas none can be added until all of them have v2.12.0.
+- With several replicas none can be added until all of them have v2.13.0.
 - Adding, renaming, removing and signing in are in the [activity log](permissions.md).

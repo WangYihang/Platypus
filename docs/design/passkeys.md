@@ -1,6 +1,6 @@
 # Sign in with a passkey (#699)
 
-**Status: built, for v2.12.0.** It continues [the second factor](second-factor.md). For users: [the guide](../passkeys.md).
+**Status: built, for v2.13.0.** It continues [the second factor](second-factor.md). For users: [the guide](../passkeys.md).
 
 **In short.** *Account → Sign-in* gets a list of passkeys, and the sign-in page a second button. A passkey takes the
 place of the password and the code. Password, codes and recovery codes stay as they are.

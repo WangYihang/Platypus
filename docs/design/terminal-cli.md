@@ -1,6 +1,6 @@
 # Come back to a terminal from the command line (#701)
 
-**Status: built** in v2.12.0. It adds a client to [the shell that goes on](terminal-stays.md): the shell, its screen, its limits and its recording stay as they are.
+**Status: built** in v2.13.0. It adds a client to [the shell that goes on](terminal-stays.md): the shell, its screen, its limits and its recording stay as they are.
 
 ## The commands
 

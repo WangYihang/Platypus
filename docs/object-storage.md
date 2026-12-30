@@ -92,12 +92,12 @@ Soon after a terminal closed, the server packs its recording with zstd, which ma
 `<id>.cast` becomes `<id>.cast.zst`. The plain file is deleted only after the packed one was read back and compared.
 Playing and downloading give the same file as before. The *Recordings* page shows the size that is stored.
 
-Recordings of versions before 2.12 are packed too, one after the other, from a minute after the start and then once a day.
+Recordings of versions before 2.13 are packed too, one after the other, from a minute after the start and then once a day.
 That takes a fifth of one processor at most: about 30 seconds for 1 GB. Meanwhile there must be room for the packed
 copy of one recording. If packing fails, the plain file stays and can be played; the server's log has `recording_pack_failed`
 with the error, and it is tried again the next day.
 
-Outside of Platypus, `zstd -d <id>.cast.zst` makes the plain file. A version before 2.12 cannot play a packed recording.
+Outside of Platypus, `zstd -d <id>.cast.zst` makes the plain file. A version before 2.13 cannot play a packed recording.
 
 ### Turning recording off and retention
 
