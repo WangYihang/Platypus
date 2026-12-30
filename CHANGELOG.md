@@ -9,11 +9,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - This version follows v2.11.0. [The guide](docs/upgrading.md#from-v2110-to-v2130) has the steps, and how to go back.
 - **To go back, you need the backup from before the upgrade, made with the recordings.** v2.11.0 cannot play recordings of terminals that this version has packed. Upgrade all replicas soon after each other.
+- `scripts/upgrade.sh --with-recordings` makes such a backup. Without it the script now says that the recordings are not in the backup.
 - **A script that signs in with a password and then makes an access token** gets 403 `confirmation_required`. It has to send the `confirmation` of the sign-in, or that of `POST /account/confirm`. Existing tokens, programs that use them and older versions of `platypus-cli` go on working.
 - **A script that signs in with a password and then gives somebody access** (a user, an invitation, a password, a member, a wider role) gets the same 403 and needs the same header. Scripts with an access token do not change.
 - **System plugins signed with a key of your own** (`--system-plugins-custom-key`) need agents built with the same key. Other agents now refuse them with `reserved_id_untrusted_signer`. Nothing changes for the plugins that come with the server.
 - On the page, a new password now revokes your access tokens and links unless you tick *Keep these tokens and links*. The API keeps them, as before, unless `revoke_tokens` is `true`.
-- `scripts/upgrade.sh --with-recordings` makes such a backup. Without it the script now says that the recordings are not in the backup.
 - Install commands now check the certificate of the server. Those handed out before keep working.
 - Four migrations, 000163 to 000166, add columns and three empty tables, and take no time. The last one clears the boot time of Linux hosts, which was wrong; the right one comes when a host connects.
 - Upgrade the agents too: only new ones can be set to look only.
