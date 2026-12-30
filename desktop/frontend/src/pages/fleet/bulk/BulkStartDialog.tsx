@@ -41,6 +41,8 @@ interface Props extends BulkDialogProps {
     destructive?: boolean;
     /** Why a host cannot take part, if so. */
     unfit?: (host: Host) => string | undefined;
+    /** Why a look-only host cannot, if that is not plain: it refuses all that acts. False if the action is one that it takes. */
+    lookOnly?: string | false;
     /** What is said of a host in the list, instead of its agent's version and its tags. */
     about?: (host: Host) => string | undefined;
     start: (agentIDs: string[]) => Promise<{ id: string }>;
@@ -64,7 +66,8 @@ export default function BulkStartDialog({
     disabled = false,
     confirm,
     destructive = confirm === "count",
-    unfit,
+    unfit: otherwise,
+    lookOnly,
     about,
     start,
     extraActions,
@@ -72,8 +75,9 @@ export default function BulkStartDialog({
     "data-testid": testID,
 }: Props) {
     const t = useT();
+    const unfit = (h: Host) => (h.look_only && lookOnly !== false ? (lookOnly ?? t("hosts:bulk.targets.lookOnly")) : otherwise?.(h));
     const openTask = useOpenTask();
-    const [selected, setSelected] = useState(() => new Set(hosts.filter((h) => h.agent_id && !unfit?.(h)).map((h) => h.id)));
+    const [selected, setSelected] = useState(() => new Set(hosts.filter((h) => h.agent_id && !unfit(h)).map((h) => h.id)));
     const [typed, setTyped] = useState("");
     const [asking, setAsking] = useState(false);
     const agentIDs = useMemo(() => targetsFromHosts(hosts.filter((h) => selected.has(h.id))), [hosts, selected]);

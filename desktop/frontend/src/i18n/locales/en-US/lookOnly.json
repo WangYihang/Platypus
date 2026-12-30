@@ -1,0 +1,40 @@
+{
+    "title": "Look only",
+    "about": "The agent on this host answers what looks, and refuses everything else. The server cannot change that.",
+    "seen": {
+        "title": "Allowed",
+        "system": "See system information and usage",
+        "running": "See processes, services, scheduled tasks, containers and packages",
+        "runningMac": "See processes, services and packages",
+        "access": "See users, logins, network connections and firewall rules",
+        "accessMac": "See users, network connections and firewall rules",
+        "problems": "See security problems and vulnerabilities",
+        "checks": "See security problems",
+        "logs": "See system logs",
+        "upgrade": "Upgrade the agent, only to a newer version signed by Platypus"
+    },
+    "refused": {
+        "title": "Refused",
+        "run": "Open terminals and remote desktops, run commands and scripts",
+        "files": "Read the contents of files; upload, change and delete files",
+        "change": "Start and stop services and containers, install package updates",
+        "connect": "Forward ports and check connections",
+        "secrets": "Read environment variables, command history and container logs",
+        "end": "Stop or remove the agent, change plugins"
+    },
+    "logs": "System logs can still be read. They may contain passwords, tokens and other secrets.",
+    "windows": {
+        "title": "Not available yet on a look-only Windows host",
+        "what": "In this version, these pages show nothing there: {{views}}."
+    },
+    "off": {
+        "how": "Only the host itself can change this. To switch it off, run this on the host:",
+        "windows": "Only the host itself can change this. To switch it off, run this on the host as administrator:"
+    },
+    "view": {
+        "title": "{{view}} is not available on this host",
+        "why": "This host is look only, and its agent refuses what this page needs.",
+        "notYet": "{{view}} is not available yet on this host",
+        "notYetWhy": "This page is not available yet on a look-only Windows host."
+    }
+}

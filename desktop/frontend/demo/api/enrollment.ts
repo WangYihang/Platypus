@@ -56,8 +56,10 @@ const presets = (project_id = "") => ([["Linux x86_64", "linux", "amd64", "Linux
 );
 
 const URL_OF_COMMAND = `${SERVER}/api/v1/install/only-in-the-demo`;
-const commands = (end: (get: string) => string, more: string) => {
-    const of = (curl: string, wget: string) => ({ curl: end(`curl -fsSL --tlsv1.2 ${curl}'${URL_OF_COMMAND}${more}'`), wget: end(`wget -qO- ${wget}'${URL_OF_COMMAND}${more}'`) });
+const commands = (body: (get: string) => string, more: string) => {
+    // As in install_downloaders.go, shorter: the address is a parameter of the shell.
+    const end = (get: string) => `sh -c '${body(`${get}"$1"`)}' sh '${URL_OF_COMMAND}${more}'`;
+    const of = (curl: string, wget: string) => ({ curl: end(`curl -fsSL --tlsv1.2 ${curl}`), wget: end(`wget -qO- ${wget}`) });
     return { loose: of("-k ", "--no-check-certificate "), strict: of("", "") };
 };
 
@@ -69,7 +71,7 @@ function issue(project_id: string, asked: api.IssueInstallRequest): api.IssueIns
     const script = commands((get) => `${get} | sh`, "");
     const bundle = commands((get) => `platypus-agent "$(${get})"`, "?format=bundle");
     return {
-        ...made, download_token: "only-in-the-demo", bundle_url: `${URL_OF_COMMAND}?format=bundle`, install_command: script.strict.curl, certificate: "trusted", skip_tls_verify: false,
+        ...made, download_token: "only-in-the-demo", bundle_url: `${URL_OF_COMMAND}?format=bundle`, install_command: script.strict.curl, certificate: "trusted", skip_tls_verify: false, carries_server_ca: false,
         install_commands: script.loose, install_commands_strict: script.strict, bundle_commands: bundle.loose, bundle_commands_strict: bundle.strict,
     };
 }

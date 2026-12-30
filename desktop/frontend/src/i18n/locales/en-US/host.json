@@ -90,7 +90,9 @@
         "too_old": "This agent is too old to delete its files. The server refuses it from now on, and it has ended, but its files are still on the host.",
         "no_answer": "The agent did not say whether it deleted its files. The server refuses it from now on.",
         "cleanup": "To delete the files, run this on the host, as the user that the agent ran as. It also stops other agents of that user. With a data directory of its own, delete that one instead.",
-        "cleanupWindows": "To delete the files, run this on the host, in a PowerShell that was started as administrator:"
+        "cleanupWindows": "To delete the files, run this on the host, in a PowerShell that was started as administrator:",
+        "whatLookOnly": "This host is look only, so its agent refuses to delete its files. They stay on the host, and you get the command that deletes them. From now on the server refuses this agent. To add the host again, you need a new install command. What the server has of the host, such as recordings and results, stays under Hosts, Archived.",
+        "lookOnly": "The host is look only, so its agent did not delete its files. The server refuses it from now on."
     },
     "end": {
         "busy": "The agent is being upgraded, or is ending already. Nothing was changed; try again in a minute.",
@@ -719,5 +721,11 @@
             "processes": "Processes: {{parts}}",
             "segments": "Segments: {{n}}"
         }
+    },
+    "lookOnly": {
+        "rules": "What is allowed",
+        "note": "This host is look only. Terminals, commands, contents of files, forwarded ports and other plugins are switched off on the host, and only there can they be switched on again.",
+        "noteWindows": "This host is look only, which can only be changed on the host. In this version, a look-only Windows host shows its system information and usage. The other pages are not available yet.",
+        "plugins": "This host is look only. It takes only the plugins of Platypus that it allows, and none can be switched off, uninstalled or changed from here."
     }
 }

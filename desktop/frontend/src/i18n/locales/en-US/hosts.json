@@ -299,7 +299,8 @@
             "noAgents": "{{n}} without an agent",
             "include": "Include {{host}}",
             "noAgent": "no agent: cannot be targeted",
-            "offline": "offline: will be reported, not retried"
+            "offline": "offline: will be reported, not retried",
+            "lookOnly": "look only, left out"
         },
         "updates": {
             "menu": "Install updates…",

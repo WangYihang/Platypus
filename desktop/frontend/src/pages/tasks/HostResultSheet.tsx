@@ -11,6 +11,7 @@ import { hostHref } from "@/layout/nav";
 import type { Project } from "@/lib/api";
 import { type BulkExecOutput, type BulkTaskHost, type BulkTaskKind, getBulkTaskHost } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
+import { lookOnlyRefusal } from "@/lib/lookOnly";
 import { qk } from "@/lib/queryKeys";
 import { clockTime, formatSeconds } from "@/lib/time";
 
@@ -104,7 +105,7 @@ function facts(kind: BulkTaskKind, h: BulkTaskHost): DataListItem[] {
     }
     // The sentence is for people; the server's own words help to look
     // further.
-    if (h.error && h.exit_code === undefined && !h.connection && !hostSentence(kind, h).includes(h.error)) {
+    if (h.error && h.exit_code === undefined && !h.connection && !lookOnlyRefusal(h.error) && !hostSentence(kind, h).includes(h.error)) {
         out.push({ label: t("tasks:reported"), value: <span className="font-mono text-xs break-all">{h.error}</span> });
     }
     return out;

@@ -241,7 +241,8 @@
         "height": "终端高度",
         "tooMany": "最多同时打开 {{n}} 个终端，先关闭一个。",
         "notApproved": "先批准这台主机",
-        "hostOffline": "主机离线"
+        "hostOffline": "主机离线",
+        "lookOnly": "此主机仅允许查看，无法打开终端"
     },
     "transfers": {
         "title": "传输",

@@ -33,6 +33,7 @@ import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 import type { HostEnd } from "./AgentEnd";
 import { latencyText } from "./format";
 import HostTags from "./HostTags";
+import { LookOnlyMark } from "./lookonly/LookOnlyNote";
 import Trans from "@/i18n/Trans";
 import { useT, withTexts } from "@/i18n";
 
@@ -85,6 +86,7 @@ export default function HostHeader({ host, access, live, view }: Props) {
                     <Badge tone={state.tone} dot className="gap-2 text-sm font-normal">
                         {state.label}
                     </Badge>
+                    {host.look_only && <LookOnlyMark host={host} />}
                     {host.archived_at && <Badge tone="neutral">{t("host:header.archived")}</Badge>}
                     {latency && (
                         <span className="text-sm text-text-secondary" title={t("host:header.latencyHint")}>
@@ -155,7 +157,7 @@ function Actions({ host, access, live }: Omit<Props, "view">) {
     const open = (shell?: string) => openShell({ projectID: host.project_id, host, shell });
     return (
         <div className="flex items-center gap-2">
-            {why || !live ? (
+            {host.look_only ? null : why || !live ? (
                 <span title={why ?? t("common:host.isOffline")} className="inline-flex">
                     <Button size="sm" variant="outline" disabled>
                         <TerminalSquare />
@@ -171,7 +173,7 @@ function Actions({ host, access, live }: Omit<Props, "view">) {
                     <ShellPickerButton os={host.os} hostId={host.id} onOpen={open} />
                 </span>
             )}
-            {(access.can("alerts:ack", "hosts:manage") || (access.can("projects:settings") && !host.archived_at)) && (
+            {(access.can("alerts:ack", "hosts:manage") || (access.can("projects:settings") && !host.archived_at && !host.look_only)) && (
                 <MoreMenu host={host} access={access} live={live} />
             )}
         </div>
@@ -224,7 +226,7 @@ function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { liv
                     )}
                     {access.can("hosts:manage") && (
                         <>
-                            {live && (
+                            {live && !host.look_only && (
                                 <DropdownMenuItem onSelect={() => ask("stop")}>
                                     <Power />
                                     {t("host:stop.do")}
@@ -243,7 +245,7 @@ function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { liv
                         </>
                     )}
                     {/* Last, as it may go once it is loaded: nothing moves under the pointer. */}
-                    {access.can("projects:settings") && !host.archived_at && <RelayItem host={host} />}
+                    {access.can("projects:settings") && !host.archived_at && !host.look_only && <RelayItem host={host} />}
                 </DropdownMenuContent>
             </DropdownMenu>
             {muting && <MuteDialog projectID={project.id} hostID={host.id} onClose={() => setMuting(false)} />}

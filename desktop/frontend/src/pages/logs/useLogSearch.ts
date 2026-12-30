@@ -5,6 +5,8 @@ import { type Host, type LogSearch, type LogSearchHost, searchLogs } from "@/lib
 export interface Search {
     asked: Omit<LogSearch, "agent_ids">;
     hosts: readonly Host[];
+    /** How many hosts were left out as they are look-only: a search runs a command. */
+    lookOnly: number;
     /** What came, by agent. */
     found: ReadonlyMap<string, LogSearchHost>;
     state: "running" | "done" | "stopped" | "failed";
@@ -21,12 +23,12 @@ export function useLogSearch(projectID: string) {
     useEffect(() => () => running.current?.abort(), []);
 
     const start = useCallback(
-        async (asked: Search["asked"], hosts: readonly Host[]) => {
+        async (asked: Search["asked"], hosts: readonly Host[], lookOnly: number) => {
             running.current?.abort();
             const abort = (running.current = new AbortController());
             const found = new Map<string, LogSearchHost>();
             const now = (rest: Pick<Search, "state"> & Partial<Search>) => {
-                if (running.current === abort) setSearch({ asked, hosts, found: new Map(found), masked: 0, ...rest });
+                if (running.current === abort) setSearch({ asked, hosts, lookOnly, found: new Map(found), masked: 0, ...rest });
             };
             now({ state: "running" });
             try {

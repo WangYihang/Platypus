@@ -10,7 +10,7 @@ const access = { can: () => true } as unknown as Parameters<typeof HostSidebar>[
 it("says that a view lacks its plugin only when that does not come any more", () => {
     const sidebar = (preparing: boolean) => (
         <MemoryRouter>
-            <HostSidebar os="linux" access={access} href={(key) => key} installed={new Set()} preparing={preparing} reports={[]} liveSessions={0} pending={false} />
+            <HostSidebar host={{ os: "linux", look_only: false }} access={access} href={(key) => key} installed={new Set()} preparing={preparing} reports={[]} liveSessions={0} pending={false} />
         </MemoryRouter>
     );
     const { rerender } = render(sidebar(true));

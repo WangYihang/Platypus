@@ -17,6 +17,7 @@ export default function BulkUpdatesDialog(props: BulkDialogProps) {
             title={(count) => t("hosts:bulk.updates.title", { count })}
             submit={(count) => t("hosts:bulk.updates.submit", { count })}
             description={t("hosts:bulk.updates.description")}
+            lookOnly={t("common:lookOnly.updates")}
             start={(agentIDs) =>
                 checkPackageUpdates(props.projectID, {
                     agent_ids: agentIDs,

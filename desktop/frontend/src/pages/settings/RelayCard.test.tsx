@@ -105,9 +105,9 @@ it("has nothing to mark where it is off", async () => {
 it("offers the command through each host, and none where there is none", async () => {
     const through = (hostname: string, address: string) => ({ host_id: hostname, hostname, address, command: `install via ${address}` });
     const result = { through_hosts: [through("gw", "10.0.0.1:7420"), through("db", "10.0.0.2:7420")] } as IssueInstallResponse;
-    const { container, rerender } = renderWithQueryClient(<ThroughHosts result={result} />);
+    const { container, rerender } = renderWithQueryClient(<ThroughHosts result={result} lookOnly={false} />);
     await userEvent.click(screen.getByText("The host cannot reach the server?"));
     expect(container).toHaveTextContent("install via 10.0.0.1:7420");
-    rerender(<ThroughHosts result={{} as IssueInstallResponse} />);
+    rerender(<ThroughHosts result={{} as IssueInstallResponse} lookOnly={false} />);
     expect(container).toBeEmptyDOMElement();
 });

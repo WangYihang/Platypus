@@ -3,6 +3,7 @@ import dayjs from "dayjs";
 import type { LogEntry, LogSearchHost } from "@/lib/api";
 import type { Tone } from "@/layout/theme";
 import { type TextKey, t } from "@/i18n";
+import { lookOnlyRefusal } from "@/lib/lookOnly";
 
 /** The longest time a host reads, as in log_search.go. */
 const SECONDS = 30;
@@ -48,6 +49,8 @@ const FAILED: Record<string, TextKey> = {
 
 /** Why a host was not, or not fully, searched; "" when it was. */
 export function trouble(h: LogSearchHost, name: string): string {
+    const refused = lookOnlyRefusal(h.error);
+    if (refused) return refused;
     if (h.state === "failed") {
         const known = FAILED[h.code ?? ""];
         return known ? t(known, { name }) : t("logSearch:failed.other", { error: h.error ?? h.code ?? "" });

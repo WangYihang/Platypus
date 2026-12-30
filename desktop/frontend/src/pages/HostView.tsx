@@ -16,6 +16,7 @@ import { hostHref } from "@/layout/nav";
 import { type Host, type Preparation, getHost, getHostSysInfo, listHostSessions, listProjectActivities } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useInstalledPluginIDs, usePluginReports } from "@/lib/installedPlugins";
+import { accessOnHost } from "@/lib/lookOnly";
 import type { Access } from "@/lib/permissions";
 import PrepareBar from "@/preparation/PrepareBar";
 import { installedSoFar, isNew } from "@/preparation/state";
@@ -31,14 +32,17 @@ import { useApprovalMutations } from "./fleet/useApprovalMutations";
 import { HostContextProvider } from "./host/HostContext";
 import HostHeader from "./host/HostHeader";
 import HostSidebar from "./host/HostSidebar";
+import LookOnlyNote from "./host/lookonly/LookOnlyNote";
 import RequiresPlugins from "./host/RequiresPlugins";
 import { HOST_VIEW_COMPONENTS, loadFiles, prepareView } from "./host/plugins/registry";
-import { type HostView as View, type HostViewKey, findView, viewPlugins } from "./host/views";
+import { type HostView as View, type HostViewKey, findView, lookOnlyRefuses, viewPlugins } from "./host/views";
 import Trans from "@/i18n/Trans";
 import { useT, withTexts } from "@/i18n";
 import { lazyPart, withoutSpinner } from "@/components/lazyPart";
 
 const StartCommand = withoutSpinner(lazyPart(withTexts(() => import("./host/StartCommand"), "host")));
+
+const RefusedView = lazyPart(withTexts(() => import("./host/lookonly/RefusedView"), "host", "lookOnly"));
 
 // How soon the page notices that a host went away without a word.
 const HOST_POLL_MS = 15_000;
@@ -57,13 +61,14 @@ interface Props {
 export default function HostView({ projectID, hostID, view: segment, bare }: Props) {
     const t = useT();
     const project = useCurrentProject();
-    const access = useAccess(project.id);
+    const mine = useAccess(project.id);
     const hostQuery = useQuery({
         queryKey: qk.host(projectID, hostID),
         queryFn: () => getHost(projectID, hostID),
         refetchInterval: HOST_POLL_MS,
     });
     const host = hostQuery.data;
+    const access = useMemo(() => accessOnHost(mine, host), [mine, host]);
     const { sessions, sysInfo } = useHostData(projectID, hostID, !!host && hostOnline(host));
 
     const liveSessions = sessions.filter((s) => !s.disconnected_at).length;
@@ -83,7 +88,7 @@ export default function HostView({ projectID, hostID, view: segment, bare }: Pro
     const shown = view && viewPlugins(view, os) ? view : undefined;
     const sidebar = (
         <HostSidebar
-            os={os}
+            host={host}
             access={access}
             active={shown}
             href={(key) => hostHref(project.slug, hostID, key)}
@@ -135,9 +140,14 @@ export default function HostView({ projectID, hostID, view: segment, bare }: Pro
                         </div>
                         <Banner host={host} live={live} canDecide={access.can("hosts:manage")} />
                         <HostHeader host={host} access={access} live={live} view={shown} />
-                        {preparation && <Prepared host={host} p={preparation} access={access} />}
+                        {host.look_only && shown?.key === "info" && <LookOnlyNote host={host} />}
+                        {preparation && <Prepared host={host} p={preparation} access={mine} />}
                         {!shown ? (
                             <NoSuchView segment={segment} view={view} href={hostHref(project.slug, hostID)} />
+                        ) : lookOnlyRefuses(shown, host) ? (
+                            <Suspense fallback={<StateView state="loading" />}>
+                                <RefusedView view={shown} os={os} href={hostHref(project.slug, hostID)} />
+                            </Suspense>
                         ) : pending && shown.key !== "info" ? (
                             <StateView state="empty" title={t("host:page.nothingYet")} description={t("host:page.approveFirst")} />
                         ) : (

@@ -29,7 +29,7 @@ it.each([
     ["unknown", true, "loose", /turn this off/],
 ] as const)("%s certificate, skip advised: %s", (certificate, skip, command, why) => {
     render(dialog(issued(certificate, skip)));
-    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", String(skip));
+    expect(screen.getByTestId("skip-tls-toggle")).toHaveAttribute("aria-checked", String(skip));
     expect(screen.getByText(command)).toBeInTheDocument();
     expect(screen.getByTestId("server-certificate")).toHaveTextContent(why);
 });
@@ -61,7 +61,7 @@ it("warns about macOS curl only when the command carries a CA", () => {
 it("keeps the choice made by hand", async () => {
     const user = userEvent.setup();
     const { rerender } = render(dialog(issued("trusted", false)));
-    await user.click(screen.getByRole("switch"));
+    await user.click(screen.getByTestId("skip-tls-toggle"));
     rerender(dialog(issued("trusted", false)));
     await user.click(screen.getByRole("tab", { name: "offline bundle" }));
     expect(screen.getByText("bundle-loose")).toBeInTheDocument();

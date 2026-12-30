@@ -9,6 +9,7 @@ import { isKeyKind, keySentence } from "./sshKeys";
 import { FIX_CODES, type FixOutcome, fixOutcome, isFix, isPackageKind, packageSentence, packageTaskTitle } from "./packageUpdates";
 import { explainBulkInstallRow } from "@/pages/host/plugins/installErrors";
 import { t, word } from "@/i18n";
+import { lookOnlyRefusal } from "@/lib/lookOnly";
 
 import { connectionSentence } from "./connection";
 
@@ -211,6 +212,8 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
 }
 
 function endSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
+    const refused = lookOnlyRefusal(h.error);
+    if (refused) return refused;
     if (kind === "host_report" && h.state === "succeeded") return t("tasks:reportReady");
     if (isPackageKind(kind)) return packageSentence(kind, h) || answer(h);
     if (isKeyKind(kind)) return keySentence(kind, h);

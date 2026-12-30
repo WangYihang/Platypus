@@ -243,7 +243,8 @@
         "height": "Terminal height",
         "tooMany": "Up to {{n}} terminals can be open. Close one to open another.",
         "notApproved": "Approve the host first",
-        "hostOffline": "The host is offline"
+        "hostOffline": "The host is offline",
+        "lookOnly": "This host is look only and takes no terminal"
     },
     "transfers": {
         "title": "Transfers",

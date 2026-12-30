@@ -9,11 +9,12 @@ import DownloaderPicker, {
     defaultDownloader,
 } from "../../fleet/enroll/DownloaderPicker";
 import SecretDialog from "@/components/SecretDialog";
-import CopyBlock from "@/components/CopyBlock";
 import { projectHref } from "@/layout/nav";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
 
+import InstallCommand from "./InstallCommand";
+import LookOnlySwitch from "./LookOnlySwitch";
 import SkipTLSSwitch from "./SkipTLSSwitch";
 import ThroughHosts from "./ThroughHosts";
 
@@ -38,6 +39,7 @@ export default function IssuedInstallDialog({
         defaultDownloader(result?.target_os),
     );
     const [skipTLS, setSkipTLS] = useState(result?.skip_tls_verify ?? false);
+    const [lookOnly, setLookOnly] = useState(false);
 
     function done() {
         onClose();
@@ -125,13 +127,14 @@ export default function IssuedInstallDialog({
                 </div>
                 {result && <SkipTLSSwitch result={result} checked={skipTLS} onChange={setSkipTLS} />}
             </div>
-            <CopyBlock text={tab === "script" ? scriptOneLiner : bundleOneLiner} />
+            <LookOnlySwitch os={result?.target_os} checked={lookOnly} onChange={setLookOnly} />
+            <InstallCommand text={tab === "script" ? scriptOneLiner : bundleOneLiner} lookOnly={lookOnly} />
             {macosCurlCaveat && (
                 <p className="text-xs text-text-muted" data-testid="macos-curl-ca">
                     {t("enrollment:issued.macosCurlCa")}
                 </p>
             )}
-            {result && <ThroughHosts result={result} />}
+            {result && <ThroughHosts result={result} lookOnly={lookOnly} />}
         </SecretDialog>
     );
 }

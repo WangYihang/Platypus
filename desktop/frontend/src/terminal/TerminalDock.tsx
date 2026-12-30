@@ -181,7 +181,7 @@ function EmptyDock({
                     title={keyLabel("general.terminal")}
                     className="h-full min-w-0 flex-1 justify-start rounded-none px-1 text-xs font-normal text-text-muted hover:bg-transparent has-[>svg]:px-1"
                 >
-                    {blocked ? t("layout:terminal.blocked") : canOpen && t("layout:terminal.noSessions")}
+                    {blocked ? (host?.look_only ? why : t("layout:terminal.blocked")) : canOpen && t("layout:terminal.noSessions")}
                     <Arrow className="ml-auto text-text-secondary" />
                 </Button>
             </div>
