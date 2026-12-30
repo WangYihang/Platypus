@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 )
 
 // Inventory kinds, the rows of host_inventory_status.
@@ -182,6 +184,8 @@ func (r *InventoryStatusRepo) ListByHost(ctx context.Context, hostID string) (ma
 // collected.
 type AgentInventory struct {
 	HostID, ProjectID, OS string
+	// LookOnly: the host is set to look only and refuses some collectors.
+	LookOnly bool
 	// Statuses, by kind, have only the times and the failure count.
 	Statuses map[string]*InventoryStatus
 }
@@ -189,10 +193,10 @@ type AgentInventory struct {
 // ByAgent returns every host that has an agent, by agent id.
 func (r *InventoryStatusRepo) ByAgent(ctx context.Context) (map[string]*AgentInventory, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT h.agent_id, h.id, h.project_id, h.os, COALESCE(s.kind, ''), COALESCE(s.last_attempt_unix, 0),
+		SELECT h.agent_id, h.id, h.project_id, h.os, COALESCE(h.agent_support, '') LIKE ?, COALESCE(s.kind, ''), COALESCE(s.last_attempt_unix, 0),
 		       COALESCE(s.last_success_unix, 0), COALESCE(s.consecutive_failures, 0)
 		  FROM hosts h LEFT JOIN host_inventory_status s ON s.host_id = h.id
-		 WHERE h.agent_id <> ''`)
+		 WHERE h.agent_id <> ''`, `%"`+plugincompat.FeatureLookOnly+`"%`)
 	if err != nil {
 		return nil, fmt.Errorf("host_inventory_status: by agent: %w", err)
 	}
@@ -201,7 +205,7 @@ func (r *InventoryStatusRepo) ByAgent(ctx context.Context) (map[string]*AgentInv
 	for rows.Next() {
 		var agentID string
 		h, s := &AgentInventory{Statuses: map[string]*InventoryStatus{}}, &InventoryStatus{}
-		if err := rows.Scan(&agentID, &h.HostID, &h.ProjectID, &h.OS, &s.Kind, &s.LastAttemptUnix,
+		if err := rows.Scan(&agentID, &h.HostID, &h.ProjectID, &h.OS, &h.LookOnly, &s.Kind, &s.LastAttemptUnix,
 			&s.LastSuccessUnix, &s.ConsecutiveFailures); err != nil {
 			return nil, fmt.Errorf("host_inventory_status: scan: %w", err)
 		}

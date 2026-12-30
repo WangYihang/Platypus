@@ -7,6 +7,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -29,6 +30,9 @@ func CollectOnConnect(ctx context.Context, db *storage.DB, svc *core.AgentLinkSe
 func collectOnConnect(ctx context.Context, db *storage.DB, svc *core.AgentLinkService, s ScheduleSettings, agentID, projectID, kind string) {
 	host, pol := connectTarget(ctx, db, agentID, projectID)
 	if host == nil || !pol.AutoCollects(kind) || !canAsk(kind, host.OS) {
+		return
+	}
+	if plugincompat.Resolve(host.AgentSupport).HasFeature(plugincompat.FeatureLookOnly) && refusedByLookOnly(kind, host.OS) {
 		return
 	}
 	ctx, stop := context.WithTimeout(ctx, Timeout)

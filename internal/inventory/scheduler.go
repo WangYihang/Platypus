@@ -299,7 +299,7 @@ func (f *fleet) collects(agentID string, h *storage.AgentInventory, kind string)
 	if _, checks := f.backups[h.HostID]; kind == storage.InventoryKindBackups && !checks {
 		return false
 	}
-	if kind == storage.InventoryKindVulnerabilities && !f.vulnerabilities {
+	if kind == storage.InventoryKindVulnerabilities && !f.vulnerabilities || h.LookOnly && refusedByLookOnly(kind, h.OS) {
 		return false
 	}
 	return f.policies.Effective(h.ProjectID, h.HostID).AutoCollects(kind) && canAsk(kind, h.OS) && !f.held[agentID+"/"+PluginFor(kind, h.OS)]

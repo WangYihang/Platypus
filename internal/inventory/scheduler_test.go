@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -128,6 +129,21 @@ func TestSchedulerSweep(t *testing.T) {
 	if n := s.Sweep(ctx); n != 0 {
 		t.Fatalf("second sweep ran %d; nothing is due", n)
 	}
+	// Set to look only since: what it refuses is not asked again.
+	now = now.Add(27 * time.Hour)
+	set := func(features ...string) {
+		if err := db.Hosts().SetAgentSupport(ctx, "agent-a", &plugincompat.Advertisement{Features: features}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(plugincompat.FeatureLookOnly)
+	if n := s.Sweep(ctx); n != len(defaultKinds)-3 || ran[storage.InventoryKindEnv] != 1 || ran[storage.InventoryKindHistory] != 1 || ran[storage.InventoryKindFileIntegrity] != 1 {
+		t.Fatalf("look only: ran %d %v; want all but environment, history and file integrity", n, ran)
+	}
+	set()
+	if n := s.Sweep(ctx); n != 3 {
+		t.Fatalf("no longer look only: ran %d %v; want the three that are due", n, ran)
+	}
 	now = now.Add(27 * time.Hour)
 	// History collection switched off for the project.
 	if err := db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{
@@ -135,13 +151,13 @@ func TestSchedulerSweep(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if n := s.Sweep(ctx); n != len(defaultKinds)-1 || ran[storage.InventoryKindEnv] != 2 || ran[storage.InventoryKindHistory] != 1 {
+	if n := s.Sweep(ctx); n != len(defaultKinds)-1 || ran[storage.InventoryKindEnv] != 3 || ran[storage.InventoryKindHistory] != 2 {
 		t.Fatalf("third sweep ran %d %v; want all but history", n, ran)
 	}
 	// Logins and the SSH audit have an interval of their own.
 	s.settings = twoIntervals{24 * time.Hour, time.Hour}
 	now = now.Add(67 * time.Minute)
-	if n := s.Sweep(ctx); n < 2 || ran[storage.InventoryKindSSHAudit] != 3 || ran[storage.InventoryKindAuthEvents] != 3 {
+	if n := s.Sweep(ctx); n < 2 || ran[storage.InventoryKindSSHAudit] != 4 || ran[storage.InventoryKindAuthEvents] != 4 {
 		t.Fatalf("an hour later ran %d %v; want the SSH audit and the logins again", n, ran)
 	}
 	now = now.Add(27 * time.Hour)
