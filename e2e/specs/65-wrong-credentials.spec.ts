@@ -1,6 +1,6 @@
 import { expect, test } from "../fixtures/test";
 import { loginAsAdmin } from "../fixtures/auth";
-import { backendURL } from "../fixtures/env";
+import { ADMIN_PASSWORD, backendURL } from "../fixtures/env";
 
 // A wrong password or secret typed into a form is that field's error,
 // not a lost session (#531).

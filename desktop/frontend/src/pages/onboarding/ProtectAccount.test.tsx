@@ -98,6 +98,7 @@ describe("<ProtectAccount>", () => {
         await user.click(screen.getAllByRole("button", { name: "Continue" }).at(-1)!);
         await screen.findByRole("heading", { name: "Try the passkey" });
         expect(did).toEqual(["passkey"]);
+        expect(passkeys.newPasskey).toHaveBeenCalledWith("a fig, a kite");
         await press(user, "Sign in with a passkey");
         await after();
         expect(did).toEqual(["passkey", "signed in", "auth.require_second_factor=everybody"]);

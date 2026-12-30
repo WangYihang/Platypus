@@ -91,6 +91,7 @@ function Protect({ next }: { next: string }) {
             </Card>
             {doing === "passkey" && (
                 <AddDialog
+                    typedPassword={session?.typedPassword}
                     onClose={() => setDoing(undefined)}
                     onDone={async (message) => {
                         toast.success(message);

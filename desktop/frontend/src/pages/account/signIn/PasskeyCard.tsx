@@ -151,7 +151,7 @@ function thisDevice(): string {
 }
 
 /** Makes a passkey for this address. onDone gets what to say about it. */
-export function AddDialog({ onDone, onClose }: DialogProps) {
+export function AddDialog({ typedPassword, onDone, onClose }: DialogProps & { typedPassword?: string }) {
     const t = useT();
     const [name, setName] = useState(thisDevice);
     // Kept when the browser's dialog was canceled, so that the password is not
@@ -162,7 +162,7 @@ export function AddDialog({ onDone, onClose }: DialogProps) {
         let current = asked && asked.until > Date.now() ? asked : undefined;
         const code = ceremony();
         if (!current) {
-            current = { options: await newPasskey(), until: Date.now() + 4 * 60_000 };
+            current = { options: await newPasskey(typedPassword), until: Date.now() + 4 * 60_000 };
             setAsked(current);
         }
         const credential = await (await code).createPasskey(current.options);

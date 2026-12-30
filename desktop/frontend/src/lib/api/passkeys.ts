@@ -19,9 +19,11 @@ const json = (method: string, body: unknown, headers?: Record<string, string>): 
 /** With why none can be added here, if so. */
 export const listPasskeys = () => authJSON<OwnPasskeys>(`${PATH}?address=${encodeURIComponent(location.host)}`);
 
-/** What the browser needs to make one. */
-export const newPasskey = () =>
-    withProof((proof) => authJSON<PublicKeyCredentialCreationOptionsJSON>(`${PATH}/new`, json("POST", { address: location.host, ...proof })));
+/** What the browser needs to make one. A password that was typed just now is not asked for again. */
+export const newPasskey = (typedPassword?: string) =>
+    withProof((proof) =>
+        authJSON<PublicKeyCredentialCreationOptionsJSON>(`${PATH}/new`, json("POST", { address: location.host, account_password: typedPassword, ...proof })),
+    );
 
 export const addPasskey = (name: string, credential: Credential) =>
     authJSON<Passkey>(PATH, json("POST", { name, credential } satisfies api.AddPasskeyRequest));

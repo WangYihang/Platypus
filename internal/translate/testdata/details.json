@@ -240,5 +240,9 @@
     "x1: option \"x2\"": "x1：选项 \"x2\"",
     "bob:/home/bob/.ssh: writable by its group (mode 0770)": "bob:/home/bob/.ssh：所属组可写（权限 0770）",
     "/etc/ssh/sshd_config: permitrootlogin yes (as sshd -T prints it); /etc/ssh/sshd_config: x11forwarding no (not set, the documented default)": "/etc/ssh/sshd_config：permitrootlogin yes（sshd -T 输出的值）；/etc/ssh/sshd_config：x11forwarding no（未设置，文档中的默认值）",
-    "x1: x2 (in Match x3)": "x1：x2（在 Match x3 中）"
+    "x1: x2 (in Match x3)": "x1：x2（在 Match x3 中）",
+    "the password must have at least 12 characters": "密码至少需要 12 个字符",
+    "the password is too long: at most 72 bytes, which is 72 Latin or 24 Chinese characters": "密码过长，最多 72 个字母或 24 个汉字",
+    "this password is one of the most used ones, which are tried first: choose another one": "这个密码太常见，容易被猜中，请换一个",
+    "this password is only the user name, the name of the product or one character: choose another one": "密码不能只是用户名、产品名或重复的同一个字符，请换一个"
 }

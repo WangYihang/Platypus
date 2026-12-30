@@ -145,8 +145,13 @@ function isDeletedHost(m: Capture): boolean {
     return /status of 404/.test(m.text) && deletedHosts.has(m.location?.match(/\/(?:hosts|agents)\/([\w-]+)(\/(sessions|plugins|plugin_reports))?$/)?.[1] ?? "");
 }
 
+// A first password that the server refuses, as people try common ones.
+function isRefusedPassword(m: Capture): boolean {
+    return /status of 400/.test(m.text) && !!m.location?.endsWith("/auth/bootstrap");
+}
+
 function isIgnored(m: Capture): boolean {
-    return isRecordingOnDisk(m) || isEndedShare(m) || isWayBack(m) || isDeletedHost(m) || isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isStopQuestion(m) || isGoneFile(m) || isTransferWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedSettings(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isRefusedPassword(m) || isRecordingOnDisk(m) || isEndedShare(m) || isWayBack(m) || isDeletedHost(m) || isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isStopQuestion(m) || isGoneFile(m) || isTransferWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedSettings(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 /** Lets the page read and write the clipboard, as each engine wants it. */
