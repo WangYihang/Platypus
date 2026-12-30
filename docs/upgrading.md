@@ -208,6 +208,8 @@ What you may have to do:
   the hosts to an agent of your own build. Without this option nothing changes.
 - **A script that signs in with a password** and makes a token, or gives somebody access, sends [one more header](#scripts-that-sign-in-with-a-password). Existing access tokens go on working, and so do the
   programs and AI clients that use them and the `platypus-cli` that you have.
+- **Summaries of recordings with `gpt-4o-mini`**: OpenAI turns this model off on 14 January 2027. If you have set it yourself (`--llm-model`), change it before then, to `gpt-6-luna` for example, together with this upgrade.
+  If you use the default, you need do nothing, unless `--llm-base-url` is not OpenAI: then check that your provider has `gpt-6-luna`, or name a model of its own.
 - **Messages about [accounts and rights](alerts.md#accounts-and-rights)**: the upgrade turns nothing on, *Admin → Server channels* asks once.
   With several replicas, answer when all are upgraded. A new channel has these messages on, also one made through the API without `events`.
   Once a channel has them, an access token can no longer turn it off, delete it, take these events away or change its address: a script that does so gets 403 `session_required`.
