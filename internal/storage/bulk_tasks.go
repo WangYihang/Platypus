@@ -44,6 +44,9 @@ const (
 	BulkCodeNotSent = "not_sent"
 	// BulkCodeCancelled: a person cancelled it.
 	BulkCodeCancelled = "cancelled"
+	// BulkCodeLookOnly: the host is set to look only, so nothing runs there.
+	// The agent uses the same word (internal/agent/lookonly, RefuseCode).
+	BulkCodeLookOnly = "host_look_only"
 )
 
 var (

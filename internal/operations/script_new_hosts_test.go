@@ -80,6 +80,19 @@ func TestScriptOnNewHosts(t *testing.T) {
 		t.Errorf("last run %+v", last)
 	}
 
+	// A look-only one has no plugin for commands. The task says once that nothing runs.
+	looks := mkTestHost(t, f.fixture, "A", "looks", "ag-looks")
+	setLookOnly(t, f.db, looks.AgentID)
+	connect(looks)
+	approve(looks)
+	for range 2 {
+		look(f.svc)
+		if v := runs(looks, 1)[0]; v.State != storage.BulkCancelled || v.Code != bulkCodeLookOnly || v.Waiting || len(f.runs) != 1 {
+			t.Errorf("on a look-only host %+v, sent %d times", v, len(f.runs))
+		}
+		f.now = f.now.Add(24 * time.Hour)
+	}
+
 	// One that is perhaps an old host waits for a decision.
 	again := f.enrollAs(t, "ag-again", first.MachineID, storage.HostApprovalApproved)
 	if again.ConflictHostID != first.ID {

@@ -58,9 +58,11 @@ const (
 	bulkCodeHostArchived = "host_archived"
 	bulkCodeHostRejected = "host_rejected"
 	// bulkCodeLookOnly: the agent refused it, as its host is set to look only.
-	// The agent uses the same word (internal/agent/lookonly, RefuseCode).
-	bulkCodeLookOnly = "host_look_only"
+	bulkCodeLookOnly = storage.BulkCodeLookOnly
 )
+
+// whyLookOnly is the error of a host that a task leaves out, being look only.
+const whyLookOnly = "the host is set to look only"
 
 // errNotNow marks a failure to prepare a task that may pass, such as an
 // object store that is away: its hosts stay queued.
@@ -604,7 +606,7 @@ func (b *BulkTasks) hostNow(ctx context.Context, t *storage.BulkTask, h *storage
 	case host.ApprovalStatus == storage.HostApprovalRejected:
 		return nil, bulkCancelled(bulkCodeHostRejected, "the host is rejected")
 	case !b.kinds[t.Kind].lookOnly && lookOnly(host.AgentSupport):
-		return nil, bulkCancelled(bulkCodeLookOnly, "the host is set to look only")
+		return nil, bulkCancelled(bulkCodeLookOnly, whyLookOnly)
 	}
 	return host, nil
 }

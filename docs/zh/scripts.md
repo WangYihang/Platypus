@@ -91,7 +91,7 @@
 | `POST /scripts/{id}/run` | 在脚本的主机或 `agent_ids` 上启动一个任务。带有 `revision` 时，只有它是当前的版本才会启动 |
 | `GET /ready_scripts` | 现成脚本和它们的内容，有中英文说明。用 `POST /scripts` 创建副本 |
 | `GET /hosts/{host_id}/new_host_runs` | 因为是新主机而运行过的脚本，以及各自的结果 |
-| `GET /script_hosts` | 符合 `interpreter`、`tag` 和 `not_tag` 的主机数，以及因系统不符而跳过的主机数 |
+| `GET /script_hosts` | 符合 `interpreter`、`tag` 和 `not_tag` 的主机数，以及跳过的主机数：`left_out` 为系统不符，`look_only` 为[仅查看主机](look-only.md) |
 | `GET /bulk_tasks?script_id={id}` | 一个脚本的运行记录 |
 
 ```sh

@@ -123,7 +123,7 @@ Under `/api/v1/projects/{project_id}`, described in full in
 | `POST /scripts/{id}/run` | Starts a task on the hosts of the script, or on `agent_ids`. With `revision` only if that is the present one |
 | `GET /ready_scripts` | The ready-made scripts with their texts, in English and Chinese. `POST /scripts` makes the copy |
 | `GET /hosts/{host_id}/new_host_runs` | The scripts that ran on a host because it was new, and how each ended |
-| `GET /script_hosts` | How many hosts `interpreter`, `tag` and `not_tag` match, and how many are left out for their system |
+| `GET /script_hosts` | How many hosts `interpreter`, `tag` and `not_tag` match, and how many are left out: `left_out` for their system, `look_only` as [look-only hosts](look-only.md) |
 | `GET /bulk_tasks?script_id={id}` | The runs of a script |
 
 ```sh

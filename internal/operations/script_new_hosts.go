@@ -20,7 +20,7 @@ const (
 )
 
 // startOnNewHosts runs each script that is for new hosts on those that are
-// online now. The one that is stored first has a host: neither a restart nor
+// online now; of a look-only one the task only says so. The one that is stored first has a host: neither a restart nor
 // another server runs the script there twice.
 func (s *Service) startOnNewHosts(ctx context.Context) error {
 	scripts, err := s.db.Scripts().ForNewHosts(ctx, s.now())
@@ -50,7 +50,7 @@ func (s *Service) newHostsOf(ctx context.Context, v *storage.Script) ([]string, 
 	hosts = slices.DeleteFunc(hosts, func(h *storage.Host) bool {
 		_, online := s.links.Get(h.AgentID)
 		known := h.MachineID != "" && h.ConflictHostID == ""
-		return !online || !runsOn(v.Interpreter, h.OS) || lookOnly(h.AgentSupport) || (!known && now.Sub(h.FirstSeenAt) < newHostSettles)
+		return !online || !runsOn(v.Interpreter, h.OS) || (!known && now.Sub(h.FirstSeenAt) < newHostSettles)
 	})
 	if err := s.dropClones(ctx, hosts, now); err != nil {
 		return nil, err

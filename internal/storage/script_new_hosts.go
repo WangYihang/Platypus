@@ -45,16 +45,17 @@ func (r *ScriptsRepo) ForNewHosts(ctx context.Context, now time.Time) ([]*Script
 	return scripts, nil
 }
 
-// NewHosts are the approved hosts in the scope of s that can run commands and
-// are new to it.
+// NewHosts are the approved hosts in the scope of s that are new to it and can
+// run commands, or never will, being set to look only.
 func (r *ScriptsRepo) NewHosts(ctx context.Context, s *Script, now time.Time) ([]*Host, error) {
 	q, args := s.Scope.sql()
 	args = append(append([]any{s.ProjectID}, args...), s.ID, now.UnixMilli())
 	//nolint:gosec // G202: constant fragments, values bound
 	hosts, err := queryRows(ctx, r.db, `SELECT `+hostAllCols+inAlertScope+q+` AND NOT EXISTS (SELECT 1 FROM script_new_hosts n
 		WHERE n.script_id = ? AND n.host_id = hosts.id AND (n.retry_at = 0 OR n.retry_at > ?))
-		AND EXISTS (SELECT 1 FROM host_plugins p WHERE p.host_id = hosts.id AND p.plugin_id = '`+commandPlugin+`' AND p.state = 'installed' AND p.enabled = 1)
-		ORDER BY first_seen_at, id`, args, 0, scanHostRow)
+		AND (COALESCE(agent_support, '') LIKE ?
+			OR EXISTS (SELECT 1 FROM host_plugins p WHERE p.host_id = hosts.id AND p.plugin_id = '`+commandPlugin+`' AND p.state = 'installed' AND p.enabled = 1))
+		ORDER BY first_seen_at, id`, append(args, lookOnlySupport), 0, scanHostRow)
 	if err != nil {
 		return nil, fmt.Errorf("scripts: new hosts: %w", err)
 	}
@@ -86,11 +87,11 @@ func takeNewHosts(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*BulkTas
 }
 
 // keepUnsentNew lets hosts of the task to which nothing was sent be new again,
-// unless a person cancelled it.
+// unless a person cancelled it or the host is look only.
 func keepUnsentNew(ctx context.Context, tx *sql.Tx, taskID string, now time.Time) error {
 	_, err := tx.ExecContext(ctx, `UPDATE script_new_hosts SET retry_at = ? WHERE task_id = ? AND task_id <> '' AND retry_at = 0
 		AND host_id IN (SELECT host_id FROM bulk_task_hosts WHERE task_id = ? AND (state = '`+BulkOffline+`'
-			OR (state = '`+BulkCancelled+`' AND code <> '`+BulkCodeCancelled+`') OR (state = '`+BulkFailed+`' AND code = '`+BulkCodeNotSent+`')))`,
+			OR (state = '`+BulkCancelled+`' AND code NOT IN ('`+BulkCodeCancelled+`', '`+BulkCodeLookOnly+`')) OR (state = '`+BulkFailed+`' AND code = '`+BulkCodeNotSent+`')))`,
 		now.Add(newHostWait).UnixMilli(), taskID, taskID)
 	return err
 }
