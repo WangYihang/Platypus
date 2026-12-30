@@ -148,6 +148,8 @@ that check it ([how it decides](agent-link.md#when-the-certificate-is-not-checke
   project; a viewer cannot ([roles](permissions.md#built-in-roles)).
 - Give scripts and MCP clients a personal access token of their own, with
   few scopes and an end date.
+- Set hosts that you only want to watch to [look only](look-only.md): their agents
+  refuse terminals, commands and changes, whatever the server asks.
 - [Port forwarding](port-forwarding.md) is off. Once it is on for the server
   and a project, operators can open tunnels to every target in the project's
   list. A wide address range can include the

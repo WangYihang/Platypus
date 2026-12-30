@@ -12,7 +12,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Added
 
 - (web, server) **Look-only hosts in the web UI** (#710): a host whose agent is set to look only has a mark in the list and on its page, with what it allows, what it refuses and how to end that on the host. What the agent would refuse is not offered, a refusal that still comes is one sentence, and tasks, scripts and log searches on several hosts leave these hosts out and say how many. *Look only* beside the install command installs a new host this way. On Windows such a host shows only its system information and usage for now.
-- (api) `look_only` of a host, and of `GET …/script_hosts`: how many hosts a script leaves out for this.
+- (api) `look_only` of a host, and of `GET …/script_hosts`: how many hosts a script leaves out for this. In the results of tasks, plugin installs and log searches, `host_look_only` is the code of a host that was left out for this or whose agent refused.
+- (agent) `platypus-agent look-only on` and `off` restart the running agent, and say so if nothing was restarted. An installation that asks for look only stops if it cannot be set, or if the agent is too old to know it. The agent of such a Linux host writes its job for the start after a reboot itself.
+- (server) A look-only host is not asked on a schedule for what it refuses. In a host report, and in the checks of backups, it says so in place of an error.
+- (docs) [Look-only hosts](docs/look-only.md).
 
 ### Changed
 

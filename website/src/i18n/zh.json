@@ -186,8 +186,8 @@
     "date": "2026-12-29"
   },
   "docs/zh/hardening.md": {
-    "hash": "5f17c686d51007f9",
-    "date": "2026-12-29"
+    "hash": "8024140df1b585c9",
+    "date": "2026-12-30"
   },
   "docs/zh/host-inventory.md": {
     "hash": "2e70af44de2c78c0",
@@ -244,6 +244,10 @@
   "docs/zh/keyboard.md": {
     "hash": "59e684c73d7bd7bd",
     "date": "2026-12-27"
+  },
+  "docs/zh/look-only.md": {
+    "hash": "c553b586bb91fb07",
+    "date": "2026-12-30"
   },
   "docs/zh/mcp.md": {
     "hash": "aabcde7071fa3cd0",
