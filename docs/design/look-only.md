@@ -101,12 +101,14 @@ A file `look-only` in the data directory of the agent, which only root (on Windo
 | | Linux, macOS | Windows |
 |---|---|---|
 | When installing | The switch in the web UI puts `PLATYPUS_LOOK_ONLY=1` into the command | `$env:PLATYPUS_LOOK_ONLY = '1'` |
-| In an image, with a join key | `platypus-agent look-only on` before the first start | The same |
+| In an image or container | `PLATYPUS_LOOK_ONLY=1` in the environment is the switch there, or `platypus-agent look-only on` before the first start | The same |
 | Later | `sudo platypus-agent look-only on` | The same, *as administrator* |
 | Lifting it | `sudo platypus-agent look-only off` | The same |
 | Asking | `platypus-agent look-only` says which it is, and since when | The same |
 
-- `on` and `off` restart the agent. Open terminals, commands and forwarded ports end.
+- `on` takes effect at once: `platypus-agent look-only on` restarts the agent in place, and a running agent that was started normal also notices the mark within a few seconds and enters the mode itself (for a foreground agent, where there is no service to restart it). Either way open terminals, commands and forwarded ports end. `off` lifts the mark and restarts the agent; it is the only way out, and it still needs that restart.
+- The install switch (`PLATYPUS_LOOK_ONLY`) is read **once**, on the first start, to write the mark. It is not kept in what restarts the agent afterwards — the `/etc/cron.d` entry and any service unit carry no such variable — so once the mark is written the variable can be removed and `off` works. No installer (the shell script, the Windows installer, the offline package) leaves the variable in the service: it sets the mark once. A container or image is the exception: there the variable in the environment *is* the switch, since the container's environment is its configuration.
+- Because the variable would otherwise re-write the mark at every start, `look-only off` refuses, changes nothing and exits with a code of its own while `PLATYPUS_LOOK_ONLY` is still set in the agent's environment, and says to remove it from the service unit or launch command first.
 - It is kept through restarts, upgrades and a new install command. An install command without the option does not lift it.
 - **After a restart of a Linux host** the agent comes back through an entry in `/etc/cron.d`, which a plugin writes on request of the server today.
   With the option the command on the host writes it.

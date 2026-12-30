@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -140,6 +141,47 @@ func TestLookOnlyWatchLoop_EntersModeWhenMarkAppears(t *testing.T) {
 	}
 	if !lookonly.Active() {
 		t.Fatal("the watcher did not enter look-only after acting on the mark")
+	}
+}
+
+// The install switch must set the mark once, not leave PLATYPUS_LOOK_ONLY in
+// what restarts the agent — otherwise `off` would never stick. Walk the whole
+// story: install with the switch, the operator removes the variable and runs
+// off, the agent restarts (the persisted reboot command carries no switch), and
+// the host stays off.
+func TestLookOnly_SwitchSetsMarkOnce_OffSticksAcrossRestart(t *testing.T) {
+	t.Cleanup(func() { lookonly.SetActive(false) })
+	dir := t.TempDir()
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	// Install with the switch: the variable, present once, writes the mark.
+	t.Setenv(options.EnvLookOnly, "1")
+	resolveLookOnly(logger, dir)
+	if !lookonly.Active() || !lookonly.Read(dir).Set {
+		t.Fatal("the install switch did not set the mark")
+	}
+
+	// The persisted restart carries no switch, so a restart re-applies only the
+	// mark — never the variable. This is what lets `off` stick.
+	cmd, err := rebootCommand("/opt/platypus/bin/platypus-agent", &options.Options{DataDir: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(cmd, options.EnvLookOnly) {
+		t.Fatalf("the reboot command carries %s; off would not stick across a restart: %q", options.EnvLookOnly, cmd)
+	}
+
+	// The operator removes the variable (as `off` instructs) and lifts the mark.
+	lookonly.SetActive(false)
+	t.Setenv(options.EnvLookOnly, "")
+	if rc := lookOnlyMain([]string{"off", "--data-dir", dir}); rc != 0 {
+		t.Fatalf("off rc = %d", rc)
+	}
+
+	// Restart: a fresh process, no variable and no mark — the host is normal.
+	resolveLookOnly(logger, dir)
+	if lookonly.Active() || lookonly.Read(dir).Set {
+		t.Fatal("after off and a restart the host is still look-only")
 	}
 }
 
