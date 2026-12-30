@@ -108,7 +108,8 @@ Outside of Platypus, `zstd -d <id>.cast.zst` makes the plain file. A version bef
 | `recordings.enabled` | on | When off, new terminals and desktops are not recorded. One that is being recorded goes on until it closes, and old recordings stay. |
 | `recordings.retention_days` | 0 (for ever) | Deletes recordings that started more than this many days ago. |
 
-**By default nothing is deleted**, so set a limit, such as 90 days, if space matters.
+**By default nothing is deleted**, so set a limit, such as 90 days, if space matters. Recordings can also contain
+typed passwords. Before you save a shorter time, the page says how many recordings it deletes; nothing brings them back.
 The server checks once an hour and writes what it deleted, or a failure, to the activity log as
 `recording.retention_delete`. The *Recordings* page shows both settings.
 

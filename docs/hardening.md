@@ -1,7 +1,7 @@
 # Hardening a server
 
 What the defaults already do, and what is left to you before the server
-faces a network you do not trust. Whoever controls the server can run
+faces a network you do not trust. *Admin → Protections* [shows what is off](#the-page-protections). Whoever controls the server can run
 commands on every host, so treat it like a jump host.
 
 ## Do these first
@@ -14,8 +14,8 @@ commands on every host, so treat it like a jump host.
    do this; a bare `platypus-server` keeps `ca.kek` in the data directory
    and warns (`ca_kek_in_data_dir`). See
    [the KEK](configuration.md#the-ca-key-encryption-key).
-3. **Turn on a second factor** for yourself, then require it of
-   administrators ([below](#a-second-factor)).
+3. **Turn on a second factor** for yourself, and require it of everybody
+   ([below](#a-second-factor)). The setup of a new server offers both.
 4. **Give browsers a certificate they can check** ([below](#tls)).
 5. **Limit who reaches port 9443.** Agents and browsers share it. If all
    your hosts are on one network or VPN, open it only there
@@ -33,12 +33,24 @@ commands on every host, so treat it like a jump host.
 | Ops port 9464 (metrics, pprof, probes; no sign-in) | single binary: 127.0.0.1. Compose: its own network. Helm: the namespace and `networkPolicy.metricsFrom` | never publish it |
 | User | `install`: an unprivileged system user, sandboxed. Images: uid 65532, no capabilities, read-only root filesystem | do not run a bare `platypus-server` as root |
 | Files | the data directory is created 0700; keys and the one-time secret are 0600 | keep the directory's mode when you restore a backup |
+| New passwords | 12 characters or more; servers from before v2.14.0 keep 8. Common passwords are refused | *Shortest password* in *Admin → Server settings*, 8 to 64 |
 | New hosts | wait for an admin's approval | keep *Require admin approval* on |
 | Grafana of the Compose profile | `127.0.0.1:3000`, `admin` / `admin` | set `GRAFANA_ADMIN_PASSWORD` in `.env` before the first start |
 | Outgoing, agents | the server; `api.ipify.org` or `ident.me` if a host's [public address](hosts.md#the-public-address) is not found otherwise | turn off *Ask websites* in *Admin → Server settings* |
 | Outgoing | agent binaries, geo data from github.com, checked against the release key | `PLATYPUS_RELEASE_URL=off`, or a mirror |
 
+## The page Protections
+
+*Admin → Protections* lists six of them, those that are off first, each with a button to the place where it is changed: a second factor for everybody,
+passwords of 12 characters or more, no plugins of unknown publishers, a server channel that tells of [accounts and rights](alerts.md#accounts-and-rights), a KEK apart from the data, and the approval of new hosts.
+The page is for whoever has `admin:settings`. It is a list to look at, not an alarm: nothing else in the web UI reminds you of it.
+
+An upgrade changes none of your settings, so a server from before v2.14.0 can have more of them off than a new one.
+
 ## A second factor
+
+**The setup of a new server offers one**, right after the first administrator is created, with *Require this of everybody* ticked. It is required only after your own one has
+worked, so you cannot lock yourself out. *Not now* requires nothing of anybody.
 
 With it, signing in takes the password and a six-digit code of an
 authenticator app. Each user turns it on under **Account → Sign-in**. A

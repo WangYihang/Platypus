@@ -249,7 +249,7 @@ done
 | [passkey](passkeys.md) | 每个用户最多 20 个 |
 | 用[大屏](big-screen.md#墙上的大屏)的链接请求 `GET /api/v1/display` | 每个链接每分钟 30 次。每个项目最多 20 块大屏。 |
 | 一次批量调用的主机数 | 500 |
-| 新密码 | 至少 8 个字符，否则返回 400 `invalid_argument`。以前设置的密码仍然可以使用。 |
+| 新密码 | 字符数不少于 `GET /api/v1/auth/info` 返回的 `min_password_length`（新服务端为 12，v2.14.0 之前的服务端为 8），最多 72 字节，且不能是常见密码，否则返回 400 `invalid_argument` 和原因。以前设置的密码仍然可以使用。 |
 | 请求体的大小 | 1 MiB，或运维人员用 `--max-request-size` 设置的值；登录是 16 KiB，插件是 96 MiB，写入主机的文件没有限制。超过时返回 413 `too_large`。 |
 | 用户、项目、角色、令牌或预设的新名称，以及注册令牌的新描述 | 最多 255 个字符，否则返回 400 `invalid_argument`。以前更长的名称仍然可以使用。 |
 | 请求中的文本 | UTF-8，不含 NUL。路径、查询参数或 JSON 请求体（`\u0000`）中有 NUL 时返回 400 `invalid_argument`。文件内容可以是任意字节。 |

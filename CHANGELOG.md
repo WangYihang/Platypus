@@ -5,6 +5,32 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Upgrading (v2.14.0)
+
+- [The guide](docs/upgrading.md#from-v2130-to-v2140) has the steps. **Your settings stay as they are**: the stricter defaults are for new servers.
+- **Common passwords are refused on every server**, for passwords that are set from now on. A script that sets one gets 400 `invalid_argument` with the reason.
+- **A new server needs a first password of 12 characters or more.** With a shorter or a common one in `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD` its first start stops and says so. Servers that have an administrator do not read it.
+- One migration, 000167, writes the shortest password of 8 characters into the settings of a server that has a project or a host. It takes no time.
+
+### Added (v2.14.0)
+
+- (web) **[The setup of a new server offers a second factor](docs/hardening.md#a-second-factor)** (#708), a passkey or an app, and to require one of everybody, which is ticked. It is required only after your own one has worked. *Not now* requires nothing of anybody.
+- (web, server) **[*Admin → Protections*](docs/hardening.md#the-page-protections)** (#708) lists which of six protections are off, and leads to where each is changed.
+- (web, server) The setting *Shortest password*, `auth.min_password_length`, from 8 to 64 characters (#708).
+- (web, server) Before a shorter time for recordings is saved, the setting says how many it deletes (#708).
+
+### Changed (v2.14.0)
+
+- (web, server) **New passwords need 12 characters on new servers**, and are not one of the most used ones, the user name or a character repeated on any server (#708). The list is built in; no website is asked. Passwords that you have go on working.
+- (web) The *Recordings* page always says how long recordings are kept, and that they can contain typed passwords (#708). They are still kept for ever unless you set a time.
+- (server) `scripts/upgrade.sh` ends with where its backup lies, that it holds the whole database without encryption, and the command that deletes it. It also names backups of earlier upgrades in the same folder (#708).
+- (server) The install commands and scripts give the token to the agent in its environment. It is no longer an argument of a process. Install commands handed out before, and older agents, keep working.
+
+### API and SDK (v2.14.0)
+
+- `GET /api/v1/auth/info` has `min_password_length`. Without it, as with an older server, it is 8.
+- New are `GET /api/v1/admin/protections` and `GET /api/v1/admin/old-recordings?days=`, both for `admin:settings`.
+
 ### Upgrading (v2.13.0)
 
 - This version follows v2.11.0. [The guide](docs/upgrading.md#from-v2110-to-v2130) has the steps, and how to go back.

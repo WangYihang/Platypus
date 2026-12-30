@@ -311,7 +311,7 @@ lists that page differently (`offset`, or a higher `limit`) say so in
 | Wrong passkeys when signing in | 60 a minute per address. They lock no user. |
 | [Passkeys](passkeys.md) | 20 per user |
 | Hosts in one bulk call | 500 |
-| A new password | at least 8 characters, else a 400 `invalid_argument`. Older passwords go on working. |
+| A new password | at least as many characters as `min_password_length` of `GET /api/v1/auth/info` says (12 on new servers, 8 on those from before v2.14.0), at most 72 bytes, and not a common password, else a 400 `invalid_argument` with the reason. Older passwords go on working. |
 | Size of a request body | 1 MiB, or what the operator set with `--max-request-size`; 16 KiB to sign in, 96 MiB for a plugin, no limit for a file written to a host. A larger one is a 413 `too_large`. |
 | A new name of a user, project, role, token or preset, and a new description of an enrollment token | 255 characters, else a 400 `invalid_argument`. Longer ones from before stay usable. |
 | Text in a request | UTF-8 without NUL. A NUL in the path, the query or a JSON body (`\u0000`) is a 400 `invalid_argument`. The content of files may hold any byte. |

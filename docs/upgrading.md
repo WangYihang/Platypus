@@ -58,8 +58,8 @@ going back would lose data, where the backup goes. The second one asks, and then
 1. checks the signature of the release, and gets the new version while the old
    one runs;
 2. backs up into this folder, without a password as the file stays on this
-   machine ([what that means](backup.md#make-a-backup)). Delete it when everything
-   works;
+   machine ([what that means](backup.md#make-a-backup)). The script ends with its place and the command that deletes it:
+   run that when everything works;
 3. starts the new version, and waits until its migrations are done. Then it checks that this is
    the same server, by the [key that agents know it by](agent-link.md), and not one with an empty database;
 4. **goes back by itself if the new version does not start, or has not the data of before.** If that one has
@@ -183,6 +183,29 @@ sudo systemctl start platypus-server
 Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again. The upgrade ends open terminals; their tabs
 stay, with a button for a new one.
+
+## From v2.13.0 to v2.14.0
+
+The [usual steps](#upgrading-the-server) are enough. **Your settings stay as they are**: the stricter defaults are for new servers.
+
+What changes by itself:
+
+- **Common passwords are refused**, such as `password1234`, the user name, or one character repeated. This is for passwords that are set from now on; those that you have go on working.
+- **The shortest password** stays 8 characters on a server that has a project or a host already: a migration, 000167, writes that number into the new setting `auth.min_password_length`. It takes no time.
+- ***Admin → Protections*** [shows what is off](hardening.md#the-page-protections), and leads to each setting.
+
+What you may have to do:
+
+- **A script that makes users or sets passwords** gets a 400 `invalid_argument` for a common password. The text says why.
+- **A script that sets up new servers** needs a password of 12 characters or more. With a shorter or a common one in
+  `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD` the first start stops and says so. Servers that have an administrator do not read it.
+- **Recordings and the output of bulk tasks** are still kept for ever. Recordings can contain typed passwords, so
+  [set a time](object-storage.md#turning-recording-off-and-retention) if you do not need them that long.
+- **Look for old backups of `upgrade.sh`** in the folder where you ran it: `platypus-v2.*.tar.gz` holds the whole database, not encrypted. The script now names them.
+
+**With several replicas**, a replica that is not upgraded yet still takes common passwords.
+
+**To go back** to v2.13.0, start it on the same data. It leaves the new setting alone and asks for 8 characters again.
 
 ## From v2.11.0 to v2.13.0
 
