@@ -74,6 +74,12 @@
 - id: through-a-neighbour
   release: v2.2.0
   on: hosts-behind-hosts.md
+  en:
+    file: through-a-neighbour-en-v2.mp4
+    seconds: 117
+    title: Hosts that cannot reach the server
+    text: Of 12 hosts only 2 can reach the server. The others connect through them.
+    only_listed: true
   zh:
     file: through-a-neighbour-zh-v2.mp4
     seconds: 114
@@ -82,6 +88,12 @@
 - id: better-ways
   release: v2.2.0
   on: hosts-behind-hosts.md#what-to-know-before
+  en:
+    file: better-ways-en-v2.mp4
+    seconds: 40
+    title: A better way by itself
+    text: The latency of a line is raised on purpose, and the host connects through another one.
+    only_listed: true
   zh:
     file: better-ways-zh-v2.mp4
     seconds: 40

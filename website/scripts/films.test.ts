@@ -39,7 +39,7 @@ test("a replaced film is not on the page of all films, but leads to the other th
 test("both pages have films, and every replaced one its other film", () => {
     for (const lang of ["en", ZH] as const) {
         const shown = listed(lang), ids = shown.map((f) => f.id);
-        assert.ok(ids.includes("guest-wifi") && ids.includes("two-networks") && !ids.includes("wrong-rule"));
+        assert.deepEqual(ids, ["guest-wifi", "two-networks", "cloud-agent", "through-a-neighbour", "better-ways", "side-by-side"]);
         assert.deepEqual(shown.flatMap((f) => f.instead), lang === ZH ? ["wrong-rule"] : []);
     }
     assert.deepEqual(filmsOn("/", ZH).map((f) => f.id), ["wrong-rule", "cloud-agent"]);
