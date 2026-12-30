@@ -135,7 +135,7 @@ need it.
 | `--llm-base-url` | `PLATYPUS_LLM_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible API base URL used to summarise terminal recordings. |
 | `--llm-api-key` | `PLATYPUS_LLM_API_KEY` |  | **secret** API key for --llm-base-url. Empty disables recording summaries. |
 | `--llm-api-key-file` | `PLATYPUS_LLM_API_KEY_FILE` |  | Read --llm-api-key from this file (trailing newline trimmed). Mutually exclusive with --llm-api-key. |
-| `--llm-model` | `PLATYPUS_LLM_MODEL` | `gpt-4o-mini` | Model name sent to --llm-base-url. |
+| `--llm-model` | `PLATYPUS_LLM_MODEL` | `gpt-6-luna` | Model name sent to --llm-base-url. |
 | `--objects-backend` | `PLATYPUS_OBJECTS_BACKEND` | `local` | Where large files live (terminal recordings, cached agent binaries and release manifests, operator-published agent releases, marketplace plugin artefacts): local keeps them under --data-dir; s3 keeps them in an S3-compatible bucket (AWS S3, MinIO, Cloudflare R2, ...) so several server replicas can share them. Copy existing files across with 'platypus-server objects migrate --to s3' before switching. See docs/object-storage.md. |
 | `--objects-s3-endpoint` | `PLATYPUS_OBJECTS_S3_ENDPOINT` |  | S3 service URL, e.g. https://s3.eu-west-1.amazonaws.com, http://minio:9000 or https://&lt;account&gt;.r2.cloudflarestorage.com. A bare host[:port] means https. Empty is AWS S3. |
 | `--objects-s3-region` | `PLATYPUS_OBJECTS_S3_REGION` |  | Bucket region (e.g. eu-west-1; auto for R2). Empty lets the client discover it. |

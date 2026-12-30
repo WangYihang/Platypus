@@ -120,7 +120,7 @@ plugin-index: https://plugins.example.com/index.json
 | `--llm-base-url` | `PLATYPUS_LLM_BASE_URL` | `https://api.openai.com/v1` | 用来生成终端录像摘要的 API 地址，要与 OpenAI 的 API 兼容。 |
 | `--llm-api-key` | `PLATYPUS_LLM_API_KEY` |  | **机密信息** --llm-base-url 的 API key。留空则不生成录像摘要。 |
 | `--llm-api-key-file` | `PLATYPUS_LLM_API_KEY_FILE` |  | 从这个文件读取 --llm-api-key（去掉末尾的换行）。不能和 --llm-api-key 同时设置。 |
-| `--llm-model` | `PLATYPUS_LLM_MODEL` | `gpt-4o-mini` | 发给 --llm-base-url 的模型名称。 |
+| `--llm-model` | `PLATYPUS_LLM_MODEL` | `gpt-6-luna` | 发给 --llm-base-url 的模型名称。 |
 | `--objects-backend` | `PLATYPUS_OBJECTS_BACKEND` | `local` | 大文件的存储位置。大文件包括终端录像、缓存的 agent 程序和发布清单、运维人员自己发布的 agent 版本，以及插件市场的插件文件：local 放在 --data-dir 下；s3 放在兼容 S3 的存储桶中（AWS S3、MinIO、Cloudflare R2 等），多个服务端副本可以共用。切换之前，先用 'platypus-server objects migrate --to s3' 复制已有的文件。见 docs/object-storage.md。 |
 | `--objects-s3-endpoint` | `PLATYPUS_OBJECTS_S3_ENDPOINT` |  | S3 服务的 URL，例如 `https://s3.eu-west-1.amazonaws.com`、`http://minio:9000` 或 `https://<account>.r2.cloudflarestorage.com`。只写 host[:port] 时使用 https。留空表示 AWS S3。 |
 | `--objects-s3-region` | `PLATYPUS_OBJECTS_S3_REGION` |  | 存储桶所在的区域（例如 eu-west-1；R2 填 auto）。留空则由客户端自己查找。 |

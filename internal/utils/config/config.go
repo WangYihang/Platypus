@@ -164,7 +164,7 @@ type Options struct {
 
 	LLMAPIKeyFile string `name:"llm-api-key-file" env:"PLATYPUS_LLM_API_KEY_FILE" placeholder:"PATH" help:"Read --llm-api-key from this file (trailing newline trimmed). Mutually exclusive with --llm-api-key."`
 
-	LLMModel string `name:"llm-model" env:"PLATYPUS_LLM_MODEL" default:"gpt-4o-mini" placeholder:"NAME" help:"Model name sent to --llm-base-url."`
+	LLMModel string `name:"llm-model" env:"PLATYPUS_LLM_MODEL" default:"gpt-6-luna" placeholder:"NAME" help:"Model name sent to --llm-base-url."`
 
 	// --- Object storage ------------------------------------------------
 
