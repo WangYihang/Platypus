@@ -30,7 +30,7 @@ import "time"
 const (
 	KeyAuthPATDefaultTTL          = "auth.pat_default_ttl"
 	KeyAuthRequireSecondFactor    = "auth.require_second_factor"
-	KeyAuthMinPasswordLength      = "auth.min_password_length"
+	KeyAuthMinPasswordLength      = "auth.min_password_length" //nolint:gosec // G101: the name of a setting
 	KeyDistributorChannel         = "distributor.channel"
 	KeyDistributorPresignedTTL    = "distributor.presigned_ttl"
 	KeyAuditRetentionDays         = "audit.retention_days"

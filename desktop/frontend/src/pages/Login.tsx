@@ -56,6 +56,18 @@ const bootstrapSchema = (shortest: number) => z.object({
 });
 type BootstrapFormValues = z.infer<ReturnType<typeof bootstrapSchema>>;
 
+/** The form of the setup, with the shortest password of its server, which is asked once the form is open. */
+function useBootstrapForm(open: boolean, url: string, secret: string) {
+    // The address in the form, once somebody has left its field.
+    const [server, setServer] = useState(url);
+    const shortest = useShortestPassword(open ? server : "");
+    const form = useForm<BootstrapFormValues>({
+        resolver: zodResolver(bootstrapSchema(shortest)),
+        defaultValues: { url, secret, username: "admin", password: "" },
+    });
+    return { form, shortest, setServer };
+}
+
 interface Props {
     onLoggedIn: () => void;
     initialURL?: string;
@@ -99,13 +111,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
         defaultValues: { url: defaultURL, username: "", password: "" },
     });
     const server = useWatch({ control: loginForm.control, name: "url" });
-    // The address of the setup form, once somebody has left its field.
-    const [setupServer, setSetupServer] = useState(defaultURL);
-    const shortest = useShortestPassword(tab === "bootstrap" ? setupServer : "");
-    const bootstrapForm = useForm<BootstrapFormValues>({
-        resolver: zodResolver(bootstrapSchema(shortest)),
-        defaultValues: { url: defaultURL, secret: linkSecret, username: "admin", password: "" },
-    });
+    const { form: bootstrapForm, shortest, setServer: setSetupServer } = useBootstrapForm(tab === "bootstrap", defaultURL, linkSecret);
 
     async function doLogin(v: LoginFormValues) {
         setBusy(true);
