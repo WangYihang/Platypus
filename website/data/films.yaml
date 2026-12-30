@@ -81,7 +81,7 @@
     text: Of 12 hosts only 2 can reach the server. The others connect through them.
     only_listed: true
   zh:
-    file: through-a-neighbour-zh-v2.mp4
+    file: through-a-neighbour-zh-v3.mp4
     seconds: 114
     title: 接入无法连接服务端的主机
     text: 12 台主机中只有 2 台可以连接服务端，其余经由它们连接。
