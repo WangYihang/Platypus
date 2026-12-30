@@ -3,6 +3,7 @@
 package plugin_test
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"runtime"
@@ -197,4 +198,62 @@ func oneLine(s string) string {
 		s = s[:160] + "…"
 	}
 	return s
+}
+
+// TestLookOnly_BelowFloorPluginInstalledBeforeModeOn_RefusedAfter covers the
+// scenario the reviewer asked for: a reader installed while the host was still
+// normal, at a version OLDER than the floor its commands were audited against,
+// must be refused once look-only is turned on. This exercises the per-call
+// floor in registry_invoke.go — not only the install-time check — so a server
+// cannot slip an old reader onto a look-only host by installing it first and
+// flipping the mode afterwards.
+func TestLookOnly_BelowFloorPluginInstalledBeforeModeOn_RefusedAfter(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("reuses the Linux embedded-plugin install helper")
+	}
+	const id = "com.platypus.sys-info"
+	const belowFloor = "0.9.0"
+
+	floor, ok := lookonly.VersionFloor(id)
+	if !ok {
+		t.Fatalf("%s has no version floor to test against", id)
+	}
+	if lookonly.VersionFloorRefusal(id, belowFloor) == "" {
+		t.Fatalf("%s is not actually below the floor %s", belowFloor, floor)
+	}
+
+	realVer := stagedVersion(t, id)
+	mBytes := stagedManifestBytes(t, id, realVer)
+	oldLine := []byte("version: " + realVer)
+	if !bytes.Contains(mBytes, oldLine) {
+		t.Fatalf("manifest for %s has no %q line to rewrite", id, oldLine)
+	}
+	mBytes = bytes.Replace(mBytes, oldLine, []byte("version: "+belowFloor), 1)
+	m, err := pluginbundle.ParseManifest(mBytes)
+	if err != nil {
+		t.Fatalf("parse rewritten manifest: %v", err)
+	}
+	if m.Version != belowFloor {
+		t.Fatalf("rewritten manifest version = %q, want %q", m.Version, belowFloor)
+	}
+	wasm := stagedWasmBytes(t, id, realVer, m.Runtime.Entry)
+
+	// Install while the host is still normal: the install-time floor check only
+	// fires under look-only, so this must succeed.
+	lookonly.SetActive(false)
+	reg := installEmbeddedPlugin(t, id, belowFloor, mBytes, wasm, m.DeclaredCapabilities())
+
+	// Turn the mode on and call an allowed method of the now-too-old plugin.
+	lookonly.SetActive(true)
+	t.Cleanup(func() { lookonly.SetActive(false) })
+	r := reg.Invoke(context.Background(), &v2pb.PluginCallRequest{
+		PluginId: id, Method: "sys_info", Payload: []byte("{}"),
+	})
+	if !strings.Contains(r.GetError(), lookonly.RefuseCode) {
+		t.Fatalf("below-floor plugin was not refused once look-only was on: error=%q payload=%dB",
+			r.GetError(), len(r.GetPayload()))
+	}
+	if !strings.Contains(r.GetError(), floor) {
+		t.Errorf("refusal should name the floor %s: got %q", floor, r.GetError())
+	}
 }
