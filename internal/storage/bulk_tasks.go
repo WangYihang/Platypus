@@ -85,6 +85,9 @@ type BulkTask struct {
 	Exclusive string
 	// RetryOnce refuses a second retry of RetryOf, also after the first ended.
 	RetryOnce bool
+	// OneWaiting refuses the task, which has one host, while another of its kind
+	// and title waits for that host: BulkTaskWaitsError. Not stored.
+	OneWaiting bool
 	// StopAfter, unless it is 0, cancels the queued hosts once that many
 	// failed or are unknown.
 	StopAfter int
@@ -171,7 +174,7 @@ func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string,
 		if err := mayWrite(ctx, tx); err != nil {
 			return err
 		}
-		if err := checkOneRetry(ctx, tx, t); err != nil {
+		if err := errors.Join(checkOneRetry(ctx, tx, t), checkOneWaiting(ctx, tx, t, hosts)); err != nil {
 			return err
 		}
 		if err := skipBusyHosts(ctx, tx, t, hosts); err != nil {
