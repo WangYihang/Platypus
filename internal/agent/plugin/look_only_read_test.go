@@ -70,14 +70,21 @@ func TestLookOnlyReadCheck(t *testing.T) {
 		{"net passwd content", "com.platypus.sys-net-linux", "list_connections", "/etc/passwd", C, true},
 
 		// net fd give-back: listdir of the fd dir and readlink of an entry are
-		// allowed for the two socket readers, but not stat or content, and not
-		// for any other plugin or method.
+		// allowed for the socket readers that map a socket to its process, but
+		// not stat or content, and not for any other plugin or method.
 		{"net fd listdir ok", "com.platypus.sys-net-linux", "list_listeners", "/proc/1234/fd", Ls, true},
 		{"net fd readlink ok", "com.platypus.sys-net-linux", "list_connections", "/proc/1234/fd/3", Rl, true},
 		{"net fd stat refused", "com.platypus.sys-net-linux", "list_connections", "/proc/1234/fd/3", St, false},
 		{"net fd content refused", "com.platypus.sys-net-linux", "list_connections", "/proc/1234/fd/3", C, false},
 		{"net fd self readlink ok", "com.platypus.sys-net-linux", "list_listeners", "/proc/self/fd/7", Rl, true},
 		{"net environ still refused", "com.platypus.sys-net-linux", "list_connections", "/proc/1/environ", Rl, false},
+		// net-security maps sockets to programs the same way, so it gets the
+		// same narrow fd give-back (listdir + readlink only).
+		{"net-sec fd listdir ok", "com.platypus.sys-net-security-linux", "collect_network_security", "/proc/1234/fd", Ls, true},
+		{"net-sec fd readlink ok", "com.platypus.sys-net-security-linux", "collect_network_security", "/proc/1234/fd/3", Rl, true},
+		{"net-sec fd stat refused", "com.platypus.sys-net-security-linux", "collect_network_security", "/proc/1234/fd/3", St, false},
+		{"net-sec fd content refused", "com.platypus.sys-net-security-linux", "collect_network_security", "/proc/1234/fd/3", C, false},
+		{"net-sec environ still refused", "com.platypus.sys-net-security-linux", "collect_network_security", "/proc/1/environ", Rl, false},
 		{"procs fd listdir refused", "com.platypus.sys-procs-linux", "process_list", "/proc/1234/fd", Ls, false},
 		{"files-read fd readlink refused", "com.platypus.sys-files-read", "readlink", "/proc/1234/fd/3", Rl, false},
 
