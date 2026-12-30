@@ -170,15 +170,17 @@ ask() {
   case "$answer" in y | Y | yes) ;; *) die "stopped; nothing was changed" ;; esac
 }
 
+# $1 as a word that can be pasted into a shell.
+quoted() { printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"; }
 # Where the backup is, what is in it, and how to delete it: the last thing that is said.
 remind() {
   [ -n "${BACKUP:-}" ] || return 0
   say "
 Delete the backup once everything works. It holds the whole database, with its secrets, and is not encrypted:
-    rm -- '$BACKUP'"
+    rm -- $(quoted "$BACKUP")"
   older=""
   for file in "$PWD"/platypus-*-[0-9]*-[0-9]*.tar.gz; do
-    [ ! -f "$file" ] || [ "$file" = "$BACKUP" ] || older="$older '$file'"
+    [ ! -f "$file" ] || [ "$file" = "$BACKUP" ] || older="$older $(quoted "$file")"
   done
   [ -z "$older" ] || say "Backups of earlier upgrades are still here, and are not encrypted either:
     rm --$older"
@@ -276,9 +278,9 @@ main() {
     step "Backing up"
     TAKEN=$(date '+%Y-%m-%d %H:%M:%S')
     trap 'rm -f "$BACKUP.part"; die "interrupted; nothing was changed"' HUP INT TERM
+    # A file that is there already would keep its own mode.
+    rm -f "$BACKUP.part"
     "${KIND}_server" backup --no-encryption ${RECORDINGS:+"$RECORDINGS"} >"$BACKUP.part" || { rm -f "$BACKUP.part"; die "no backup, so no upgrade; nothing was changed"; }
-    # umask has done it, unless the file was there before.
-    chmod 600 "$BACKUP.part"
     mv "$BACKUP.part" "$BACKUP"
   fi
   step "Starting $(value to)"

@@ -6,7 +6,9 @@ set -eu
 SCRIPT=$(cd "$(dirname "$0")" && pwd)/upgrade.sh
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-mkdir "$T/bin" "$T/srv"
+# A folder name that the shell would take apart.
+SRV="$T/it's \$HOME here"
+mkdir "$T/bin" "$SRV"
 
 # BROKEN is the version that does not start; with CONTRACT=1 the old one does
 # not either once the new one ran, until the backup is restored.
@@ -29,7 +31,7 @@ case "$*" in
   *"upgrade-check --identity")
     case "${EMPTY:-} $version" in "1 v2"*) echo pk2 0 ;; *) echo pk1 3 ;; esac ;;
   *"upgrade-check"*) printf 'from=v1\nto=v2\nimage=sha256:new\nback=%s\nneed_mb=1\n' "${BACK:-plain}" ;;
-  *" backup --no-encryption") echo backup >>log; [ -z "${NO_BACKUP:-}" ] || exit 1; echo data
+  *" backup --no-encryption") for part in "$PWD"/platypus-*.part; do ls -l "$part" | cut -c1-10 >../mode; done; echo backup >>log; [ -z "${NO_BACKUP:-}" ] || exit 1; echo data
     [ "${CTRL_C:-}" != backup ] || kill -INT "$PPID" ;;
   *" backup --no-encryption --recordings") echo "backup with recordings" >>log; echo data ;;
   *" restore --replace") echo "restore $(cat)" >>log; rm -f changed ;;
@@ -45,13 +47,14 @@ esac
 STUB
 chmod +x "$T/bin/docker"
 export PATH="$T/bin:$PATH"
-cd "$T/srv"
+cd "$SRV"
 
 # expect NAME EXIT STEPS VERSION: after a run with the arguments in ARGS.
 failed=0
 expect() {
   rm -f log changed platypus-*
   [ -z "${KEEP:-}" ] || touch platypus-v0-20260101-000000.tar.gz
+  [ -z "${HALF:-}" ] || { touch "$HALF" && chmod 644 "$HALF"; }
   printf 'A=1\nPLATYPUS_VERSION=v1\nB=2' >.env
   code=0
   # shellcheck disable=SC2086 # several arguments
@@ -76,10 +79,20 @@ ARGS="--yes --with-recordings" expect "with the recordings" 0 "backup with recor
 says() { grep -qF "$1" out || { echo "FAIL  it does not say: $1"; cat out; failed=1; }; }
 says "the space for them is not checked"
 backup=$(ls "$PWD"/platypus-*.tar.gz)
-says "rm -- '$backup'"
 says "holds the whole database, with its secrets, and is not encrypted"
 [ "$(stat -c %a "$backup" 2>/dev/null || stat -f %Lp "$backup")" = 600 ] || { echo "FAIL  others can read the backup"; failed=1; }
+[ "$(cat "$T/mode")" = "-rw-------" ] || { echo "FAIL  others can read the backup while it is written: $(cat "$T/mode")"; failed=1; }
 ! grep -q "earlier upgrades" out || { echo "FAIL  it names backups that are not there"; failed=1; }
+touch platypus-other.tar.gz
+# deletes FILE...: the commands that it says, as somebody pastes them, delete these and nothing else.
+deletes() {
+  ls >"$T/before"
+  grep '^ *rm --' out >"$T/pasted"
+  (cd / && sh "$T/pasted") || failed=1
+  gone=$(ls | diff - "$T/before" | sed -n 's/^> //p' | paste -sd' ' -)
+  [ "$gone" = "$*" ] || { echo "FAIL  the commands delete: $gone; not: $*"; failed=1; }
+}
+deletes "$(basename "$backup")"
 mkdir -p data/recordings && head -c 3000000 /dev/zero >data/recordings/a.cast
 ARGS="--yes --with-recordings" DATA=$PWD/data expect "with the size of the recordings" 0 "backup with recordings,up v2@sha256:new" "$new"
 says "up to 4 MB, not encrypted"
@@ -98,11 +111,16 @@ grep -q "sh upgrade.sh --with-recordings v2\$" out || { echo "FAIL  it does not 
 ARGS=--yes EMPTY=1 expect "runs, but with an empty database" 1 "backup,up v2@sha256:new,up v1@sha256:old" "$old"
 ARGS=--yes BROKEN=1 expect "broken version" 1 "backup,up v2@sha256:new,up v1@sha256:old" "$old"
 says "v2 did not start. v1 runs again, and nothing is lost"
-says "rm -- '$(ls "$PWD"/platypus-*.tar.gz)'"
+deletes platypus-*.tar.gz
 KEEP=1 ARGS=--yes expect "with a backup of before" 0 "backup,up v2@sha256:new" "$new"
 says "earlier upgrades"
-says "rm -- '$PWD/platypus-v0-20260101-000000.tar.gz'"
 [ -e platypus-v0-20260101-000000.tar.gz ] || { echo "FAIL  it deleted the backup of before"; failed=1; }
+deletes platypus-*.tar.gz
+# A file with the name of the backup, which others may read.
+printf '#!/bin/sh\necho 20260102-000000\n' >"$T/bin/date" && chmod +x "$T/bin/date"
+HALF=platypus-v1-20260102-000000.tar.gz.part ARGS=--yes expect "half a backup of before" 0 "backup,up v2@sha256:new" "$new"
+[ "$(cat "$T/mode")" = "-rw-------" ] || { echo "FAIL  the backup keeps the mode of a file of before: $(cat "$T/mode")"; failed=1; }
+rm "$T/bin/date"
 ARGS=--yes BROKEN=1 CONTRACT=1 BACK=backup \
   expect "broken after a contract migration" 1 "backup,up v2@sha256:new,up v1@sha256:old,restore data,up v1@sha256:old" "$old"
 ARGS=--yes BROKEN=1 CONTRACT=1 BACK=dump expect "PostgreSQL is never restored" 1 "up v2@sha256:new,up v1@sha256:old" "$old"
