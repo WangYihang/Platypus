@@ -83,31 +83,39 @@ const exitLookOnlyEnvSet = 3
 // lifted here — only `platypus-agent look-only off` removes it.
 func resolveLookOnly(logger *slog.Logger, identityDir string) {
 	state := lookonly.Read(identityDir)
-	active := state.Set
-	if !state.Set && lookOnlyEnvRequested() {
+	envNow := lookOnlyEnvRequested()
+	active := state.Set || envNow
+	switch {
+	case !state.Set && envNow:
 		// The operator asked for look-only through the environment: run this
 		// session look-only whether or not the mark can be written, so a
 		// read-only data directory or a failed write does not leave the host
 		// unprotected now. A failed write only means a restart might not keep it.
-		active = true
-		if err := lookonly.Enable(identityDir, time.Now()); err != nil {
+		// Record that the variable set it, so `look-only off` knows it must be
+		// removed first.
+		if err := lookonly.Enable(identityDir, time.Now(), true); err != nil {
 			logger.Warn("look-only: running look-only, but could not persist the mark asked for by "+options.EnvLookOnly+"; a restart may not keep it",
 				slog.String("error", err.Error()))
 		} else {
 			logger.Info("look-only: set from " + options.EnvLookOnly + " on first start")
+		}
+	case state.Set && state.Env != envNow:
+		// The variable's presence changed since the mark was written — it was
+		// added, or removed from the service. Re-record it (keeping since) so
+		// `look-only off` knows whether lifting the mark would stick: while the
+		// variable is still set the next start turns the mode on again.
+		since := state.Since
+		if since.IsZero() {
+			since = time.Now()
+		}
+		if err := lookonly.Enable(identityDir, since, envNow); err != nil {
+			logger.Warn("look-only: could not update the mark after the environment changed", slog.String("error", err.Error()))
 		}
 	}
 	lookonly.SetActive(active)
 	if active {
 		logger.Info("look-only: this host answers what looks and refuses all that runs, writes, connects or installs")
 	}
-	// Read the switch once: drop it from this process's environment so it does
-	// not ride along into a re-exec (SIGHUP restart, self-upgrade, --detach),
-	// where it would re-enable the mode and keep `look-only off` from sticking
-	// within a session. A genuine fresh start from a service or launch command
-	// that still sets it reads it again — the variable wins there, by design —
-	// but the mark, not a lingering variable, is what each re-exec goes by.
-	_ = os.Unsetenv(options.EnvLookOnly)
 }
 
 // lookOnlyEnvRequested reports whether PLATYPUS_LOOK_ONLY asks for the mark. A
@@ -140,7 +148,7 @@ func lookOnlyMain(args []string) int {
 	case "":
 		return lookOnlyStatus(identityDir)
 	case "on":
-		if err := lookonly.Enable(identityDir, time.Now()); err != nil {
+		if err := lookonly.Enable(identityDir, time.Now(), lookOnlyEnvRequested()); err != nil {
 			fmt.Fprintln(os.Stderr, "platypus-agent look-only: cannot set the mark: "+err.Error())
 			return 1
 		}
@@ -148,16 +156,19 @@ func lookOnlyMain(args []string) int {
 		restartRunningAgent(identityDir)
 		return 0
 	case "off":
-		// Refuse rather than pretend: while PLATYPUS_LOOK_ONLY is set in this
-		// agent's environment it turns look-only back on at every start, so
-		// lifting the mark would not stick. Say where to remove it first, and
-		// exit with a code of its own so a script can tell this apart.
-		if lookOnlyEnvRequested() {
+		// Refuse rather than pretend: while PLATYPUS_LOOK_ONLY is set it turns
+		// look-only back on at every start, so lifting the mark would not stick.
+		// `off` is a separate process from the service-launched agent, so its
+		// own environment may not carry the variable even when the service
+		// does; the mark records that the variable set the mode (re-derived at
+		// each start) and carries that fact across. Say where to remove it
+		// first, and exit with a code of its own so a script can tell this apart.
+		if lookOnlyEnvRequested() || lookonly.Read(identityDir).Env {
 			fmt.Fprintln(os.Stderr, "platypus-agent look-only: "+options.EnvLookOnly+
 				" is set in this agent's environment, so look-only turns on again at every start; "+
 				"`off` would not take effect. Remove "+options.EnvLookOnly+
 				" from wherever the agent is launched (its service unit or its launch command), "+
-				"then run `platypus-agent look-only off` again.")
+				"restart the agent, then run `platypus-agent look-only off` again.")
 			return exitLookOnlyEnvSet
 		}
 		if err := lookonly.Disable(identityDir); err != nil {
