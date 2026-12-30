@@ -289,7 +289,7 @@ func TestServerAlertsAndProblems(t *testing.T) {
 func TestServerInstallCommand(t *testing.T) {
 	c, _ := serverHost(t)
 	strict, err := c.InstallCommand(t.Context(), "linux")
-	if err != nil || !strings.HasPrefix(strict, "curl ") || strings.Contains(strict, " -k ") {
+	if err != nil || !strings.Contains(strict, "curl ") || !strings.Contains(strict, "--cacert") || strings.Contains(strict, " -k ") {
 		t.Errorf("command = %q, %v", strict, err)
 	}
 	if skip, err := c.InstallCommand(t.Context(), "linux", SkipTLSVerify()); err != nil || !strings.Contains(skip, " -k ") {

@@ -217,7 +217,7 @@ def test_alerts_and_problems(server: Server, host: Host) -> None:
 
 def test_install_command(server: Server) -> None:
     strict = server.session.install_command("linux")
-    assert strict.startswith("curl ") and " -k " not in strict
+    assert "curl " in strict and "--cacert" in strict and " -k " not in strict
     assert " -k " in server.session.install_command("linux", skip_tls_verify=True)
 
 

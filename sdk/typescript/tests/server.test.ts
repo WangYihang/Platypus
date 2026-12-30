@@ -171,7 +171,7 @@ server("alerts and problems", async () => {
 
 server("the command that installs the agent", async () => {
     const client = connect(), strict = await client.installCommand("linux");
-    assert(strict.startsWith("curl ") && !strict.includes(" -k "), strict);
+    assert(strict.includes("curl ") && strict.includes("--cacert") && !strict.includes(" -k "), strict);
     assert((await client.installCommand("linux", { skipTlsVerify: true })).includes(" -k "));
 });
 
