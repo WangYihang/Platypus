@@ -1,5 +1,7 @@
 package lookonly
 
+import "slices"
+
 // This file holds the argument matchers for commandTable (split out of
 // command_table_data.go to keep each file under the length limit).
 
@@ -10,6 +12,136 @@ func words(ws ...string) map[string]bool {
 		m[w] = true
 	}
 	return m
+}
+
+// argCursor walks an argument list left to right. Each step consumes fixed
+// tokens or a flag and its validated value, in the plugin's emission order;
+// once bad is set nothing more is consumed and the match fails. Keeping the
+// nesting here lets each matcher read as a flat list of the shapes it accepts.
+type argCursor struct {
+	args []string
+	i    int
+	bad  bool
+}
+
+// peek returns the next unconsumed token, or ok=false when none remain or the
+// cursor has already failed.
+func (c *argCursor) peek() (string, bool) {
+	if c.bad || c.i >= len(c.args) {
+		return "", false
+	}
+	return c.args[c.i], true
+}
+
+// rest returns the tokens not yet consumed.
+func (c *argCursor) rest() []string {
+	if c.i > len(c.args) {
+		return nil
+	}
+	return c.args[c.i:]
+}
+
+// head consumes the fixed leading tokens in order; a missing or different token
+// fails the cursor.
+func (c *argCursor) head(tokens ...string) {
+	if c.bad {
+		return
+	}
+	if len(c.args)-c.i < len(tokens) {
+		c.bad = true
+		return
+	}
+	for _, t := range tokens {
+		if c.args[c.i] != t {
+			c.bad = true
+			return
+		}
+		c.i++
+	}
+}
+
+// need consumes one token that must satisfy valid; absence or failure fails the
+// cursor.
+func (c *argCursor) need(valid func(string) bool) {
+	if c.bad {
+		return
+	}
+	if c.i >= len(c.args) || !valid(c.args[c.i]) {
+		c.bad = true
+		return
+	}
+	c.i++
+}
+
+// token consumes the next token when it equals tok; it reports whether it did.
+func (c *argCursor) token(tok string) bool {
+	if s, ok := c.peek(); ok && s == tok {
+		c.i++
+		return true
+	}
+	return false
+}
+
+// flag consumes `name value` when the next token is name, validating value; a
+// present name with a missing or invalid value fails the cursor. It reports
+// whether name was present.
+func (c *argCursor) flag(name string, valid func(string) bool) bool {
+	if s, ok := c.peek(); !ok || s != name {
+		return false
+	}
+	if c.i+1 >= len(c.args) || !valid(c.args[c.i+1]) {
+		c.bad = true
+		return true
+	}
+	c.i += 2
+	return true
+}
+
+// pair consumes `a b` when the next token is a; a present a not followed by b
+// fails the cursor. It reports whether a was present.
+func (c *argCursor) pair(a, b string) bool {
+	if s, ok := c.peek(); !ok || s != a {
+		return false
+	}
+	if c.i+1 >= len(c.args) || c.args[c.i+1] != b {
+		c.bad = true
+		return true
+	}
+	c.i += 2
+	return true
+}
+
+// optPrefix consumes one token of the form prefix+value when present,
+// validating value; a present prefix with an invalid value fails the cursor.
+func (c *argCursor) optPrefix(prefix string, valid func(string) bool) {
+	s, ok := c.peek()
+	if !ok {
+		return
+	}
+	v, has := cutPrefix(s, prefix)
+	if !has {
+		return
+	}
+	if !valid(v) {
+		c.bad = true
+		return
+	}
+	c.i++
+}
+
+// optValue consumes one token when it satisfies valid (an optional positional).
+func (c *argCursor) optValue(valid func(string) bool) {
+	if s, ok := c.peek(); ok && valid(s) {
+		c.i++
+	}
+}
+
+// done reports a full, successful match: not failed and every token consumed.
+func (c *argCursor) done() bool { return !c.bad && c.i == len(c.args) }
+
+// isToken returns a validator that accepts only the literal tok.
+func isToken(tok string) func(string) bool {
+	return func(s string) bool { return s == tok }
 }
 
 // validSince reports whether a --since/--until value is one real callers send:
@@ -27,40 +159,12 @@ func validSince(s string) bool {
 // --type= from the fixed set, an optional --state= of comma-listed words from
 // the fixed set, and an optional glob pattern — in that order, nothing else.
 func matchListUnits(args []string) bool {
-	head := []string{"list-units", "--all", "--no-legend", "--no-pager", "--plain"}
-	if len(args) < len(head) {
-		return false
-	}
-	for i, h := range head {
-		if args[i] != h {
-			return false
-		}
-	}
-	rest := args[len(head):]
-	i := 0
-	if i < len(rest) {
-		if t, ok := cutPrefix(rest[i], "--type="); ok {
-			if !unitTypes[t] {
-				return false
-			}
-			i++
-		}
-	}
-	if i < len(rest) {
-		if s, ok := cutPrefix(rest[i], "--state="); ok {
-			if !allWords(s, unitStates) {
-				return false
-			}
-			i++
-		}
-	}
-	if i < len(rest) {
-		if !reUnitPattern.MatchString(rest[i]) {
-			return false
-		}
-		i++
-	}
-	return i == len(rest)
+	c := &argCursor{args: args}
+	c.head("list-units", "--all", "--no-legend", "--no-pager", "--plain")
+	c.optPrefix("--type=", func(t string) bool { return unitTypes[t] })
+	c.optPrefix("--state=", func(s string) bool { return allWords(s, unitStates) })
+	c.optValue(reUnitPattern.MatchString)
+	return c.done()
 }
 
 // matchJournaldQuery accepts the journald flags in the plugin's emission order:
@@ -68,54 +172,19 @@ func matchListUnits(args []string) bool {
 // a before-cursor branch (--cursor <c> -r). until, boot, a standalone -r and
 // --after-cursor are never sent by a caller, so they are refused.
 func matchJournaldQuery(args []string) bool {
-	head := []string{"--no-pager", "-o", "json", "-n"}
-	if len(args) < len(head)+1 {
-		return false
+	c := &argCursor{args: args}
+	c.head("--no-pager", "-o", "json", "-n")
+	c.need(reLines.MatchString)
+	c.flag("-u", reJournalToken.MatchString)
+	c.flag("-p", rePriority.MatchString)
+	c.flag("--since", validSince)
+	c.flag("--grep", reGrep.MatchString)
+	c.token("_TRANSPORT=kernel")
+	if c.token("--cursor") {
+		c.need(reJournalToken.MatchString)
+		c.need(isToken("-r"))
 	}
-	for i, h := range head {
-		if args[i] != h {
-			return false
-		}
-	}
-	if !reLines.MatchString(args[len(head)]) {
-		return false
-	}
-	rest := args[len(head)+1:]
-	i := 0
-	if i < len(rest) && rest[i] == "-u" {
-		if i+1 >= len(rest) || !reJournalToken.MatchString(rest[i+1]) {
-			return false
-		}
-		i += 2
-	}
-	if i < len(rest) && rest[i] == "-p" {
-		if i+1 >= len(rest) || !rePriority.MatchString(rest[i+1]) {
-			return false
-		}
-		i += 2
-	}
-	if i < len(rest) && rest[i] == "--since" {
-		if i+1 >= len(rest) || !validSince(rest[i+1]) {
-			return false
-		}
-		i += 2
-	}
-	if i < len(rest) && rest[i] == "--grep" {
-		if i+1 >= len(rest) || !reGrep.MatchString(rest[i+1]) {
-			return false
-		}
-		i += 2
-	}
-	if i < len(rest) && rest[i] == "_TRANSPORT=kernel" {
-		i++
-	}
-	if i < len(rest) && rest[i] == "--cursor" {
-		if i+2 >= len(rest) || !reJournalToken.MatchString(rest[i+1]) || rest[i+2] != "-r" {
-			return false
-		}
-		i += 3
-	}
-	return i == len(rest)
+	return c.done()
 }
 
 // matchAuthEvents accepts the two journalctl shapes collect_auth_events issues:
@@ -127,42 +196,32 @@ func matchAuthEvents(args []string) bool {
 	if len(args) == 2 && args[0] == "--no-pager" && args[1] == "--header" {
 		return true
 	}
-	head := []string{"--no-pager", "-o", "json", "--reverse", "-n"}
-	if len(args) < len(head)+2 {
+	c := &argCursor{args: args}
+	c.head("--no-pager", "-o", "json", "--reverse", "-n")
+	c.need(reAuthCount.MatchString)
+	c.need(reAuthUntil.MatchString)
+	if c.bad {
 		return false
 	}
-	for i, h := range head {
-		if args[i] != h {
-			return false
-		}
-	}
-	if !reAuthCount.MatchString(args[len(head)]) || !reAuthUntil.MatchString(args[len(head)+1]) {
-		return false
-	}
-	rest := args[len(head)+2:]
-	if len(rest) > 0 && rest[0] == authFields {
-		rest = rest[1:]
-	}
-	if len(rest) == 0 { // Matching::Any
+	c.token(authFields) // optional field list
+	return matchAuthTail(c.rest())
+}
+
+// matchAuthTail accepts the match-term tail of the --reverse listing: nothing
+// (Matching::Any), the root term alone (Matching::Root), or the login terms —
+// both facilities, then a term per tag, in order (Matching::Logins).
+func matchAuthTail(rest []string) bool {
+	switch {
+	case len(rest) == 0:
+		return true
+	case len(rest) == 1 && rest[0] == "_UID=0":
 		return true
 	}
-	if len(rest) == 1 && rest[0] == "_UID=0" { // Matching::Root
-		return true
-	}
-	// Matching::Logins: both facilities, then a term per tag, in order.
 	want := []string{"SYSLOG_FACILITY=4", "SYSLOG_FACILITY=10"}
 	for _, t := range authTags {
 		want = append(want, "SYSLOG_IDENTIFIER="+t)
 	}
-	if len(rest) != len(want) {
-		return false
-	}
-	for i, w := range want {
-		if rest[i] != w {
-			return false
-		}
-	}
-	return true
+	return slices.Equal(rest, want)
 }
 
 // validLogTime accepts a "log show" --start/--end value: the UI's since forms
@@ -176,45 +235,16 @@ func validLogTime(s string) bool {
 // --end <time>, an optional --predicate (a composed read-only query string, a
 // value that cannot be read as an option), and the required --max <n>.
 func matchLogDarwin(args []string) bool {
-	head := []string{"show", "--style", "ndjson", "--info", "--debug"}
-	if len(args) < len(head)+2 {
-		return false
+	c := &argCursor{args: args}
+	c.head("show", "--style", "ndjson", "--info", "--debug")
+	if !c.flag("--start", validLogTime) {
+		c.pair("--last", "boot")
 	}
-	for i, h := range head {
-		if args[i] != h {
-			return false
-		}
-	}
-	rest := args[len(head):]
-	i := 0
-	if i < len(rest) && rest[i] == "--start" {
-		if i+1 >= len(rest) || !validLogTime(rest[i+1]) {
-			return false
-		}
-		i += 2
-	} else if i+1 < len(rest) && rest[i] == "--last" && rest[i+1] == "boot" {
-		i += 2
-	}
-	if i < len(rest) && rest[i] == "--end" {
-		if i+1 >= len(rest) || !validLogTime(rest[i+1]) {
-			return false
-		}
-		i += 2
-	}
-	if i < len(rest) && rest[i] == "--predicate" {
-		if i+1 >= len(rest) || !reGrep.MatchString(rest[i+1]) {
-			return false
-		}
-		i += 2
-	}
-	if i >= len(rest) || rest[i] != "--max" {
-		return false
-	}
-	if i+1 >= len(rest) || !reLines.MatchString(rest[i+1]) {
-		return false
-	}
-	i += 2
-	return i == len(rest)
+	c.flag("--end", validLogTime)
+	c.flag("--predicate", reGrep.MatchString)
+	c.need(isToken("--max"))
+	c.need(reLines.MatchString)
+	return c.done()
 }
 
 // cutPrefix is strings.CutPrefix, inlined to keep this file's imports minimal.
