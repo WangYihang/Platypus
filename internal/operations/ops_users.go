@@ -294,9 +294,9 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 	if err != nil {
 		return nil, err
 	}
-	hashed, err := user.HashPassword(req.Password)
+	hashed, err := s.hashNewPassword(ctx, req.Password, name)
 	if err != nil {
-		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
+		return nil, err
 	}
 	u := &user.User{
 		ID: uuid.NewString(), Username: name,
@@ -382,16 +382,16 @@ func (s *Service) recordNewMember(c *Call, u *user.User, m storage.Membership) {
 // refused one changes nothing.
 func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserRequest) (*UserRow, error) {
 	c.setTarget("user", req.UserID, req.UserID)
-	role, hashed, err := s.parseUserChange(ctx, c, req)
-	if err != nil {
-		return nil, err
-	}
 	u, err := s.db.Users().GetByID(ctx, req.UserID)
 	if err != nil {
 		return nil, userLookup(err, "lookup user")
 	}
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
+	role, hashed, err := s.parseUserChange(ctx, c, req, u.Username)
+	if err != nil {
+		return nil, err
+	}
 	asked, err := s.receipts(ctx, c)
 	if err != nil {
 		return nil, err
@@ -427,7 +427,7 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 
 // parseUserChange validates the role and hashes the password of req, as
 // far as it has them.
-func (s *Service) parseUserChange(ctx context.Context, c *Call, req *UpdateUserRequest) (role user.Role, hashed string, err error) {
+func (s *Service) parseUserChange(ctx context.Context, c *Call, req *UpdateUserRequest, username string) (role user.Role, hashed string, err error) {
 	if req.RemovePasskeys && req.Password == nil {
 		return "", "", Errorf(apierror.CodeInvalidArgument, "remove_passkeys goes with a new password")
 	}
@@ -440,8 +440,8 @@ func (s *Service) parseUserChange(ctx context.Context, c *Call, req *UpdateUserR
 		}
 	}
 	if req.Password != nil {
-		if hashed, err = user.HashPassword(*req.Password); err != nil {
-			return "", "", Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
+		if hashed, err = s.hashNewPassword(ctx, *req.Password, username); err != nil {
+			return "", "", err
 		}
 	}
 	return role, hashed, nil

@@ -330,10 +330,10 @@ func TestNewNameInAnotherCase(t *testing.T) {
 	root := s.sessionOf(t, s.root.ID)
 	secret := s.invite(t, s.maker, "viewer")
 	for _, name := range []string{"MAKER", "éLODIE"} {
-		if w := s.do(http.MethodPost, "/api/v1/users", root, `{"username":"`+name+`","password":"long enough","role":"viewer"}`); w.Code != http.StatusConflict {
+		if w := s.do(http.MethodPost, "/api/v1/users", root, `{"username":"`+name+`","password":"long enough now","role":"viewer"}`); w.Code != http.StatusConflict {
 			t.Errorf("a new user %s: %d %s", name, w.Code, w.Body)
 		}
-		if code, msg := s.use("/account", secret, `,"username":"`+name+`","password":"long enough"`); code != http.StatusConflict {
+		if code, msg := s.use("/account", secret, `,"username":"`+name+`","password":"long enough now"`); code != http.StatusConflict {
 			t.Errorf("joining as %s: %d %s", name, code, msg)
 		}
 	}

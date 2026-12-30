@@ -17,8 +17,8 @@ var lastingWrites = [][2]string{
 	{"POST /api/v1/account/pat", `{"name":"NEW","scopes":["hosts:read"]}`},
 	{"PUT /api/v1/account/pat/TOKEN", tokenText(`"all"`, `["hosts:read"]`)},
 	{"POST /api/v1/account/pat/TOKEN/secret", "{}"},
-	{"POST /api/v1/users", `{"username":"by-NEW","password":"long enough","role":"viewer"}`},
-	{"PATCH /api/v1/users/u-NEW-member", `{"password":"long enough"}`},
+	{"POST /api/v1/users", `{"username":"by-NEW","password":"long enough now","role":"viewer"}`},
+	{"PATCH /api/v1/users/u-NEW-member", `{"password":"long enough now"}`},
 	{"PATCH /api/v1/users/u-NEW-member", `{"role":"operator"}`},
 	{"POST /api/v1/account-links", `{"recipient":"NEW","role":"viewer"}`},
 	{"POST /api/v1/users/u-NEW-member/password-link", ""},
@@ -50,7 +50,7 @@ var lastingWrites = [][2]string{
 	{"POST /api/v1/projects/p-there/hosts/ARCHIVED/restore", "{}"},
 	{"POST /api/v1/projects/p-here/agents/bulk/exec", `{"command":"true","agent_ids":["agent-here"]}`},
 	{"POST /api/v1/projects/p-here/resumable-job-schedules", `{"agent_id":"agent-here","plugin_id":"org.example.plugin","method":"scan","every":"daily"}`},
-	{"PATCH /api/v1/auth/password", `{"old_password":"` + accountPassword + `","new_password":"long enough"}`},
+	{"PATCH /api/v1/auth/password", `{"old_password":"` + accountPassword + `","new_password":"long enough now"}`},
 }
 
 // A server knows a session for some seconds after another process ended it, as

@@ -108,7 +108,7 @@ func TestTheRightIsReadAgainWithTheWrite(t *testing.T) {
 		demoted := func() { check(db.Users().UpdateRole(ctx, "keeper", "bare", nil)) }
 		keeps := func() { check(db.Users().UpdateRole(ctx, "keeper", "keeper", nil)) }
 
-		role, password, perms := "bare", "long enough", []string{"hosts:read"}
+		role, password, perms := "bare", "long enough now", []string{"hosts:read"}
 		add := func(user, name string) func(*Caller) error {
 			return func(c *Caller) error {
 				_, err := s.AddMember.Do(ctx, c, &AddMemberRequest{Project: "A", UserID: user, Username: name, Role: "viewer"})
@@ -239,7 +239,7 @@ func TestTheEndOfAccessIsReadAgainWithTheWrite(t *testing.T) {
 				return err
 			}},
 			{"new user", func() error {
-				_, err := s.CreateUser.Do(ctx, lead, &CreateUserRequest{Username: "new", Password: "long enough", Role: "viewer", Projects: projects})
+				_, err := s.CreateUser.Do(ctx, lead, &CreateUserRequest{Username: "new", Password: "long enough now", Role: "viewer", Projects: projects})
 				return err
 			}},
 			{"invite", func() error {
@@ -285,11 +285,11 @@ func TestTheRightOfTheMakerIsReadAgainWithTheUse(t *testing.T) {
 		}
 		for name, use := range map[string]func() error{
 			"invitation": func() error {
-				_, err := s.UseInvitation.Do(ctx, &Caller{Origin: OriginREST}, &UseInvitationRequest{Secret: invitation.Secret, Username: "ann", Password: "long enough"})
+				_, err := s.UseInvitation.Do(ctx, &Caller{Origin: OriginREST}, &UseInvitationRequest{Secret: invitation.Secret, Username: "ann", Password: "long enough now"})
 				return err
 			},
 			"password": func() error {
-				_, err := s.UsePasswordLink.Do(ctx, &Caller{Origin: OriginREST}, &UsePasswordLinkRequest{Secret: password.Secret, Password: "long enough"})
+				_, err := s.UsePasswordLink.Do(ctx, &Caller{Origin: OriginREST}, &UsePasswordLinkRequest{Secret: password.Secret, Password: "long enough now"})
 				return err
 			},
 		} {
@@ -316,7 +316,7 @@ func TestTheRightOfTheMakerIsReadAgainWithTheUse(t *testing.T) {
 func TestOwnRoleAndPasswordInOneCall(t *testing.T) {
 	onBothDatabases(t, func(t *testing.T, l *lateChange) {
 		caller := l.signedIn(t, "boss", user.RoleAdmin, "")
-		role, password := "viewer", "long enough"
+		role, password := "viewer", "long enough now"
 		_, err := l.svc.UpdateUser.Do(t.Context(), caller, &UpdateUserRequest{UserID: "boss", Role: &role, Password: &password, Proof: Proof{AccountPassword: storagetest.Password}})
 		if err != nil {
 			t.Fatal(err)

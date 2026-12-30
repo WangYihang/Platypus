@@ -13,6 +13,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/schedule"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
@@ -485,13 +486,7 @@ func validate(key, rawJSON string) error {
 	}
 	switch d.Type {
 	case typeDurationSeconds, typeInt:
-		var n int64
-		if err := json.Unmarshal([]byte(rawJSON), &n); err != nil {
-			return fmt.Errorf("%w: expected number: %v", ErrBadValue, err)
-		}
-		if d.Type == typeDurationSeconds && n <= 0 {
-			return fmt.Errorf("%w: duration must be > 0 seconds", ErrBadValue)
-		}
+		return validateNumber(d, rawJSON)
 	case typeBool:
 		var b bool
 		if err := json.Unmarshal([]byte(rawJSON), &b); err != nil {
@@ -505,6 +500,20 @@ func validate(key, rawJSON string) error {
 		return validateList(key, rawJSON)
 	default:
 		return fmt.Errorf("%w: unknown descriptor type %q", ErrBadValue, d.Type)
+	}
+	return nil
+}
+
+func validateNumber(d descriptorMeta, rawJSON string) error {
+	var n int64
+	if err := json.Unmarshal([]byte(rawJSON), &n); err != nil {
+		return fmt.Errorf("%w: expected number: %v", ErrBadValue, err)
+	}
+	if d.Type == typeDurationSeconds && n <= 0 {
+		return fmt.Errorf("%w: duration must be > 0 seconds", ErrBadValue)
+	}
+	if d.Key == KeyAuthMinPasswordLength && (n < user.MinPasswordLength || n > user.MaxMinPasswordLength) {
+		return fmt.Errorf("%w: from %d to %d characters", ErrBadValue, user.MinPasswordLength, user.MaxMinPasswordLength)
 	}
 	return nil
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 	"github.com/WangYihang/Platypus/internal/utils/config"
@@ -67,7 +68,11 @@ func ensureBootstrapAdmin(ctx context.Context, cfg *config.Options, db *storage.
 		)
 		return "", nil
 	}
-	hashed, err := user.HashPassword(cfg.BootstrapAdminPassword)
+	shortest, err := settings.MinPasswordLength(ctx, db)
+	if err != nil {
+		return "", fmt.Errorf("read the shortest password: %w", err)
+	}
+	hashed, err := user.HashNewPassword(cfg.BootstrapAdminPassword, username, shortest)
 	if err != nil {
 		return "", fmt.Errorf("--bootstrap-admin-password (PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD or _FILE): %w", err)
 	}

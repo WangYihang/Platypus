@@ -76,6 +76,8 @@ type AuthInfo struct {
 	// Passkeys is true if somebody can sign in with one at the address that the
 	// request names.
 	Passkeys bool `json:"passkeys"`
+	// MinPasswordLength is the fewest characters of a new password.
+	MinPasswordLength int `json:"min_password_length"`
 }
 
 // AuthInfoRequest asks for AuthInfo.
@@ -191,8 +193,12 @@ func (s *Service) authInfo(ctx context.Context, _ *Call, req *AuthInfoRequest) (
 	if err != nil {
 		return nil, err
 	}
+	shortest, err := s.minPasswordLength(ctx)
+	if err != nil {
+		return nil, err
+	}
 	return &AuthInfo{
-		Product: "platypus", AdminBootstrapped: n > 0, Passkeys: passkeys,
+		Product: "platypus", AdminBootstrapped: n > 0, Passkeys: passkeys, MinPasswordLength: shortest,
 		CanRestore: n == 0 && s.restores != nil && s.restores.Supported(),
 	}, nil
 }
@@ -244,9 +250,9 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 	if err != nil {
 		return nil, err
 	}
-	hashed, err := user.HashPassword(req.Password)
+	hashed, err := s.hashNewPassword(ctx, req.Password, name)
 	if err != nil {
-		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
+		return nil, err
 	}
 	u := &user.User{
 		ID: uuid.NewString(), Username: name, PasswordHash: hashed,
@@ -547,10 +553,10 @@ func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswo
 		return nil, err
 	}
 	defer end(LoginUnchecked)
-	hashed, err := user.HashPassword(req.NewPassword)
+	hashed, err := s.hashNewPassword(ctx, req.NewPassword, u.Username)
 	end(LoginSucceeded) // both hashes ran in the one turn
 	if err != nil {
-		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
+		return nil, err
 	}
 	err = s.db.Users().ReplacePasswordHash(ctx, u.ID, u.PasswordHash, hashed)
 	if errors.Is(err, storage.ErrPasswordChanged) {

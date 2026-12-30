@@ -35,20 +35,20 @@ func TestMakeAdminAndSetPassword(t *testing.T) {
 	}
 	var out bytes.Buffer
 	for want, err := range map[string]error{
-		"password already":          makeAdmin(ctx, db, "lee", file("long enough"), &out),
-		"control characters":        makeAdmin(ctx, db, "ann\nlee", file("long enough"), &out),
-		"name of the server itself": makeAdmin(ctx, db, "system", file("long enough"), &out),
-		"at least 8":                makeAdmin(ctx, db, "ann", file("short"), &out),
-		"no user":                   setPassword(ctx, db, "ann", file("long enough"), false, &out),
+		"password already":          makeAdmin(ctx, db, "lee", file("long enough now"), &out),
+		"control characters":        makeAdmin(ctx, db, "ann\nlee", file("long enough now"), &out),
+		"name of the server itself": makeAdmin(ctx, db, "system", file("long enough now"), &out),
+		"at least 12":               makeAdmin(ctx, db, "ann", file("a fig, kite"), &out),
+		"no user":                   setPassword(ctx, db, "ann", file("long enough now"), false, &out),
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%v, want %q", err, want)
 		}
 	}
 	must(makeAdmin(ctx, db, "lee", newPasswordFlag{}, &out))
-	must(makeAdmin(ctx, db, "ann", file("long enough"), &out))
-	must(setPassword(ctx, db, "lee", file("another one"), false, &out))
-	for name, pw := range map[string]string{"lee": "another one", "ann": "long enough"} {
+	must(makeAdmin(ctx, db, "ann", file("long enough now"), &out))
+	must(setPassword(ctx, db, "lee", file("another one now"), false, &out))
+	for name, pw := range map[string]string{"lee": "another one now", "ann": "long enough now"} {
 		if u, err := db.Users().GetByUsername(ctx, name); err != nil || u.Role != user.RoleAdmin || !user.VerifyPassword(u.PasswordHash, pw) {
 			t.Errorf("%s: %+v, %v", name, u, err)
 		}
@@ -152,7 +152,7 @@ func TestSetPasswordRemovesPasskeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	pw := filepath.Join(t.TempDir(), "pw")
-	if err := os.WriteFile(pw, []byte("long enough"), 0o600); err != nil {
+	if err := os.WriteFile(pw, []byte("long enough now"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, step := range []struct {
@@ -200,7 +200,7 @@ func TestCommandsTellTheChannels(t *testing.T) {
 			storage.Challenge{Hash: strings.Repeat("c", n), Ends: now.Add(time.Minute)}, 1))
 	}
 	pw := newPasswordFlag{PasswordFile: filepath.Join(t.TempDir(), "pw")}
-	must(os.WriteFile(pw.PasswordFile, []byte("long enough"), 0o600))
+	must(os.WriteFile(pw.PasswordFile, []byte("long enough now"), 0o600))
 	var out bytes.Buffer
 	seen := 0
 	told := func(what string, want ...string) {
@@ -220,7 +220,7 @@ func TestCommandsTellTheChannels(t *testing.T) {
 			return
 		}
 		for _, w := range want {
-			if !strings.Contains(got[0], w) || !strings.Contains(got[0], `"type":"system"`) || strings.Contains(got[0], "long enough") {
+			if !strings.Contains(got[0], w) || !strings.Contains(got[0], `"type":"system"`) || strings.Contains(got[0], "long enough now") {
 				t.Errorf("%s: no %s in %s", what, w, got[0])
 			}
 		}

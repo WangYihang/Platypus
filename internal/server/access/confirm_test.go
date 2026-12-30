@@ -28,10 +28,10 @@ func proof(password, code string) string {
 // done to an account or role of its own, called name.
 var needProof = map[string]func(t *testing.T, s *accessServer, name string) (method, path, body string){
 	"a new administrator": func(_ *testing.T, _ *accessServer, name string) (string, string, string) {
-		return http.MethodPost, "/api/v1/users", `{"username":"` + name + `","password":"long enough","role":"admin"`
+		return http.MethodPost, "/api/v1/users", `{"username":"` + name + `","password":"long enough now","role":"admin"`
 	},
 	"a new one by a role with an admin permission": func(_ *testing.T, _ *accessServer, name string) (string, string, string) {
-		return http.MethodPost, "/api/v1/users", `{"username":"` + name + `","password":"long enough","role":"helpdesk"`
+		return http.MethodPost, "/api/v1/users", `{"username":"` + name + `","password":"long enough now","role":"helpdesk"`
 	},
 	"the role of a user": func(t *testing.T, s *accessServer, name string) (string, string, string) {
 		s.session(t, name, "viewer", "", "")
@@ -39,11 +39,11 @@ var needProof = map[string]func(t *testing.T, s *accessServer, name string) (met
 	},
 	"the password of an administrator": func(t *testing.T, s *accessServer, name string) (string, string, string) {
 		s.session(t, name, "helpdesk", "", "")
-		return http.MethodPatch, "/api/v1/users/u-" + name, `{"password":"long enough"`
+		return http.MethodPatch, "/api/v1/users/u-" + name, `{"password":"long enough now"`
 	},
 	"the password of one who no longer is": func(t *testing.T, s *accessServer, name string) (string, string, string) {
 		s.session(t, name, "admin", "", "")
-		return http.MethodPatch, "/api/v1/users/u-" + name, `{"role":"viewer","password":"long enough"`
+		return http.MethodPatch, "/api/v1/users/u-" + name, `{"role":"viewer","password":"long enough now"`
 	},
 	"a link for the password of an administrator": func(t *testing.T, s *accessServer, name string) (string, string, string) {
 		s.session(t, name, "helpdesk", "", "")
@@ -151,8 +151,8 @@ func TestTokensManageOrdinaryUsers(t *testing.T) {
 	token := s.token(t, s.root.ID, s.permissions(t)...)
 	s.session(t, "lee", "viewer", "", "")
 	for _, c := range []struct{ method, path, body string }{
-		{http.MethodPost, "/api/v1/users", `{"username":"ann","password":"long enough","role":"operator"}`},
-		{http.MethodPatch, "/api/v1/users/u-lee", `{"password":"long enough"}`},
+		{http.MethodPost, "/api/v1/users", `{"username":"ann","password":"long enough now","role":"operator"}`},
+		{http.MethodPatch, "/api/v1/users/u-lee", `{"password":"long enough now"}`},
 		{http.MethodPatch, "/api/v1/users/u-lee", `{"role":"watcher"}`},
 		{http.MethodDelete, "/api/v1/users/u-lee", ``},
 		{http.MethodPatch, "/api/v1/admin/roles/watcher", `{"permissions":["hosts:read","hosts:annotate"]}`},
@@ -183,7 +183,7 @@ func TestOneCodeForRoleAndPassword(t *testing.T) {
 	s := newAccessServer(t)
 	session, secret := s.sessionOf(t, s.root.ID), s.giveSecondFactor(t, s.root.ID)
 	s.session(t, "lee", "viewer", "", "")
-	body := `{"role":"admin","password":"long enough",` + proof(accountPassword, codeOf(t, secret, 0)) + `}`
+	body := `{"role":"admin","password":"long enough now",` + proof(accountPassword, codeOf(t, secret, 0)) + `}`
 	if w := s.do(http.MethodPatch, "/api/v1/users/u-lee", session, body); w.Code != http.StatusOK {
 		t.Errorf("%d %s", w.Code, w.Body)
 	}

@@ -624,6 +624,23 @@ tasks:
         -land-out desktop/frontend/src/components/hostmap/land.json
         internal/ipinfo/data/ip2region_v4.xdb internal/ipinfo/data/ip2region_v6.xdb
 
+  data:passwords:
+    desc: Rebuild the list of passwords that nobody may choose
+    summary: |
+      Downloads three lists of SecLists (about 18 MB, into build/passwords/), and
+      writes internal/user/common-passwords.txt.gz, which is committed.
+    vars: { SECLISTS: '2026.2' }
+    cmds:
+      - mkdir -p build/passwords
+      - for: [100k-most-used-passwords-NCSC.txt, Pwdb_top-1000000.txt, xato-net-10-million-passwords-1000000.txt]
+        cmd: curl -fsSL --retry 3 -o build/passwords/{{.ITEM}} https://raw.githubusercontent.com/danielmiessler/SecLists/{{.SECLISTS}}/Passwords/Common-Credentials/{{.ITEM}}
+      # Longer lists only for longer passwords, or this one would be several times larger.
+      - >-
+        go run ./internal/user/gen -out internal/user/common-passwords.txt.gz
+        8=build/passwords/100k-most-used-passwords-NCSC.txt
+        12=build/passwords/Pwdb_top-1000000.txt
+        12=build/passwords/xato-net-10-million-passwords-1000000.txt
+
   _data:all:
     internal: true
     cmds:

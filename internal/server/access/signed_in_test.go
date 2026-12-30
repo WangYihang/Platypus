@@ -180,7 +180,7 @@ func TestTheFirstSecretOnlyMakesTheFirstUser(t *testing.T) {
 	}
 	useless("before the first user")
 	first := func(secret string) *httptest.ResponseRecorder {
-		return s.do(http.MethodPost, "/api/v1/auth/bootstrap", "", `{"secret":"`+secret+`","username":"alice","password":"long enough"}`)
+		return s.do(http.MethodPost, "/api/v1/auth/bootstrap", "", `{"secret":"`+secret+`","username":"alice","password":"long enough now"}`)
 	}
 	if w := first("wrong"); w.Code != http.StatusUnauthorized {
 		t.Errorf("a wrong secret: %d %s", w.Code, w.Body)
@@ -196,7 +196,7 @@ func TestTheFirstSecretOnlyMakesTheFirstUser(t *testing.T) {
 	var in struct {
 		Token string `json:"session_token"`
 	}
-	must(t, json.Unmarshal(s.do(http.MethodPost, "/api/v1/auth/login", "", `{"username":"alice","password":"long enough"}`).Body.Bytes(), &in))
+	must(t, json.Unmarshal(s.do(http.MethodPost, "/api/v1/auth/login", "", `{"username":"alice","password":"long enough now"}`).Body.Bytes(), &in))
 	if w := s.do(http.MethodGet, "/api/v1/users", in.Token, ""); w.Code != http.StatusOK {
 		t.Errorf("the first user: %d %s", w.Code, w.Body)
 	}

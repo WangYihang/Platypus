@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/secondfactor"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 	"github.com/WangYihang/Platypus/internal/website"
 )
 
@@ -59,6 +60,13 @@ var allDescriptors = []descriptorMeta{
 		Label:       "Require a second factor",
 		Description: "Who must have a second factor. Somebody without one can only set one up after signing in. It applies at once.",
 		Options:     []string{secondfactor.RequireNobody, secondfactor.RequireAdministrators, secondfactor.RequireEverybody},
+	},
+	{
+		Key:         KeyAuthMinPasswordLength,
+		Type:        typeInt,
+		Section:     "auth",
+		Label:       "Shortest password (characters)",
+		Description: "A new password needs at least this many characters, 8 to 64. Passwords that were set before go on working.",
 	},
 	{
 		Key:         KeyDistributorChannel,
@@ -460,6 +468,7 @@ func (r *Registry) DescribeAll(ctx context.Context) ([]SettingDescriptor, error)
 // setting. describeDefault / describeEffective handle these keys
 // generically so adding one does not grow their switches.
 var intDefaults = map[string]int{
+	KeyAuthMinPasswordLength:             user.DefaultMinPasswordLength,
 	KeyAuditRetentionDays:                DefaultAuditRetentionDays,
 	KeyResumableJobRetentionDays:         DefaultResumableJobRetentionDays,
 	KeyClosedSessionRetentionDays:        DefaultClosedSessionRetentionDays,

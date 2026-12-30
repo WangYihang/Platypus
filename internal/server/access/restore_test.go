@@ -74,7 +74,7 @@ func (s *accessServer) activities(t *testing.T) string {
 // Whoever guesses gets one row and has to wait; whoever has the secret does not.
 func TestRefusedSetupsAreLimited(t *testing.T) {
 	s, secret := emptyServer(t)
-	guess := `{"secret":"guessed","username":"eve","password":"long enough"}`
+	guess := `{"secret":"guessed","username":"eve","password":"long enough now"}`
 	s.restore(t, http.MethodGet, "", "guessed", "", http.StatusNotFound)
 	s.restore(t, http.MethodPost, "", "", start("guessed", 10), http.StatusUnauthorized)
 	s.restore(t, http.MethodPost, "/confirm", "guessed", "", http.StatusNotFound)
@@ -127,7 +127,7 @@ func TestRestoreOnANewServer(t *testing.T) {
 	s.restore(t, http.MethodPost, "/confirm", key, "", http.StatusOK)
 
 	// From here on nobody makes an admin who would be lost.
-	body, _ := json.Marshal(map[string]string{"secret": secret, "username": "eve", "password": "long enough"})
+	body, _ := json.Marshal(map[string]string{"secret": secret, "username": "eve", "password": "long enough now"})
 	if w := s.do(http.MethodPost, "/api/v1/auth/bootstrap", "", string(body)); w.Code != http.StatusConflict {
 		t.Errorf("made an admin meanwhile: %d %s", w.Code, w.Body)
 	}

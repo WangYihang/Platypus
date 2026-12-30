@@ -89,7 +89,7 @@ For a given version, from v2.1.0 on, put `download/<version>` in place of
 
    ```dotenv
    PLATYPUS_BOOTSTRAP_ADMIN_USERNAME=admin
-   PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD=change-me
+   PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD=change-me-to-a-long-one
    PLATYPUS_BOOTSTRAP_PROJECT=default
    PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN=plt_<id>.<secret>
    PLATYPUS_BOOTSTRAP_ENROLLMENT_TOKEN_TTL=0s      # 0 = no expiry

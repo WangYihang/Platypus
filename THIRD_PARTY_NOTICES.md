@@ -48,3 +48,10 @@ the README.
 | Locations of IP addresses | `ip2region_v4.xdb`, `ip2region_v6.xdb`: not here, but downloaded, or in a full build | [ip2region](https://github.com/lionsoul2014/ip2region), Apache-2.0 or MIT |
 
 `task data:places` rebuilds the first two.
+
+## Common passwords
+
+`internal/user/common-passwords.txt.gz` has the passwords that nobody may choose. It is made from three lists of
+[SecLists](https://github.com/danielmiessler/SecLists) 2026.2, [MIT](https://github.com/danielmiessler/SecLists/blob/2026.2/LICENSE),
+copyright (c) 2018 Daniel Miessler: `100k-most-used-passwords-NCSC.txt`, `Pwdb_top-1000000.txt` and
+`xato-net-10-million-passwords-1000000.txt`. Changed: in small letters, sorted, without the short ones. `task data:passwords` rebuilds it.

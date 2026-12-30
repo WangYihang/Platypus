@@ -113,7 +113,7 @@ func with(fields string) string { return "{" + fields + "," + proof(accountPassw
 func TestToldOfANewAdministrator(t *testing.T) {
 	s := newToldScene(t)
 	create := func(name, role string) {
-		s.ok(t, http.MethodPost, "/users", s.owner, with(`"username":"`+name+`","password":"long enough","role":"`+role+`"`))
+		s.ok(t, http.MethodPost, "/users", s.owner, with(`"username":"`+name+`","password":"long enough now","role":"`+role+`"`))
 	}
 	create("ann", "viewer")
 	create("lina", "ops")

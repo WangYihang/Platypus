@@ -38,7 +38,7 @@ func TestProvisionBootstrap_FullAndIdempotent(t *testing.T) {
 	cfg := &config.Options{
 		DataDir:                             t.TempDir(),
 		BootstrapAdminUsername:              "admin",
-		BootstrapAdminPassword:              "correct-horse",
+		BootstrapAdminPassword:              "correct horse battery",
 		BootstrapProject:                    "acme",
 		BootstrapProjectName:                "Acme Corp",
 		BootstrapEnrollmentToken:            testBootstrapToken,
@@ -52,7 +52,7 @@ func TestProvisionBootstrap_FullAndIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("admin user: %v", err)
 	}
-	if u.Role != user.RoleAdmin || !user.VerifyPassword(u.PasswordHash, "correct-horse") {
+	if u.Role != user.RoleAdmin || !user.VerifyPassword(u.PasswordHash, "correct horse battery") {
 		t.Errorf("admin = %+v; want admin with verifiable password", u)
 	}
 	p, err := db.Projects().GetBySlug(ctx, "acme")

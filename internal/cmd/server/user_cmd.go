@@ -9,12 +9,12 @@ import (
 	"os"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/secondfactor"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 	"github.com/WangYihang/Platypus/internal/utils/config"
@@ -46,21 +46,20 @@ type newPasswordFlag struct {
 	PasswordFile string `name:"password-file" placeholder:"PATH" help:"Read the new password from this file; without it the command asks for it."`
 }
 
-func (f newPasswordFlag) hash(ctx context.Context, name string) (string, error) {
+func (f newPasswordFlag) hash(ctx context.Context, db *storage.DB, name string) (string, error) {
+	shortest, err := settings.MinPasswordLength(ctx, db)
+	if err != nil {
+		return "", fmt.Errorf("read the shortest password: %w", err)
+	}
 	pw, err := secretfile.Resolve("--password", "", f.PasswordFile)
 	if err == nil && pw == "" {
-		tooShort := func(pw string) error {
-			if utf8.RuneCountInString(pw) < user.MinPasswordLength {
-				return user.ErrPasswordTooShort
-			}
-			return nil
-		}
-		pw, err = askPassword(ctx, os.Stderr, "New password of "+name+": ", "set --password-file", tooShort)
+		check := func(pw string) error { return user.CheckNewPassword(pw, name, shortest) }
+		pw, err = askPassword(ctx, os.Stderr, "New password of "+name+": ", "set --password-file", check)
 	}
 	if err != nil {
 		return "", err
 	}
-	return user.HashPassword(pw)
+	return user.HashNewPassword(pw, name, shortest)
 }
 
 // runUser runs one of the commands of userCmd.
@@ -124,7 +123,7 @@ func createAdmin(ctx context.Context, db *storage.DB, name string, password newP
 	if err != nil {
 		return err
 	}
-	hash, err := password.hash(ctx, name)
+	hash, err := password.hash(ctx, db, name)
 	if err != nil {
 		return err
 	}
@@ -141,7 +140,7 @@ func setPassword(ctx context.Context, db *storage.DB, name string, password newP
 	if err != nil {
 		return err
 	}
-	hash, err := password.hash(ctx, u.Username)
+	hash, err := password.hash(ctx, db, u.Username)
 	if err != nil {
 		return err
 	}

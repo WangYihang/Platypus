@@ -110,9 +110,9 @@ func (s *Service) useInvitation(ctx context.Context, c *Call, req *UseInvitation
 	if err != nil {
 		return nil, err
 	}
-	hashed, err := user.HashPassword(req.Password)
+	hashed, err := s.hashNewPassword(ctx, req.Password, name)
 	if err != nil {
-		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
+		return nil, err
 	}
 	u := &user.User{ID: uuid.NewString(), Username: name, PasswordHash: hashed, Role: user.Role(l.Role), CreatedAt: time.Now().UTC()}
 	err = s.db.AccountLinks().UseInvitation(s.checkRights(ctx, l.maker), l.AccountLink, s.now(), u, noAdministrator, l.gives...)
@@ -148,9 +148,9 @@ func (s *Service) usePasswordLink(ctx context.Context, c *Call, req *UsePassword
 	}
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
-	hashed, err := user.HashPassword(req.Password)
+	hashed, err := s.hashNewPassword(ctx, req.Password, u.Username)
 	if err != nil {
-		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
+		return nil, err
 	}
 	p := storage.PasswordReset{
 		UserID: u.ID, Hash: hashed, RemovePasskeys: l.RemovePasskeys, By: u.ID, Reason: "new password by a link", At: time.Now(),

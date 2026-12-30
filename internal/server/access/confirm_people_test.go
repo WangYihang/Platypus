@@ -88,13 +88,13 @@ func inHours(n int) string {
 }
 
 var peopleCalls = map[string]peopleCall{
-	"a new user": {asks: true, call: fixed(http.MethodPost, "/api/v1/users", `{"username":"ann","password":"long enough","role":"viewer"}`)},
+	"a new user": {asks: true, call: fixed(http.MethodPost, "/api/v1/users", `{"username":"ann","password":"long enough now","role":"viewer"}`)},
 	"a new user in a project": {asks: true, call: func(_ *testing.T, s *peopleScene) (string, string, string) {
-		return http.MethodPost, "/api/v1/users", `{"username":"ann","password":"long enough","role":"viewer","projects":[{"project_id":"` + s.here.id + `","role":"admin"}]}`
+		return http.MethodPost, "/api/v1/users", `{"username":"ann","password":"long enough now","role":"viewer","projects":[{"project_id":"` + s.here.id + `","role":"admin"}]}`
 	}},
 	"an invitation":               {asks: true, noProof: true, call: fixed(http.MethodPost, "/api/v1/account-links", `{"recipient":"Ann","role":"viewer"}`)},
-	"a password":                  {asks: true, call: fixed(http.MethodPatch, "/api/v1/users/u-lee", `{"password":"long enough"}`)},
-	"fewer rights and a password": {asks: true, call: fixed(http.MethodPatch, "/api/v1/users/u-lee", `{"role":"spare","password":"long enough"}`)},
+	"a password":                  {asks: true, call: fixed(http.MethodPatch, "/api/v1/users/u-lee", `{"password":"long enough now"}`)},
+	"fewer rights and a password": {asks: true, call: fixed(http.MethodPatch, "/api/v1/users/u-lee", `{"role":"spare","password":"long enough now"}`)},
 	"a link for a password":       {asks: true, call: fixed(http.MethodPost, "/api/v1/users/u-lee/password-link", `{}`)},
 	"another link for a password": {asks: true, call: func(t *testing.T, s *peopleScene) (string, string, string) {
 		if w := s.do(http.MethodPost, "/api/v1/users/u-lee/password-link", s.owner, `{}`); w.Code != http.StatusCreated {
@@ -220,16 +220,16 @@ func TestOneAnswerForSeveralPeople(t *testing.T) {
 	s := newPeopleScene(t)
 	receipt := s.receipt(t, "{"+proof(accountPassword, "")+"}")
 	for i := range 3 {
-		body := fmt.Sprintf(`{"username":"ann%d","password":"long enough","role":"viewer"}`, i)
+		body := fmt.Sprintf(`{"username":"ann%d","password":"long enough now","role":"viewer"}`, i)
 		if w := s.with(http.MethodPost, "/api/v1/users", body, receipt); w.Code != http.StatusCreated {
 			t.Errorf("%d %s", w.Code, w.Body)
 		}
 	}
 	s.session(t, "boss", "admin", "", "")
 	for what, call := range map[string][3]string{
-		"a new administrator":        {http.MethodPost, "/api/v1/users", `{"username":"eve","password":"long enough","role":"admin"}`},
+		"a new administrator":        {http.MethodPost, "/api/v1/users", `{"username":"eve","password":"long enough now","role":"admin"}`},
 		"the role of one":            {http.MethodPatch, "/api/v1/users/u-lee", `{"role":"admin"}`},
-		"the password of one":        {http.MethodPatch, "/api/v1/users/u-boss", `{"password":"long enough"}`},
+		"the password of one":        {http.MethodPatch, "/api/v1/users/u-boss", `{"password":"long enough now"}`},
 		"a link for one":             {http.MethodPost, "/api/v1/users/u-boss/password-link", `{}`},
 		"the second factor of one":   {http.MethodPost, "/api/v1/users/u-boss/second-factor/remove", `{}`},
 		"the passkeys of one":        {http.MethodPost, "/api/v1/users/u-boss/passkeys/remove", `{}`},
@@ -256,7 +256,7 @@ func TestOneAnswerForSeveralPeople(t *testing.T) {
 // No other way in that a session has or makes goes around the question.
 func TestNoWayAroundTheQuestion(t *testing.T) {
 	s := newPeopleScene(t)
-	const ann = `{"username":"ann","password":"long enough","role":"viewer"}`
+	const ann = `{"username":"ann","password":"long enough now","role":"viewer"}`
 	before := s.people(t)
 	terminals := s.terminalSignIn(t, s.owner)
 	for what, call := range map[string][4]string{

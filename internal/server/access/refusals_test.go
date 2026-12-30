@@ -26,7 +26,7 @@ func TestRefusalsWithoutAnAccountLeaveLittle(t *testing.T) {
 	for range 8 { // 5 passwords are checked
 		s.do(http.MethodPost, "/api/v1/auth/login", "", `{"username":"`+long+`","password":"wrong"}`)
 		s.do(http.MethodPost, "/api/v1/auth/cli-codes/exchange", "", `{"code":"wrong"}`)
-		s.do(http.MethodPost, "/api/v1/auth/bootstrap", "", `{"secret":"wrong","username":"`+long+`","password":"long enough"}`)
+		s.do(http.MethodPost, "/api/v1/auth/bootstrap", "", `{"secret":"wrong","username":"`+long+`","password":"long enough now"}`)
 		for _, path := range []string{"/api/v1/install/" + long, "/api/v1/install/dl_" + long + ".AAAA", "/v1/manifest/" + long, "/api/v1/agent/link"} {
 			r := httptest.NewRequest(http.MethodGet, path, nil)
 			r.Header.Set("User-Agent", long)

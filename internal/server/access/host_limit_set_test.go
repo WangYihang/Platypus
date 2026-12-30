@@ -134,7 +134,7 @@ func TestNewUsersWithChosenHosts(t *testing.T) {
 	s := newEndScene(t)
 	root := s.sessionOf(t, s.root.ID)
 	role := `"role":"viewer","projects":[{"project_id":"` + s.here.id + `","role":"operator","host_tags":["role=web"]}]}`
-	if w := s.do("POST", "/api/v1/users", root, `{"username":"new","password":"long enough",`+role); w.Code != http.StatusCreated {
+	if w := s.do("POST", "/api/v1/users", root, `{"username":"new","password":"long enough now",`+role); w.Code != http.StatusCreated {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 	links := &linkScene{s.accessServer, root}

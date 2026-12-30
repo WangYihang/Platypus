@@ -30,6 +30,7 @@ import "time"
 const (
 	KeyAuthPATDefaultTTL          = "auth.pat_default_ttl"
 	KeyAuthRequireSecondFactor    = "auth.require_second_factor"
+	KeyAuthMinPasswordLength      = "auth.min_password_length"
 	KeyDistributorChannel         = "distributor.channel"
 	KeyDistributorPresignedTTL    = "distributor.presigned_ttl"
 	KeyAuditRetentionDays         = "audit.retention_days"

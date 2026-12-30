@@ -81,8 +81,8 @@ func TestNobodyOutlivesTheirOwnEnd(t *testing.T) {
 		{"password link for them", "POST", users + "/u-lasting/password-link", "", 403},
 		{"delete them", "DELETE", users + "/u-lasting", "", 403},
 		{"password of one who ends before", "PATCH", users + "/u-short", `{"password":"another password"}`, 200},
-		{"new user for ever", "POST", users, `{"username":"a1","password":"long enough",` + project(""), 403},
-		{"new user until then", "POST", users, `{"username":"a2","password":"long enough",` + project(before), 201},
+		{"new user for ever", "POST", users, `{"username":"a1","password":"long enough now",` + project(""), 403},
+		{"new user until then", "POST", users, `{"username":"a2","password":"long enough now",` + project(before), 201},
 		{"invite for ever", "POST", invite, `{"recipient":"a3",` + project(""), 403},
 		{"invite until then", "POST", invite, `{"recipient":"a4",` + project(before), 201},
 		{"a role that a member has", "PATCH", "/api/v1/admin/roles/reader", `{"permissions":["projects:read","hosts:read"]}`, 403},
@@ -154,7 +154,7 @@ func TestLastingAdminStays(t *testing.T) {
 		"the last one leaves":         {"DELETE", s.members + "/u-boss", s.boss, ""},
 		"the last one is deleted":     {"DELETE", "/api/v1/users/u-boss", root, ""},
 		"an end where no other lasts": {"POST", there, root, `{"username":"new","role":"admin"` + soon + `}`},
-		"a new user where none lasts": {"POST", "/api/v1/users", root, `{"username":"x","password":"long enough","role":"viewer","projects":[{"project_id":"` + s.there.id + `","role":"admin"` + soon + `}]}`},
+		"a new user where none lasts": {"POST", "/api/v1/users", root, `{"username":"x","password":"long enough now","role":"viewer","projects":[{"project_id":"` + s.there.id + `","role":"admin"` + soon + `}]}`},
 	} {
 		if w := s.do(c.method, c.path, c.as, c.body); w.Code != http.StatusConflict {
 			t.Errorf("%s: %d %s", name, w.Code, w.Body)
