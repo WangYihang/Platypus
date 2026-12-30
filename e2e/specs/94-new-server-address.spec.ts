@@ -45,6 +45,7 @@ test("a server with a new address asks to use it, and has the commands that brin
     const lost = page.getByRole("alert").filter({ hasText: "All hosts are offline" });
     await expect(lost).toContainText(`they know this server as ${BACKEND_HOST}:${BACKEND_PORT}, and this page is open at ${NEW}`);
     await lost.getByRole("button", { name: "Make the command" }).click();
-    await expect(lost).toContainText(new RegExp(`curl .*https://${NEW}/api/v1/install/.*\\| sh`));
+    // The server has a CA of its own, so the command carries it (#709).
+    await expect(lost).toContainText(new RegExp(`curl .*--cacert .*https://${NEW}/api/v1/install/`));
     await expect(lost).toContainText(new RegExp(`(iwr|irm|Invoke-\\w+).*https://${NEW}/api/v1/install/`, "i"));
 });
