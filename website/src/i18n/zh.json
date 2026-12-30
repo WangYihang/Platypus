@@ -150,7 +150,7 @@
     "date": "2026-12-29"
   },
   "docs/zh/api.md": {
-    "hash": "27522be8be0b9818",
+    "hash": "04cb426e7d118308",
     "date": "2026-12-30"
   },
   "docs/zh/backup.md": {
@@ -170,7 +170,7 @@
     "date": "2026-12-28"
   },
   "docs/zh/configuration.md": {
-    "hash": "d3678e8c01cb38f2",
+    "hash": "d24ac8fa9815df82",
     "date": "2026-12-30"
   },
   "docs/zh/database.md": {
@@ -178,7 +178,7 @@
     "date": "2026-12-27"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "d55fb88b27a8ebc8",
+    "hash": "c40317a0c11b950e",
     "date": "2026-12-30"
   },
   "docs/zh/deploy-kubernetes.md": {
@@ -186,7 +186,7 @@
     "date": "2026-12-30"
   },
   "docs/zh/hardening.md": {
-    "hash": "c8c4ab6f30b7cb7f",
+    "hash": "3deb7584cd739ca4",
     "date": "2026-12-30"
   },
   "docs/zh/host-inventory.md": {
@@ -258,7 +258,7 @@
     "date": "2026-12-27"
   },
   "docs/zh/object-storage.md": {
-    "hash": "89c625ddf8ec51f0",
+    "hash": "2c7885eb88f5a90d",
     "date": "2026-12-30"
   },
   "docs/zh/observability.md": {
@@ -322,7 +322,7 @@
     "date": "2026-12-27"
   },
   "docs/zh/upgrading.md": {
-    "hash": "1ea6fbf516adbdbd",
+    "hash": "84b53868bce1f62e",
     "date": "2026-12-30"
   },
   "docs/zh/whats-new.md": {
