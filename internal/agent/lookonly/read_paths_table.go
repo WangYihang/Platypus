@@ -52,11 +52,11 @@ var lookOnlyReadPaths = map[string]map[string]readRule{
 	},
 	"com.platypus.sys-net-linux": {
 		"list_connections": split(
-			[]string{"/proc", "/proc/net/tcp", "/proc/net/tcp6", "/proc/net/udp", "/proc/net/udp6", "/proc/sys/net/ipv4/ip_local_port_range", "/proc/*/status", "/proc/*/cmdline", "/proc/*/cgroup", "/etc/passwd"},
+			[]string{"/proc", "/proc/net/tcp", "/proc/net/tcp6", "/proc/net/udp", "/proc/net/udp6", "/proc/sys/net/ipv4/ip_local_port_range", "/proc/*/status", "/proc/*/cmdline", "/proc/*/cgroup", "/etc/passwd", "/proc/*/fd", "/proc/*/fd/*"},
 			[]string{"/proc/net/tcp", "/proc/net/tcp6", "/proc/net/udp", "/proc/net/udp6", "/proc/sys/net/ipv4/ip_local_port_range", "/proc/*/status", "/proc/*/cmdline", "/proc/*/cgroup", "/etc/passwd"},
 		),
 		"list_listeners": split(
-			[]string{"/proc", "/proc/net/tcp", "/proc/net/tcp6", "/proc/net/udp", "/proc/net/udp6", "/proc/sys/net/ipv4/ip_local_port_range", "/proc/*/status", "/proc/*/cmdline", "/proc/*/cgroup", "/etc/passwd"},
+			[]string{"/proc", "/proc/net/tcp", "/proc/net/tcp6", "/proc/net/udp", "/proc/net/udp6", "/proc/sys/net/ipv4/ip_local_port_range", "/proc/*/status", "/proc/*/cmdline", "/proc/*/cgroup", "/etc/passwd", "/proc/*/fd", "/proc/*/fd/*"},
 			[]string{"/proc/net/tcp", "/proc/net/tcp6", "/proc/net/udp", "/proc/net/udp6", "/proc/sys/net/ipv4/ip_local_port_range", "/proc/*/status", "/proc/*/cmdline", "/proc/*/cgroup", "/etc/passwd"},
 		),
 	},

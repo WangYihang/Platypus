@@ -30,25 +30,92 @@ import (
 // starts with the look-only refuse code so the wire envelope reads as one.
 var errLookOnlyRead = errors.New(lookonly.RefuseCode + ": path not readable on a look-only host for this method")
 
-// procSensitive matches the parts of /proc that reveal a process's memory,
-// environment, open files or filesystem view: environ, mem, cwd, root, fd and
+// readOp is the file host function in flight, finer-grained than the table's
+// look/content split: it lets the /proc/<pid>/fd give-back (see netFDGiveBack)
+// allow listing and readlink without allowing stat or content.
+type readOp int
+
+const (
+	opRead     readOp = iota // read, readRange (content)
+	opListDir                // listdir (look)
+	opStat                   // stat (look)
+	opReadlink               // readlink (look)
+)
+
+func (op readOp) class() lookonly.ReadClass {
+	if op == opRead {
+		return lookonly.ReadContent
+	}
+	return lookonly.ReadLook
+}
+
+// procAlwaysDenied matches the parts of /proc that reveal a process's memory,
+// environment or filesystem view: environ, mem, cwd, root, the memory maps and
 // the like, for any pid, self, thread-self or a thread under task/. These are
 // never readable under look-only, whatever a method's table row says, and also
-// not through anything below root/ or fd/.
-var procSensitive = regexp.MustCompile(
+// not through anything below root/.
+var procAlwaysDenied = regexp.MustCompile(
 	`^/proc/(self|thread-self|[0-9]+)(/task/[0-9]+)?/` +
-		`(environ|mem|cwd|root|fd|maps|map_files|pagemap|auxv|smaps|smaps_rollup|stack|syscall)(/.*)?$`)
+		`(environ|mem|cwd|root|maps|map_files|pagemap|auxv|smaps|smaps_rollup|stack|syscall)(/.*)?$`)
+
+// procFDPath matches a process's open-file directory or an entry in it. It is
+// denied like the above, except for the narrow give-back in netFDGiveBack.
+var procFDPath = regexp.MustCompile(
+	`^/proc/(self|thread-self|[0-9]+)(/task/[0-9]+)?/fd(/.*)?$`)
+
+// procFDEntry matches a single open-file link, /proc/<pid>/fd/<n>. The readlink
+// host function only returns such a link's target when it names a socket (see
+// fsReadlink), so the give-back maps a socket to its owning process without
+// disclosing the paths of a process's open files.
+var procFDEntry = regexp.MustCompile(
+	`^/proc/(self|thread-self|[0-9]+)(/task/[0-9]+)?/fd/[0-9]+$`)
+
+// netFDGiveBack reports whether the method in flight may look at /proc/<pid>/fd
+// under look-only. Which process listens on a port is among the first things an
+// operator looks up, so the two socket readers get it back, and nothing else:
+// only sys-net list_listeners / list_connections, and only to list the fd
+// directory or readlink an entry — never to stat an entry or read its content.
+func (pctx *pluginCtx) netFDGiveBack(op readOp) bool {
+	if op != opListDir && op != opReadlink {
+		return false
+	}
+	if pctx.manifest == nil || pctx.manifest.ID != "com.platypus.sys-net-linux" {
+		return false
+	}
+	switch pctx.method() {
+	case "list_listeners", "list_connections":
+		return true
+	}
+	return false
+}
+
+// fdReadlinkWithheld reports whether a readlink answer for a /proc/<pid>/fd
+// entry must be withheld under look-only: such a link is answered only when it
+// names a socket, so the net give-back cannot disclose the path of any other
+// open file a process holds. It applies only to fd entries and only when
+// look-only is active; every other readlink is unaffected.
+func fdReadlinkWithheld(active bool, link, target string) bool {
+	return active && procFDEntry.MatchString(link) && !strings.HasPrefix(target, "socket:")
+}
 
 // lookOnlyReadCheck refuses a read on a look-only host that the agent's table
 // does not allow for the method in flight. requested is the path the plugin
 // asked for; resolved is the real path the openat walk reached (empty when
 // there is none yet). It returns nil when the host is not look-only.
-func (pctx *pluginCtx) lookOnlyReadCheck(requested, resolved string, class lookonly.ReadClass) error {
+func (pctx *pluginCtx) lookOnlyReadCheck(requested, resolved string, op readOp) error {
 	if !lookonly.Active() {
 		return nil
 	}
-	if procSensitive.MatchString(filepath.Clean(requested)) || (resolved != "" && procSensitive.MatchString(resolved)) {
+	cleanReq := filepath.Clean(requested)
+	if procAlwaysDenied.MatchString(cleanReq) || (resolved != "" && procAlwaysDenied.MatchString(resolved)) {
 		return errLookOnlyRead
+	}
+	// /proc/<pid>/fd is denied too, except the narrow socket-lookup give-back;
+	// even then the table row must still list the fd globs (checked below).
+	if procFDPath.MatchString(cleanReq) || (resolved != "" && procFDPath.MatchString(resolved)) {
+		if !pctx.netFDGiveBack(op) {
+			return errLookOnlyRead
+		}
 	}
 	id := ""
 	if pctx.manifest != nil {
@@ -58,7 +125,7 @@ func (pctx *pluginCtx) lookOnlyReadCheck(requested, resolved string, class looko
 	if !hasRow {
 		return errLookOnlyRead
 	}
-	switch class {
+	switch op.class() {
 	case lookonly.ReadLook:
 		if anyLook || pctx.matchesReadGlob(resolved, look) {
 			return nil

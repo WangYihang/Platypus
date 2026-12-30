@@ -73,6 +73,16 @@ func TestLookOnly_ReadPathDiff_BothModes(t *testing.T) {
 	lookonly.SetActive(true)
 	t.Cleanup(func() { lookonly.SetActive(false) })
 
+	// Methods whose process attribution the /proc/<pid>/fd give-back restores,
+	// so which process holds a socket is answered under look-only again. The
+	// socket/connection set changes between two time-separated reads, so this
+	// cannot assert byte-equality; it asserts that when the ordinary host maps
+	// sockets to processes ("pid" in the payload), look-only does too.
+	restoresAttribution := map[string]bool{
+		"com.platypus.sys-net-linux/list_listeners":   true,
+		"com.platypus.sys-net-linux/list_connections": true,
+	}
+
 	t.Logf("%-42s %-24s %10s %10s  %s", "plugin", "method", "normalB", "lookB", "difference")
 	diffs := 0
 	for _, r := range readers {
@@ -87,6 +97,11 @@ func TestLookOnly_ReadPathDiff_BothModes(t *testing.T) {
 			}
 			if n.payload == "" && n.errStr == "" {
 				t.Errorf("%s: produced no output even as a normal host; the comparison is vacuous", key)
+			}
+			if restoresAttribution[key] && strings.Contains(n.payload, `"pid":`) && !strings.Contains(lo.payload, `"pid":`) {
+				t.Errorf("%s: the ordinary host maps sockets to processes but look-only does not — "+
+					"the /proc/<pid>/fd give-back is not restoring attribution (%dB vs %dB)",
+					key, len(n.payload), len(lo.payload))
 			}
 			// Byte count is not a measure of information: a look-only payload can
 			// be larger because per-path host_look_only notes replace content.

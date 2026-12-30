@@ -550,7 +550,7 @@ func (pctx *pluginCtx) openFSRead(path string) (*os.File, error) {
 		return nil, unresolvedAs("open", err)
 	}
 	defer t.close()
-	if err := pctx.lookOnlyReadCheck(path, t.path, lookonly.ReadContent); err != nil {
+	if err := pctx.lookOnlyReadCheck(path, t.path, opRead); err != nil {
 		return nil, err
 	}
 	f, err := t.open(pctx.fsReadAllowed)
@@ -571,7 +571,7 @@ func (pctx *pluginCtx) openFSDir(path string) (*fsDir, string, error) {
 		return nil, "", unresolvedAs("readdir", err)
 	}
 	defer t.close()
-	if err := pctx.lookOnlyReadCheck(path, t.path, lookonly.ReadLook); err != nil {
+	if err := pctx.lookOnlyReadCheck(path, t.path, opListDir); err != nil {
 		return nil, "", err
 	}
 	d, err := t.openDir(pctx.fsReadAllowed)
@@ -588,7 +588,7 @@ func (pctx *pluginCtx) statFS(path string) (fs.FileInfo, error) {
 	t, err := pctx.findFSRead(path)
 	if isUnresolved(err) {
 		if link, lerr := pctx.checkFSReadlinkPath(path); lerr == nil {
-			if cerr := pctx.lookOnlyReadCheck(path, link, lookonly.ReadLook); cerr != nil {
+			if cerr := pctx.lookOnlyReadCheck(path, link, opStat); cerr != nil {
 				return nil, cerr
 			}
 			st, err := lstatChecked(link, pctx.fsReadAllowed)
@@ -602,7 +602,7 @@ func (pctx *pluginCtx) statFS(path string) (fs.FileInfo, error) {
 		return nil, unresolvedAs("stat", err)
 	}
 	defer t.close()
-	if err := pctx.lookOnlyReadCheck(path, t.path, lookonly.ReadLook); err != nil {
+	if err := pctx.lookOnlyReadCheck(path, t.path, opStat); err != nil {
 		return nil, err
 	}
 	st, err := t.lstat(pctx.fsReadAllowed)
@@ -683,7 +683,7 @@ func (pctx *pluginCtx) fsReadlink(path string) envelope {
 	if err != nil {
 		return failed(err.Error())
 	}
-	if cerr := pctx.lookOnlyReadCheck(path, link, lookonly.ReadLook); cerr != nil {
+	if cerr := pctx.lookOnlyReadCheck(path, link, opReadlink); cerr != nil {
 		return failed(cerr.Error())
 	}
 	st, err := lstatChecked(link, pctx.fsReadAllowed)
@@ -696,6 +696,14 @@ func (pctx *pluginCtx) fsReadlink(path string) envelope {
 	target, err := readlinkChecked(link, pctx.fsReadAllowed)
 	if err != nil {
 		return failed("readlink: " + err.Error())
+	}
+	// Under look-only the /proc/<pid>/fd give-back (netFDGiveBack) lets the two
+	// socket readers map a socket to its process; it must not disclose the path
+	// of any other kind of open file, so an fd link is answered only when it
+	// names a socket. Other readers never reach an fd link (the check above
+	// refuses it), so this narrows only the give-back.
+	if fdReadlinkWithheld(lookonly.Active(), link, target) {
+		return failed("not_found")
 	}
 	return okData(fsReadlinkResult{Target: target})
 }
