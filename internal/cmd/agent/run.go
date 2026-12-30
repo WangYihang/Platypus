@@ -105,6 +105,9 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	resolveLookOnly(logger, identityDir)
 	// Let `look-only on|off` restart this agent in place to re-read the mark.
 	installLookOnlyRestart(ctx, logger, opts, installedBin)
+	// And let a normal agent notice `look-only on` itself (within seconds) when
+	// nothing restarts it from outside, e.g. a foreground agent.
+	installLookOnlyWatch(ctx, logger, opts, identityDir, installedBin)
 
 	pluginrt.SetForwarding(!opts.NoForwarding)
 	pluginrt.SetDirect(!opts.NoDirect)
