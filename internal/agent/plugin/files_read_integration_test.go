@@ -10,9 +10,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/jedisct1/go-minisign"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
@@ -32,16 +34,24 @@ func installSysFilesRead(t *testing.T) *plugin.Registry {
 	return installSysFilesReadBytes(t, version, wasm, manifestBytes)
 }
 
+// filesReadSysKey is the system keypair that the sys-files-read helpers sign
+// with and that their registries trust. Shared so that installSysFilesRead and
+// upgradeSysFilesRead agree on the one key a reserved id may be signed by.
+var filesReadSysKey = sync.OnceValues(func() (pluginbundle.SecretKey, minisign.PublicKey) {
+	sk, pk, err := pluginbundle.GenerateKeyPair()
+	if err != nil {
+		panic(err)
+	}
+	return sk, pk
+})
+
 // installSysFilesReadBytes installs the given sys-files-read build,
-// signed with a fresh per-test key.
+// signed with the shared sys-files-read system key.
 func installSysFilesReadBytes(t *testing.T, version string, wasm, manifestBytes []byte) *plugin.Registry {
 	t.Helper()
 	pluginRoot := t.TempDir()
 	paths := plugin.NewPaths(pluginRoot)
-	sk, pk, err := pluginbundle.GenerateKeyPair()
-	if err != nil {
-		t.Fatalf("keygen: %v", err)
-	}
+	sk, pk := filesReadSysKey()
 	if err := os.MkdirAll(paths.PublishersDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +65,7 @@ func installSysFilesReadBytes(t *testing.T, version string, wasm, manifestBytes 
 		t.Fatal(err)
 	}
 
-	reg, err := plugin.New(plugin.Options{Paths: paths})
+	reg, err := plugin.New(plugin.Options{Paths: paths, SystemPublisherKey: []byte(pluginbundle.EncodePublicKey(pk, ""))})
 	if err != nil {
 		t.Fatal(err)
 	}

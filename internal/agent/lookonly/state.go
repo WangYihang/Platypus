@@ -31,6 +31,13 @@ type State struct {
 	// Since is when it was set, zero when that is not known (the file is there
 	// but could not be read, or holds no valid time).
 	Since time.Time
+	// Env records that the mark was written from the install-time variable
+	// PLATYPUS_LOOK_ONLY, not from `look-only on`. It is re-derived at every
+	// start (set when the variable is present, cleared when it is gone), so it
+	// tells `look-only off` whether the variable would turn the mode on again
+	// at the next start and thus whether lifting the mark would stick. Unknown
+	// (false) when the file is there but its body cannot be read.
+	Env bool
 }
 
 // Path is where the mark lives under identityDir.
@@ -56,22 +63,36 @@ func Read(identityDir string) State {
 		return State{Set: true} // there but unreadable → set, since unknown
 	}
 	s := State{Set: true}
-	if t, perr := time.Parse(time.RFC3339, strings.TrimSpace(string(body))); perr == nil {
-		s.Since = t
+	for _, line := range strings.Split(string(body), "\n") {
+		line = strings.TrimSpace(line)
+		switch {
+		case line == sourceEnvLine:
+			s.Env = true
+		case line != "" && s.Since.IsZero():
+			if t, perr := time.Parse(time.RFC3339, line); perr == nil {
+				s.Since = t
+			}
+		}
 	}
 	return s
 }
 
+// sourceEnvLine marks, in the mark file, that the variable set it.
+const sourceEnvLine = "source=env"
+
 // Enable writes the mark under identityDir, recording since as the time it was
-// set. The file is created root-only (0600); the agent runs as root, so only
-// root can later remove or change it. Enabling an already-set mark rewrites
-// since.
-func Enable(identityDir string, since time.Time) error {
+// set and byEnv whether the install-time variable set it. The file is created
+// root-only (0600); the agent runs as root, so only root can later remove or
+// change it. Enabling an already-set mark rewrites it.
+func Enable(identityDir string, since time.Time, byEnv bool) error {
 	if err := os.MkdirAll(identityDir, 0o700); err != nil {
 		return err
 	}
-	body := []byte(since.UTC().Format(time.RFC3339) + "\n")
-	return writeFileAtomic0600(Path(identityDir), body)
+	body := since.UTC().Format(time.RFC3339) + "\n"
+	if byEnv {
+		body += sourceEnvLine + "\n"
+	}
+	return writeFileAtomic0600(Path(identityDir), []byte(body))
 }
 
 // Disable removes the mark under identityDir. A mark that is already absent is

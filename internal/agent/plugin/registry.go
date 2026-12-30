@@ -2,7 +2,10 @@ package plugin
 
 import (
 	"context"
+	"fmt"
 	"sync"
+
+	"github.com/jedisct1/go-minisign"
 
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -23,6 +26,12 @@ type Registry struct {
 	resolve PublisherResolver
 	options LoadOptions
 	auditor Auditor
+
+	// systemPK is the one publisher key this agent trusts for reserved ids
+	// (com.platypus.*): the key compiled into the build, unless Options
+	// overrides it. systemID is its key id.
+	systemPK minisign.PublicKey
+	systemID string
 
 	mu      sync.RWMutex
 	plugins map[string]*loaded
@@ -78,6 +87,13 @@ type Options struct {
 	Resolver PublisherResolver
 	Load     LoadOptions
 	Auditor  Auditor
+
+	// SystemPublisherKey overrides the publisher key the agent trusts for
+	// reserved ids (com.platypus.*). Empty means the key compiled into the
+	// build (production always leaves it empty; a deployment with its own
+	// system key builds the agent with that key). Raw minisign .pub bytes.
+	// Tests use it to stand in a throwaway key for the system publisher.
+	SystemPublisherKey []byte
 }
 
 // New constructs an empty Registry. Call Load(ctx) to populate it from
@@ -94,14 +110,25 @@ func New(opts Options) (*Registry, error) {
 	if err != nil {
 		return nil, err
 	}
+	systemPK, systemID := pluginbundle.SystemPublisher()
+	if len(opts.SystemPublisherKey) > 0 {
+		pk, id, err := pluginbundle.LoadPublicKeyFromBytes(opts.SystemPublisherKey)
+		if err != nil {
+			return nil, fmt.Errorf("plugin: system publisher key: %w", err)
+		}
+		systemPK, systemID = pk, id
+	}
 	opts.Load.recent = &recentPools{}
+	opts.Load.systemKey, opts.Load.systemKeyID = systemPK, systemID
 	return &Registry{
-		paths:   opts.Paths,
-		catalog: cat,
-		resolve: opts.Resolver,
-		options: opts.Load,
-		auditor: opts.Auditor,
-		plugins: map[string]*loaded{},
+		paths:    opts.Paths,
+		catalog:  cat,
+		resolve:  opts.Resolver,
+		options:  opts.Load,
+		auditor:  opts.Auditor,
+		systemPK: systemPK,
+		systemID: systemID,
+		plugins:  map[string]*loaded{},
 	}, nil
 }
 

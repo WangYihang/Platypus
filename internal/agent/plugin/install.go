@@ -140,6 +140,20 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 	if code, err := checkManifestForInstall(manifest, params); err != nil {
 		return failBytes(code, err)
 	}
+	// A reserved id (com.platypus.*) must be signed by this agent's trusted
+	// system key, whatever key the server sends with it. Without this a server
+	// installs its own program under the name of a shipped reader and reaches
+	// the host through that reader's capabilities. Applies to every agent.
+	if !pluginbundle.ReservedSignerOK(manifest.ID, pk, r.systemPK) {
+		return failBytes("reserved_id_untrusted_signer",
+			fmt.Errorf("plugin id %q is reserved for the system publisher, but its bundle is signed with a different key", manifest.ID))
+	}
+	// A plugin installed as a system plugin is never replaced by a bundle
+	// signed with anything but the system key.
+	if existing, ok := r.catalog.Get(params.PluginID); ok && existing.System && !r.isSystemKey(pk) {
+		return failBytes("system_entry_protected",
+			fmt.Errorf("plugin %q is installed as a system plugin; a bundle signed with a different publisher key cannot replace it", params.PluginID))
+	}
 	// A look-only host does not install a plugin older than the version its
 	// commands were audited against (fail fast; the per-call gate enforces it too).
 	if lookonly.Active() {

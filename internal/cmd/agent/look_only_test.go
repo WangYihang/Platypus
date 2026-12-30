@@ -127,7 +127,7 @@ func TestLookOnlyWatchLoop_EntersModeWhenMarkAppears(t *testing.T) {
 	if lookonly.Active() {
 		t.Fatal("entered look-only before the mark was written")
 	}
-	if err := lookonly.Enable(dir, time.Now()); err != nil {
+	if err := lookonly.Enable(dir, time.Now(), false); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -171,9 +171,14 @@ func TestLookOnly_SwitchSetsMarkOnce_OffSticksAcrossRestart(t *testing.T) {
 		t.Fatalf("the reboot command carries %s; off would not stick across a restart: %q", options.EnvLookOnly, cmd)
 	}
 
-	// The operator removes the variable (as `off` instructs) and lifts the mark.
+	// The operator removes the variable (as `off` instructs) and restarts the
+	// agent, which re-derives the mark as no longer env-set; then off lifts it.
 	lookonly.SetActive(false)
 	t.Setenv(options.EnvLookOnly, "")
+	resolveLookOnly(logger, dir) // the restart after removing the variable
+	if lookonly.Read(dir).Env {
+		t.Fatal("the mark still records env-set after the variable was removed")
+	}
 	if rc := lookOnlyMain([]string{"off", "--data-dir", dir}); rc != 0 {
 		t.Fatalf("off rc = %d", rc)
 	}
@@ -185,15 +190,32 @@ func TestLookOnly_SwitchSetsMarkOnce_OffSticksAcrossRestart(t *testing.T) {
 	}
 }
 
-// resolveLookOnly reads the switch once and drops it from the environment, so
-// it cannot ride along into a re-exec and re-enable the mode behind `off`.
-func TestResolveLookOnly_ConsumesEnv(t *testing.T) {
+// A host provisioned with the variable records "env-set" in the mark. After a
+// re-exec (SIGHUP) that carries the variable, `off` — a separate process whose
+// own shell need not have the variable — must still refuse, because the mark
+// says the variable would turn the mode on again at the next start.
+func TestLookOnly_OffRefusesWhenMarkRecordsEnv(t *testing.T) {
 	t.Cleanup(func() { lookonly.SetActive(false) })
 	dir := t.TempDir()
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+
 	t.Setenv(options.EnvLookOnly, "1")
-	resolveLookOnly(slog.New(slog.NewTextHandler(io.Discard, nil)), dir)
-	if v := os.Getenv(options.EnvLookOnly); v != "" {
-		t.Fatalf("%s still set after resolveLookOnly: %q", options.EnvLookOnly, v)
+	resolveLookOnly(logger, dir)
+	if !lookonly.Read(dir).Env {
+		t.Fatal("the mark did not record that the variable set it")
+	}
+	// A SIGHUP re-exec carries the variable, so a fresh resolve keeps it env-set.
+	resolveLookOnly(logger, dir)
+	if !lookonly.Read(dir).Env {
+		t.Fatal("the mark lost env-set across a re-exec")
+	}
+	// `off` in a clean shell (no variable in its own environment) still refuses.
+	t.Setenv(options.EnvLookOnly, "")
+	if rc := lookOnlyMain([]string{"off", "--data-dir", dir}); rc != exitLookOnlyEnvSet {
+		t.Fatalf("off while the mark records env-set: rc = %d, want %d", rc, exitLookOnlyEnvSet)
+	}
+	if !lookonly.Read(dir).Set {
+		t.Fatal("off refused but lifted the mark")
 	}
 }
 

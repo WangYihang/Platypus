@@ -51,7 +51,7 @@ func TestEchoStream_RustExamplePluginRoundTrip(t *testing.T) {
 		t.Fatalf("sign: %v", err)
 	}
 
-	reg, err := New(Options{Paths: paths})
+	reg, err := New(Options{Paths: paths, SystemPublisherKey: []byte(pluginbundle.EncodePublicKey(pk, ""))})
 	if err != nil {
 		t.Fatalf("registry: %v", err)
 	}

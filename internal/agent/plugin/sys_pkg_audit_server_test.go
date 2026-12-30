@@ -18,9 +18,9 @@ import (
 // TestSysPkgAuditLinux_CollectedByServer runs the server's collection against
 // the two real plugins on this machine, whatever its package manager says.
 func TestSysPkgAuditLinux_CollectedByServer(t *testing.T) {
-	reg, paths := newInventoryRegistry(t)
-	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-audit-linux", inventory.PackageAuditPluginID, "sys_pkg_audit_linux.wasm", []pluginbundle.CapabilityID{"fs.read"})
-	addSourceInventoryPlugin(t, reg, paths, "sys-pkg-linux", "com.platypus.sys-pkg-linux", "sys_pkg_linux.wasm", []pluginbundle.CapabilityID{"exec"})
+	reg, paths, sk, pk := newInventoryRegistry(t)
+	addSourceInventoryPlugin(t, reg, paths, sk, pk, "sys-pkg-audit-linux", inventory.PackageAuditPluginID, "sys_pkg_audit_linux.wasm", []pluginbundle.CapabilityID{"fs.read"})
+	addSourceInventoryPlugin(t, reg, paths, sk, pk, "sys-pkg-linux", "com.platypus.sys-pkg-linux", "sys_pkg_linux.wasm", []pluginbundle.CapabilityID{"exec"})
 	ctx := context.Background()
 	db, host := serverWithHost(t, "agent-packages")
 	kind := storage.InventoryKindPackageAudit

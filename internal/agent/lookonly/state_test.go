@@ -18,7 +18,7 @@ func TestRead_Absent_IsOff(t *testing.T) {
 func TestEnableReadDisable(t *testing.T) {
 	dir := t.TempDir()
 	when := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
-	if err := Enable(dir, when); err != nil {
+	if err := Enable(dir, when, false); err != nil {
 		t.Fatalf("Enable: %v", err)
 	}
 	got := Read(dir)
@@ -27,6 +27,22 @@ func TestEnableReadDisable(t *testing.T) {
 	}
 	if !got.Since.Equal(when) {
 		t.Fatalf("since = %v, want %v", got.Since, when)
+	}
+	if got.Env {
+		t.Fatal("Env set after Enable(byEnv=false)")
+	}
+	// Enabling with byEnv records it, and clears on a plain re-enable.
+	if err := Enable(dir, when, true); err != nil {
+		t.Fatalf("Enable byEnv: %v", err)
+	}
+	if g := Read(dir); !g.Env || !g.Since.Equal(when) {
+		t.Fatalf("after Enable(byEnv=true): env=%v since=%v", g.Env, g.Since)
+	}
+	if err := Enable(dir, when, false); err != nil {
+		t.Fatalf("re-enable: %v", err)
+	}
+	if Read(dir).Env {
+		t.Fatal("Env still set after a plain re-enable")
 	}
 	// The mark is root-only (0600), so another user cannot change it.
 	if info, err := os.Stat(Path(dir)); err != nil {
