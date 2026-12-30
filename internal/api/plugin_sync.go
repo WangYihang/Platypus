@@ -13,7 +13,6 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
-	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -351,7 +350,7 @@ func (r *systemReconcile) fits(id string, info systemPluginInfo) bool {
 	if r.agentOS == "windows" && slices.Contains(notOnWindows, id) {
 		return false
 	}
-	if r.gate.support.HasFeature(plugincompat.FeatureLookOnly) && !lookonly.PluginAllowed(id) {
+	if r.gate.support.RefusesPlugin(id) {
 		return false
 	}
 	if !platformMatches(info.OSTargets, r.agentOS) {
