@@ -70,6 +70,7 @@
             "collectedAfterAlert": "Last collected {{when}} after an alert",
             "never": "Not collected yet",
             "off": "automatic collection is off for this host",
+            "lookOnly": "no longer updated, as this host is look only",
             "noSchedule": "scheduled collection is off",
             "whenOnline": "next collection when the host is online",
             "due": "next collection due now",

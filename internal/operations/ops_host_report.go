@@ -341,6 +341,9 @@ func (s *Service) reportContents(ctx context.Context, c *Call, now time.Time, on
 			if err := s.reportSource(ctx, c, kind, sec, times, now); err != nil {
 				return nil, err
 			}
+			if kind.kind != "" && notUpdated(c.Host, kind.kind) {
+				sec.stopped()
+			}
 			sec.describe(kind, status, now)
 		}
 	}
@@ -403,6 +406,9 @@ func (s *Service) reportConfigSource(ctx context.Context, c *Call, sec *ReportSe
 		return &Error{Kind: apierror.CodeInternal, Msg: "load config audits", Err: err}
 	case len(audits) > 0:
 		sec.CollectedAtUnix = audits[0].StartedAtUnix
+		if lookOnly(c.Host.AgentSupport) {
+			sec.stopped()
+		}
 	case lookOnly(c.Host.AgentSupport):
 		sec.notGiven()
 	default:
@@ -416,10 +422,20 @@ func (sec *ReportSection) notGiven() {
 	sec.note(sentence.Of("report_look_only", "This host is look only and does not provide this."))
 }
 
+// stopped is of what a host gave until it was set to look only.
+func (sec *ReportSection) stopped() {
+	if sec.CollectedAtUnix == 0 {
+		sec.notGiven()
+		return
+	}
+	sec.note(sentence.Of("report_look_only_old", "This data is no longer updated, as the host is look only."))
+}
+
 // describeCollection adds what the collection status says.
 func (sec *ReportSection) describeCollection(st *InventoryKindStatus) {
 	sec.CollectedAtUnix = max(sec.CollectedAtUnix, st.LastSuccessUnix)
 	switch {
+	case st.LookOnly: // stopped says it
 	case st.HeldBack != nil:
 		sec.note(sentence.Of("report_held_back", "The collector is not installed: %s.", "reason", st.HeldBack.Reason))
 	case st.CollectorMissing:

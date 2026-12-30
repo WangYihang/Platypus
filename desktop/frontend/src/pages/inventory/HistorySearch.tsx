@@ -75,6 +75,7 @@ export default function HistorySearch() {
         <SearchPanel
             id="history-matches"
             noun="command"
+            kind="command_history"
             view="history"
             blank={BLANK}
             fields={(d, change, choose) => (

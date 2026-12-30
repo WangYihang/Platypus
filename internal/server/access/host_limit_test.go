@@ -18,6 +18,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -64,6 +65,8 @@ func newLimitScene(t *testing.T, withHidden bool) *limitScene {
 		s.hidden = &accessProject{id: s.here.id, host: h, mark: hidden, objects: map[string]string{}}
 		s.addObjects(t, pki.New(s.db), s.hidden)
 		s.fillTables(t, s.hidden)
+		must(t, s.db.Hosts().SetAgentSupport(t.Context(), h.AgentID, &plugincompat.Advertisement{Features: []string{plugincompat.FeatureLookOnly}}))
+		must(t, s.db.InventoryStatuses().Record(t.Context(), h.ID, h.ProjectID, storage.InventoryKindEnv, storage.InventoryTriggerConnect, time.Now().Unix(), "", nil))
 		s.marks = []string{hidden, h.ID, "203.0.113.77"}
 		for key, id := range s.hidden.objects {
 			if key != "members/:uid" && len(id) > 8 && id != s.here.objects[key] {

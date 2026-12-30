@@ -25,8 +25,9 @@ import { sortOf, useTableState } from "@/lib/useTableState";
 import { useIsPhone } from "@/lib/useMediaQuery";
 
 import ExpectDialog from "./ExpectDialog";
+import NotUpdated from "./NotUpdated";
 import TagFilter from "./TagFilter";
-import { PROBLEM_VIEWS, problemDetail, problemsTitled, problemText } from "./problemText";
+import { PROBLEM_KINDS, PROBLEM_VIEWS, problemDetail, problemsTitled, problemText } from "./problemText";
 
 const FILTERS = ["severity", "kind", "host_id", "tag", "expected"] as const;
 // The server's order: the worst first, and of those the newest.
@@ -69,6 +70,7 @@ export default function ProblemsPage() {
     const known = first?.expected ?? 0;
     return (
         <PageBody>
+            <NotUpdated kinds={PROBLEM_KINDS} />
             <DataTable<Problem>
                 key={project.id}
                 mode="server"

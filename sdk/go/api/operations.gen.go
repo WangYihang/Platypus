@@ -3633,6 +3633,19 @@ func (c *Client) ListSettings(ctx context.Context) (*ListSettingsAnswer, error) 
 	return call[ListSettingsAnswer](ctx, c, request{method: "GET", path: "/api/v1/admin/settings"})
 }
 
+// ListStoppedInventoryQuery is what ListStoppedInventory can be asked for.
+type ListStoppedInventoryQuery struct {
+	// Only these inventory kinds
+	Kind []string `url:"kind"`
+}
+
+// ListStoppedInventory: Hosts whose stored inventory is no longer updated
+// The look-only hosts that do not provide data that is stored of them, with the
+// time of the newest of it. Needs inventory:read.
+func (c *Client) ListStoppedInventory(ctx context.Context, pid string, q *ListStoppedInventoryQuery) (*StoppedInventory, error) {
+	return call[StoppedInventory](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/stopped", query: query(q)})
+}
+
 // ListSystemPlugins: List the plugins that come with the server
 func (c *Client) ListSystemPlugins(ctx context.Context) (*SystemPluginsResponse, error) {
 	return call[SystemPluginsResponse](ctx, c, request{method: "GET", path: "/api/v1/system-plugins"})

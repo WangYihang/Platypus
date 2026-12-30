@@ -23,6 +23,9 @@ import AcceptDialog from "@/pages/host/plugins/sys-files-read/AcceptDialog";
 import { stateItems } from "@/pages/host/plugins/sys-files-read/fileStates";
 import { locale, type T, useT } from "@/i18n";
 
+import NotUpdated from "./NotUpdated";
+
+const KINDS = ["file_integrity"] as const;
 const NO_FILTERS: readonly never[] = [];
 
 // FileChangesPage is the changes of watched files that nobody has reviewed,
@@ -40,6 +43,7 @@ export default function FileChangesPage() {
     const { groups, total = 0 } = query.data ?? {};
     return (
         <PageBody>
+            <NotUpdated kinds={KINDS} />
             <DataTable<FileGroup>
                 mode="complete"
                 id="file-groups"

@@ -469,6 +469,7 @@ type Service struct {
 	RefreshHostFileIntegrity *Op[RefreshRequest, HostFileIntegrity]
 	AcceptFileChanges        *Op[AcceptFileChangesRequest, FileChangesAccepted]
 	ListFileGroups           *Op[FileGroupsRequest, FileGroups]
+	ListStoppedInventory     *Op[StoppedInventoryRequest, StoppedInventory]
 	AcceptFileGroup          *Op[AcceptFileGroupRequest, FileChangesAccepted]
 	GetFileWatch             *Op[FileWatchRequest, FileWatchView]
 	PutFileWatch             *Op[PutFileWatchRequest, FileWatchView]

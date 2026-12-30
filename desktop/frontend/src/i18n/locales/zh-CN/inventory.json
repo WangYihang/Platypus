@@ -187,6 +187,11 @@
         "firstFound": "首次发现",
         "accept": "接受"
     },
+    "notUpdated": {
+        "hosts_other": "{{count}} 台主机仅允许查看，数据不再更新：",
+        "from": "（采集于 {{date}}）",
+        "compared": "此主机仅允许查看，数据不再更新"
+    },
     "moreHosts": "另有 {{n}} 台",
     "machines": {
         "search": "搜索地址、MAC 或备注",

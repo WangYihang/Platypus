@@ -70,6 +70,10 @@ export const listFileGroups = (pid: string, q: string) =>
 export const acceptFileGroup = (pid: string, { path, state_hash }: FileGroup, note: string) =>
     authJSON<{ accepted: number }>(`${ofProject(pid)}/file-changes/accept`, send("POST", { path, state_hash, note }));
 
+/** The look-only hosts of which data of these kinds is stored that they no longer provide. */
+export const listStoppedInventory = async (pid: string, kinds: readonly string[]) =>
+    (await authJSON<api.StoppedInventory>(`${ofProject(pid)}/stopped?${new URLSearchParams(kinds.map((k) => ["kind", k]))}`)).hosts;
+
 export const getFileWatch = (pid: string) => authJSON<FileWatch>(`${ofProject(pid)}/file-watch`);
 
 export const setFileWatch = (pid: string, watch: Pick<FileWatch, "entries" | "disabled">) =>

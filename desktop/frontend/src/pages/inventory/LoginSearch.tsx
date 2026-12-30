@@ -55,6 +55,7 @@ export default function LoginSearch() {
         <SearchPanel
             id="login-matches"
             noun="login event"
+            kind="auth_events"
             view="logins"
             blank={BLANK}
             fields={(d, change, choose) => {

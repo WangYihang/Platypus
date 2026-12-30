@@ -17,8 +17,11 @@ import { qk } from "@/lib/queryKeys";
 import { saveBlob } from "@/lib/saveBlob";
 import { FIXED_TABLE } from "@/lib/useTableState";
 import { RedactionNotice } from "@/pages/host/plugins/shared/InventoryNotice";
+import type { InventoryKind } from "@/lib/inventoryKinds";
 import { type Noun, nameOf, spaced } from "@/lib/nouns";
 import { type T, useT } from "@/i18n";
+
+import NotUpdated from "./NotUpdated";
 
 /** What a match says of the host it is on. */
 interface OnHost {
@@ -37,6 +40,8 @@ interface Props<D, R extends OnHost, P extends SearchPage<R>> {
     id: string;
     /** One result, in lower case. */
     noun: Noun;
+    /** What it searches. */
+    kind: InventoryKind;
     /** The view of a host that its results link to. */
     view: string;
     /** The form before anything is typed. */
@@ -107,6 +112,7 @@ export default function SearchPanel<D extends object, R extends OnHost, P extend
                     {t("inventory:search.do")}
                 </Button>
             </form>
+            <NotUpdated kinds={[props.kind]} />
             {page.first && <RedactionNotice redaction={page.first.redaction} masked={page.first.masked_values} />}
             {said && (
                 <p role="note" className="text-sm text-text-secondary">

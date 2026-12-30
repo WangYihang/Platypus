@@ -16,6 +16,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (api) `look_only` of a host, and of `GET …/script_hosts`: how many hosts a script leaves out for this. In the results of tasks, plugin installs and log searches, `host_look_only` is the code of a host that was left out for this or whose agent refused.
 - (agent) `platypus-agent look-only on` and `off` restart the running agent, and say so if nothing was restarted. An installation that asks for look only stops if it cannot be set, or if the agent is too old to know it. The agent of such a Linux host writes its job for the start after a reboot itself.
 - (server) A look-only host is not asked on a schedule for what it refuses. In a host report, and in the checks of backups, it says so in place of an error.
+- (server, web) The result of a script lists the look-only hosts on which it did not run, and the activity counts them on their own. Data that such a host no longer provides stays, and the pages and reports that show it say that it is no longer updated.
 - (docs) [Look-only hosts](docs/look-only.md).
 
 ### Changed

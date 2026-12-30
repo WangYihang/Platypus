@@ -117,6 +117,7 @@ export const fileIntegrityRoutes: Routes = {
         return { accepted: accept(hostOf(c), changesOf(hostOf(c)).filter((v) => ids.includes(v.id)), note) };
     },
     [`GET ${P}/inventory/file-changes`]: groups,
+    [`GET ${P}/inventory/stopped`]: () => ({ hosts: [] }),
     [`POST ${P}/inventory/file-changes/accept`]: async (c) => {
         const { path, state_hash, note } = await c.json<{ path: string; state_hash: string; note?: string }>();
         const done = linuxIn(c.at.project).reduce((sum, h) => sum + accept(h, changesOf(h).filter((v) => v.path === path && hashOfState(v) === state_hash), note), 0);

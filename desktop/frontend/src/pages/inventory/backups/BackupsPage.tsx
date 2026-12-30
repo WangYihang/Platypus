@@ -17,6 +17,7 @@ import { type BackupCheckHost, type BackupCheckView, deleteBackupCheck, listBack
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 
+import NotUpdated from "../NotUpdated";
 import BackupCheckDialog, { AddCheckButton } from "./BackupCheckDialog";
 import { BackupFacts, BackupSummary, StateBadge } from "./BackupResult";
 import { ORDER, reloadBackups, target } from "./backupText";
@@ -52,6 +53,7 @@ export default function BackupsPage() {
     }
     return (
         <PageBody>
+            <NotUpdated kinds={["backups"]} />
             <Toolbar
                 count={canEdit && checks.length >= max && t("backups:full", { max })}
                 actions={canEdit && <AddCheckButton projectID={project.id} disabled={checks.length >= max} />}

@@ -26063,6 +26063,73 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/inventory/stopped": {
+            "get": {
+                "description": "The look-only hosts that do not provide data that is stored of them, with the\ntime of the newest of it. Needs inventory:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Hosts whose stored inventory is no longer updated",
+                "operationId": "list_stopped_inventory",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "Only these inventory kinds",
+                        "name": "kind",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.StoppedInventory"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "inventory:read"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/join-keys": {
             "get": {
                 "description": "Those that can be used, newest first, without the keys themselves. Needs hosts:enroll.",
@@ -39517,6 +39584,10 @@
                     "description": "Incomplete: the data does not cover everything on the host; Notes\nsay what is missing.",
                     "type": "boolean"
                 },
+                "not_updated": {
+                    "description": "NotUpdated: the host is set to look only and does not provide this, so\nthe data stays as it was.",
+                    "type": "boolean"
+                },
                 "notes": {
                     "type": "array",
                     "items": {
@@ -44368,6 +44439,10 @@
                         "alert"
                     ]
                 },
+                "look_only": {
+                    "description": "LookOnly: the host is set to look only and does not provide this kind,\nso what is stored is no longer updated.",
+                    "type": "boolean"
+                },
                 "missing_permissions": {
                     "description": "MissingPermissions are the capabilities that the plugin asks for and\nwas not granted on this host. It reads nothing there and does not\nalways say so, so what was collected is not complete.",
                     "type": "array",
@@ -48344,6 +48419,40 @@
                 },
                 "start_command": {
                     "description": "StartCommand is run on the host, by the user RunAs.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.StoppedInventory": {
+            "type": "object",
+            "required": [
+                "hosts"
+            ],
+            "properties": {
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.StoppedInventoryHost"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.StoppedInventoryHost": {
+            "type": "object",
+            "required": [
+                "collected_at_unix",
+                "host_id",
+                "hostname"
+            ],
+            "properties": {
+                "collected_at_unix": {
+                    "description": "CollectedAtUnix is when the newest of it was collected.",
+                    "type": "integer"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
                     "type": "string"
                 }
             }

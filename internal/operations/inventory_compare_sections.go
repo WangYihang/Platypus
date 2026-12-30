@@ -87,7 +87,7 @@ func (s *Service) environmentSide(ctx context.Context, h *storage.Host) (*compar
 		return &compareSide{at: stored.CollectedAtUnix, notes: []string{"the stored snapshot cannot be read"}}, nil, nil
 	}
 	return &compareSide{
-		Collected: true, at: stored.CollectedAtUnix, incomplete: snap.Truncated, notes: snap.Errors,
+		Collected: true, at: stored.CollectedAtUnix, incomplete: snap.Truncated, notes: snap.Errors, kind: storage.InventoryKindEnv,
 	}, snap, nil
 }
 
@@ -204,7 +204,7 @@ func (s *Service) compareSSH(ctx context.Context, red *inventory.Redactor, h *st
 		return &compareSide{}, err
 	}
 	conf := &audit.Config
-	side := &compareSide{at: audit.CollectedAtUnix}
+	side := &compareSide{at: audit.CollectedAtUnix, kind: storage.InventoryKindSSHAudit}
 	groups := map[string]*sshaudit.Effective{"any user": &conf.Effective, "root": &conf.EffectiveRoot}
 	exact := true
 	for group, eff := range groups {
@@ -274,7 +274,7 @@ func compareHostList(kind string) func(*Service, context.Context, *inventory.Red
 		if err != nil || list == nil {
 			return &compareSide{}, err
 		}
-		side := &compareSide{Collected: true, at: at, source: list.Source}
+		side := &compareSide{Collected: true, at: at, source: list.Source, kind: kind}
 		for _, it := range list.Items {
 			side.Add(inventory.CompareKey{Order: it.Order, Name: it.Name}, it.Value, false, false)
 		}

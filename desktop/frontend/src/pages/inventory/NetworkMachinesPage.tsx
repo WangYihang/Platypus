@@ -29,6 +29,7 @@ import { qk } from "@/lib/queryKeys";
 import { useAccess } from "@/lib/useAccess";
 import { sortOf, useTableState } from "@/lib/useTableState";
 
+import NotUpdated from "./NotUpdated";
 import { Known, Machine, MachineDetails, STATES } from "./machines";
 import { locale, type T, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
@@ -69,6 +70,7 @@ export default function NetworkMachinesPage() {
     const agents = chosen.length === 0 ? (counts?.agent ?? 0) : 0;
     return (
         <PageBody>
+            <NotUpdated kinds={["neighbours"]} />
             {first && <Notices page={first} />}
             <DataTable<NetworkMachine>
                 key={project.id}

@@ -21,6 +21,7 @@ func registerFileIntegrityRoutes(g *gin.RouterGroup, h *HostsHandler) {
 	g.GET("/inventory/file-changes", h.ListFileGroups)
 	g.POST("/inventory/file-changes/accept", h.AcceptFileGroup)
 	g.GET("/inventory/file-watch", h.GetFileWatch)
+	g.GET("/inventory/stopped", h.ListStoppedInventory)
 	g.PUT("/inventory/file-watch", h.PutFileWatch)
 }
 
@@ -273,5 +274,26 @@ func (h *HostsHandler) PutFileWatch(c *gin.Context) {
 	}
 	req.Project = c.Param("pid")
 	res, err := h.ops.PutFileWatch.Do(c.Request.Context(), restCaller(c), &req)
+	writeOpResult(c, http.StatusOK, res, err)
+}
+
+// ListStoppedInventory handles GET /projects/:pid/inventory/stopped.
+//
+// @Summary     Hosts whose stored inventory is no longer updated
+// @Description The look-only hosts that do not provide data that is stored of them, with the
+// @Description time of the newest of it. Needs inventory:read.
+// @ID          list_stopped_inventory
+// @Tags        inventory
+// @Produce     json
+// @Param       pid  path  string   true  "Project ID"
+// @Param       kind query []string false "Only these inventory kinds" collectionFormat(multi)
+// @Success     200 {object} operations.StoppedInventory
+// @Failure     400 {object} errorJSON
+// @Failure     403 {object} deniedJSON "missing inventory:read"
+// @Failure     404 {object} errorJSON
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/inventory/stopped [get]
+func (h *HostsHandler) ListStoppedInventory(c *gin.Context) {
+	res, err := h.ops.ListStoppedInventory.Do(c.Request.Context(), restCaller(c), &operations.StoppedInventoryRequest{Project: c.Param("pid"), Kinds: c.QueryArray("kind")})
 	writeOpResult(c, http.StatusOK, res, err)
 }

@@ -1450,6 +1450,9 @@
         "report_look_only": {
             "text": "此主机仅允许查看，不提供此内容。"
         },
+        "report_look_only_old": {
+            "text": "此主机仅允许查看，此数据不再更新。"
+        },
         "report_look_only_place": {
             "text": "{{place}}：此主机仅允许查看，未读取。"
         },

@@ -37,7 +37,7 @@ var inventoryOps = []string{
 	"get_host_neighbours", "list_host_neighbours", "refresh_host_neighbours", "list_network_machines", "mark_network_machine",
 	"list_problems", "expect_problem", "unexpect_problem",
 	"list_host_changes", "list_inventory_changes",
-	"compare_hosts", "export_host_comparison", "read_host_lists",
+	"compare_hosts", "export_host_comparison", "read_host_lists", "list_stopped_inventory",
 }
 
 func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
@@ -187,6 +187,8 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.CompareHosts.Do(ctx, c, &CompareHostsRequest{Project: h.ProjectID, Section: "environment", HostIDs: f.hostIDs(h.ProjectID)})
 	case "export_host_comparison":
 		_, err = f.svc.ExportHostComparison.Do(ctx, c, &CompareHostsRequest{Project: h.ProjectID, Section: "facts", HostIDs: f.hostIDs(h.ProjectID)})
+	case "list_stopped_inventory":
+		_, err = f.svc.ListStoppedInventory.Do(ctx, c, &StoppedInventoryRequest{Project: h.ProjectID})
 	case "read_host_lists":
 		_, err = f.svc.ReadHostLists.Do(ctx, c, &ReadHostListsRequest{Project: h.ProjectID, Section: "packages", HostIDs: []string{h.ID}})
 	default:
@@ -212,7 +214,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"get_host_file_integrity", "list_watched_files", "list_file_changes", "list_file_groups", "get_file_watch",
 			"get_host_neighbours", "list_host_neighbours", "list_network_machines", "list_problems",
 			"list_host_changes", "list_inventory_changes",
-			"compare_hosts", "export_host_comparison",
+			"compare_hosts", "export_host_comparison", "list_stopped_inventory",
 		},
 		"operator": {
 			"get_host_environment", "get_inventory_policy", "get_inventory_status", "list_command_history", "refresh_host_environment",
@@ -232,7 +234,7 @@ func TestInventoryAuthorizationMatrix(t *testing.T) {
 			"refresh_host_file_integrity",
 			"get_host_neighbours", "list_host_neighbours", "refresh_host_neighbours", "list_network_machines", "list_problems", "expect_problem", "unexpect_problem",
 			"list_host_changes", "list_inventory_changes",
-			"compare_hosts", "export_host_comparison", "read_host_lists",
+			"compare_hosts", "export_host_comparison", "read_host_lists", "list_stopped_inventory",
 		},
 		"admin":        inventoryOps,
 		"global-admin": inventoryOps,

@@ -2510,6 +2510,15 @@ export class Operations {
         return this.#http.json("GET", `/api/v1/admin/settings`);
     }
 
+    /**
+     * Hosts whose stored inventory is no longer updated
+     * The look-only hosts that do not provide data that is stored of them, with the
+     * time of the newest of it. Needs inventory:read.
+     */
+    listStoppedInventory(pid: string, query?: ListStoppedInventoryQuery): Promise<t.StoppedInventory> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/inventory/stopped`, { query });
+    }
+
     /** List the plugins that come with the server */
     listSystemPlugins(): Promise<t.SystemPluginsResponse> {
         return this.#http.json("GET", `/api/v1/system-plugins`);
@@ -5176,6 +5185,12 @@ export interface ListSessionsQuery {
     limit?: number;
     /** next_cursor of the previous page */
     cursor?: string;
+}
+
+/** What listStoppedInventory can be asked for. */
+export interface ListStoppedInventoryQuery {
+    /** Only these inventory kinds */
+    kind?: string[];
 }
 
 /** What listTransfers can be asked for. */

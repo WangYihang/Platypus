@@ -41,6 +41,7 @@ export default function EnvSearch() {
         <SearchPanel
             id="env-matches"
             noun="variable"
+            kind="environment"
             view="environment"
             blank={BLANK}
             fields={(d, change, choose) => (
