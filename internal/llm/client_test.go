@@ -109,3 +109,33 @@ func TestClient_Summarise_Timeout(t *testing.T) {
 		t.Fatalf("expected timeout error")
 	}
 }
+
+func TestClient_Summarise_DefaultModelRequestShape(t *testing.T) {
+	for model, want := range map[string]string{DefaultModel: "none", "fake-model": ""} {
+		var raw map[string]any
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			body, _ := io.ReadAll(r.Body)
+			_ = json.Unmarshal(body, &raw)
+			_ = json.NewEncoder(w).Encode(chatResponse{
+				Choices: []struct {
+					Message chatMessage `json:"message"`
+				}{
+					{Message: chatMessage{Role: "assistant", Content: "ok"}},
+				},
+			})
+		}))
+		if _, err := New(srv.URL, "test-key", model).Summarise(context.Background(), "ls\n"); err != nil {
+			t.Fatalf("%s: Summarise: %v", model, err)
+		}
+		srv.Close()
+		got, _ := raw["reasoning_effort"].(string)
+		if got != want {
+			t.Errorf("%s: reasoning_effort = %q, want %q", model, got, want)
+		}
+		_, hasMax := raw["max_tokens"]
+		_, hasCompletion := raw["max_completion_tokens"]
+		if isDefault := model == DefaultModel; hasMax == isDefault || hasCompletion != isDefault {
+			t.Errorf("%s: max_tokens sent = %v, max_completion_tokens sent = %v", model, hasMax, hasCompletion)
+		}
+	}
+}

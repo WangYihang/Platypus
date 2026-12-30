@@ -23,11 +23,11 @@ import (
 // OpenRouter etc. set base + model explicitly.
 const (
 	DefaultBaseURL = "https://api.openai.com/v1"
-	DefaultModel   = "gpt-4o-mini"
+	DefaultModel   = "gpt-6-luna"
 
 	// 5 s is enough for a one-line summary on any sane provider —
-	// gpt-4o-mini and Haiku both round-trip in ~1-2 s. Past 5 s we
-	// give up rather than block the goroutine forever.
+	// gpt-6-luna (reasoning off) and Haiku both round-trip in ~1-2 s.
+	// Past 5 s we give up rather than block the goroutine forever.
 	DefaultTimeout = 5 * time.Second
 )
 
@@ -81,7 +81,7 @@ func (c *Client) Summarise(ctx context.Context, terminalText string) (string, er
 		return "", nil
 	}
 
-	body, err := json.Marshal(chatRequest{
+	chatReq := chatRequest{
 		Model:       c.model,
 		MaxTokens:   80,
 		Temperature: 0.2,
@@ -89,7 +89,15 @@ func (c *Client) Summarise(ctx context.Context, terminalText string) (string, er
 			{Role: "system", Content: systemPrompt},
 			{Role: "user", Content: terminalText},
 		},
-	})
+	}
+	if c.model == DefaultModel {
+		// gpt-6-luna rejects max_tokens and, unless reasoning is off, a
+		// non-default temperature on Chat Completions. A one-line summary
+		// does not need reasoning.
+		chatReq.MaxCompletionTokens, chatReq.MaxTokens = chatReq.MaxTokens, 0
+		chatReq.ReasoningEffort = "none"
+	}
+	body, err := json.Marshal(chatReq)
 	if err != nil {
 		return "", fmt.Errorf("llm: marshal: %w", err)
 	}
@@ -146,6 +154,10 @@ type chatRequest struct {
 	Messages    []chatMessage `json:"messages"`
 	MaxTokens   int           `json:"max_tokens,omitempty"`
 	Temperature float64       `json:"temperature,omitempty"`
+	// Only sent for DefaultModel; other OpenAI-compatible endpoints get
+	// the same request as before.
+	MaxCompletionTokens int    `json:"max_completion_tokens,omitempty"`
+	ReasoningEffort     string `json:"reasoning_effort,omitempty"`
 }
 
 type chatResponse struct {
