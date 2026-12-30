@@ -78,9 +78,12 @@ Ways around it, and what stops them:
 |---|---|
 | A plugin of one's own that runs commands | Only the key of Platypus that is built into the agent counts. A new publisher is not accepted, nor one accepted earlier |
 | An old, signed version of a plugin with a hole | Never older than the installed one, nor than the lowest version on the list |
-| A plugin on the list that can do more than it should | A second barrier where plugins call the agent (`host_funcs.go`): no writing, no processes, no connections. Starting a program is only for the listed plugins that need one, such as `systemctl` or `rpm` |
-| A value in a request that ends up in a command | A method's parameters are opaque bytes to the agent's gate, so the defence is the second barrier above (a plugin cannot run, write or connect whatever its parameters say) and the answer audit: each method on the list was read to confirm its answer carries no file contents, environment values or secrets whatever its parameters, and the methods whose answer could were refused |
+| A plugin on the list that can do more than it should | A second barrier where plugins call the agent (`host_funcs.go`): no writing, no processes, no connections. Starting a program (`host_exec`/`host_command`) is checked against a per-(plugin, method) command table (`internal/agent/lookonly/command_table*.go`): the program (absolute path) and the arguments must match an entry for the plugin and the method in flight, or the command is refused. The child's environment and working directory are the agent's, not the plugin's |
+| A value in a request that ends up in a command | The command table above is where a parameter that reaches a command is checked, not only the request gate. An entry gives the exact arguments, with a constrained pattern only where a value must vary (a unit glob that cannot begin with `-`, a 64-hex container id, a journald `--since` of the forms the UI sends). The patterns follow what the web UI and the server's inventory collector actually send, so real traffic passes and the rest is refused. Alongside it, the answer audit: each method on the list was read to confirm its answer carries no file contents, environment values or secrets whatever its parameters, and the methods whose answer could were refused |
+| An old plugin whose commands differ from the audited ones | Each listed plugin has a version floor (`version_floor.go`); a call to, or install of, a plugin below it is refused on a look-only host, naming the version. The table was audited against the floor version |
 | Plugins installed before | The same list applies to calls. They stay on the disk and are not started |
+
+The command table is filled in one operating system at a time. Linux and macOS readers are in it. The Windows readers run a PowerShell script as their command, and that script is the whole command line: until each one is pinned in the table the way the others are, a Windows look-only host refuses the readers that run PowerShell (it still refuses nothing less than before). `sys-log-windows` `query`, whose script is built from the request, is refused for now for the same reason.
 
 ### Upgrades
 
@@ -118,7 +121,7 @@ On an older agent the command does not exist, so nobody believes it is set.
 
 Goes into the guide, as plainly as here:
 
-- **Looking shows a lot**: software with its holes, users, open ports, command lines, logs. That helps an attack from elsewhere.
+- **Looking shows a lot**: software with its holes, users, open ports, command lines, logs. That helps an attack from elsewhere. System logs stay allowed because they are the first thing one looks at, but their body is whatever an application wrote, which can include a password or a token; the guide and the page where look-only is turned on say so, so that whoever reads them on a look-only host knows the log text is not secret-free.
 - **A malicious version signed with our key**, of the agent or a plugin. The host trusts the maintainers, not the server.
 - **What was there before.** Who controlled the server before could have left something. Set it when installing.
 - **The install command itself** comes from the server. Who has taken it over gives out one without the option, or another program.
