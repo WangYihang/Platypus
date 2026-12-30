@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/lookonly"
 	"github.com/WangYihang/Platypus/pkg/options"
 )
@@ -81,19 +80,27 @@ const exitLookOnlyEnvSet = 3
 // install-time variable PLATYPUS_LOOK_ONLY=1 writes the mark on the first
 // start, so it persists like one set by the command. A mark once set is never
 // lifted here — only `platypus-agent look-only off` removes it.
-func resolveLookOnly(logger *slog.Logger, identityDir string) {
+//
+// once is an agent that an install command started from a temporary file. The
+// variable is of that command alone, so the mark does not name it, and it does
+// not ride along into what this agent starts anew: `off` works there at once.
+func resolveLookOnly(logger *slog.Logger, identityDir string, once bool) {
 	state := lookonly.Read(identityDir)
-	envNow := lookOnlyEnvRequested()
-	active := state.Set || envNow
+	asked := lookOnlyEnvRequested()
+	active := state.Set || asked
+	envNow := asked && !once
+	if once {
+		_ = os.Unsetenv(options.EnvLookOnly)
+	}
 	switch {
-	case !state.Set && envNow:
+	case !state.Set && asked:
 		// The operator asked for look-only through the environment: run this
 		// session look-only whether or not the mark can be written, so a
 		// read-only data directory or a failed write does not leave the host
 		// unprotected now. A failed write only means a restart might not keep it.
 		// Record that the variable set it, so `look-only off` knows it must be
 		// removed first.
-		if err := lookonly.Enable(identityDir, time.Now(), true); err != nil {
+		if err := lookonly.Enable(identityDir, time.Now(), envNow); err != nil {
 			logger.Warn("look-only: running look-only, but could not persist the mark asked for by "+options.EnvLookOnly+"; a restart may not keep it",
 				slog.String("error", err.Error()))
 		} else {
@@ -116,6 +123,20 @@ func resolveLookOnly(logger *slog.Logger, identityDir string) {
 	if active {
 		logger.Info("look-only: this host answers what looks and refuses all that runs, writes, connects or installs")
 	}
+}
+
+// lookOnlyFromInstall sets the mark that an install command asked for, before
+// the token is used: a host that was to be look only must not join as an
+// ordinary one. An agent that already runs there notices the mark. Without a
+// token or key this is a later start, and resolveLookOnly does what it can.
+func lookOnlyFromInstall(opts *options.Options, identityDir string) error {
+	if !lookOnlyEnvRequested() || opts.Token == "" && !givesJoinKey(opts) || fileExists(lookonly.Path(identityDir)) {
+		return nil
+	}
+	if err := lookonly.Enable(identityDir, time.Now(), false); err != nil {
+		return fmt.Errorf("this host could not be set to look only, so nothing was installed. The token was not used: %w", err)
+	}
+	return nil
 }
 
 // lookOnlyEnvRequested reports whether PLATYPUS_LOOK_ONLY asks for the mark. A
@@ -143,7 +164,11 @@ func lookOnlyMain(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: platypus-agent look-only [on|off] [--data-dir PATH]")
 		return 2
 	}
-	identityDir := agent.ResolveIdentityDir(dataDir)
+	identityDir, err := lookOnlyDir(dataDir, agentsOfSystem)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "platypus-agent look-only: "+err.Error())
+		return 1
+	}
 	switch action {
 	case "":
 		return lookOnlyStatus(identityDir)
@@ -153,6 +178,7 @@ func lookOnlyMain(args []string) int {
 			return 1
 		}
 		fmt.Println("look only: on. The host answers what looks and refuses all that runs, writes, connects or installs.")
+		fmt.Println("System logs and full command lines can still be read, and may contain passwords and tokens.")
 		restartRunningAgent(identityDir)
 		return 0
 	case "off":
@@ -224,21 +250,4 @@ func lookOnlyStatus(identityDir string) int {
 		fmt.Printf("look only: on since %s\n", state.Since.Local().Format(time.RFC3339))
 	}
 	return 0
-}
-
-// restartRunningAgent makes a running agent with this data directory re-read
-// the mark, by signalling it to restart in place. If none is running, or the
-// signal cannot be sent (another platform, or no permission), the change still
-// takes effect the next time the agent starts; this says so rather than fail.
-func restartRunningAgent(identityDir string) {
-	pid := legacyAgentPID(identityDir)
-	if pid <= 0 {
-		fmt.Println("No running agent found for this data directory; the change takes effect when the agent next starts.")
-		return
-	}
-	if err := signalAgentRestart(pid); err != nil {
-		fmt.Printf("Could not restart the running agent (pid %d): %v. Restart it for the change to take effect.\n", pid, err)
-		return
-	}
-	fmt.Printf("Restarting the running agent (pid %d); open terminals, commands and forwarded ports end.\n", pid)
 }

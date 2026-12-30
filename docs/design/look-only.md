@@ -69,7 +69,7 @@ A list **in the agent**: plugin, method, lowest version. All others are refused,
 | Refused **?** | Environment variables and command history: the agent sends them as they are, and only the server masks them |
 | Refused | `config_audit` (`sys-config-audit`): its `match` field returns fragments of the secrets it finds. `list_config_auditors` stays |
 | Refused | `list_mounts` on Linux (`sys-mounts-linux`): its fstab options are returned verbatim, and a CIFS/SMB line carries `password=` there. darwin and windows have no fstab, so they stay |
-| Refused | `sys-process`, `sys-files-write`, `unit_action`, `show_unit`, `write_proof`, `install_reboot`, `file_contents` of `sys-files-read`. *File integrity* then says that a file changed, not what in it |
+| Refused | `sys-process`, `sys-files-write`, `unit_action`, `show_unit`, `write_proof`, `install_reboot`, `file_contents` of `sys-files-read`. *File integrity* is therefore not collected at all, and its page is not offered |
 | Refused | Every plugin of somebody else, and every plugin of one's own |
 
 Ways around it, and what stops them:
@@ -102,16 +102,17 @@ A file `look-only` in the data directory of the agent, which only root (on Windo
 |---|---|---|
 | When installing | The switch in the web UI puts `PLATYPUS_LOOK_ONLY=1` into the command | `$env:PLATYPUS_LOOK_ONLY = '1'` |
 | In an image or container | `PLATYPUS_LOOK_ONLY=1` in the environment is the switch there, or `platypus-agent look-only on` before the first start | The same |
-| Later | `sudo platypus-agent look-only on` | The same, *as administrator* |
-| Lifting it | `sudo platypus-agent look-only off` | The same |
-| Asking | `platypus-agent look-only` says which it is, and since when | The same |
+| Later | `sudo -H sh -c '~root/.platypus/agent/bin/platypus-agent look-only on'`, or without `sudo` as the user who runs the agent | `& "$env:ProgramFiles\Platypus\platypus-agent.exe" look-only on; Restart-Service platypus-agent`, *as administrator* |
+| Lifting it | The same with `off` | The same with `off` |
+| Asking | The same without `on` says which it is, and since when | The same |
 
+- The install command puts the agent in the home of its user, not in the `PATH`, so the pages show the whole path. Without `--data-dir` the command means the agent of its user, or else that of root or the Windows service.
 - `on` takes effect at once: `platypus-agent look-only on` restarts the agent in place, and a running agent that was started normal also notices the mark within a few seconds and enters the mode itself (for a foreground agent, where there is no service to restart it). Either way open terminals, commands and forwarded ports end. `off` lifts the mark and restarts the agent; it is the only way out, and it still needs that restart.
-- The install switch (`PLATYPUS_LOOK_ONLY`) writes the mark on the first start, and the mark **records that the variable set it**. The record is re-derived at every start: still set while the variable is present, cleared once it is gone. No installer (the shell script, the Windows installer, the offline package) leaves the variable in the service — the persisted `/etc/cron.d` entry and any service unit carry no such variable — so a restart goes by the mark, not the variable, and `off` sticks once the variable is removed. A container or image is the exception: there the variable in the environment *is* the switch, since the container's environment is its configuration.
+- The install switch (`PLATYPUS_LOOK_ONLY`) writes the mark on the first start, and the mark **records that the variable set it**. The record is re-derived at every start: still set while the variable is present, cleared once it is gone. No installer (the shell script, the Windows installer, the offline package) leaves the variable in the service — the persisted `/etc/cron.d` entry and any service unit carry no such variable — so a restart goes by the mark, not the variable, and `off` sticks once the variable is removed. A container or image is the exception: there the variable in the environment *is* the switch, since the container's environment is its configuration. The variable of an install command is gone with that command, so its mark does not name it, and `off` works there at once.
 - Because the variable would otherwise re-write the mark at every start, `look-only off` refuses, changes nothing and exits with a code of its own while the mark records that the variable set the mode (or `PLATYPUS_LOOK_ONLY` is set in `off`'s own environment), and says to remove the variable from the service unit or launch command and restart first. `off` is a separate process from the service-launched agent, so the mark — not the live environment, which a re-exec may no longer show — is what carries the fact across.
 - It is kept through restarts, upgrades and a new install command. An install command without the option does not lift it.
 - **After a restart of a Linux host** the agent comes back through an entry in `/etc/cron.d`, which a plugin writes on request of the server today.
-  With the option the command on the host writes it.
+  With the option the agent writes it itself, each time it starts.
 - Where the agent has a data directory of its own (`--data-dir`), the command takes the same option.
 - There is no command line option as `--no-forwarding` is one: it would have to be repeated wherever the agent starts, and be forgotten once.
 - The agent says at each connection that it is look only. The server shows it, and writes a change into the activity log.
@@ -123,7 +124,7 @@ On an older agent the command does not exist, so nobody believes it is set.
 
 Goes into the guide, as plainly as here:
 
-- **Looking shows a lot**: software with its holes, users, open ports, command lines, logs. That helps an attack from elsewhere. System logs stay allowed because they are the first thing one looks at, but their body is whatever an application wrote, which can include a password or a token; the guide and the page where look-only is turned on say so, so that whoever reads them on a look-only host knows the log text is not secret-free.
+- **Looking shows a lot**: software with its holes, users, open ports, command lines, logs. That helps an attack from elsewhere. System logs stay allowed because they are the first thing one looks at, but their body is whatever an application wrote, which can include a password or a token. The command lines of processes, scheduled tasks and containers are shown word for word, with any password given as an argument. The guide and the page where look-only is turned on say both.
 - **A malicious version signed with our key**, of the agent or a plugin. The host trusts the maintainers, not the server.
 - **What was there before.** Who controlled the server before could have left something. Set it when installing.
 - **The install command itself** comes from the server. Who has taken it over gives out one without the option, or another program.

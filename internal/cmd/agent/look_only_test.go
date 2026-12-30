@@ -156,7 +156,7 @@ func TestLookOnly_SwitchSetsMarkOnce_OffSticksAcrossRestart(t *testing.T) {
 
 	// Install with the switch: the variable, present once, writes the mark.
 	t.Setenv(options.EnvLookOnly, "1")
-	resolveLookOnly(logger, dir)
+	resolveLookOnly(logger, dir, false)
 	if !lookonly.Active() || !lookonly.Read(dir).Set {
 		t.Fatal("the install switch did not set the mark")
 	}
@@ -175,7 +175,7 @@ func TestLookOnly_SwitchSetsMarkOnce_OffSticksAcrossRestart(t *testing.T) {
 	// agent, which re-derives the mark as no longer env-set; then off lifts it.
 	lookonly.SetActive(false)
 	t.Setenv(options.EnvLookOnly, "")
-	resolveLookOnly(logger, dir) // the restart after removing the variable
+	resolveLookOnly(logger, dir, false) // the restart after removing the variable
 	if lookonly.Read(dir).Env {
 		t.Fatal("the mark still records env-set after the variable was removed")
 	}
@@ -184,7 +184,7 @@ func TestLookOnly_SwitchSetsMarkOnce_OffSticksAcrossRestart(t *testing.T) {
 	}
 
 	// Restart: a fresh process, no variable and no mark — the host is normal.
-	resolveLookOnly(logger, dir)
+	resolveLookOnly(logger, dir, false)
 	if lookonly.Active() || lookonly.Read(dir).Set {
 		t.Fatal("after off and a restart the host is still look-only")
 	}
@@ -200,12 +200,12 @@ func TestLookOnly_OffRefusesWhenMarkRecordsEnv(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	t.Setenv(options.EnvLookOnly, "1")
-	resolveLookOnly(logger, dir)
+	resolveLookOnly(logger, dir, false)
 	if !lookonly.Read(dir).Env {
 		t.Fatal("the mark did not record that the variable set it")
 	}
 	// A SIGHUP re-exec carries the variable, so a fresh resolve keeps it env-set.
-	resolveLookOnly(logger, dir)
+	resolveLookOnly(logger, dir, false)
 	if !lookonly.Read(dir).Env {
 		t.Fatal("the mark lost env-set across a re-exec")
 	}
@@ -241,7 +241,7 @@ func TestResolveLookOnly_EnvFailClosed(t *testing.T) {
 	dir := filepath.Join(parent, "data")
 
 	t.Setenv(options.EnvLookOnly, "1")
-	resolveLookOnly(slog.New(slog.NewTextHandler(io.Discard, nil)), dir)
+	resolveLookOnly(slog.New(slog.NewTextHandler(io.Discard, nil)), dir, false)
 	if !lookonly.Active() {
 		t.Fatal("env asked for look-only but the session is not look-only after a failed write")
 	}
@@ -255,11 +255,37 @@ func TestResolveLookOnly_EnvPersists(t *testing.T) {
 	t.Cleanup(func() { lookonly.SetActive(false) })
 	dir := t.TempDir()
 	t.Setenv(options.EnvLookOnly, "1")
-	resolveLookOnly(slog.New(slog.NewTextHandler(io.Discard, nil)), dir)
+	resolveLookOnly(slog.New(slog.NewTextHandler(io.Discard, nil)), dir, false)
 	if !lookonly.Active() {
 		t.Fatal("env asked for look-only but the session is not look-only")
 	}
 	if !lookonly.Read(dir).Set {
 		t.Fatal("the mark did not persist")
+	}
+}
+
+// An install that asks for look only stops when the mark cannot be written;
+// it does not go on as an ordinary host.
+func TestLookOnlyFromInstall(t *testing.T) {
+	blocked := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocked, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	install := &options.Options{Token: "plt_x"}
+	t.Setenv(options.EnvLookOnly, "1")
+	if err := lookOnlyFromInstall(install, filepath.Join(blocked, "data")); err == nil {
+		t.Error("the installation went on without the mark")
+	}
+	dir := t.TempDir()
+	if err := lookOnlyFromInstall(&options.Options{}, dir); err != nil || lookonly.Read(dir).Set {
+		t.Errorf("a start without a token: %v, and the mark must be left to the start", err)
+	}
+	if err := lookOnlyFromInstall(install, dir); err != nil || !lookonly.Read(dir).Set {
+		t.Errorf("no mark: %v", err)
+	}
+	t.Setenv(options.EnvLookOnly, "")
+	other := t.TempDir()
+	if err := lookOnlyFromInstall(install, other); err != nil || lookonly.Read(other).Set {
+		t.Errorf("a mark that nobody asked for: %v", err)
 	}
 }

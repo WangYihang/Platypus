@@ -54,3 +54,6 @@ func serviceExists(name string) bool {
 	_ = windows.CloseServiceHandle(s)
 	return true
 }
+
+// dirOfAgent is not known here: Windows has no signal that needs it.
+func dirOfAgent(int) string { return "" }

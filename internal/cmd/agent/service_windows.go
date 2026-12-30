@@ -197,7 +197,7 @@ func lookOnlyFromCommand(data string) error {
 	if !lookOnlyEnvRequested() {
 		return nil
 	}
-	if err := lookonly.Enable(data, time.Now()); err != nil {
+	if err := lookonly.Enable(data, time.Now(), false); err != nil {
 		return fmt.Errorf("the token can still be used: set the host to look only: %w", err)
 	}
 	return nil

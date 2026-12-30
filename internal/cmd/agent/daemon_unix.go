@@ -5,6 +5,7 @@ package agent
 import (
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -80,6 +81,9 @@ func restartFn(opts *options.Options, bin string) func() error {
 		if opts.Detach {
 			env = append(env, daemonChildEnv+"=1")
 		}
+		// `look-only on|off` sends one to have the agent restart. Until the new
+		// program listens for it, it would end the agent.
+		signal.Ignore(syscall.SIGHUP)
 		return syscall.Exec(bin, reexecArgs(bin, os.Args[1:]), env) //nolint:gosec // G204: our own freshly verified binary
 	}
 }
