@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import type { BulkTask, BulkTaskHost } from "@/lib/api";
 
 import { placeOf } from "./onePlace";
-import { hostSentence, retryChoices, runningPart, taskTitle, unknownMeaning } from "./tasks";
+import { hostSentence, retryChoices, runningPart, taskState, taskTitle, unknownMeaning } from "./tasks";
 
 const task = (kind: string, title = "", more: object = {}) =>
     ({ kind, title, hosts: 1, state: "finished", counts: { unknown: 1 }, ...more }) as unknown as BulkTask;
@@ -44,4 +44,14 @@ it("says why a deletion stopped in between", () => {
 it("offers a retry only where the server takes one", () => {
     expect(retryChoices(task("service_action"))).toEqual([]);
     expect(retryChoices(task("inventory_read", "hardware", { can_retry: true }))).toMatchObject([{ outcome: "unknown", ticked: true }]);
+});
+
+it("says that a reading waits for a place on the server, and why it was given up", () => {
+    const waits = { state: "running", counts: { queued: 1 } };
+    expect(taskState(task("inventory_read", "hardware", waits)).label).toBe("Waiting");
+    expect(taskState(task("inventory_read", "hardware", { ...waits, counts: { running: 1 } })).label).toBe("Running");
+    expect(taskState(task("exec", "uptime", waits)).label).toBe("Running");
+    expect(hostSentence("inventory_read", host("queued"))).toBe("The server is busy with other hosts. This starts by itself.");
+    expect(hostSentence("exec", host("queued"))).toBe("");
+    expect(hostSentence("inventory_read", host("failed", { code: "server_busy", error: "not sent" }))).toContain("busy for an hour");
 });

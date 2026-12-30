@@ -3,12 +3,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RotateCw } from "lucide-react";
 import { toast } from "sonner";
 
-import type { ReadName } from "@/lib/api";
+import { type ReadName, cancelBulkTask } from "@/lib/api";
+import { Button } from "@/components/ui/button";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 import { readStatus } from "@/lib/readStatus";
 
-import { HostActionButton } from "../../HostContext";
+import { HostActionButton, useWhyNot } from "../../HostContext";
 import { useInventoryStatus } from "./CollectionStatus";
 import { useT } from "@/i18n";
 
@@ -38,15 +39,27 @@ export default function CollectNow<T>({
     const t = useT();
     const queryClient = useQueryClient();
     const status = useInventoryStatus(projectID, hostID, true).data;
-    const reading = !!readStatus(status, read)?.reading_since_unix;
+    const now = readStatus(status, read);
+    const reading = !!now?.reading_since_unix;
+    const waitsAs = now?.waiting_task_id;
+    const mayNot = useWhyNot("inventory:refresh");
+    // Who cancelled it need not be told that it did not start.
+    const cancelled = useRef(false);
     const run = useMutation({
         // The status is looked at while it runs.
         mutationKey: qk.inventoryStatus(projectID, hostID),
         mutationFn: collect,
+        onMutate: () => void (cancelled.current = false),
         onSuccess: (result) => {
             reload();
             toast.success(result === undefined ? t("system:shared.readEnded") : said(result));
         },
+        onError: (e) => cancelled.current || toast.error(humanizeError(e)),
+        onSettled: () => void queryClient.invalidateQueries({ queryKey: qk.inventoryStatus(projectID, hostID) }),
+    });
+    const cancel = useMutation({
+        mutationFn: (id: string) => cancelBulkTask(projectID, id),
+        onSuccess: () => void (cancelled.current = true),
         onError: (e) => toast.error(humanizeError(e)),
         onSettled: () => void queryClient.invalidateQueries({ queryKey: qk.inventoryStatus(projectID, hostID) }),
     });
@@ -57,16 +70,23 @@ export default function CollectNow<T>({
         was.current = reading;
     });
     return (
-        <HostActionButton
-            needs="inventory:refresh"
-            type="button"
-            size="sm"
-            variant="outline"
-            loading={run.isPending || reading}
-            onClick={() => run.mutate()}
-        >
-            <RotateCw />
-            {label ?? t("system:shared.collectNow")}
-        </HostActionButton>
+        <>
+            {waitsAs && !mayNot && (
+                <Button type="button" size="sm" variant="ghost" loading={cancel.isPending} onClick={() => cancel.mutate(waitsAs)}>
+                    {t("common:actions.cancel")}
+                </Button>
+            )}
+            <HostActionButton
+                needs="inventory:refresh"
+                type="button"
+                size="sm"
+                variant="outline"
+                loading={run.isPending || reading}
+                onClick={() => run.mutate()}
+            >
+                <RotateCw />
+                {label ?? t("system:shared.collectNow")}
+            </HostActionButton>
+        </>
     );
 }

@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { packageAudit } from "@/lib/api";
+import { cancelBulkTask, packageAudit } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
 import { accessAs } from "@/testing/access";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
@@ -12,11 +12,12 @@ import CollectNow from "./CollectNow";
 import CollectionStatus from "./CollectionStatus";
 
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), authJSON: vi.fn() }));
+vi.mock("@/lib/api/bulk", async (orig) => ({ ...(await orig<typeof import("@/lib/api/bulk")>()), cancelBulkTask: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const KIND = { kind: "package_audit", auto_collect: true, interval_seconds: 0, last_attempt_unix: 50, last_success_unix: 50, next_run_unix: 0, consecutive_failures: 0 };
 // What the host's status says of the reading.
-let status: { reading_since_unix?: number; last_attempt_unix: number; last_error?: string };
+let status: { reading_since_unix?: number; waiting_task_id?: string; last_attempt_unix: number; last_error?: string };
 const reload = vi.fn();
 const asked = () => vi.mocked(authJSON).mock.calls.filter(([, init]) => init?.method === "POST").length;
 
@@ -86,5 +87,36 @@ describe("<CollectNow>", () => {
         expect(button()).toBeEnabled();
         expect(reload).toHaveBeenCalledOnce();
         expect(asked()).toBe(0);
+    });
+
+    it("says that it waits for the server, and cancels it", async () => {
+        vi.mocked(cancelBulkTask).mockImplementation(() => {
+            status = { last_attempt_unix: 50 };
+            return Promise.resolve({} as never);
+        });
+        show();
+        await later();
+        expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+        fireEvent.click(button());
+        status = { last_attempt_unix: 50, reading_since_unix: 100, waiting_task_id: "t1" };
+        await later(2100);
+        expect(screen.getByText(/^Waiting since .*the server is busy/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        await later(2100);
+        expect(cancelBulkTask).toHaveBeenCalledWith("p1", "t1");
+        expect(button()).toBeEnabled();
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it("says where the reason is when what waited did not start", async () => {
+        show();
+        await later();
+        fireEvent.click(button());
+        status = { last_attempt_unix: 50, reading_since_unix: 100, waiting_task_id: "t1" };
+        await later(2100);
+        status = { last_attempt_unix: 50 };
+        await later(2100);
+        expect(toast.error).toHaveBeenCalledWith("This was not started. The list of tasks says why.");
     });
 });

@@ -42,7 +42,7 @@ import RetryDialog from "./RetryDialog";
 import ScopeApprovalGroups from "./ScopeApprovalGroups";
 import { checkIsOld, isFix, isPackageKind } from "./packageUpdates";
 import { canRestore, restoreLabel } from "./restore";
-import { isOnePlace, placeOf } from "./onePlace";
+import { isOnePlace, placeOf, waitsForPlace } from "./onePlace";
 import { folderView, isRemovalKind, remaining } from "./removed";
 import { isFileKind } from "./sentFile";
 import { isKeyKind, keyNames } from "./sshKeys";
@@ -235,7 +235,7 @@ function CancelDialog({ project, task, open, onClose }: { project: Project; task
             open={open}
             onOpenChange={(o) => !o && onClose()}
             title={t("tasks:cancel.title")}
-            description={stops ? t(removal ? "tasks:cancel.removal" : "tasks:cancel.scan") : rest}
+            description={stops ? t(removal ? "tasks:cancel.removal" : waitsForPlace(task) ? "tasks:cancel.read" : "tasks:cancel.scan") : rest}
             confirmLabel={t("tasks:cancel.confirm")}
             leaveLabel={t("tasks:cancel.keep")}
             destructive

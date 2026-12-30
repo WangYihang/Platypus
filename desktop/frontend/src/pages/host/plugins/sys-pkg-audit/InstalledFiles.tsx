@@ -90,7 +90,7 @@ function Checking({ projectID, hostID, active }: Pick<PluginUIProps, "projectID"
     if (read?.reading_since_unix) {
         return (
             <p role="status" className={`${text} mb-1`}>
-                {t("system:packageAudit.files.checking", { when: clockTime(read.reading_since_unix) })}
+                {t(read.waiting_task_id ? "system:shared.status.waiting" : "system:packageAudit.files.checking", { when: clockTime(read.reading_since_unix) })}
             </p>
         );
     }

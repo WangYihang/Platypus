@@ -121,6 +121,7 @@
         "report_failed": "The server could not make the report. The cause is in its log.",
         "host_look_only": "Look only: nothing runs there.",
         "not_sent": "It could not be sent, so nothing ran.",
+        "server_busy": "Not started: the server was busy for an hour. Start it again later.",
         "request_unreadable": "The server can no longer read what was asked for. Nothing was sent; start it again.",
         "busy": "Another task was already upgrading this agent.",
         "forbidden": "Not started: whoever started the task may no longer do this here.",
@@ -210,6 +211,7 @@
         "stillRunning_one": "Cancelled. {{count}} host had started already and cannot be stopped.",
         "stillRunning_other": "Cancelled. {{count}} hosts had started already and cannot be stopped.",
         "scan": "It stops at the next step, and nothing of its result is kept. An earlier result stays.",
+        "read": "It has not started, and nothing will be read. An earlier result stays.",
         "confirm": "Stop task",
         "removal": "It stops before the next file or folder. What is gone stays gone."
     },
@@ -541,6 +543,7 @@
         "found": "Found: {{counts}}.",
         "foundNone": "No problems found.",
         "waiting": "The agent is offline. It goes on when the agent is back.",
+        "noPlace": "The server is busy with other hosts. This starts by itself.",
         "progress": "{{percent}}% done"
     },
     "fix": {

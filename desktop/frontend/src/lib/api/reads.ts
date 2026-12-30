@@ -1,5 +1,5 @@
 // Reading something from a host now. The server answers with the result, or after
-// 2 seconds that it goes on; the inventory status says when it is done.
+// 2 seconds that it goes on, or waits until the server is less busy; the inventory status says when it is done.
 import { t } from "@/i18n";
 
 import { authJSON } from "../auth";
@@ -15,11 +15,16 @@ export type ReadName = api.InventoryKindStatus["kind"] | api.ReadStatus["read"];
 const LOOK_EVERY_MS = 2000;
 
 /** Waits until it is read. Throws why, if it could not be. */
-export async function readEnded(pid: string, hid: string, { read, reading_since_unix }: StillReading): Promise<void> {
+export async function readEnded(pid: string, hid: string, { read, reading_since_unix, waiting_task_id }: StillReading): Promise<void> {
+    let waits = !!waiting_task_id;
     for (;;) {
         await new Promise((r) => setTimeout(r, LOOK_EVERY_MS));
         const st = readStatus(await getInventoryStatus(pid, hid), read);
-        if (st?.reading_since_unix) continue;
+        if (st?.reading_since_unix) {
+            waits = !!st.waiting_task_id;
+            continue;
+        }
+        if (waits && st && st.last_attempt_unix < reading_since_unix) throw new Error(t("common:error.readNotStarted"));
         // The host went away, or the server was started again.
         if (!st || st.last_attempt_unix < reading_since_unix) throw new Error(t("common:error.readNotEnded"));
         if (st.last_error) throw new Error(st.last_error);

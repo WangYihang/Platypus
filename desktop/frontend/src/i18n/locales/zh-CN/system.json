@@ -57,6 +57,7 @@
         "status": {
             "label": "采集状态",
             "reading": "正在采集，{{when}} 开始。可以离开此页面。",
+            "waiting": "服务端繁忙，{{when}} 开始等待，空闲后会自动开始。可以离开此页面。",
             "collected": "上次采集：{{when}}",
             "collectedOnConnect": "上次采集：{{when}}，agent 连接时",
             "collectedOnDemand": "上次采集：{{when}}，手动触发",

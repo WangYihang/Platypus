@@ -2,7 +2,7 @@ import type { TASKS } from "@/layout/nav";
 import type { Tone } from "@/layout/theme";
 import type { BulkHostState, BulkTask, BulkTaskHost, BulkTaskKind } from "@/lib/api";
 import type { ScopeChange } from "@/lib/api/agents/plugins";
-import { isOnePlace, onePlaceSentence, onePlaceTitle, onePlaceUnknown } from "./onePlace";
+import { isOnePlace, onePlaceSentence, onePlaceTitle, onePlaceUnknown, waitsForPlace } from "./onePlace";
 import { isRemovalKind, removalTitle, removedSentence } from "./removed";
 import { fileGone, fileSentence, fileTitle, isFileKind } from "./sentFile";
 import { isKeyKind, keySentence } from "./sshKeys";
@@ -96,6 +96,7 @@ export function outcomeStates(outcomes: readonly string[], task?: BulkTask): str
 
 /** How the whole task is doing. */
 export function taskState(task: BulkTask): StateLook {
+    if (waitsForPlace(task)) return { label: outcomeLabel("queued"), tone: HOST_OUTCOMES.queued.tone };
     if (task.state === "running") return { label: task.cancelled_at_ms ? t("tasks:state.stopping") : t("tasks:state.running"), tone: "info" };
     const label = task.cancelled_at_ms ? t("tasks:state.cancelled") : t("tasks:state.finished");
     if (outcomeCount(task, "failed") > 0) return { label, tone: "danger" };
@@ -196,7 +197,7 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
     if (h.code === LOOK_ONLY) return codeMeaning(h.code);
     switch (h.state) {
         case "queued":
-            return "";
+            return onePlaceSentence(kind, h);
         case "running":
             return h.upgrade ? upgradePhase(h.upgrade) : removedSentence(kind, h) || packageSentence(kind, h) || onePlaceSentence(kind, h);
         case "offline":

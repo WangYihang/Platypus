@@ -43,6 +43,10 @@ export const isOnePlace = (kind: BulkTaskKind): kind is OnePlaceKind => kind ===
 
 const isAction = (kind: BulkTaskKind) => kind === "service_action" || kind === "container_action";
 
+/** Whether it waits for a free place on the server. Of these, only a reading does. */
+export const waitsForPlace = ({ kind, state, counts }: Pick<BulkTask, "kind" | "state" | "counts">) =>
+    kind === "inventory_read" && state === "running" && !!counts.queued;
+
 /** The view of the host that has the result, for the tasks that have one. */
 export function placeOf({ kind, title }: Pick<BulkTask, "kind" | "title">): HostViewKey | undefined {
     if (kind === "inventory_read") return readView(title);
@@ -63,7 +67,9 @@ export function onePlaceTitle(kind: OnePlaceKind, title: string): string {
 export const onePlaceUnknown = (kind: OnePlaceKind) => t(isAction(kind) ? "tasks:onHost.actionUnknown" : "tasks:onHost.readUnknown");
 
 /** What became of it, in a sentence; "" when its state says it all. */
-export function onePlaceSentence(kind: BulkTaskKind, { state, job, error }: BulkTaskHost): string {
+export function onePlaceSentence(kind: BulkTaskKind, { state, code, job, error }: BulkTaskHost): string {
+    if (state === "queued") return kind === "inventory_read" ? t("tasks:onHost.noPlace") : "";
+    if (code === "server_busy") return t("tasks:code.server_busy");
     if (state === "succeeded") return isAction(kind) ? "" : [foundSentence(job?.found), t("tasks:onHost.stored")].filter(Boolean).join(t("common:space"));
     // Of a scan it may begin with a code.
     if (state !== "running") return word("tasks:code", error?.split(":", 1)[0] ?? "", error ?? "");

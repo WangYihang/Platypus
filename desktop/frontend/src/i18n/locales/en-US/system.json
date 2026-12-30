@@ -63,6 +63,7 @@
         "status": {
             "label": "Collection status",
             "reading": "Being collected since {{when}}. You can leave this page.",
+            "waiting": "Waiting since {{when}}: the server is busy. This starts by itself; you can leave this page.",
             "collected": "Last collected {{when}}",
             "collectedOnConnect": "Last collected {{when}} on connect",
             "collectedOnDemand": "Last collected {{when}} on demand",

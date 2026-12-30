@@ -49,7 +49,7 @@ export function statusParts(
     intervalSeconds: number,
     online: boolean,
 ): string[] {
-    if (st.reading_since_unix) return [t("system:shared.status.reading", { when: clockTime(st.reading_since_unix) })];
+    if (st.reading_since_unix) return [t(st.waiting_task_id ? "system:shared.status.waiting" : "system:shared.status.reading", { when: clockTime(st.reading_since_unix) })];
     const parts: string[] = [];
     if (st.last_success_unix > 0) {
         const how = st.last_trigger && !st.last_error ? COLLECTED[st.last_trigger] : undefined;
