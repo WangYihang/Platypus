@@ -40,7 +40,7 @@ func TestPluginSyncLargeBuild(t *testing.T) {
 	root := t.TempDir()
 	stageBundle(t, root, id, "1.0.0", nil)
 	stageWasm(t, root, id, "1.0.0", wasmtest.Pad(wasmtest.Module(), 3<<20))
-	reg, err := agentplugin.New(agentplugin.Options{Paths: agentplugin.NewPaths(t.TempDir())})
+	reg, err := agentplugin.New(agentplugin.Options{Paths: agentplugin.NewPaths(t.TempDir()), SystemPublisherKey: []byte(bundlePublisher(t).Pubkey)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,12 +65,12 @@ func TestPluginSyncReplacesOtherKey(t *testing.T) {
 	root := t.TempDir()
 	stagePublisherKey(t, root)
 	stageBundle(t, root, id, "2.0.0", nil)
-	reg, err := agentplugin.New(agentplugin.Options{Paths: agentplugin.NewPaths(t.TempDir())})
+	p, paths := newTestPublisher(t), agentplugin.NewPaths(t.TempDir())
+	// An agent that trusted the other key for these ids, and then the one of now.
+	reg, err := agentplugin.New(agentplugin.Options{Paths: paths, SystemPublisherKey: []byte(p.Pubkey)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer reg.Close(context.Background())
-	p := newTestPublisher(t)
 	raw, err := os.ReadFile(filepath.Join(root, id, "2.0.0", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -81,6 +81,11 @@ func TestPluginSyncReplacesOtherKey(t *testing.T) {
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
+	reg.Close(t.Context())
+	if reg, err = agentplugin.New(agentplugin.Options{Paths: paths, SystemPublisherKey: []byte(bundlePublisher(t).Pubkey)}); err != nil {
+		t.Fatal(err)
+	}
+	defer reg.Close(context.Background())
 	for range 2 {
 		if err := reconcileSystemPlugins(t.Context(), registrySession{reg}, "ag", nil, "linux", "amd64", os.DirFS(root), nil); err != nil {
 			t.Fatal(err)
