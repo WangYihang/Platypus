@@ -44,7 +44,7 @@ test.describe("on a real host", () => {
         await page.goto(`${at}/processes`);
         await expect(page.getByRole("table").getByRole("row").nth(1)).toBeVisible({ timeout: 45_000 });
 
-        // Another client asks for a command all the same.
+        // Another client asks for a command all the same: the server leaves the host out.
         const task = await postJSON<{ id: string }>(
             `${backendURL}/api/v1/projects/${project.id}/agents/bulk/exec`,
             { agent_ids: [host!.agent_id], command: "id", async: true },
@@ -52,7 +52,7 @@ test.describe("on a real host", () => {
         );
         await page.goto(`/projects/${slug}/activity/tasks/${task.id}`);
         const results = page.getByTestId("task-hosts-table");
-        await expect(results).toContainText("This host is look only, so its agent refused this.");
+        await expect(results).toContainText("Look only: nothing runs there.");
         await expect(page.getByText("host_look_only")).toHaveCount(0);
     });
 });
