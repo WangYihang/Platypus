@@ -37,8 +37,8 @@ func TestInstallDownloaders_RenderShape(t *testing.T) {
 		{name: "fetch", insecureMarker: "--no-verify-peer --no-verify-hostname", scriptSuffix: unixScriptSuffix, bundleMarker: `t=$(fetch `},
 		{name: "ftp-openbsd", insecureMarker: "-S dont", scriptSuffix: unixScriptSuffix, bundleMarker: `t=$(ftp `},
 		{name: "ftp-netbsd", insecureMarker: "FTPSSLNOVERIFY=1", scriptSuffix: unixScriptSuffix, bundleMarker: `ftp -Vo - `},
-		{name: "powershell", insecureMarker: "ServerCertificateValidationCallback", scriptSuffix: "| iex\"", bundleMarker: "& platypus-agent.exe (Invoke-RestMethod", extraMarker: "SecurityProtocolType]::Tls12"},
-		{name: "pwsh", insecureMarker: "-SkipCertificateCheck", scriptSuffix: "| iex\"", bundleMarker: "& platypus-agent.exe (Invoke-RestMethod", extraMarker: "SecurityProtocolType]::Tls12"},
+		{name: "powershell", insecureMarker: "ServerCertificateValidationCallback", scriptSuffix: "| iex\"", bundleMarker: "Set-Item Env:PLATYPUS_INSTALL_TOKEN (Invoke-RestMethod", extraMarker: "SecurityProtocolType]::Tls12"},
+		{name: "pwsh", insecureMarker: "-SkipCertificateCheck", scriptSuffix: "| iex\"", bundleMarker: "Set-Item Env:PLATYPUS_INSTALL_TOKEN (Invoke-RestMethod", extraMarker: "SecurityProtocolType]::Tls12"},
 	}
 	byName := make(map[string]downloader, len(installDownloaders))
 	for _, d := range installDownloaders {
@@ -237,7 +237,7 @@ func TestRenderBundleCommandsFor_PinServerKey(t *testing.T) {
 	flags := agentFlags(renderOpts{serverKey: key})
 	args := os.Args
 	t.Cleanup(func() { os.Args = args })
-	os.Args = strings.Fields("platypus-agent " + flags + "pinst_x")
+	os.Args = strings.Fields("platypus-agent" + flags + " pinst_x")
 	if opts, err := options.InitOptions(); err != nil || opts.ServerKey != key || opts.Token != "pinst_x" {
 		t.Fatalf("the agent reads %+v, %v from %q", opts, err, os.Args)
 	}
@@ -347,7 +347,7 @@ func TestRenderBundleCommandsStrict_CarriesCA(t *testing.T) {
 		t.Errorf("insecure bundle carries a CA: %q", insecure["curl"])
 	}
 	// The strict bundle hands the token to the agent, it does not pipe to sh.
-	assertContains(t, "bundle/strict/agent", strict["curl"], `exec platypus-agent `)
+	assertContains(t, "bundle/strict/agent", strict["curl"], `export PLATYPUS_INSTALL_TOKEN="$t"; exec platypus-agent`)
 }
 
 // The command is pasted in PowerShell too, which expands `$` inside the

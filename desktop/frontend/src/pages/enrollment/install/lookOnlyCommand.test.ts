@@ -17,8 +17,8 @@ it("sets the option in each form that the server makes", () => {
 });
 
 it("does not start an agent of a bundle that would ignore the option", () => {
-    expect(withLookOnly("sh -c 't=1; exec platypus-agent \"$t\"' sh 'u'")).toMatch(/^env PLATYPUS_LOOK_ONLY=1 sh -c 'platypus-agent --help \| grep -q PLATYPUS_LOOK_ONLY \|\| \{[^']*exit 1; \}; t=1; exec/);
-    const windows = withLookOnly('powershell -ExecutionPolicy Bypass -Command "& { & platypus-agent.exe (irm) }"')!;
+    expect(withLookOnly("sh -c 't=1; export T=\"$t\"; exec platypus-agent' sh 'u'")).toMatch(/^env PLATYPUS_LOOK_ONLY=1 sh -c 'platypus-agent --help \| grep -q PLATYPUS_LOOK_ONLY \|\| \{[^']*exit 1; \}; t=1; export/);
+    const windows = withLookOnly('powershell -ExecutionPolicy Bypass -Command "& { Set-Item Env:T (irm); & platypus-agent.exe }"')!;
     expect(windows).toContain("if (-not (platypus-agent.exe --help | Select-String PLATYPUS_LOOK_ONLY)) { throw ");
     // It is pasted into cmd too.
     expect(windows).not.toContain("$");

@@ -138,10 +138,12 @@ func renderInstallScriptPS1ForPlatforms(r *enrollment.ConsumeResult, pins instal
 		// ends with the window, if it starts at all.
 		"$Service = @()",
 		"if (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { $Service = '--service', 'install' }",
-		// Single --server flag carries host:port, token stays positional.
+		// Like the POSIX script, the token goes to the agent in the environment
+		// and not as an argument. This session does not keep it.
+		"$env:PLATYPUS_INSTALL_TOKEN = $AgentToken",
 		// The key with "=", as it may start with "-"; in quotes, as PowerShell
 		// does not expand every bare word that starts with "-".
-		"& $Bin @Service --server \"${AgentHost}:${AgentPort}\" \"--server-key=$AgentServerKey\" $AgentToken",
+		"try { & $Bin @Service --server \"${AgentHost}:${AgentPort}\" \"--server-key=$AgentServerKey\" } finally { Remove-Item Env:PLATYPUS_INSTALL_TOKEN -ErrorAction SilentlyContinue }",
 		"$Code = $LASTEXITCODE",
 		"Remove-Item -Force -LiteralPath $Bin -ErrorAction SilentlyContinue",
 		"if ($Code) { exit $Code }",

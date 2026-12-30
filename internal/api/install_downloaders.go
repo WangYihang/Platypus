@@ -6,6 +6,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/shellquote"
+	"github.com/WangYihang/Platypus/pkg/options"
 )
 
 // downloader makes the install one-liners of one tool on one family of
@@ -22,10 +23,9 @@ type downloader struct {
 // matrix into flags. Each downloader handles every corner of that grid
 // in one function.
 type renderOpts struct {
-	// asBundle=true wraps the fetch in `platypus-agent "$(...)"` (or
-	// PowerShell equivalent) so the resulting pinst_ token is fed to
-	// the agent CLI. asBundle=false writes the fetched script to a file
-	// and runs it once the download is whole.
+	// asBundle=true gives the fetched pinst_ token to platypus-agent, in
+	// PLATYPUS_INSTALL_TOKEN. asBundle=false writes the fetched script to a
+	// file and runs it once the download is whole.
 	asBundle bool
 	// insecure=true emits the per-tool skip-cert flavour
 	// (-k / --no-check-certificate / ServerCertificateValidationCallback).
@@ -49,12 +49,12 @@ type renderOpts struct {
 }
 
 // agentFlags renders the extra platypus-agent flags for a bundle
-// command (with a trailing space), or "". With "=", as a key may start with "-".
+// command (with a leading space), or "". With "=", as a key may start with "-".
 func agentFlags(opts renderOpts) string {
 	if opts.serverKey == "" {
 		return ""
 	}
-	return "--server-key=" + opts.serverKey + " "
+	return " --server-key=" + opts.serverKey
 }
 
 const (
@@ -220,7 +220,7 @@ func assembleUnix(url string, f unixFetch, opts renderOpts) string {
 			b.WriteString(`rm -f "$c"; `)
 		}
 		b.WriteString(`{ [ "$r" -eq 0 ] && [ -n "$t" ]; } || { echo "` + dlFailed + `" >&2; exit 1; }; `)
-		b.WriteString(`exec platypus-agent ` + agentFlags(opts) + `"$t"`)
+		b.WriteString(`export ` + options.EnvInstallToken + `="$t"; exec platypus-agent` + agentFlags(opts))
 	} else {
 		// A script download must carry its end marker: the served script ends
 		// with it, so a tool that reports success on an empty or cut answer is
@@ -349,15 +349,21 @@ func renderPowerShell(url string, opts renderOpts) string {
 		setup += core.PS1ServerCAInline(base64.StdEncoding.EncodeToString([]byte(opts.caPEM))) + ";"
 	}
 	if opts.asBundle {
-		// Invoke-RestMethod returns the body as a string; parens make
-		// it a positional arg to platypus-agent.exe. The whole thing
-		// runs in a script block so the SecurityProtocol override is
-		// scoped to this invocation only.
-		body := setup + "& platypus-agent.exe " + agentFlags(opts) + "(Invoke-RestMethod -UseBasicParsing -Uri " + shellquote.PowerShell(url) + ")"
+		body := setup + ps1Bundle("Invoke-RestMethod -UseBasicParsing -Uri "+shellquote.PowerShell(url), opts)
 		return `powershell -ExecutionPolicy Bypass -Command "& { ` + body + ` }"`
 	}
 	body := setup + "iwr -useb " + shellquote.PowerShell(url) + " | iex"
 	return `powershell -ExecutionPolicy Bypass -Command "` + body + `"`
+}
+
+// ps1Bundle starts the agent with what fetch returns, in the environment, and
+// removes that when the agent ends or fetch fails, which starts no agent. It has
+// neither `$` nor `"`, so that it can be pasted into cmd.exe and PowerShell.
+func ps1Bundle(fetch string, opts renderOpts) string {
+	return "Set-Variable ErrorActionPreference Stop;" +
+		"try { Set-Item Env:" + options.EnvInstallToken + " (" + fetch + "); & platypus-agent.exe" + agentFlags(opts) + " } " +
+		"finally { Remove-Item Env:" + options.EnvInstallToken + " -ErrorAction Ignore }; " +
+		"exit (Get-Variable LASTEXITCODE -ValueOnly)"
 }
 
 func renderPwsh(url string, opts renderOpts) string {
@@ -373,7 +379,7 @@ func renderPwsh(url string, opts renderOpts) string {
 		skip = "-SkipCertificateCheck "
 	}
 	if opts.asBundle {
-		body := setup + "& platypus-agent.exe " + agentFlags(opts) + "(Invoke-RestMethod " + skip + "-UseBasicParsing -Uri " + shellquote.PowerShell(url) + ")"
+		body := setup + ps1Bundle("Invoke-RestMethod "+skip+"-UseBasicParsing -Uri "+shellquote.PowerShell(url), opts)
 		return `pwsh -ExecutionPolicy Bypass -Command "& { ` + body + ` }"`
 	}
 	body := setup + "iwr -useb " + skip + shellquote.PowerShell(url) + " | iex"

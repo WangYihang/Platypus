@@ -61,7 +61,7 @@ const unix = (bundle: boolean, more: string) => {
     const lost = "platypus: the download did not finish; check the address and its certificate. Nothing was run.";
     const body = (get: string) =>
         bundle
-            ? `t=$(${get}); r=$?; { [ "$r" -eq 0 ] && [ -n "$t" ]; } || { echo "${lost}" >&2; exit 1; }; exec platypus-agent "$t"`
+            ? `t=$(${get}); r=$?; { [ "$r" -eq 0 ] && [ -n "$t" ]; } || { echo "${lost}" >&2; exit 1; }; export PLATYPUS_INSTALL_TOKEN="$t"; exec platypus-agent`
             : `s=$(mktemp) || exit 1; if ${get} >"$s" && grep -qF "#platypus-end" "$s"; then sh "$s"; r=$?; else echo "${lost}" >&2; r=1; fi; rm -f "$s"; exit "$r"`;
     const of = (curl: string, wget: string) => ({
         curl: `sh -c '${body(`curl -fsSL --tlsv1.2 --proto-redir =https ${curl}"$1"`)}' sh '${URL_OF_COMMAND}${more}'`,
@@ -73,7 +73,7 @@ const windows = (bundle: boolean, more: string) => {
     const tls = "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;";
     const of = (shell: string, skip: string) => {
         const url = `'${URL_OF_COMMAND}${more}'`;
-        return `${shell} -ExecutionPolicy Bypass -Command "${bundle ? `& { ${tls}& platypus-agent.exe (Invoke-RestMethod ${skip}-UseBasicParsing -Uri ${url}) }` : `${tls}iwr -useb ${skip}${url} | iex`}"`;
+        return `${shell} -ExecutionPolicy Bypass -Command "${bundle ? `& { ${tls}Set-Variable ErrorActionPreference Stop;try { Set-Item Env:PLATYPUS_INSTALL_TOKEN (Invoke-RestMethod ${skip}-UseBasicParsing -Uri ${url}); & platypus-agent.exe } finally { Remove-Item Env:PLATYPUS_INSTALL_TOKEN -ErrorAction Ignore }; exit (Get-Variable LASTEXITCODE -ValueOnly) }` : `${tls}iwr -useb ${skip}${url} | iex`}"`;
     };
     const both = (skip: string) => ({ powershell: of("powershell", ""), pwsh: of("pwsh", skip) });
     return { loose: both("-SkipCertificateCheck "), strict: both("") };

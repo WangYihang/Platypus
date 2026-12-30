@@ -55292,7 +55292,7 @@
             ],
             "properties": {
                 "bundle_commands": {
-                    "description": "BundleCommands and BundleCommandsStrict mirror install_commands\nbut emit the bundle shape: `platypus-agent \"$(\u003cfetch\u003e)\"` (unix)\nor the PowerShell equivalent. Used when the operator picks the\n\"offline bundle\" tab. Same single-use install token —\nconsuming the script form burns it just like consuming the\nbundle form does.",
+                    "description": "BundleCommands and BundleCommandsStrict mirror install_commands\nbut start platypus-agent with what they fetch. Used when the operator picks the\n\"offline bundle\" tab. Same single-use install token —\nconsuming the script form burns it just like consuming the\nbundle form does.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"

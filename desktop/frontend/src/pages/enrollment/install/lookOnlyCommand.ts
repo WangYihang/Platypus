@@ -10,7 +10,7 @@ const OPTION = "PLATYPUS_LOOK_ONLY";
 // The install script checks that the agent it downloads knows the option. The
 // command of a bundle starts one that is there already, so it checks that.
 export function withLookOnly(command: string): string | undefined {
-    const bundle = /platypus-agent(?:\.exe)? /.test(command);
+    const bundle = /(?:exec|&) platypus-agent/.test(command);
     const unix = "sh -c '";
     if (command.startsWith(unix)) {
         // i18n-ignore: a command

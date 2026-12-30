@@ -139,8 +139,7 @@ type issueInstallResponse struct {
 	// certificate.
 	InstallCommandsStrict map[string]string `json:"install_commands_strict"`
 	// BundleCommands and BundleCommandsStrict mirror install_commands
-	// but emit the bundle shape: `platypus-agent "$(<fetch>)"` (unix)
-	// or the PowerShell equivalent. Used when the operator picks the
+	// but start platypus-agent with what they fetch. Used when the operator picks the
 	// "offline bundle" tab. Same single-use install token —
 	// consuming the script form burns it just like consuming the
 	// bundle form does.
