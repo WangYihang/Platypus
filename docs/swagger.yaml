@@ -5060,6 +5060,11 @@ definitions:
           Incomplete: the data does not cover everything on the host; Notes
           say what is missing.
         type: boolean
+      not_updated:
+        description: |-
+          NotUpdated: the host is set to look only and does not provide this, so
+          the data stays as it was.
+        type: boolean
       notes:
         items:
           type: string
@@ -8693,6 +8698,11 @@ definitions:
         - schedule
         - alert
         type: string
+      look_only:
+        description: |-
+          LookOnly: the host is set to look only and does not provide this kind,
+          so what is stored is no longer updated.
+        type: boolean
       missing_permissions:
         description: |-
           MissingPermissions are the capabilities that the plugin asks for and
@@ -11757,6 +11767,29 @@ definitions:
         type: string
     required:
     - start_command
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.StoppedInventory:
+    properties:
+      hosts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.StoppedInventoryHost'
+        type: array
+    required:
+    - hosts
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.StoppedInventoryHost:
+    properties:
+      collected_at_unix:
+        description: CollectedAtUnix is when the newest of it was collected.
+        type: integer
+      host_id:
+        type: string
+      hostname:
+        type: string
+    required:
+    - collected_at_unix
+    - host_id
+    - hostname
     type: object
   github_com_WangYihang_Platypus_internal_operations.StoragePart:
     properties:
@@ -38522,6 +38555,52 @@ paths:
       security:
       - BearerAuth: []
       summary: Search SSH keys across a project
+      tags:
+      - inventory
+      x-permissions:
+      - inventory:read
+  /api/v1/projects/{pid}/inventory/stopped:
+    get:
+      description: |-
+        The look-only hosts that do not provide data that is stored of them, with the
+        time of the newest of it. Needs inventory:read.
+      operationId: list_stopped_inventory
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - collectionFormat: multi
+        description: Only these inventory kinds
+        in: query
+        items:
+          type: string
+        name: kind
+        type: array
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.StoppedInventory'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Hosts whose stored inventory is no longer updated
       tags:
       - inventory
       x-permissions:

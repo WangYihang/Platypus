@@ -426,6 +426,7 @@ inventory:read
 	GET /api/v1/projects/:pid/inventory/changes
 	GET /api/v1/projects/:pid/inventory/env/search
 	GET /api/v1/projects/:pid/inventory/file-changes
+	GET /api/v1/projects/:pid/inventory/stopped
 	GET /api/v1/projects/:pid/inventory/backup-check-preview
 	GET /api/v1/projects/:pid/inventory/backup-checks
 	GET /api/v1/projects/:pid/inventory/backup-checks/:cid/hosts

@@ -1444,6 +1444,9 @@
         "report_look_only": {
             "text": "This host is look only and does not provide this."
         },
+        "report_look_only_old": {
+            "text": "This data is no longer updated, as the host is look only."
+        },
         "report_look_only_place": {
             "text": "{{place}}: not read, as the host is look only."
         },

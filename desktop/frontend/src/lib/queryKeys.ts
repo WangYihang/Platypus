@@ -120,6 +120,7 @@ export const qk = {
     // Not under the host's: accepting must not ask for the lines again.
     fileDiff: (projectId: string, id: string, against: string) => ["fileDiff", projectId, id, against] as const,
     fileGroups: (projectId: string) => ["fileGroups", projectId] as const,
+    stoppedInventory: (projectId: string, kinds: readonly string[]) => ["stoppedInventory", projectId, ...kinds] as const,
     fileWatch: (projectId: string) => ["fileWatch", projectId] as const,
     hostSecurityScan: (projectId: string, hostId: string, scanId?: string) =>
         ["hostSecurityScan", projectId, hostId, scanId ?? null] as const,

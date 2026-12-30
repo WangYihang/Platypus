@@ -57,7 +57,10 @@ Installing the agent again does not turn it off.
 
 Pages that need something refused say so. Tasks on several hosts leave these
 hosts out, and so do scripts and log searches: the page says how many before you
-start.
+start. The result of a task or a script lists them as *Look only*.
+
+What was collected before the mode was turned on is kept. Where it can still be
+seen, the page and the report say that it is no longer updated.
 
 To remove such a host, archive it on its page and delete the agent
 [on the host](agent-link.md#stopping-an-agent-or-removing-a-host).

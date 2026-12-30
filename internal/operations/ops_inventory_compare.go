@@ -80,6 +80,9 @@ type ComparedHost struct {
 	// not count in the rows' statuses.
 	Collected       bool  `json:"collected"`
 	CollectedAtUnix int64 `json:"collected_at_unix,omitempty" jsonschema:"When the data was collected. The hosts' times can be far apart."`
+	// NotUpdated: the host is set to look only and does not provide this, so
+	// the data stays as it was.
+	NotUpdated bool `json:"not_updated,omitempty"`
 	// ReadingSinceUnix: somebody asked for the section and it is not done.
 	ReadingSinceUnix int64 `json:"reading_since_unix,omitempty"`
 	// Source is where the data is from, such as the package manager.
@@ -207,6 +210,8 @@ type compareSide struct {
 	source     string
 	incomplete bool
 	notes      []string
+	// kind of inventory or host list it is from; empty for another source.
+	kind string
 }
 
 // compareSections: packages, services and listeners need what the host's
@@ -285,6 +290,7 @@ func (s *Service) comparedSides(ctx context.Context, section compareSection, rea
 			side.Seal(nil)
 		}
 		compared[i], sides[i] = comparedHost(h, side), &side.CompareSide
+		compared[i].NotUpdated = side.Collected && side.kind != "" && notUpdated(h, side.kind)
 		if read == "" {
 			continue
 		}

@@ -43,7 +43,7 @@ func refusalAllowed(r refusal) (string, bool) {
 			return "sensitive /proc entry, never readable on a look-only host", true
 		}
 		if plugin.ProcFDPath(r.path) {
-			return "/proc/<pid>/fd, given back only to sys-net listeners/connections", true
+			return "/proc/<pid>/fd, given back only to the socket readers (sys-net, sys-net-security)", true
 		}
 		return "", false
 	case lookonly.ReadContent:

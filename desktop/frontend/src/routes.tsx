@@ -38,7 +38,7 @@ const InspectionPage = page(() => import("./pages/inspections/InspectionPage"), 
 const InspectionRunPage = page(() => import("./pages/inspections/InspectionRunPage"), "alerts", "findings", "inspections", "inventory");
 const InventoryShell = page(() => import("./pages/InventoryShell"), "inventory");
 const InventorySearchPage = page(() => import("./pages/InventorySearchPage"), "collected", "inventory", "system");
-const BackupsPage = page(() => import("./pages/inventory/backups/BackupsPage"), "backups", "findings", "problems");
+const BackupsPage = page(() => import("./pages/inventory/backups/BackupsPage"), "backups", "findings", "inventory", "problems");
 const VulnerabilitiesPage = page(() => import("./pages/inventory/vulnerabilities/VulnerabilitiesPage"), "problems", "security", "vulnerabilities");
 const ProblemsPage = page(() => import("./pages/inventory/ProblemsPage"), "findings", "inventory", "problems", "security");
 const FileChangesPage = page(() => import("./pages/inventory/FileChangesPage"), "collected", "inventory");

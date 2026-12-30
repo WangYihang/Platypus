@@ -191,6 +191,12 @@
         "firstFound": "First found",
         "accept": "Accept"
     },
+    "notUpdated": {
+        "hosts_one": "The data of {{count}} look-only host is no longer updated:",
+        "hosts_other": "The data of {{count}} look-only hosts is no longer updated:",
+        "from": "(from {{date}})",
+        "compared": "no longer updated, as the host is look only"
+    },
     "moreHosts": "and {{n}} more",
     "machines": {
         "search": "Search address, MAC or note",

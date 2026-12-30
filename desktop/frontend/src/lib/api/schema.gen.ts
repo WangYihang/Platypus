@@ -2317,6 +2317,11 @@ export interface ComparedHost {
      * say what is missing.
      */
     incomplete: boolean;
+    /**
+     * NotUpdated: the host is set to look only and does not provide this, so
+     * the data stays as it was.
+     */
+    not_updated?: boolean;
     notes?: string[];
     os?: string;
     /** ReadingSinceUnix: somebody asked for the section and it is not done. */
@@ -5224,6 +5229,11 @@ export interface InventoryKindStatus {
     last_error?: string;
     last_success_unix: number;
     last_trigger?: "connect" | "manual" | "schedule" | "alert";
+    /**
+     * LookOnly: the host is set to look only and does not provide this kind,
+     * so what is stored is no longer updated.
+     */
+    look_only?: boolean;
     /**
      * MissingPermissions are the capabilities that the plugin asks for and
      * was not granted on this host. It reads nothing there and does not
@@ -8678,6 +8688,17 @@ export interface StoppedAgent {
     run_as?: string;
     /** StartCommand is run on the host, by the user RunAs. */
     start_command: string;
+}
+
+export interface StoppedInventory {
+    hosts: StoppedInventoryHost[];
+}
+
+export interface StoppedInventoryHost {
+    /** CollectedAtUnix is when the newest of it was collected. */
+    collected_at_unix: number;
+    host_id: string;
+    hostname: string;
 }
 
 export interface StorageHostRef {

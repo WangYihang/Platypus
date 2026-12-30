@@ -42,6 +42,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server) [The test message of a channel](docs/alerts.md#channels) (#704) names the channel and who sent it, says what the channel receives, and links to the list of channels. In a JSON webhook, `text` and `url` of a test change with it; the fields stay.
 - (server) Tests of the server's mail channels have a limit of their own, 30 mails an hour, and mails about accounts and rights still go out when others have used up `--smtp-hourly-limit`.
 - (server) A look-only host is not asked on a schedule for what it refuses. In a host report, and in the checks of backups, it says so in place of an error.
+- (server, web) The result of a script lists the look-only hosts on which it did not run, and the activity counts them on their own. Data that such a host no longer provides stays, and the pages and reports that show it say that it is no longer updated.
 - (server) The names of new access tokens and codes cannot have line breaks, control characters or characters that change the direction of the text.
 - (cli) `logout` asks first if terminals end with it. `--yes` answers.
 

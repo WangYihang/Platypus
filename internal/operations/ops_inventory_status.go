@@ -65,6 +65,9 @@ type InventoryKindStatus struct {
 	// off, kind off by policy, collector held back, no backup check applies, comparison with known
 	// vulnerabilities turned off).
 	NextRunUnix int64 `json:"next_run_unix"`
+	// LookOnly: the host is set to look only and does not provide this kind,
+	// so what is stored is no longer updated.
+	LookOnly bool `json:"look_only,omitempty"`
 	// PluginID is the system plugin that collects this kind.
 	PluginID string `json:"plugin_id"`
 	// CollectorMissing: the last attempt found the collector missing or
@@ -176,6 +179,10 @@ func kindStatus(
 		ks.LastError, ks.LastTrigger, ks.ConsecutiveFailures = st.LastError, st.LastTrigger, st.ConsecutiveFailures
 		ks.Warnings = st.LastWarnings
 		ks.CollectorMissing = inventory.PluginUnavailable(errors.New(st.LastError))
+	}
+	ks.LookOnly = notUpdated(host, kind)
+	if ks.LookOnly {
+		return ks
 	}
 	if ks.AutoCollect && interval > 0 {
 		var next int64

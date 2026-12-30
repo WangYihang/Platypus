@@ -163,10 +163,10 @@ func Wanted(ctx context.Context, db *storage.DB, hostID, kind string) bool {
 // plugin is found out by asking: one for another OS may come.
 func canAsk(kind, os string) bool { return PluginFor(kind, os) != "" || Collects(kind, os) }
 
-// refusedByLookOnly reports whether a host that is set to look only (#710)
+// RefusedByLookOnly reports whether a host that is set to look only (#710)
 // refuses the collector of kind, so asking would fail for ever. Of the files it
 // gives no contents, and nothing yet on Windows (docs/design/look-only.md).
-func refusedByLookOnly(kind, os string) bool {
+func RefusedByLookOnly(kind, os string) bool {
 	return os == "windows" || kind == storage.InventoryKindFileIntegrity || lookOnlySupport.RefusesPlugin(PluginFor(kind, os))
 }
 

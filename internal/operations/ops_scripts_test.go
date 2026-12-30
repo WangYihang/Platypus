@@ -310,8 +310,8 @@ func TestScheduleOfDeletedPersonStops(t *testing.T) {
 	}
 }
 
-// A host that is set to look only is left out, and counted: its agent would
-// refuse the script. Windows is left out for its system.
+// Nothing is sent to a host that is set to look only, and the result says so: its
+// agent would refuse the script. Windows is left out for its system.
 func TestScriptsLeaveOutLookOnlyHosts(t *testing.T) {
 	f := newScripted(t)
 	ctx, op := context.Background(), f.callers["operator"]
@@ -343,11 +343,24 @@ func TestScriptsLeaveOutLookOnlyHosts(t *testing.T) {
 	if got, want := count(), (ScriptHosts{Hosts: before.Hosts - 1, LeftOut: 1, LookOnly: 1}); got != want {
 		t.Errorf("counted %+v, want %+v", got, want)
 	}
+	res, err := f.svc.RunScript.Do(ctx, op, &RunScriptRequest{ScriptRequest: f.named(), Agents: []string{agent}})
+	if err != nil || res.FinishedAtMs == 0 || res.Codes[bulkCodeLookOnly] != 1 {
+		t.Fatalf("on it alone: %+v, %v", res, err)
+	}
+	if h := ended(t, f.db, res.ID)[agent]; h.State != storage.BulkCancelled || h.Code != bulkCodeLookOnly {
+		t.Errorf("ended %+v", h)
+	}
+	var c Call
+	c.describeRun(&RunScriptRequest{}, ScriptHosts{Hosts: 3, LeftOut: 1, LookOnly: 2})
+	if c.Meta["agents"] != 3 || c.Meta["left_out"] != 1 || c.Meta["look_only"] != 2 {
+		t.Errorf("recorded %v", c.Meta)
+	}
 	task, err := f.svc.RunScript.Do(ctx, op, &RunScriptRequest{ScriptRequest: f.named()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, there := ended(t, f.db, task.ID)[agent]; there {
-		t.Error("the look-only host is in the task")
+	all := ended(t, f.db, task.ID)
+	if len(all) != before.Hosts || all[agent].Code != bulkCodeLookOnly {
+		t.Errorf("on all of them: %+v", all)
 	}
 }

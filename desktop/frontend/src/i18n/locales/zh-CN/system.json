@@ -64,6 +64,7 @@
             "collectedAfterAlert": "上次采集：{{when}}，由告警触发",
             "never": "还没有采集过",
             "off": "这台主机已关闭自动采集",
+            "lookOnly": "此主机仅允许查看，数据不再更新",
             "noSchedule": "定时采集已关闭",
             "whenOnline": "主机恢复在线后采集",
             "due": "即将开始下次采集",

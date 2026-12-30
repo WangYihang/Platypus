@@ -32,7 +32,7 @@ func collectOnConnect(ctx context.Context, db *storage.DB, svc *core.AgentLinkSe
 	if host == nil || !pol.AutoCollects(kind) || !canAsk(kind, host.OS) {
 		return
 	}
-	if plugincompat.Resolve(host.AgentSupport).HasFeature(plugincompat.FeatureLookOnly) && refusedByLookOnly(kind, host.OS) {
+	if plugincompat.Resolve(host.AgentSupport).HasFeature(plugincompat.FeatureLookOnly) && RefusedByLookOnly(kind, host.OS) {
 		return
 	}
 	ctx, stop := context.WithTimeout(ctx, Timeout)

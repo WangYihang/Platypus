@@ -418,8 +418,9 @@ func (s *Service) getScript(ctx context.Context, c *Call, req *ScriptRequest) (*
 	return &views[0], nil
 }
 
-// scriptTargets are the hosts of the project in reach that a script runs on, in scope
-// or with agents exactly those, and how many it leaves out.
+// scriptTargets are the hosts of the project in reach that a script is for, in scope
+// or with agents exactly those, and how many it leaves out. The look-only ones
+// are among them with their outcome, as nothing runs there.
 func (s *Service) scriptTargets(ctx context.Context, reach storage.HostReach, project, interpreter string, scope storage.AlertScope, agents []string) (on []*storage.BulkTaskHost, count ScriptHosts, err error) {
 	hosts, err := s.db.Scripts().Hosts(ctx, reach, project, scope, agents)
 	if err != nil {
@@ -434,11 +435,14 @@ func (s *Service) scriptTargets(ctx context.Context, reach storage.HostReach, pr
 			count.LeftOut++
 		case lookOnly(h.AgentSupport):
 			count.LookOnly++
+			on = append(on, &storage.BulkTaskHost{
+				HostID: h.ID, AgentID: h.AgentID, Hostname: h.Name, State: storage.BulkCancelled, Code: bulkCodeLookOnly, Error: whyLookOnly,
+			})
 		default:
 			on = append(on, &storage.BulkTaskHost{HostID: h.ID, AgentID: h.AgentID, Hostname: h.Name})
 		}
 	}
-	count.Hosts = len(on)
+	count.Hosts = len(on) - count.LookOnly
 	return on, count, nil
 }
 
@@ -512,8 +516,11 @@ func (c *Call) describeRun(req *RunScriptRequest, count ScriptHosts) {
 	if req.newHosts {
 		c.setMeta("new_hosts", true)
 	}
-	if leftOut := count.LeftOut + count.LookOnly; leftOut > 0 {
-		c.setMeta("left_out", leftOut)
+	if count.LeftOut > 0 {
+		c.setMeta("left_out", count.LeftOut)
+	}
+	if count.LookOnly > 0 {
+		c.setMeta("look_only", count.LookOnly)
 	}
 }
 

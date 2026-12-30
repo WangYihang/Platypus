@@ -51,6 +51,7 @@ export default function SSHKeySearch() {
             <SearchPanel
                 id="ssh-key-matches"
                 noun="SSH key"
+                kind="ssh_audit"
                 view="ssh"
                 blank={BLANK}
                 fields={(d, change, choose) => (

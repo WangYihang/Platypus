@@ -2150,7 +2150,10 @@ type ComparedHost struct {
 	Hostname        string `json:"hostname"`
 	// Incomplete: the data does not cover everything on the host; Notes
 	// say what is missing.
-	Incomplete bool     `json:"incomplete"`
+	Incomplete bool `json:"incomplete"`
+	// NotUpdated: the host is set to look only and does not provide this, so
+	// the data stays as it was.
+	NotUpdated bool     `json:"not_updated,omitzero"`
 	Notes      []string `json:"notes,omitzero"`
 	OS         string   `json:"os,omitzero"`
 	// ReadingSinceUnix: somebody asked for the section and it is not done.
@@ -4904,6 +4907,9 @@ type InventoryKindStatus struct {
 	LastSuccessUnix int64  `json:"last_success_unix"`
 	// One of: connect, manual, schedule, alert
 	LastTrigger string `json:"last_trigger,omitzero"`
+	// LookOnly: the host is set to look only and does not provide this kind,
+	// so what is stored is no longer updated.
+	LookOnly bool `json:"look_only,omitzero"`
 	// MissingPermissions are the capabilities that the plugin asks for and
 	// was not granted on this host. It reads nothing there and does not
 	// always say so, so what was collected is not complete.
@@ -8155,6 +8161,17 @@ type StoppedAgent struct {
 	RunAs string `json:"run_as,omitzero"`
 	// StartCommand is run on the host, by the user RunAs.
 	StartCommand string `json:"start_command"`
+}
+
+type StoppedInventory struct {
+	Hosts []StoppedInventoryHost `json:"hosts"`
+}
+
+type StoppedInventoryHost struct {
+	// CollectedAtUnix is when the newest of it was collected.
+	CollectedAtUnix int64  `json:"collected_at_unix"`
+	HostID          string `json:"host_id"`
+	Hostname        string `json:"hostname"`
 }
 
 type StorageHostRef struct {

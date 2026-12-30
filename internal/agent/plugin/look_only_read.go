@@ -72,19 +72,24 @@ var procFDEntry = regexp.MustCompile(
 
 // netFDGiveBack reports whether the method in flight may look at /proc/<pid>/fd
 // under look-only. Which process listens on a port is among the first things an
-// operator looks up, so the two socket readers get it back, and nothing else:
-// only sys-net list_listeners / list_connections, and only to list the fd
-// directory or readlink an entry — never to stat an entry or read its content.
+// operator looks up, so the socket readers get it back, and nothing else: only
+// to list the fd directory or readlink an entry (never to stat an entry or read
+// its content), only for the readers that walk fd to map a socket to its owning
+// process — sys-net list_listeners / list_connections and sys-net-security
+// collect_network_security, which does it for the same purpose. readlink still
+// answers only socket links (fdReadlinkWithheld), so no other open file leaks.
 func (pctx *pluginCtx) netFDGiveBack(op readOp) bool {
 	if op != opListDir && op != opReadlink {
 		return false
 	}
-	if pctx.manifest == nil || pctx.manifest.ID != "com.platypus.sys-net-linux" {
+	if pctx.manifest == nil {
 		return false
 	}
-	switch pctx.method() {
-	case "list_listeners", "list_connections":
-		return true
+	switch pctx.manifest.ID {
+	case "com.platypus.sys-net-linux":
+		return pctx.method() == "list_listeners" || pctx.method() == "list_connections"
+	case "com.platypus.sys-net-security-linux":
+		return pctx.method() == "collect_network_security"
 	}
 	return false
 }

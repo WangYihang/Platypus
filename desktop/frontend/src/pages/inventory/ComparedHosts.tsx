@@ -36,6 +36,7 @@ export default function ComparedHosts({ hosts, section, failed }: Props) {
                             <Age host={h} section={section} />
                             {!!h.reading_since_unix && <span className="flex items-center gap-1"><StateSign state="running" />{t("inventory:compare.reading")}</span>}
                             {h.source && <span>{t("inventory:compare.source", { source: h.source })}</span>}
+                            {h.not_updated && <span>{t("inventory:notUpdated.compared")}</span>}
                             {h.incomplete && <Badge tone="warning">{t("inventory:compare.incomplete")}</Badge>}
                         </span>
                         {(failed.has(h.host_id) || !!h.notes?.length) && (

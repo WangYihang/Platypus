@@ -190,13 +190,16 @@ type AgentInventory struct {
 	Statuses map[string]*InventoryStatus
 }
 
+// lookOnlySupport is what the agent_support of a look-only host is LIKE.
+const lookOnlySupport = `%"` + plugincompat.FeatureLookOnly + `"%`
+
 // ByAgent returns every host that has an agent, by agent id.
 func (r *InventoryStatusRepo) ByAgent(ctx context.Context) (map[string]*AgentInventory, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT h.agent_id, h.id, h.project_id, h.os, COALESCE(h.agent_support, '') LIKE ?, COALESCE(s.kind, ''), COALESCE(s.last_attempt_unix, 0),
 		       COALESCE(s.last_success_unix, 0), COALESCE(s.consecutive_failures, 0)
 		  FROM hosts h LEFT JOIN host_inventory_status s ON s.host_id = h.id
-		 WHERE h.agent_id <> ''`, `%"`+plugincompat.FeatureLookOnly+`"%`)
+		 WHERE h.agent_id <> ''`, lookOnlySupport)
 	if err != nil {
 		return nil, fmt.Errorf("host_inventory_status: by agent: %w", err)
 	}
@@ -215,6 +218,30 @@ func (r *InventoryStatusRepo) ByAgent(ctx context.Context) (map[string]*AgentInv
 		out[agentID].Statuses[s.Kind] = s
 	}
 	return out, rows.Err()
+}
+
+// HostKind is a kind of inventory that a host has data of.
+type HostKind struct {
+	HostID, Hostname, OS, Kind string
+	CollectedAtUnix            int64
+}
+
+// OnLookOnlyHosts are the kinds with data on the hosts of the project that are
+// set to look only, by the name of the host.
+func (r *InventoryStatusRepo) OnLookOnlyHosts(ctx context.Context, reach HostReach, projectID string) ([]HostKind, error) {
+	reached, args := reach.ofRows("s")
+	scan := func(row rowScanner) (k HostKind, err error) {
+		return k, row.Scan(&k.HostID, &k.Hostname, &k.OS, &k.Kind, &k.CollectedAtUnix)
+	}
+	//nolint:gosec // G202: constant fragments, values bound
+	out, err := selectAll(ctx, r.db, scan, `SELECT hosts.id, `+hostNameExpr+` AS name, hosts.os, s.kind, s.last_success_unix
+		  FROM hosts JOIN host_inventory_status s ON s.host_id = hosts.id
+		 WHERE hosts.project_id = ? AND hosts.archived_at IS NULL AND COALESCE(hosts.agent_support, '') LIKE ? AND s.last_success_unix > 0`+reached+`
+		 ORDER BY name, hosts.id, s.kind`, append([]any{projectID, lookOnlySupport}, args...)...)
+	if err != nil {
+		return nil, fmt.Errorf("host_inventory_status: on look-only hosts: %w", err)
+	}
+	return out, nil
 }
 
 // encodeWarnings stores warnings one per line, bounded.

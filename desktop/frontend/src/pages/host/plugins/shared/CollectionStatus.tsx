@@ -57,7 +57,9 @@ export function statusParts(
     } else if (st.last_attempt_unix === 0) {
         parts.push(t("system:shared.status.never"));
     }
-    if (!st.auto_collect) {
+    if (st.look_only) {
+        parts.push(t("system:shared.status.lookOnly"));
+    } else if (!st.auto_collect) {
         parts.push(t("system:shared.status.off"));
     } else if (intervalSeconds === 0) {
         parts.push(t("system:shared.status.noSchedule"));
