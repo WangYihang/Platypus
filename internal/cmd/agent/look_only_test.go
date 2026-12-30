@@ -185,6 +185,18 @@ func TestLookOnly_SwitchSetsMarkOnce_OffSticksAcrossRestart(t *testing.T) {
 	}
 }
 
+// resolveLookOnly reads the switch once and drops it from the environment, so
+// it cannot ride along into a re-exec and re-enable the mode behind `off`.
+func TestResolveLookOnly_ConsumesEnv(t *testing.T) {
+	t.Cleanup(func() { lookonly.SetActive(false) })
+	dir := t.TempDir()
+	t.Setenv(options.EnvLookOnly, "1")
+	resolveLookOnly(slog.New(slog.NewTextHandler(io.Discard, nil)), dir)
+	if v := os.Getenv(options.EnvLookOnly); v != "" {
+		t.Fatalf("%s still set after resolveLookOnly: %q", options.EnvLookOnly, v)
+	}
+}
+
 func TestLookOnlyMain_RejectsBadArgs(t *testing.T) {
 	if rc := lookOnlyMain([]string{"maybe"}); rc == 0 {
 		t.Fatal("an unknown action should be refused with a non-zero code")

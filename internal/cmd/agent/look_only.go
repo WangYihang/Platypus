@@ -101,6 +101,13 @@ func resolveLookOnly(logger *slog.Logger, identityDir string) {
 	if active {
 		logger.Info("look-only: this host answers what looks and refuses all that runs, writes, connects or installs")
 	}
+	// Read the switch once: drop it from this process's environment so it does
+	// not ride along into a re-exec (SIGHUP restart, self-upgrade, --detach),
+	// where it would re-enable the mode and keep `look-only off` from sticking
+	// within a session. A genuine fresh start from a service or launch command
+	// that still sets it reads it again — the variable wins there, by design —
+	// but the mark, not a lingering variable, is what each re-exec goes by.
+	_ = os.Unsetenv(options.EnvLookOnly)
 }
 
 // lookOnlyEnvRequested reports whether PLATYPUS_LOOK_ONLY asks for the mark. A
