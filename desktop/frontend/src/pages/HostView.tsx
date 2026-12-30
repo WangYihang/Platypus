@@ -159,7 +159,7 @@ function Shown({ view, host, pending, href }: { view: View; host: Host; pending:
     if (lookOnlyRefuses(view, host)) {
         return (
             <Suspense fallback={<StateView state="loading" />}>
-                <RefusedView view={view} os={host.os} href={href} />
+                <RefusedView view={view} host={host} href={href} />
             </Suspense>
         );
     }

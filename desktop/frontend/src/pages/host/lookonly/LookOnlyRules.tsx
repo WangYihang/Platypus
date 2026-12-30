@@ -39,7 +39,7 @@ export default function LookOnlyRules({ os }: { os?: string }) {
                     {t("lookOnly:windows.what", { views: notYetOnWindows().map((v) => v.title).join(t("common:listComma")) })}
                 </Alert>
             ) : (
-                <Alert tone="warning">{t("lookOnly:logs")}</Alert>
+                <Alert tone="warning">{t(os === "darwin" ? "lookOnly:logsMac" : "lookOnly:logs")}</Alert>
             )}
         </div>
     );

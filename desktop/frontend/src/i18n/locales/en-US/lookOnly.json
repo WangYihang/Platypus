@@ -22,14 +22,18 @@
         "secrets": "Read environment variables, command history and container logs",
         "end": "Stop or remove the agent, change plugins"
     },
-    "logs": "System logs can still be read. They may contain passwords, tokens and other secrets.",
+    "logs": "System logs and the full command lines of processes, scheduled tasks and containers can still be read. They may contain passwords, tokens and other secrets.",
+    "logsMac": "System logs and the full command lines of processes can still be read. They may contain passwords, tokens and other secrets.",
     "windows": {
         "title": "Not available yet on a look-only Windows host",
-        "what": "In this version, these pages show nothing there: {{views}}."
+        "what": "In this version, these pages show nothing there: {{views}}.",
+        "short": "Processes, services, packages, logs and more are not available yet on a look-only Windows host."
     },
     "off": {
-        "how": "Only the host itself can change this. To switch it off, run this on the host:",
-        "windows": "Only the host itself can change this. To switch it off, run this on the host as administrator:"
+        "how": "That can be changed on the host only. To turn it off, run this command there:",
+        "asUser": "That can be changed on the host only. To turn it off, run this command there as {{user}}:",
+        "windows": "That can be changed on the host only. To turn it off, run this command there in a PowerShell started as administrator:",
+        "path": "If the agent is somewhere else on the host, use its path there."
     },
     "view": {
         "title": "{{view}} is not available on this host",

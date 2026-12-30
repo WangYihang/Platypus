@@ -32,7 +32,7 @@ test.describe("on a real host", () => {
         await expectAccessible(page);
         await page.getByTestId("look-only-mark").click();
         const dialog = page.getByTestId("look-only-dialog");
-        await expect(dialog).toContainText("sudo platypus-agent look-only off");
+        await expect(dialog).toContainText("platypus-agent look-only off");
         await expectAccessible(page);
 
         // An old link says why there is nothing.
@@ -87,6 +87,13 @@ test("the switch adds the option to the install command, and says what follows",
     await expect(run.getByText(/^sh -c /)).toBeVisible();
     await run.getByRole("switch", { name: "Look only" }).click();
     await expect(run.getByText(/^env PLATYPUS_LOOK_ONLY=1 sh -c /)).toBeVisible();
-    await expect(run.getByTestId("look-only-rules")).toContainText("System logs can still be read. They may contain passwords, tokens and other secrets.");
+    const warning = run.getByTestId("look-only-warning");
+    await expect(warning).toContainText("They may contain passwords, tokens and other secrets.");
     await expectAccessible(page);
+    await warning.getByRole("button", { name: "What is allowed" }).click();
+    await expect(page.getByTestId("look-only-rules")).toContainText("Open terminals and remote desktops");
+    await expectAccessible(page);
+    await page.keyboard.press("Escape");
+    // Closing it leaves the command, which is shown only once.
+    await expect(run.getByText(/^env PLATYPUS_LOOK_ONLY=1 sh -c /)).toBeVisible();
 });

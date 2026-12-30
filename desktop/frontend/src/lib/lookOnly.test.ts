@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { accessAs } from "@/testing/access";
 
 import { humanizeError } from "./humanizeError";
-import { accessOnHost, lookOnlyRefusal } from "./lookOnly";
+import { accessOnHost, lookOnlyOff, lookOnlyRefusal } from "./lookOnly";
 import type { Permission } from "./permissions";
 import { terminalClosedMessage } from "./terminalClose";
 
@@ -23,6 +23,12 @@ describe("a look-only host", () => {
     it("changes nothing on another host", () => {
         expect(accessOnHost(all, { look_only: false })).toBe(all);
         expect(accessOnHost(all)).toBe(all);
+    });
+
+    it("is ended by a command with the path of the agent", () => {
+        expect(lookOnlyOff({ os: "linux", current_user: "root" })).toBe("sudo -H sh -c '~root/.platypus/agent/bin/platypus-agent look-only off'");
+        expect(lookOnlyOff({ os: "darwin", current_user: "pat" })).toBe("~/.platypus/agent/bin/platypus-agent look-only off");
+        expect(lookOnlyOff({ os: "windows" })).toContain("\\Platypus\\platypus-agent.exe\" look-only off; Restart-Service platypus-agent");
     });
 
     it("has one sentence for its refusal, however it comes", () => {

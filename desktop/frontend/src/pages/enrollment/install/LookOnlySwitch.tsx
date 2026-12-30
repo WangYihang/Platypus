@@ -4,7 +4,7 @@ import { lazyPart, withoutSpinner } from "@/components/lazyPart";
 import { Switch } from "@/components/ui/switch";
 import { useT, withTexts } from "@/i18n";
 
-const LookOnlyRules = withoutSpinner(lazyPart(withTexts(() => import("@/pages/host/lookonly/LookOnlyRules"), "lookOnly")));
+const LookOnlyWarning = withoutSpinner(lazyPart(withTexts(() => import("@/pages/host/lookonly/LookOnlyWarning"), "host", "lookOnly")));
 
 interface Props {
     /** What the new host runs. */
@@ -30,7 +30,7 @@ export default function LookOnlySwitch({ os, checked, onChange }: Props) {
                     </p>
                 </div>
             </div>
-            {checked && <LookOnlyRules os={os} />}
+            {checked && <LookOnlyWarning os={os} />}
         </div>
     );
 }

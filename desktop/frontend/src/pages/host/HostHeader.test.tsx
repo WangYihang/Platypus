@@ -56,7 +56,7 @@ describe("<HostHeader>", () => {
         expect(terminal()).toBeNull();
         await userEvent.click(await screen.findByRole("button", { name: "Look only" }));
         const dialog = await screen.findByRole("dialog", { name: "Look only" });
-        expect(dialog).toHaveTextContent("sudo platypus-agent look-only off");
+        expect(dialog).toHaveTextContent("platypus-agent look-only off");
         await userEvent.click(within(dialog).getAllByRole("button", { name: "Close" })[0]!);
         expect(await menu()).toEqual(["Mute alerts…", "Remove host…"]);
     });
