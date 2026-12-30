@@ -161,12 +161,22 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 	cmd := exec.CommandContext(cctx, program, req.Args...) //nolint:gosec // G204: allowlist-gated above
 	cmd.Args[0] = req.Command
 	cmd.WaitDelay = execWaitDelay
-	if lookonly.Active() {
+	// Homebrew's brew refuses to run as root, so a root agent runs it as the
+	// user that owns it, in the fixed short environment with that user's HOME
+	// and cwd / — for every agent, look-only or not. Other commands and
+	// non-root agents are untouched.
+	switch handled, refuse := pctx.brewOwnerAdjust(cmd, program); {
+	case refuse:
+		returnEnvelope(p, stack, failed("exec: Homebrew's owner is unknown or a system account; brew is not run"))
+		return
+	case handled:
+		// brewOwnerAdjust set the environment, directory and credential.
+	case lookonly.Active():
 		// Fixed by the agent: the plugin chooses neither the environment nor the
 		// working directory, and no run-as user applies (a look-only read runs as
 		// the agent). commandEnv is the same minimal environment host_command uses.
 		cmd.Dir, cmd.Env = "/", commandEnv
-	} else {
+	default:
 		cmd.Dir = req.CWD
 		if err := surround(ctx, cmd, nil, req.Env); err != nil {
 			returnEnvelope(p, stack, failed("exec: "+err.Error()))
