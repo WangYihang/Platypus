@@ -25,13 +25,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web, server) **New passwords need 12 characters on new servers**, and are not one of the most used ones, the user name or a character repeated on any server (#708). The list is built in; no website is asked. Passwords that you have go on working.
 - (web) The *Recordings* page always says how long recordings are kept, and that they can contain typed passwords (#708). They are still kept for ever unless you set a time.
 - (server) `scripts/upgrade.sh` ends with where its backup lies, that it holds the whole database without encryption, and the command that deletes it. It also names backups of earlier upgrades in the same folder (#708).
-- (server) The 500 places for readings and for actions on services and containers are now for the whole server process. Before, the REST API, AI clients and actions each had 500 of their own.
+- (server) The 500 places for readings and for actions on services and containers are now for the whole server process. Before, the REST API, AI clients and actions each had 500 of their own. Readings take at most 400 of them, so a service can be restarted however many hosts are read (#703).
 - (server) The install commands and scripts give the token to the agent in its environment. It is no longer an argument of a process. Install commands handed out before, and older agents, keep working.
 - (agent) An agent that starts itself again before its host is enrolled, as after `platypus-agent look-only on`, keeps the install token or the join key that it was given in the environment, and goes on enrolling. Before, it ended.
 
 ### Fixed (v2.14.0)
 
-- (server) `POST .../env/refresh` and `POST .../command-history/refresh` answer 202, as the other collections do, when it takes longer than two seconds. Before, they answered 500, though the result was stored (#703).
+- (server) `POST .../env/refresh` and `POST .../command-history/refresh` answer 202, as the other collections do, when it takes longer than two seconds. Since v2.9.0 they answered 500, though the result was stored (#703).
 
 ### API and SDK (v2.14.0)
 

@@ -510,7 +510,8 @@ What goes on in the background on the page of a host is in the same list, with t
 - *Collect now*, and starting, stopping or restarting a service or container, once it takes longer than two seconds
   or you leave the page.
 
-*Collect now* on a server that is busy with 500 other readings and actions **waits** as such a task, and starts by itself.
+*Collect now* on a server that is busy with 400 other collections **waits** as such a task, and starts by itself.
+A server does 500 collections and actions at a time, and keeps 100 of these places for starting, stopping and restarting.
 The list and the page of the host say so, and each has a button to cancel it. It goes on waiting after a restart of the server.
 Of those who wait, the one with the fewest collections going on is next, so nobody holds up everybody else.
 A second *Collect now* for the same shows the one that waits. After an hour it ends as `failed` with `server_busy`.

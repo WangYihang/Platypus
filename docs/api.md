@@ -356,11 +356,11 @@ These calls start something on one host, and answer before it is done:
 | `POST .../hosts/{hid}/.../refresh`, `.../package-audit/check-files` | 200 with the result, or after two seconds 202 with `reading` | `GET .../hosts/{hid}/inventory/status`: `reading_since_unix` is gone. `last_error` says whether it failed. `waiting_task_id`: see below |
 | Installing or upgrading a plugin, with `"async": true` | 202 with a task | the task |
 
-If all 500 places of the server for readings and actions are taken, a refresh waits as a [task](hosts.md#tasks) in place of being refused.
+A server does 500 readings and actions at a time, of which at most 400 are readings. If there is no place, a refresh waits as a [task](hosts.md#tasks) in place of being refused.
 The answer is the same 202, and `reading` and the inventory status also have `waiting_task_id` until it starts. A client that waits
 until `reading_since_unix` is gone needs no change. If `last_attempt_unix` is older than `reading_since_unix` was, it did not start:
 the task says why. Cancel it with `POST .../bulk_tasks/{id}/cancel`.
-Starting, stopping and restarting services and containers do not wait like this: without a place they fail after ten seconds, as before.
+Starting, stopping and restarting services and containers do not wait like this: without a place they fail after ten seconds, as before. Readings always leave them 100 places.
 
 A scan waits while its host is offline, and after a restart of the server an audit goes on and a security scan begins again. It ends with an error when the token that started it expires or is revoked. So start one and read its result:
 

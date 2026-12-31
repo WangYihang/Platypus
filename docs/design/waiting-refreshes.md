@@ -2,8 +2,8 @@
 
 **Status: built, for v2.14.0.** The pictures are of the real web UI and a real server that was built with no places at all.
 
-**In short.** One server process does at most 500 readings and actions on hosts at a time (`maxDetached`). A reading that finds
-all of them taken was refused after ten seconds. Now it becomes a queued task, and starts by itself when a place is free.
+**In short.** One server process does at most 500 readings and actions on hosts at a time (`maxDetached`), of which at most 400 are
+readings (`maxDetachedReads`). A reading that finds no place was refused after ten seconds. Now it becomes a queued task, and starts by itself when a place is free.
 With a free place nothing is different, and nothing is stored first.
 
 It is the task that a long reading has been since v2.9.0 (`inventory_read`), one step earlier: `queued` before `running`. So there is no new kind,
@@ -47,6 +47,8 @@ a restart an hour later; the containers page that reads when it is opened; and t
 ## What to know
 
 - **500 is now one number.** Each part of the server (REST, AI clients, calls on many hosts) had 500 places of its own. They share them now, as was meant.
+- **100 of the 500 are only for actions.** Otherwise somebody who may only refresh could fill all places on slow hosts, and nobody could restart a service.
+  Actions may take the other 400 as well; then readings wait. Everybody holds one place and never waits for a second, so nothing can lock up.
 - **The task belongs to who asked first.** If that person loses the right, it ends for the second one as well, who has to click again.
 - **Without a [KEK](../configuration.md#the-ca-key-encryption-key)** nothing can be stored, so a reading is refused after ten seconds as before.
 - **The activity log** has the request with `waiting_task`, and a second row with the result once it was read. A task that ends without a reading is only in the list of tasks.
@@ -56,4 +58,5 @@ a restart an hour later; the containers page that reads when it is opened; and t
 ## Where it is
 
 `internal/operations/waiting_reads.go` starts and gives up; `internal/storage/waiting_reads.go` has the order and the one per host and kind.
-The tests in `waiting_reads_test.go` take all places and cover a restart, two replicas, a revoked and an expired token, a lost right, an archived host, and the turns, on SQLite and PostgreSQL.
+The tests in `waiting_reads_test.go` take all places and cover a restart, two replicas, a revoked and an expired token, a lost right, an archived host, the turns, and the places that readings leave to actions, on SQLite and PostgreSQL.
+`newDetached` in `places.go` has both numbers.
