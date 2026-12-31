@@ -1,10 +1,10 @@
 ---
 // One film. Only its poster comes with the page: the video, from another host,
-// is fetched after the click, or at once when a shared link leads to it.
-import "@agentoria/teevy/style.css";
+// and the player (teevy) are fetched after the click, or at once when a shared
+// link leads to it.
 import { clock, posterOf, type Shown } from "../lib/films.ts";
 import { type Lang, ui } from "../lib/i18n.ts";
-import { MEDIA } from "../../site.config.ts";
+import { MEDIA, PLAYER } from "../../site.config.ts";
 
 interface Props { film: Shown; lang: Lang; caption?: boolean; diagram?: boolean }
 const { film, lang, caption = true, diagram } = Astro.props;
@@ -13,7 +13,7 @@ const words = ui(lang);
 const label = words.film.replace("{title}", film.title).replace("{seconds}", String(film.seconds));
 ---
 <figure class="film" data-pagefind-ignore>
-  <button type="button" aria-label={label} data-film={url} data-id={film.id} data-title={film.title} data-seconds={film.seconds}>
+  <button type="button" aria-label={label} data-film={url} data-id={film.id} data-video={film.video} data-title={film.title} data-player={PLAYER}>
     <img src={posterOf(film.file, diagram)} alt="" width="1280" height="720" loading="lazy" decoding="async" />
     <span class="play" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4.5 2.6v10.8L13 8z" /></svg>{clock(film.seconds)}</span>
   </button>
@@ -21,27 +21,31 @@ const label = words.film.replace("{title}", film.title).replace("{seconds}", Str
   <noscript><a class="small" href={url}>{label}</a></noscript>
 </figure>
 <script>
-  import { mount, parseClip } from "@agentoria/teevy";
-  /** Puts the player in place of the poster. */
+  /** Puts the video in place of the poster, and the player around it. The browser's own controls come only if the player does not. */
   function open(button: HTMLButtonElement) {
-    const { film = "", id = "", title = "", seconds } = button.dataset;
-    const video = document.createElement("video");
+    const { film = "", id = "", video: name = "", title = "", player: script = "" } = button.dataset;
+    const video = document.createElement("video"), player = document.createElement("teevy-player");
     video.poster = button.querySelector("img")!.currentSrc;
     video.src = film;
     video.preload = "metadata";
     video.playsInline = true;
     video.ariaLabel = title;
-    button.replaceWith(video);
-    return mount(video, { id, lang: document.documentElement.lang.startsWith("zh") ? "zh" : "en", seconds: Number(seconds) });
+    player.setAttribute("name", id);
+    player.setAttribute("video", name);
+    player.append(video);
+    const here = document.activeElement === button; // Who pressed a key stays in the player.
+    button.replaceWith(player);
+    const plain = () => { video.controls = true; if (here) video.focus({ preventScroll: true }); }, late = setTimeout(plain, 3000);
+    import(/* @vite-ignore */ script).then(() => {
+      clearTimeout(late);
+      if (here) player.focus({ preventScroll: true });
+    }, plain);
+    return video;
   }
-  const shared = parseClip(location.hash)?.video;
+  const shared = new URLSearchParams(location.hash.slice(1)).get("video");
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-film]")) {
-    if (button.dataset.id === shared) { open(button); continue; }
-    button.addEventListener("click", () => {
-      const start = open(button).root.querySelector<HTMLElement>(".teevy-big")!;
-      start.focus({ preventScroll: true }); // Who pressed a key stays in the player.
-      start.click();
-    });
+    if (button.dataset.id === shared) open(button);
+    else button.addEventListener("click", () => { open(button).play().catch(() => {}); }); // The player says what is wrong.
   }
 </script>
 <style>
@@ -51,7 +55,8 @@ const label = words.film.replace("{title}", film.title).replace("{seconds}", Str
   .film > button { position: relative; overflow: hidden; padding: 0; color: inherit; cursor: pointer; }
   .film > button:hover { border-color: var(--color-border-strong); }
   .film img { width: 100%; height: 100%; object-fit: cover; border: 0; border-radius: 0; }
-  .film > :global(.teevy) { --teevy-ink: var(--color-text-primary); --teevy-soft: var(--color-text-secondary); --teevy-tint: var(--color-surface); --teevy-raised: var(--color-border-strong); }
+  .film > :global(teevy-player) { display: block; --teevy-ink: var(--color-text-primary); --teevy-soft: var(--color-text-secondary); --teevy-tint: var(--color-surface); --teevy-raised: var(--color-border-strong); }
+  .film :global(teevy-player > video) { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-lg); background: #000; }
   .play { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; font: 500 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--color-text-primary); background: var(--color-rail); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); }
   @media (max-width: 540px) { .play { right: 4px; bottom: 4px; gap: 2px; padding: 0 5px 0 3px; font-size: 11px; line-height: 18px; } .play svg { width: 10px; } }
   button:hover .play { color: var(--color-brand-fg); background: var(--color-brand); }

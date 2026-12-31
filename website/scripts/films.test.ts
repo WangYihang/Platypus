@@ -3,7 +3,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { type Film, WEB, read, readFilms } from "../src/lib/data.ts";
-import { allFilms, clock, filmsOn, listed, placeIn, posterOf } from "../src/lib/films.ts";
+import { allFilms, clock, filmsOn, listed, placeIn, posterOf, videoList } from "../src/lib/films.ts";
 import { ZH } from "../src/lib/i18n.ts";
 import { idsOf, published, translated } from "../src/lib/guides.ts";
 
@@ -45,6 +45,12 @@ test("both pages have films, and every replaced one its other film", () => {
     assert.deepEqual(filmsOn("/", ZH).map((f) => f.id), ["wrong-rule", "cloud-agent"]);
     assert.deepEqual(filmsOn("/", "en"), []);
     for (const { id, replaced_by } of readFilms()) assert.ok(!replaced_by || readFilms().some((f) => f.id === replaced_by), `${id}: no film ${replaced_by}`);
+});
+
+test("the video server is told of each film in each language, with its place on the page of all films", () => {
+    const both = film({ id: "a", en: { file: "a-en-v1.mp4", seconds: 20, title: "a", text: "a" } });
+    assert.deepEqual(videoList([both, film({ id: "b", release: "v2.3.0" })], "v2.2.0"), [{ id: "a-en", title: "a", page: "/videos/#a", seconds: 20 }, { id: "a-zh", title: "x", page: "/zh/videos/#a", seconds: 30 }]);
+    for (const { id } of videoList()) assert.match(id, /^[\w.-]{1,200}$/);
 });
 
 test("a film goes before the first section or below its heading", () => {

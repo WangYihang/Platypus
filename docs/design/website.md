@@ -65,12 +65,14 @@ The pictures on the other pages are from `docs/screenshots`, taken with `task e2
 
 ## Films
 
-`data/films.yaml` lists the films, with the page of each; its head explains the fields. The files are in a public bucket behind `MEDIA` (`site.config.ts`), not in the repository, and their posters are in `public/films`. The first page shows a diagram from the film instead of its cover, `<name>-diagram.webp`: the covers are made for a list of films and are too loud between the other sections. `Film.astro` shows the poster, and fetches the video from there only after a click. The player is [teevy](https://www.npmjs.com/package/@agentoria/teevy); a shared link names the film by its `id`, so a new file name does not break it.
+`data/films.yaml` lists the films, with the page of each; its head explains the fields. The files are in a public bucket behind `MEDIA` (`site.config.ts`), not in the repository, and their posters are in `public/films`. The first page shows a diagram from the film instead of its cover, `<name>-diagram.webp`: the covers are made for a list of films and are too loud between the other sections. `Film.astro` shows the poster, and fetches the video from there only after a click. The player is [teevy](https://www.npmjs.com/package/@agentoria/teevy), one script from `PLAYER` (`site.config.ts`), so a new version of it needs no change here. It is also fetched only after the click; if it does not come, the browser's own player plays the film. A shared link names the film by its `id`, so a new file name does not break it. Such a link opens the player with the page.
 
 - A film is shown from the release on that it names, by the newest release that the build knows, and not in the docs of older ones. A page shows films in its own language only.
 - `/videos/` and `/zh/videos/` list all films (`Videos.astro`). A film with `only_listed` is only there. One with `replaced_by` is not there, and its old address there leads to the other film.
 - A film with `on: /#cloud-agent` takes the place of the picture in the section on cloud agents (`docs/screenshots/ai-agents.webp`).
 - `Doc.astro` puts a film into a guide. The Markdown does not know of it, so GitHub and *Help* in the web UI, which may have no internet, show none.
+- Below a film, visitors mark a moment as useful, funny and so on, and see the marks of others and how long the film was watched. The server that has the player's script keeps this, only as totals; it is asked for it when the film plays. There a film is `<id>-en` or `<id>-zh`, as the two differ in length. `/videos.json`, written from `films.yaml` in the build, tells the server which films there are.
+- For a preview with another server, set `PLAYER_URL` in the build.
 - Upload a film before the site that names it is published: the build does not ask whether the file is there.
 - For a preview with local files, build with `MEDIA_URL=http://127.0.0.1:4399/platypus`. The server there must answer range requests.
 
