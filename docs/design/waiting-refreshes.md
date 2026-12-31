@@ -16,6 +16,7 @@ state, table or migration. The only new word is the code `server_busy`, for one 
 | Host: [wide](waiting-refreshes/1-host-1440.webp), [narrow](waiting-refreshes/1-host-390.webp) | Since when it waits, that it starts by itself, and *Cancel* beside *Collect now*. Chinese: [wide](waiting-refreshes/1-host-zh-1440.webp), [narrow](waiting-refreshes/1-host-zh-390.webp) |
 | List of tasks: [wide](waiting-refreshes/2-tasks-1440.webp), [narrow](waiting-refreshes/2-tasks-390.webp) | *Waiting* in place of *Running*. Chinese: [wide](waiting-refreshes/2-tasks-zh-1440.webp), [narrow](waiting-refreshes/2-tasks-zh-390.webp) |
 | The task: [wide](waiting-refreshes/3-task-1440.webp), [narrow](waiting-refreshes/3-task-390.webp) | Why it waits, and *Stop task…*. Chinese: [wide](waiting-refreshes/3-task-zh-1440.webp), [narrow](waiting-refreshes/3-task-zh-390.webp) |
+| Status bar, on a wide screen | *1 task waiting* while every unfinished task waits, and *running* as soon as one runs. |
 
 ## What was decided
 
