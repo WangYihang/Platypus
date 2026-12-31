@@ -11,7 +11,7 @@ import (
 
 // tsWriter writes the types of the web UI and those of the TypeScript client.
 type tsWriter struct {
-	names map[string]string
+	module string // where the types are, in front of their names
 	// open: one of a few words may also be another one, of a newer server. The
 	// web UI comes with its server and lists them all.
 	open bool
@@ -29,7 +29,7 @@ func (w *tsWriter) typeOf(s *schema) string {
 func (w *tsWriter) typeWithoutNull(s *schema) string {
 	switch {
 	case s.Ref != "":
-		return w.names[strings.TrimPrefix(s.Ref, refPrefix)]
+		return w.module + strings.TrimPrefix(s.Ref, refPrefix)
 	case len(s.AllOf) > 0:
 		parts := make([]string, len(s.AllOf))
 		for i, part := range s.AllOf {
@@ -124,7 +124,7 @@ const tsHeader = "// Written by scripts/api_types from docs/swagger.json; DO NOT
 	"// Is a type wrong, correct it in Go and run `task gen -- swagger`.\n"
 
 func typescript(d *description, open bool) string {
-	w := &tsWriter{names: d.names, open: open}
+	w := &tsWriter{open: open}
 	w.out.WriteString(tsHeader)
 	for _, name := range slices.Sorted(maps.Keys(d.types)) {
 		w.definition(name, d.types[name])

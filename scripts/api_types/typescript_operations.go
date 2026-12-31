@@ -12,7 +12,7 @@ import (
 // typescriptOperations are the methods of the TypeScript client, the same as
 // those of the Go client. What they take and return keeps the names of the API.
 func typescriptOperations(d *description) (string, error) {
-	w := &tsWriter{names: qualified(d.names), open: true}
+	w := &tsWriter{module: "t.", open: true}
 	var methods, queries strings.Builder
 	owners := map[string]string{}
 	for _, o := range d.operations {
@@ -37,18 +37,9 @@ func typescriptOperations(d *description) (string, error) {
 		methods.String() + "}\n" + queries.String(), nil
 }
 
-// qualified puts the module of the types in front of their names.
-func qualified(names map[string]string) map[string]string {
-	out := map[string]string{}
-	for full, name := range names {
-		out[full] = "t." + name
-	}
-	return out
-}
-
 // operation returns the method, and the interface of its optional questions.
 func (w *tsWriter) operation(o *operation, name string) (method, query string, err error) {
-	c := &tsCall{path: o.path, notes: []string{o.Summary, o.Description}, optional: tsWriter{names: w.names, open: true}}
+	c := &tsCall{path: o.path, notes: []string{o.Summary, o.Description}, optional: tsWriter{module: w.module, open: true}}
 	for _, p := range o.Parameters {
 		if err := c.add(p, w.typeOf(&p.schema)); err != nil {
 			return "", "", err

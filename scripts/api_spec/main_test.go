@@ -32,6 +32,9 @@ const description = `{
 		"put": {"operationId": "wrong", "tags": ["other"], "parameters": [
 			{"name": "path", "in": "query", "required": true, "type": "string"},
 			{"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/text"}}
+		]},
+		"get": {"operationId": "page_figures", "tags": ["hosts"], "x-web-ui": true, "parameters": [
+			{"name": "address", "in": "query", "type": "string", "example": "a"}
 		]}
 	}}
 }`
@@ -44,6 +47,7 @@ func TestComplete(t *testing.T) {
 	err := complete(&api, map[string]access.Need{
 		"POST /hosts/:hid": {Permissions: []string{"hosts:annotate"}, Session: true},
 		"PUT /hosts/:hid":  {},
+		"GET /hosts/:hid":  {Nobody: true},
 	})
 	for _, want := range []string{"rules.go differ", `the group "other"`, "the parameter path", `no example:"…" for body.text`} {
 		if err == nil || !strings.Contains(err.Error(), want) {
@@ -52,6 +56,9 @@ func TestComplete(t *testing.T) {
 	}
 	if err != nil && strings.Contains(err.Error(), "tag_host") {
 		t.Errorf("nothing is wrong with tag_host: %v", err)
+	}
+	if e := api.Paths.Paths["/hosts/{hid}"].Get.Parameters[0].Example; e != nil {
+		t.Errorf("page_figures has the example %v where Swagger 2.0 allows none", e)
 	}
 	op := api.Paths.Paths["/hosts/{hid}"].Post
 	got, err := json.Marshal([]any{op.Extensions, op.Parameters[0].Extensions, op.Parameters[1].Example})

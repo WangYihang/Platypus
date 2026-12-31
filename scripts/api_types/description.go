@@ -5,16 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"regexp"
 	"slices"
 	"strings"
 )
 
-// description is docs/swagger.json with the short names.
+// description is docs/swagger.json.
 type description struct {
-	types      map[string]*schema // by short name
-	names      map[string]string  // the short name of each full one
-	operations []*operation       // by id
+	types      map[string]*schema
+	operations []*operation // by id
 }
 
 // operation is one method of a route.
@@ -96,6 +94,7 @@ type schema struct {
 	MaxLength any `json:"maxLength"`
 	VarNames  any `json:"x-enum-varnames"`
 	Comments  any `json:"x-enum-comments"`
+	GoType    any `json:"x-go-type"`
 }
 
 // additional is the type of a map's values: a schema, or true for any.
@@ -121,47 +120,15 @@ func strictly(raw []byte, into any) error {
 
 const refPrefix = "#/definitions/"
 
-var separator = regexp.MustCompile(`[./_]`)
-
 func upperFirst(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 
-// shortNames turns internal_api.hostResponse into HostResponse. Where two
-// packages have the same name, both get the package in front. A generic type,
-// operations.ReportList-operations_AlertView, becomes ReportListAlertView.
-// The Python client names them the same way (sdk/python/generate.py).
-func shortNames(definitions map[string]json.RawMessage) (map[string]string, error) {
-	short := func(parts []string) string { return upperFirst(parts[len(parts)-1]) }
-	count := map[string]int{}
-	for full := range definitions {
-		if !strings.Contains(full, "-") {
-			count[strings.ToLower(short(separator.Split(full, -1)))]++
-		}
-	}
-	names, owners := map[string]string{}, map[string]string{}
-	for full := range definitions {
-		var name strings.Builder
-		for typ := range strings.SplitSeq(full, "-") {
-			parts := separator.Split(typ, -1)
-			if count[strings.ToLower(short(parts))] > 1 {
-				name.WriteString(upperFirst(parts[len(parts)-2]))
-			}
-			name.WriteString(short(parts))
-		}
-		if other, ok := owners[name.String()]; ok {
-			return nil, fmt.Errorf("%s and %s are both %s", full, other, name.String())
-		}
-		names[full], owners[name.String()] = name.String(), full
-	}
-	return names, nil
-}
-
-// typeName is the short name of the type that s points to, "" when s has a
+// typeName is the name of the type that s points to, "" when s has a
 // type of its own. A field with a text of its own has its type in allOf.
 func (d *description) typeName(s *schema) string {
 	if len(s.AllOf) == 1 {
 		s = s.AllOf[0]
 	}
-	return d.names[strings.TrimPrefix(s.Ref, refPrefix)]
+	return strings.TrimPrefix(s.Ref, refPrefix)
 }
 
 func parse(swagger []byte) (*description, error) {
@@ -172,15 +139,11 @@ func parse(swagger []byte) (*description, error) {
 	if err := json.Unmarshal(swagger, &api); err != nil {
 		return nil, err
 	}
-	names, err := shortNames(api.Definitions)
-	if err != nil {
-		return nil, err
-	}
-	d := &description{names: names, types: map[string]*schema{}}
-	for full, name := range names {
+	d := &description{types: map[string]*schema{}}
+	for name, raw := range api.Definitions {
 		s := &schema{}
-		if err := strictly(api.Definitions[full], s); err != nil {
-			return nil, fmt.Errorf("%s: %w", full, err)
+		if err := strictly(raw, s); err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 		d.types[name] = s
 	}

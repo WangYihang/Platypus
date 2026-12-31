@@ -1,7 +1,8 @@
 // api_spec completes the API description that swag writes, swagger.json and
 // swagger.yaml, with what the annotations do not say: what a caller needs, from
 // the rules that internal/server/access tests, an example of each request, and
-// code for those that the SDKs and platypus-cli have a call for.
+// code for those that the SDKs and platypus-cli have a call for. It also gives
+// types and numbers what other generators need (generators.go).
 // Run it with `task gen -- swagger`.
 package main
 
@@ -42,7 +43,7 @@ func run(dir string) error {
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(complete(&api, needs), addSamples(&api)); err != nil {
+	if err := errors.Join(complete(&api, needs), addSamples(&api), forGenerators(&api)); err != nil {
 		return err
 	}
 	out, err := json.MarshalIndent(&api, "", "    ")
@@ -98,11 +99,13 @@ func mistakes(op *spec.Operation, need access.Need, groups map[string]bool) []er
 }
 
 func addExamples(api *spec.Swagger, op *spec.Operation) []error {
-	if webUI, _ := op.Extensions.GetBool("x-web-ui"); webUI {
-		return nil // the reference leaves them out
-	}
+	webUI, _ := op.Extensions.GetBool("x-web-ui") // the reference leaves them out
 	var wrong []error
 	for i := range op.Parameters {
+		if webUI {
+			op.Parameters[i].Example = nil // Swagger 2.0 has it in a schema only
+			continue
+		}
 		if err := addExample(api, op, &op.Parameters[i]); err != nil {
 			wrong = append(wrong, err)
 		}
