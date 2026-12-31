@@ -163,6 +163,11 @@ function tasks(): FakeTask[] {
     ];
 }
 
+/** A reading of the hardware that waits for a free place on the server. */
+const waitingRead = (): FakeTask => ({
+    id: "task-waits", kind: "inventory_read", title: "hardware", request: {}, created_at_ms: Date.now(), rows: hosts(now, { state: "queued" }),
+});
+
 /** Those of a single host, for the picture of the list. */
 function onOneHost(): FakeTask[] {
     const one = (id: string, minutes: number, seconds: number, kind: string, title: string, seq: number, row: { state: State } & Record<string, unknown>, percent?: number): FakeTask => {
@@ -278,8 +283,8 @@ function fileTask(id: string, body: FileSend): FakeTask {
 }
 
 /** Answers the task routes of every project; retries, keyChanges and sent are what was sent. */
-export async function fakeTasks(page: Page, { single = false } = {}) {
-    const all = [...(single ? onOneHost() : []), ...tasks()].sort((a, b) => b.created_at_ms - a.created_at_ms);
+export async function fakeTasks(page: Page, { single = false, waits = false } = {}) {
+    const all = [...(waits ? [waitingRead()] : []), ...(single ? onOneHost() : []), ...tasks()].sort((a, b) => b.created_at_ms - a.created_at_ms);
     const keyChanges: KeyChange[] = [];
     await page.route(/\/api\/v1\/projects\/[^/]+\/ssh_keys\/(add|remove)$/, (route) => {
         const body = route.request().postDataJSON() as KeyChange;
