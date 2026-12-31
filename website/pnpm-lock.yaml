@@ -12,6 +12,9 @@ importers:
 
   .:
     devDependencies:
+      '@agentoria/teevy':
+        specifier: ^0.1.0
+        version: 0.1.0
       '@astrojs/check':
         specifier: ^0.9.12
         version: 0.9.12(prettier@3.10.3)(typescript@6.0.3)
@@ -50,6 +53,10 @@ importers:
         version: 6.0.3
 
 packages:
+
+  '@agentoria/teevy@0.1.0':
+    resolution: {integrity: sha512-/O3k3pR8vtQhe2GQxk1nwqROKAMsUPgzJBU5eF19QPJVlOsMZF/BKkmkWOVhUlww1NZWalGXDKHcrzGbu7A/lQ==}
+    engines: {node: '>=22.18'}
 
   '@astrojs/astro2tsx@0.1.6':
     resolution: {integrity: sha512-dbGUIf6YyX7Rba7pdspLMfixXGz0+0jlcs490FJjeupJHKjACC4kFBpPPSBAUbpCNVuZomr9u1/4F0vNCrHmZQ==}
@@ -1687,6 +1694,8 @@ packages:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
+
+  '@agentoria/teevy@0.1.0': {}
 
   '@astrojs/astro2tsx@0.1.6':
     dependencies:
