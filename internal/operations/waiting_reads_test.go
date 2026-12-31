@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -58,7 +59,7 @@ func (f *fullServer) agents(t *testing.T, ids ...string) *core.AgentLinkService 
 func (f *fullServer) server(places int, links *core.AgentLinkService) *Service {
 	b := NewBulkTasks(f.db, links, nil)
 	b.Drain = drain.New()
-	b.hosts.detached = newPlaces(places, "readings and actions")
+	b.hosts.reading, b.hosts.acting = newDetached(places, places)
 	s := New(Deps{DB: f.db, Links: links, BulkTasks: b})
 	s.readWait = 0
 	return s
@@ -99,10 +100,10 @@ func (f *fullServer) end(t *testing.T, id string) *storage.BulkTaskHost {
 	return nil
 }
 
-// take takes the only place.
+// take takes the only place for readings.
 func (f *fullServer) take(t *testing.T) (free func()) {
 	t.Helper()
-	free = f.svc.detached.free()
+	free = f.svc.reading.free()
 	if free == nil {
 		t.Fatal("no place is free")
 	}
@@ -154,7 +155,7 @@ func TestWaitingRead(t *testing.T) {
 	if h := f.end(t, id); h.State != storage.BulkSucceeded {
 		t.Errorf("the end: %+v", h)
 	}
-	within(t, "both hosts read", func() bool { return len(f.reads()) == 2 && len(f.svc.detached.taken) == 0 })
+	within(t, "both hosts read", func() bool { return len(f.reads()) == 2 && len(f.svc.reading.taken) == 0 })
 	if got := f.reads(); got[0] != f.hostA.AgentID {
 		t.Errorf("not in turn: %v", got)
 	}
@@ -198,6 +199,123 @@ func TestNoTaskForAnAction(t *testing.T) {
 	}
 	if got := tasksOf(t, f.fixture, "admin"); len(got) != 0 || len(f.reads()) != 0 {
 		t.Errorf("tasks %+v, asked %v", got, f.reads())
+	}
+}
+
+// Readings leave places for actions, which may take all of them.
+func TestReadingsLeavePlacesForActions(t *testing.T) {
+	defer func(d time.Duration) { placeWait = d }(placeWait)
+	placeWait = 10 * time.Millisecond
+	f := newFullServer(t, 1)
+	f.svc.bulk.hosts.reading, f.svc.bulk.hosts.acting = newDetached(2, 1)
+	f.svc.reading, f.svc.acting = f.svc.bulk.hosts.reading, f.svc.bulk.hosts.acting
+	restart := func() error {
+		res, err := f.svc.BulkPluginCall.Do(t.Context(), f.callers["admin"], &BulkPluginCallRequest{
+			BulkRequest: BulkRequest{Project: "A", Agents: []string{f.dbA.AgentID}},
+			PluginID:    "com.platypus.sys-systemd-linux", Method: "unit_action", Payload: []byte(`{"name":"nginx.service","action":"restart"}`),
+		})
+		if err == nil && len(res.Replies) == 1 && res.Replies[0].Err != "" {
+			return errors.New(res.Replies[0].Err)
+		}
+		return err
+	}
+	read := f.take(t) // all that readings may have
+	id := f.asks(t, f.callers["operator"], f.hostA)
+	if err := restart(); err != nil || !slices.Contains(f.reads(), f.dbA.AgentID) || slices.Contains(f.reads(), f.hostA.AgentID) {
+		t.Errorf("an action beside readings: %v, asked %v", err, f.reads())
+	}
+	read()
+	if h := f.end(t, id); h.State != storage.BulkSucceeded {
+		t.Errorf("the reading: %+v", h)
+	}
+	within(t, "the place is back", func() bool { return len(f.svc.reading.taken) == 0 })
+
+	first, second := f.svc.acting.free(), f.svc.acting.free()
+	if first == nil || second == nil {
+		t.Fatal("actions cannot have all places")
+	}
+	if err := restart(); KindOf(err) != apierror.CodeUnavailable {
+		t.Errorf("one action too many: %v", err)
+	}
+	id = f.asks(t, f.callers["operator"], f.hostA)
+	first() // is not for readings
+	if h := hostRows(t, f.db, id)[f.hostA.AgentID]; h.State != storage.BulkQueued {
+		t.Errorf("read in a place for actions: %+v", h)
+	}
+	second()
+	if h := f.end(t, id); h.State != storage.BulkSucceeded {
+		t.Errorf("the reading after the actions: %+v", h)
+	}
+}
+
+// The numbers hold whoever comes when, and are the same for all parts of a server.
+func TestPlacesOfAServer(t *testing.T) {
+	b := NewBulkTasks(storagetest.OpenDB(t), core.NewAgentLinkService(), nil)
+	rest, mcp := New(Deps{DB: b.db, BulkTasks: b}), New(Deps{DB: b.db, BulkTasks: b})
+	if rest.reading != mcp.reading || rest.acting != mcp.acting || rest.reading != b.hosts.reading {
+		t.Fatal("each has places of its own")
+	}
+	fill := func(p places) (n int, empty func()) {
+		var all []func()
+		for done := p.free(); done != nil; done = p.free() {
+			all = append(all, done)
+		}
+		return len(all), func() {
+			for _, done := range all {
+				done()
+			}
+		}
+	}
+	r, noReads := fill(mcp.reading)
+	a, noActs := fill(rest.acting)
+	if r != maxDetachedReads || r+a != maxDetached {
+		t.Errorf("%d readings, and %d actions beside them", r, a)
+	}
+	noReads()
+	noActs()
+	if a, noActs = fill(rest.acting); a != maxDetached {
+		t.Errorf("%d actions", a)
+	}
+	noActs()
+
+	var reads, all, mostReads, most atomic.Int64
+	enter := func(n, highest *atomic.Int64) {
+		now := n.Add(1)
+		for old := highest.Load(); now > old && !highest.CompareAndSwap(old, now); old = highest.Load() {
+		}
+	}
+	var wg sync.WaitGroup
+	for i := range 3 * maxDetached {
+		wg.Go(func() {
+			from := rest.acting
+			if i%3 > 0 {
+				from = mcp.reading
+			}
+			for range 20 {
+				done, err := from.wait(t.Context())
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				enter(&all, &most)
+				if i%3 > 0 {
+					enter(&reads, &mostReads)
+				}
+				time.Sleep(100 * time.Microsecond)
+				if i%3 > 0 {
+					reads.Add(-1)
+				}
+				all.Add(-1)
+				done()
+			}
+		})
+	}
+	wg.Wait()
+	if mostReads.Load() > maxDetachedReads || most.Load() > maxDetached {
+		t.Errorf("at most %d readings and %d in total", mostReads.Load(), most.Load())
+	}
+	if len(rest.acting.taken) != 0 || len(rest.acting.kept) != 0 {
+		t.Error("places are not given back")
 	}
 }
 
@@ -246,7 +364,7 @@ func TestWaitingReadsTakeTurns(t *testing.T) {
 		t.Errorf("read %v", read)
 	}
 	close(hold)
-	within(t, "all are read", func() bool { return len(f.reads()) == 5 && len(f.svc.detached.taken) == 0 })
+	within(t, "all are read", func() bool { return len(f.reads()) == 5 && len(f.svc.reading.taken) == 0 })
 }
 
 // Somebody cancels it, and it is not read.
@@ -427,7 +545,7 @@ func TestWaitingReadsOfTwoReplicas(t *testing.T) {
 		s.readWait = 0
 		var all []func()
 		for {
-			done := s.detached.free()
+			done := s.reading.free()
 			if done == nil {
 				break
 			}

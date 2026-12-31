@@ -229,7 +229,7 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 	b.hosts.bulk = b
 	b.hosts.chain = b.hosts.defaultChain()
 	b.hosts.reporting.places = newPlaces(maxHostReports, "reports")
-	b.hosts.detached = newPlaces(maxDetached, "readings and actions")
+	b.hosts.reading, b.hosts.acting = newDetached(maxDetached, maxDetachedReads)
 	b.hosts.registerInventory()
 	b.hosts.registerReadAgain()
 	b.packages, b.compared, b.sshKeysNow = b.collectPackages, b.compareNow, b.collectSSHKeys

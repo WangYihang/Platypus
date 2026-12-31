@@ -219,8 +219,9 @@ type Service struct {
 	included    func(pluginID string) string
 	// comparing limits comparisons, reporting host reports.
 	comparing places
-	// detached limits readings and actions, which go on when nobody waits.
-	detached places
+	// reading and acting limit readings and actions, which go on when nobody
+	// waits.
+	reading, acting places
 	// follows: bulk is the runner that the server started. Another one would
 	// take the followed tasks of this service for lost.
 	follows bool
@@ -829,7 +830,7 @@ func New(d Deps) *Service {
 	if s.bulk == nil {
 		s.bulk = NewBulkTasks(d.DB, d.Links, d.Distributor)
 	}
-	s.upg, s.reporting.places, s.detached = s.bulk.Upgrades, s.bulk.hosts.reporting.places, s.bulk.hosts.detached
+	s.upg, s.reporting.places, s.reading, s.acting = s.bulk.Upgrades, s.bulk.hosts.reporting.places, s.bulk.hosts.reading, s.bulk.hosts.acting
 	s.chain = s.defaultChain()
 	s.registerProjects()
 	s.registerHosts()

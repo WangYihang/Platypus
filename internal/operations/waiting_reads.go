@@ -28,8 +28,9 @@ const maxReadWait = time.Hour
 // waitingReads is what one server process knows of them.
 type waitingReads struct {
 	mu sync.Mutex
-	// starting: startReads runs.
-	starting bool
+	// starting: startReads runs. again: it was called meanwhile, and what it
+	// was called for may be stored after the last look.
+	starting, again bool
 	// away is since when the host of a task was offline at its turn. Only
 	// startReads uses it.
 	away map[string]time.Time
@@ -73,15 +74,15 @@ func (s *Service) placeToRead(ctx context.Context, c *Call, host *storage.Host, 
 		return func() {}, nil
 	}
 	if !task || !s.follows {
-		return s.detached.take(ctx)
+		return s.reading.take(ctx)
 	}
-	if done := s.detached.free(); done != nil {
+	if done := s.reading.free(); done != nil {
 		return done, nil
 	}
 	if !s.bulk.readsWait() { // else it would go before those that wait
 		soon, cancel := context.WithTimeout(ctx, s.readWait)
 		defer cancel()
-		if done, err := s.detached.wait(soon); err == nil {
+		if done, err := s.reading.wait(soon); err == nil {
 			return done, nil
 		}
 	}
@@ -94,7 +95,7 @@ func (s *Service) placeToRead(ctx context.Context, c *Call, host *storage.Host, 
 	}
 	// As without a KEK. Then it is as for an action.
 	log.L.WarnContext(ctx, "waiting_read.not_stored", "read", read, "error", err.Error(), "cause", errors.Unwrap(err))
-	return s.detached.take(ctx)
+	return s.reading.take(ctx)
 }
 
 // readLater stores a reading that waits for a place, or returns the one that
@@ -210,6 +211,7 @@ func (b *BulkTasks) tendReads(ctx context.Context) {
 func (b *BulkTasks) startReads() {
 	b.reads.mu.Lock()
 	defer b.reads.mu.Unlock()
+	b.reads.again = b.reads.starting
 	if b.reads.starting || b.Drain.Draining() {
 		return
 	}
@@ -217,14 +219,19 @@ func (b *BulkTasks) startReads() {
 	go func() {
 		ctx, end := b.Drain.UntilBegin(context.Background())
 		defer end()
-		defer func() {
-			b.reads.mu.Lock()
-			defer b.reads.mu.Unlock()
-			b.reads.starting = false
-		}()
-		for b.startRead(ctx) {
+		for b.startRead(ctx) || b.lookAgain(ctx) {
 		}
 	}()
+}
+
+// lookAgain is whether startReads was called since it began or last looked
+// again. If not, it ends.
+func (b *BulkTasks) lookAgain(ctx context.Context) bool {
+	b.reads.mu.Lock()
+	defer b.reads.mu.Unlock()
+	again := b.reads.again && ctx.Err() == nil
+	b.reads.starting, b.reads.again = again, false
+	return again
 }
 
 // startRead waits for a place and starts the reading whose turn it is then. It
@@ -233,7 +240,7 @@ func (b *BulkTasks) startRead(ctx context.Context) bool {
 	if b.nextRead(ctx) == "" {
 		return false
 	}
-	done, err := b.hosts.detached.wait(ctx)
+	done, err := b.hosts.reading.wait(ctx)
 	if err != nil {
 		return false
 	}

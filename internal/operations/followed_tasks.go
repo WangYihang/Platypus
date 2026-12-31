@@ -28,9 +28,13 @@ const (
 	taskKindContainerAction = "container_action"
 )
 
-// maxDetached is how many readings and actions go on at a time, on one server.
-// A reading that finds no place waits as a task (waiting_reads.go).
-const maxDetached = 500
+// maxDetached is how many readings and actions go on at a time, on one server,
+// and maxDetachedReads how many of them are readings (newDetached). A reading
+// that finds no place waits as a task (waiting_reads.go).
+const (
+	maxDetached      = 500
+	maxDetachedReads = 400
+)
 
 func scanTaskKind() bulkKind {
 	return bulkKind{action: authz.HostsScan, retry: (*Service).retryScan, cancel: (*Service).cancelJobOf}

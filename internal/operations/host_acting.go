@@ -42,7 +42,7 @@ func actings(acts []storage.HostAct) []Acting {
 // something is done to the same target on one of the hosts. name is that of the
 // target for people. do returns why it failed, on single hosts by their id.
 func (s *Service) act(ctx context.Context, c *Call, hosts []*storage.Host, a acted, do func(context.Context) (map[string]error, error)) error {
-	done, err := s.detached.take(ctx)
+	done, err := s.acting.take(ctx)
 	if err != nil {
 		return err
 	}
