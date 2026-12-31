@@ -45,7 +45,7 @@ for (const page of pages) {
     const base = new URL(`${BASE}/${page.replace(/index\.html$/, "")}`, SITE);
     // Every tag is read whole, so that one inside of an attribute is no tag.
     for (const [, tag = "", attrs = ""] of html.matchAll(/<([a-z][\w-]*)((?:"[^"]*"|[^">])*)>/g)) {
-        if (!["a", "img", "script", "link", "source", "iframe", "video"].includes(tag)) continue;
+        if (!["a", "img", "script", "link", "source", "iframe", "video", "track"].includes(tag)) continue;
         const get = (n: string) => attrs.match(new RegExp(`\\s${n}="([^"]*)"`))?.[1]?.replaceAll("&amp;", "&");
         if (tag === "img" && get("alt") === undefined) wrong.add(`${page}: image without alt: ${get("src")}`);
         const refs = [get("href"), get("src"), ...(get("srcset") ?? "").split(",").map((s) => s.trim().split(/\s+/)[0])].flatMap((ref) => ref || []);

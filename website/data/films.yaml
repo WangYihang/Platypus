@@ -13,6 +13,10 @@
 #           docs/: at the end of its introduction, or below the heading with the English
 #           id after the "#".
 # seconds   the length, rounded; the button says it.
+# chapters  the sections on the time line of the player, if there are any, each "0:35 Title":
+#           the first at 0:00, the others in their order and before the end. Two or three do for
+#           a film below a minute. The title is short, for a phone; quote one with ": " in it.
+#           A film that is cut anew needs its chapters checked: en and zh differ in length.
 # replaced_by  another film that tells the same. This one is then only at "on", and its
 #           address on the page of all films leads to the other.
 # more      the page of docs/, or its section, that a film on the first page belongs to.
@@ -27,12 +31,22 @@
     title: A firewall rule locks out its author
     text: The same slip with SSH and with Platypus, where the host next to it relays. Connecting through other hosts is off by default.
     only_listed: true
+    chapters:
+      - 0:00 Password guesses
+      - 0:22 Slip with SSH
+      - 0:40 Slip with Platypus
+      - 0:50 Neighbour relays
   zh:
     file: guest-wifi-zh-v2.mp4
     seconds: 70
     title: 防火墙规则写错，自己也被拦
     text: 同样写错规则，对比使用 SSH 和 Platypus；后者改由旁边的主机中转。经由其他主机连接默认关闭。
     only_listed: true
+    chapters:
+      - 0:00 访客尝试猜测密码
+      - 0:22 用 SSH 写错规则
+      - 0:40 换用 Platypus
+      - 0:50 旁边的主机中转
 - id: two-networks
   release: v2.2.0
   on: hosts-behind-hosts.md
@@ -42,12 +56,22 @@
     title: Machines in another network
     text: Two machines that the office cannot reach directly, first by hopping with SSH, then with Platypus through a host in both networks. This is off by default.
     only_listed: true
+    chapters:
+      - 0:00 Two networks
+      - 0:12 Hop with SSH
+      - 0:37 Now with Platypus
+      - 0:45 Both in the list
   zh:
     file: two-networks-zh-v2.mp4
     seconds: 68
     title: 管理另一个网里的机器
     text: 办公室无法直接连接的两台机器，先用 SSH 跳转登录，再用 Platypus 经由同时接入两个网的主机连接。此功能默认关闭。
     only_listed: true
+    chapters:
+      - 0:00 两个独立的网络
+      - 0:12 用 SSH 逐台跳转
+      - 0:37 换用 Platypus
+      - 0:45 在主机列表中管理
 - id: wrong-rule
   release: v2.2.0
   replaced_by: guest-wifi
@@ -58,6 +82,10 @@
     seconds: 39
     title: 经由其他主机连接
     text: 防火墙规则有误，SSH 中断后，主机改为经由另一台主机连接服务端。
+    chapters:
+      - 0:00 SSH 连接中断
+      - 0:08 自动切换路径
+      - 0:20 删除错误规则
 - id: cloud-agent
   release: v2.2.0
   on: "/#cloud-agent"
@@ -68,11 +96,21 @@
     title: Manage hosts with a cloud agent
     text: A cloud agent finds out why a disk is full and, once it is allowed to, empties a log.
     only_listed: true
+    chapters:
+      - 0:00 Connect an agent
+      - 0:23 Find the cause
+      - 0:44 Allow and clean up
+      - 0:58 Log and revoke
   zh:
     file: cloud-agent-zh-v3.mp4
     seconds: 60
     title: 让云端 agent 管理主机
     text: 云端 agent 查找磁盘写满的原因，经授权后清理日志。
+    chapters:
+      - 0:00 接入云端 agent
+      - 0:20 查找原因
+      - 0:36 授权并清理
+      - 0:50 查看日志并吊销
 - id: through-a-neighbour
   release: v2.2.0
   on: hosts-behind-hosts.md
@@ -82,11 +120,23 @@
     title: Hosts that cannot reach the server
     text: Of 12 hosts only 2 can reach the server. The others connect through them.
     only_listed: true
+    chapters:
+      - 0:00 Via other hosts
+      - 0:21 Add host by host
+      - 0:38 Terminal and files
+      - 0:54 Cut the line
+      - 1:11 Wrong rule
   zh:
     file: through-a-neighbour-zh-v4.mp4
     seconds: 114
     title: 接入无法连接服务端的主机
     text: 12 台主机中只有 2 台可以连接服务端，其余经由它们连接。
+    chapters:
+      - 0:00 经由其他主机连接
+      - 0:21 逐台接入
+      - 0:37 终端、文件和命令
+      - 0:52 剪断外网线路
+      - 1:09 防火墙规则写错
 - id: better-ways
   release: v2.2.0
   on: hosts-behind-hosts.md#what-to-know-before
@@ -96,11 +146,17 @@
     title: A better way by itself
     text: The latency of a line is raised on purpose, and the host connects through another one.
     only_listed: true
+    chapters:
+      - 0:00 Latency goes up
+      - 0:26 Even connections
   zh:
     file: better-ways-zh-v3.mp4
     seconds: 40
     title: 自动选择路径
     text: 人为增加线路延迟后，主机改为经由另一台主机连接。
+    chapters:
+      - 0:00 线路延迟升高
+      - 0:26 均衡连接数
 - id: side-by-side
   release: v2.2.0
   on: hosts.md#search-logs
@@ -110,8 +166,18 @@
     title: Three jobs on 15 hosts
     text: On the left SSH, host by host, on the right Platypus. Not compared with tools for many hosts, such as Ansible.
     only_listed: true
+    chapters:
+      - 0:00 Find errors in logs
+      - 0:13 Send a config file
+      - 0:20 See who logged in
+      - 0:26 Compare the times
   zh:
     file: side-by-side-zh-v3.mp4
     seconds: 39
     title: 在 15 台主机上执行三项任务
     text: 左侧用 SSH 逐台处理，右侧用 Platypus；未与 Ansible 等批量工具比较。
+    chapters:
+      - 0:00 查找错误日志
+      - 0:12 发送配置文件
+      - 0:19 查看登录记录
+      - 0:25 对比用时

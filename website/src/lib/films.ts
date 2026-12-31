@@ -1,5 +1,5 @@
 // Which films a page shows (data/films.yaml).
-import { type Film, readFilms, readRelease } from "./data.ts";
+import { chapterOf, type Film, readFilms, readRelease } from "./data.ts";
 import { inLang, type Lang, ZH } from "./i18n.ts";
 import { upTo } from "./util.ts";
 
@@ -32,3 +32,12 @@ export function placeIn(html: string, heading?: string) {
 
 /** The cover of a film. The first page has a quieter one, a diagram from the film. */
 export const posterOf = (file: string, diagram = false) => `/films/${file.replace(/\.mp4$/, diagram ? "-diagram.webp" : ".webp")}`;
+
+/** The chapters of a film for the player. They are on this site, as a browser takes no text track from another one. */
+export const chaptersOf = (file: string) => `/films/${file.replace(/\.mp4$/, ".vtt")}`;
+/** The file at that address: each chapter ends where the next one begins, and the last one with the film. */
+export function chapterFile({ chapters = [], seconds }: Pick<Shown, "chapters" | "seconds">) {
+    const time = (at: number) => `${[at / 3600, (at / 60) % 60, at % 60].map((x) => String(Math.floor(x)).padStart(2, "0")).join(":")}.000`;
+    const all = chapters.flatMap((text) => chapterOf(text) ?? []);
+    return ["WEBVTT", ...all.map(({ second, title }, i) => `${time(second)} --> ${time(all[i + 1]?.second ?? seconds)}\n${title.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}`)].join("\n\n") + "\n";
+}
