@@ -15,8 +15,8 @@ const { film, caption = true, diagram } = Astro.props;
   </teevy-player>
   {caption && <figcaption class="small"><strong>{film.title}</strong> <span class="soft">{film.text}</span></figcaption>}
 </figure>
-<!-- The browser loads it once, however many films there are. -->
-<script is:inline type="module" src={PLAYER}></script>
+<!-- The browser loads it once, however many films there are. "async": the scripts of the page do not wait for it. -->
+<script is:inline type="module" async src={PLAYER}></script>
 <style>
   .film { margin-inline: 0; margin-block-end: 0; min-width: 0; }
   .film:not(:global(.md *)) { margin-block-start: 0; }
