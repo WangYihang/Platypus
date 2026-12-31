@@ -60,6 +60,7 @@ test("the list of tasks says that it waits, and its page why and cancels it", as
     const row = page.getByTestId("tasks-table").locator("tbody tr").first();
     await expect(row).toContainText("Collect: Hardware");
     await expect(row).toContainText("Waiting");
+    await expect(page.getByTestId("running-tasks")).toHaveAccessibleName("1 task waiting");
     await row.getByRole("link", { name: "Collect: Hardware" }).click();
     await expect(page.getByTestId("task-hosts-table")).toContainText("The server is busy with other hosts. This starts by itself.");
     await page.getByRole("button", { name: "Stop task…" }).click();

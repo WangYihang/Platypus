@@ -56,3 +56,7 @@ export function useBulkTask(projectID: string, taskID: string) {
 export function hostsDone(task: BulkTask): number {
     return task.hosts - (task.counts.queued ?? 0) - (task.counts.running ?? 0);
 }
+
+/** Whether it waits for a free place on the server. Of these, only a reading does. */
+export const waitsForPlace = ({ kind, state, counts }: Pick<BulkTask, "kind" | "state" | "counts">) =>
+    kind === "inventory_read" && state === "running" && !!counts.queued;

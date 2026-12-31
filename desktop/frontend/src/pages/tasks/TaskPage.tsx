@@ -27,7 +27,7 @@ import {
 } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/cn";
-import { TASK_POLL_MS, useBulkTask } from "@/lib/queries/bulkTasks";
+import { TASK_POLL_MS, useBulkTask, waitsForPlace } from "@/lib/queries/bulkTasks";
 import { type PagedList, usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { formatBytes } from "@/lib/format";
@@ -42,7 +42,7 @@ import RetryDialog from "./RetryDialog";
 import ScopeApprovalGroups from "./ScopeApprovalGroups";
 import { checkIsOld, isFix, isPackageKind } from "./packageUpdates";
 import { canRestore, restoreLabel } from "./restore";
-import { isOnePlace, placeOf, waitsForPlace } from "./onePlace";
+import { isOnePlace, placeOf } from "./onePlace";
 import { folderView, isRemovalKind, remaining } from "./removed";
 import { isFileKind } from "./sentFile";
 import { isKeyKind, keyNames } from "./sshKeys";

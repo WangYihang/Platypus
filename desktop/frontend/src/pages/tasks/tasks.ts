@@ -2,12 +2,13 @@ import type { TASKS } from "@/layout/nav";
 import type { Tone } from "@/layout/theme";
 import type { BulkHostState, BulkTask, BulkTaskHost, BulkTaskKind } from "@/lib/api";
 import type { ScopeChange } from "@/lib/api/agents/plugins";
-import { isOnePlace, onePlaceSentence, onePlaceTitle, onePlaceUnknown, waitsForPlace } from "./onePlace";
+import { isOnePlace, onePlaceSentence, onePlaceTitle, onePlaceUnknown } from "./onePlace";
 import { isRemovalKind, removalTitle, removedSentence } from "./removed";
 import { fileGone, fileSentence, fileTitle, isFileKind } from "./sentFile";
 import { isKeyKind, keySentence } from "./sshKeys";
 import { FIX_CODES, type FixOutcome, fixOutcome, isFix, isPackageKind, packageSentence, packageTaskTitle } from "./packageUpdates";
 import { explainBulkInstallRow } from "@/pages/host/plugins/installErrors";
+import { waitsForPlace } from "@/lib/queries/bulkTasks";
 import { t, word } from "@/i18n";
 
 import { connectionSentence } from "./connection";

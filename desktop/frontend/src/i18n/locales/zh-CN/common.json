@@ -415,7 +415,8 @@
     "tasks": {
         "running": "正在运行",
         "runningOn": "正在运行，{{done}}/{{of}}",
-        "runningAt": "正在 {{host}} 上运行"
+        "runningAt": "正在 {{host}} 上运行",
+        "waiting": "等待中"
     },
     "comma": "，",
     "colon": "：",

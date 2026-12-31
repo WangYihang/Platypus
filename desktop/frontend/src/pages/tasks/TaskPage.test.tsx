@@ -91,7 +91,7 @@ function Live() {
 }
 
 function show(url = "/projects/shop/activity/tasks/t1") {
-    renderWithQueryClient(
+    return renderWithQueryClient(
         <MemoryRouter initialEntries={[url]}>
             <Routes>
                 <Route path="/projects/:projectSlug/activity/tasks" element={<TasksPage />} />
@@ -304,6 +304,21 @@ describe("the list and the status bar", () => {
         expect(row).toHaveTextContent("42%db-1: Running");
         expect(within(row).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0.42");
         expect(screen.getByTestId("running-tasks")).toHaveTextContent("1 taskrunning on db-1");
+    });
+
+    it("says waiting only while every task waits for the server", async () => {
+        const waits = { ...running, id: "w1", kind: "inventory_read" as const, title: "hardware", hosts: 1, counts: { queued: 1 }, hostname: "db-1" };
+        const shows = async (tasks: BulkTask[], text: string, next?: string) => {
+            vi.mocked(listBulkTasks).mockResolvedValue({ items: tasks, next_cursor: next });
+            const { unmount } = show();
+            expect(await screen.findByTestId("running-tasks")).toHaveTextContent(text);
+            unmount();
+        };
+        await shows([waits], "1 taskwaiting");
+        await shows([waits, { ...waits, id: "w2" }], "2 taskswaiting");
+        await shows([waits, running], "2 tasksrunning");
+        await shows([{ ...waits, counts: { running: 1 } }], "1 taskrunning on db-1");
+        await shows([waits, { ...waits, id: "w2" }], "2+ tasksrunning", "more");
     });
 
     it("shows and asks nothing when nothing runs, or for a viewer", async () => {

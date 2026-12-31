@@ -43,10 +43,6 @@ export const isOnePlace = (kind: BulkTaskKind): kind is OnePlaceKind => kind ===
 
 const isAction = (kind: BulkTaskKind) => kind === "service_action" || kind === "container_action";
 
-/** Whether it waits for a free place on the server. Of these, only a reading does. */
-export const waitsForPlace = ({ kind, state, counts }: Pick<BulkTask, "kind" | "state" | "counts">) =>
-    kind === "inventory_read" && state === "running" && !!counts.queued;
-
 /** The view of the host that has the result, for the tasks that have one. */
 export function placeOf({ kind, title }: Pick<BulkTask, "kind" | "title">): HostViewKey | undefined {
     if (kind === "inventory_read") return readView(title);
