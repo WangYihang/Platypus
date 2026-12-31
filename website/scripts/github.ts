@@ -1,6 +1,6 @@
 // Questions to GitHub while the site is built. Without GITHUB_TOKEN they are
 // anonymous, and GitHub often refuses those from Cloudflare's shared machines.
-import { writeFileSync } from "node:fs";
+import { renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { z } from "astro/zod";
 import { REPOSITORY } from "../site.config.ts";
@@ -31,7 +31,12 @@ export const github = (what: string) => inTime("GitHub", async (signal): Promise
     return answer.json();
 });
 
-export const writeJson = (file: string, value: unknown) => writeFileSync(path.join(REPO, file), JSON.stringify(value, null, 2) + "\n");
+/** At once, so that tests that run beside a build never read half a file. */
+export function writeJson(file: string, value: unknown) {
+    const to = path.join(REPO, file), whole = `${to}.${process.pid}`;
+    writeFileSync(whole, JSON.stringify(value, null, 2) + "\n");
+    renameSync(whole, to);
+}
 
 /** Writes what `ask` gives to website/.<name>.json, or else the copy that was saved in data/. */
 export async function orSaved<T>(name: string, schema: z.ZodType<T, T>, ask: () => Promise<T>, version: (answer: T) => string) {
