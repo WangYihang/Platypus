@@ -32,5 +32,3 @@ export function placeIn(html: string, heading?: string) {
 
 /** The cover of a film. The first page has a quieter one, a diagram from the film. */
 export const posterOf = (file: string, diagram = false) => `/films/${file.replace(/\.mp4$/, diagram ? "-diagram.webp" : ".webp")}`;
-/** "1:36" */
-export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;

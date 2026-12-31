@@ -3,7 +3,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { type Film, WEB, read, readFilms } from "../src/lib/data.ts";
-import { allFilms, clock, filmsOn, listed, placeIn, posterOf, videoList } from "../src/lib/films.ts";
+import { allFilms, filmsOn, listed, placeIn, posterOf, videoList } from "../src/lib/films.ts";
 import { ZH } from "../src/lib/i18n.ts";
 import { idsOf, published, translated } from "../src/lib/guides.ts";
 
@@ -58,7 +58,6 @@ test("a film goes before the first section or below its heading", () => {
     assert.equal(html.slice(placeIn(html)), '<h2 id="a">A</h2><p>y</p>');
     assert.equal(html.slice(placeIn(html, "a")), "<p>y</p>");
     assert.equal(placeIn(html, "b"), -1);
-    assert.equal(clock(96), "1:36");
 });
 
 test("every film has a page, a small poster, and every poster a film", () => {
