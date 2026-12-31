@@ -353,8 +353,14 @@ These calls start something on one host, and answer before it is done:
 | `POST .../hosts/{hid}/security-scan`, `.../config-audit` | 202 with a *resumable job*. 409 `already_running` with `active_job_id` if one of the same kind runs on the host | `GET .../resumable-jobs/{jid}`: `state` is `done`, `failed` or `cancelled`. Read the result with `GET` at the address of the call |
 | `POST .../hosts/{hid}/reports` | 202 with a task ([host report](host-report.md#api)) | the task |
 | `POST .../agents/{agent_id}/fs/delete`, `.../fs/trash` | 202 with a task. `paths` names up to 1,000 files and folders; to delete folders with what is in them set `recursive` | the task: `items` counts how many are dealt with, `removed` of its host counts what is gone, and names what stayed when you read that host alone |
-| `POST .../hosts/{hid}/.../refresh`, `.../package-audit/check-files` | 200 with the result, or after two seconds 202 with `reading` | `GET .../hosts/{hid}/inventory/status`: `reading_since_unix` is gone. `last_error` says whether it failed |
+| `POST .../hosts/{hid}/.../refresh`, `.../package-audit/check-files` | 200 with the result, or after two seconds 202 with `reading` | `GET .../hosts/{hid}/inventory/status`: `reading_since_unix` is gone. `last_error` says whether it failed. `waiting_task_id`: see below |
 | Installing or upgrading a plugin, with `"async": true` | 202 with a task | the task |
+
+If all 500 places of the server for readings and actions are taken, a refresh waits as a [task](hosts.md#tasks) in place of being refused.
+The answer is the same 202, and `reading` and the inventory status also have `waiting_task_id` until it starts. A client that waits
+until `reading_since_unix` is gone needs no change. If `last_attempt_unix` is older than `reading_since_unix` was, it did not start:
+the task says why. Cancel it with `POST .../bulk_tasks/{id}/cancel`.
+Starting, stopping and restarting services and containers do not wait like this: without a place they fail after ten seconds, as before.
 
 A scan waits while its host is offline, and after a restart of the server an audit goes on and a security scan begins again. It ends with an error when the token that started it expires or is revoked. So start one and read its result:
 

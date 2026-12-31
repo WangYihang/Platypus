@@ -251,7 +251,7 @@ repeated. A copy goes on where it stopped after a broken connection.
 The calls on this page stay as they are. If you use `client.api`, in Go `client.API()`, for these, change your program when you take the SDK of v2.9.0:
 
 - **A security scan, a config audit and a host report** give what was started, not the result: `ResumableJobResponse` for the first two, `BulkTaskView` for the report.
-- **Refreshing an inventory and the check of installed files** give the result or, after two seconds, `StillReadingJSON`. In Go the answer is a struct with a field for each, and one of them is `nil`; in TypeScript it is a union of both; in Python it is an object of one or the other class: ask with `isinstance`, as type checkers know only the result.
+- **Refreshing an inventory and the check of installed files** give the result or, after two seconds, `StillReadingJSON`. If it has `waiting_task_id`, the server is busy and starts it later ([API](api.md#work-on-one-host)). In Go the answer is a struct with a field for each, and one of them is `nil`; in TypeScript it is a union of both; in Python it is an object of one or the other class: ask with `isinstance`, as type checkers know only the result.
 - **Installing and upgrading a plugin** have the same form: the result, or with `async` the task.
 
 **An SDK of v2.8.0 with a server of v2.9.0** gives no error there, but an answer without the expected fields, in Python also `None`. Upgrade it with the server if you use these calls.

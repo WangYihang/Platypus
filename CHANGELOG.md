@@ -17,6 +17,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web) **[The setup of a new server offers a second factor](docs/hardening.md#a-second-factor)** (#708), a passkey or an app, and to require one of everybody, which is ticked. It is required only after your own one has worked. *Not now* requires nothing of anybody.
 - (web, server) **[*Admin → Protections*](docs/hardening.md#the-page-protections)** (#708) lists which of six protections are off, and leads to where each is changed.
 - (web, server) The setting *Shortest password*, `auth.min_password_length`, from 8 to 64 characters (#708).
+- (web, server) **[A refresh waits when the server is busy](docs/hosts.md#tasks)** (#703), in place of being refused: *Collect now* and the check of installed files become a task that starts by itself, also after a restart. The host and the list of tasks say so, and it can be cancelled. Whoever has the fewest collections going on is next.
 - (web, server) Before a shorter time for recordings is saved, the setting says how many it deletes (#708).
 
 ### Changed (v2.14.0)
@@ -24,11 +25,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web, server) **New passwords need 12 characters on new servers**, and are not one of the most used ones, the user name or a character repeated on any server (#708). The list is built in; no website is asked. Passwords that you have go on working.
 - (web) The *Recordings* page always says how long recordings are kept, and that they can contain typed passwords (#708). They are still kept for ever unless you set a time.
 - (server) `scripts/upgrade.sh` ends with where its backup lies, that it holds the whole database without encryption, and the command that deletes it. It also names backups of earlier upgrades in the same folder (#708).
+- (server) The 500 places for readings and for actions on services and containers are now for the whole server process. Before, the REST API, AI clients and actions each had 500 of their own.
 - (server) The install commands and scripts give the token to the agent in its environment. It is no longer an argument of a process. Install commands handed out before, and older agents, keep working.
 - (agent) An agent that starts itself again before its host is enrolled, as after `platypus-agent look-only on`, keeps the install token or the join key that it was given in the environment, and goes on enrolling. Before, it ended.
 
 ### API and SDK (v2.14.0)
 
+- A refresh of an inventory on a busy server answers 202, as one that takes long, in place of 503 (#703). `reading` and `GET .../inventory/status` then have [`waiting_task_id`](docs/api.md#work-on-one-host). An AI client gets 409 with the reason after about two seconds, where it got 503 after ten.
 - `GET /api/v1/auth/info` has `min_password_length`. Without it, as with an older server, it is 8.
 - New are `GET /api/v1/admin/protections` and `GET /api/v1/admin/old-recordings?days=`, both for `admin:settings`.
 

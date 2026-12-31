@@ -183,6 +183,7 @@ not looked at.
 
 *Collect now* goes on when you leave the page; the view says since when it runs. While it does, nobody starts a
 second one of that kind on the host. If the server restarts meanwhile, press it again.
+On a very busy server it [waits first](hosts.md#tasks) and starts by itself, also after a restart.
 
 A collection has two minutes and starts no new part after 75 seconds. What a
 limit left out is named in the view (*Not collected* or *incomplete*).

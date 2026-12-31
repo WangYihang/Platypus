@@ -204,8 +204,10 @@ What you may have to do:
 - **Look for old backups of `upgrade.sh`** in the folder where you ran it: `platypus-v2.*.tar.gz` holds the whole database, not encrypted. The script now names them.
 
 **With several replicas**, a replica that is not upgraded yet still takes common passwords.
+It leaves [refreshes that wait](hosts.md#tasks) to the upgraded ones.
 
 **To go back** to v2.13.0, start it on the same data. It leaves the new setting alone and asks for 8 characters again.
+It does not start a refresh that waits: cancel such a task, or leave it until you upgrade again.
 
 ## From v2.11.0 to v2.13.0
 

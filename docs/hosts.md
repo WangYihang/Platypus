@@ -510,6 +510,11 @@ What goes on in the background on the page of a host is in the same list, with t
 - *Collect now*, and starting, stopping or restarting a service or container, once it takes longer than two seconds
   or you leave the page.
 
+*Collect now* on a server that is busy with 500 other readings and actions **waits** as such a task, and starts by itself.
+The list and the page of the host say so, and each has a button to cancel it. It goes on waiting after a restart of the server.
+Of those who wait, the one with the fewest collections going on is next, so nobody holds up everybody else.
+A second *Collect now* for the same shows the one that waits. After an hour it ends as `failed` with `server_busy`.
+
 ![The list of tasks: a scan of one host at 42%, a deletion that was stopped at 40%, and tasks on many hosts with their outcomes](screenshots/tasks.webp)
 
 What a schedule reads or scans is not listed. The result of these tasks is on the page of the host. If the server restarts, an
@@ -532,6 +537,7 @@ have changed since.
 | Code with `failed` | What to do |
 |---|---|
 | `not_sent` | Retry. |
+| `server_busy` | The server was busy for an hour. Retry later. |
 | `report_too_large`, `report_timeout`, `report_failed` | See [host report](host-report.md#while-it-is-made). |
 | `busy` | Another task is upgrading this agent, another program installs packages on the host, or another task changes its SSH keys. Wait. |
 | `incompatible` | Upgrade the agent, or use another version of the plugin. |

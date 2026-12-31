@@ -287,8 +287,13 @@ api "$tasks/$task/hosts?state=failed,offline,unknown" | jq '.hosts'
 | `POST .../hosts/{hid}/security-scan`、`.../config-audit` | 202 和一个*可续传的任务*。如果该主机上正在运行同类任务，返回 409 `already_running` 和 `active_job_id` | `GET .../resumable-jobs/{jid}`：`state` 为 `done`、`failed` 或 `cancelled`。用 `GET` 访问同一地址读取结果 |
 | `POST .../hosts/{hid}/reports` | 202 和一个任务（见[主机报告](host-report.md#api)） | 查询该任务 |
 | `POST .../agents/{agent_id}/fs/delete`、`.../fs/trash` | 202 和一个任务。`paths` 最多列出 1,000 个文件和文件夹；删除文件夹及其内容时，需要设置 `recursive` | 查询该任务：`items` 为已处理的数量；主机的 `removed` 为已删除的数量；单独读取该主机时，还会列出未能删除的文件 |
-| `POST .../hosts/{hid}/.../refresh`、`.../package-audit/check-files` | 200 和结果；超过两秒时返回 202 和 `reading` | `GET .../hosts/{hid}/inventory/status`：不再有 `reading_since_unix`。`last_error` 说明是否失败 |
+| `POST .../hosts/{hid}/.../refresh`、`.../package-audit/check-files` | 200 和结果；超过两秒时返回 202 和 `reading` | `GET .../hosts/{hid}/inventory/status`：不再有 `reading_since_unix`。`last_error` 说明是否失败。`waiting_task_id` 见下文 |
 | 安装或升级插件，并设置 `"async": true` | 202 和一个任务 | 查询该任务 |
+
+如果服务端用于采集和操作的 500 个名额已全部占用，采集不会被拒绝，而是作为[任务](hosts.md#任务)等待。
+此时同样返回 202，在开始之前，`reading` 和 `inventory/status` 中还会有 `waiting_task_id`。一直等到 `reading_since_unix` 消失的客户端无需修改。
+如果此时的 `last_attempt_unix` 早于之前的 `reading_since_unix`，说明采集没有开始，原因见该任务。取消请调用 `POST .../bulk_tasks/{id}/cancel`。
+服务和容器的启动、停止和重启不会这样等待：没有名额时，仍在十秒后失败。
 
 主机离线时，扫描会等待；服务端重启后，配置审计会继续，安全扫描会重新开始。启动扫描的令牌过期或被吊销后，扫描会报错并结束。启动扫描并读取结果的方法：
 
