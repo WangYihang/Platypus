@@ -32,6 +32,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Fixed (v2.14.0)
 
 - (server) `POST .../env/refresh` and `POST .../command-history/refresh` answer 202, as the other collections do, when it takes longer than two seconds. Since v2.9.0 they answered 500, though the result was stored (#703).
+- (agent) An agent that is stopped at the moment it starts itself again, as right after `platypus-agent look-only on`, ends. Before, it could go on, and systemd ended it after 90 seconds.
 
 ### API and SDK (v2.14.0)
 
