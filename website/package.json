@@ -23,7 +23,7 @@
     "docs:matrix": "node scripts/docs-matrix.ts"
   },
   "devDependencies": {
-    "@agentoria/teevy": "^0.1.1",
+    "@agentoria/teevy": "^0.1.2",
     "@astrojs/check": "^0.9.12",
     "@types/d3-geo": "^3.1.1",
     "@types/node": "^26.6.12",
