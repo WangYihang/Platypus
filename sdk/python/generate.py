@@ -12,7 +12,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -39,27 +38,6 @@ NAMES = ["async=async_", "from=from_", "copy=copy_"]
 def spec_hash() -> str:
     """What the generated code depends on: the API and this script."""
     return hashlib.sha256(SPEC.read_bytes() + Path(__file__).read_bytes()).hexdigest()
-
-
-def short_names(definitions: dict[str, Any]) -> dict[str, str]:
-    """internal_api.hostResponse becomes HostResponse. Where two packages
-    have the same name, both get the package in front. A generic type,
-    operations.ReportList-operations_AlertView, becomes ReportListAlertView.
-    The web UI names them the same way (scripts/api_types)."""
-
-    def words(name: str) -> list[str]:
-        return [w[0].upper() + w[1:] for w in re.split(r"[./_]", name)]
-
-    count = Counter(words(full)[-1].lower() for full in definitions if "-" not in full)
-
-    def short(name: str) -> str:
-        package, last = words(name)[-2:]
-        return package + last if count[last.lower()] > 1 else last
-
-    names = {full: "".join(map(short, full.split("-"))) for full in definitions}
-    if len(set(names.values())) != len(names):
-        sys.exit("two types of the API have the same short name")
-    return names
 
 
 def sent_types(spec: dict[str, Any]) -> set[str]:
@@ -89,7 +67,6 @@ def prepare(spec: dict[str, Any]) -> dict[str, Any]:
     spec["paths"] = {
         path: {method: o for method, o in operations.items() if in_client(o)} for path, operations in spec["paths"].items()
     }
-    names = short_names(spec["definitions"])
 
     def walk(node: Any) -> Any:
         if isinstance(node, list):
@@ -99,8 +76,6 @@ def prepare(spec: dict[str, Any]) -> dict[str, Any]:
         # The API may answer with new values at any time (docs/api.md);
         # the generated code would refuse them.
         node = {k: walk(v) for k, v in node.items() if k != "enum" or "in" in node}
-        if isinstance(ref := node.get("$ref"), str):
-            node["$ref"] = "#/definitions/" + names[ref.removeprefix("#/definitions/")]
         # A field of any type; the generator would take it for an object.
         for field in node.get("properties", {}).values():
             if not field.keys() & {"type", "$ref", "allOf"}:
@@ -115,7 +90,7 @@ def prepare(spec: dict[str, Any]) -> dict[str, Any]:
     for name in spec["definitions"].keys() - sent_types(spec):
         spec["definitions"][name].pop("required", None)
     spec["paths"] = walk(spec["paths"])
-    spec["definitions"] = {names[k]: walk(v) for k, v in spec["definitions"].items()}
+    spec["definitions"] = {k: walk(v) for k, v in spec["definitions"].items()}
     spec["definitions"]["AnyValue"] = {}
     # One class with every operation: their names are unique.
     for path in spec["paths"].values():

@@ -37,6 +37,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - A refresh of an inventory on a busy server answers 202, as one that takes long, in place of 503 (#703). `reading` and `GET .../inventory/status` then have [`waiting_task_id`](docs/api.md#work-on-one-host). An AI client gets 409 with the reason after about two seconds, where it got 503 after ten.
 - `GET /api/v1/auth/info` has `min_password_length`. Without it, as with an older server, it is 8.
+- [A guide to a client in Java, C#, Rust, PHP or Ruby](docs/other-languages.md), generated from the API description in a few minutes, with an [Ansible inventory](docs/other-languages.md#ansible-inventory) of the hosts and tags of a project (#632).
+- Client generators accept `docs/swagger.json` as it is. Its types have short names, `HostResponse` in place of `internal_api.hostResponse`, and its integers the format `int64`. The SDKs do not change. A client that you have generated yourself gets the new names when you generate it again (#632).
 - New are `GET /api/v1/admin/protections` and `GET /api/v1/admin/old-recordings?days=`, both for `admin:settings`.
 
 ### Upgrading (v2.13.0)

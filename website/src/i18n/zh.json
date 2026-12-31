@@ -150,7 +150,7 @@
     "date": "2026-12-29"
   },
   "docs/zh/api.md": {
-    "hash": "25a3a153594afead",
+    "hash": "1c861c7e1dc5dce6",
     "date": "2026-12-31"
   },
   "docs/zh/backup.md": {
@@ -265,6 +265,10 @@
     "hash": "7c5f1a13e4ef06d4",
     "date": "2026-12-26"
   },
+  "docs/zh/other-languages.md": {
+    "hash": "a1a56c5d23f490eb",
+    "date": "2026-12-31"
+  },
   "docs/zh/passkeys.md": {
     "hash": "1180fab0132af84e",
     "date": "2026-12-30"
@@ -306,7 +310,7 @@
     "date": "2026-12-30"
   },
   "docs/zh/sdk.md": {
-    "hash": "312da37a44af058a",
+    "hash": "3c3265231b0feff1",
     "date": "2026-12-31"
   },
   "docs/zh/ssh-tools.md": {

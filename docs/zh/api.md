@@ -16,7 +16,7 @@
 
 Python、Go 和 TypeScript 有现成的 [SDK](sdk.md)：对主机、命令、终端、文件和告警提供简便的调用，其余操作同样支持分页、重试和按代码区分的错误。
 
-如果要为其他语言生成客户端：每个接口都有一个 `operationId`，例如 `list_hosts`。它是这个操作的名称；如果有对应的 [MCP](mcp.md) 工具，
+可以为 Java、C#、Rust、PHP 和 Ruby [生成客户端](other-languages.md)。每个接口都有一个 `operationId`，例如 `list_hosts`。它是这个操作的名称；如果有对应的 [MCP](mcp.md) 工具，
 两者名称相同。它和接口本身一样[保持不变](#哪些内容保持不变)。
 
 ## 第一次调用

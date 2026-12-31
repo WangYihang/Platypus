@@ -24,7 +24,7 @@ def test_generated_from_this_spec() -> None:
 
 def test_a_class_for_every_code() -> None:
     definitions = json.loads(SPEC.read_text())["definitions"]
-    codes = next(v["enum"] for k, v in definitions.items() if k.endswith("apierror.Code"))
+    codes = next(v["enum"] for v in definitions.values() if v["x-go-type"].endswith("apierror.Code"))
     assert set(codes) == set(errors.BY_CODE)
 
 

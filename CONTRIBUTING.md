@@ -81,6 +81,7 @@ the gate to run before pushing. Or, for whichever part you touched:
 | Website, `docs/` | `task lint -- docs` |
 | Python client | `task lint -- python` and `task test -- python` (need Python 3.11, Java 11 and Node 22.18) |
 | TypeScript client | `task lint -- sdk-ts` and `task test -- sdk-ts`; with a server: `task test -- python` |
+| The guide to clients in other languages, `examples/clients`, `examples/ansible` | `task test -- other-languages` (needs PHP, Composer, Ruby and jq too) runs PHP, Ruby and the inventory; try the other languages by hand |
 | Anything user-visible | `task e2e:run` |
 | A page shown in `docs/screenshots` | `task e2e:screenshots`, look at the images, English and Chinese (`docs/zh/screenshots`), and commit them. `website-hero.webp`, in the README, is of the website: `cd website && node scripts/hero.ts` |
 | Release packaging | `task desktop:package-test` |
@@ -97,6 +98,8 @@ They are written once, in Go. `task gen -- swagger` makes `docs/swagger.json`
 from them, and from that the TypeScript types of the web UI and the Go and
 TypeScript clients; the Python client is built from it too. So the Go type has to say everything:
 
+* **Names and sizes**: `scripts/api_spec` shortens the names of the types. Do not
+  name one like a class of a language, such as `Array` or `System`.
 * **Always there or not**: a field without `omitempty` is always in an answer.
   A field that a request may leave out has `omitempty`.
 * **null**: a pointer without `omitempty`, or a slice that can be nil, has
@@ -189,7 +192,7 @@ At the top:
 - `desktop`: the desktop app, a Go module of its own, and the web UI
 - `plugins`: the plugins the product ships (`system`), those one can install
   (`optional`), and the crates they share
-- `examples`: two plugins to learn from
+- `examples`: two plugins to learn from, clients in other languages, an Ansible inventory
 - `sdk/python`, `sdk/go`, `sdk/typescript`: the clients, generated from
   `docs/swagger.json`; `sdk/cases.json` says what each does with an answer,
   `sdk/calls.json` what each call sends and returns,
@@ -258,7 +261,7 @@ request, `nightly.yaml` for tier 3.
 | Tier | Command | What it runs |
 | --- | --- | --- |
 | 1. While you work: under 2 minutes for most changes | `task test:quick` | what changed since `dev`, committed or not (`-- <commit>`: since that one): Go packages the change reaches, on SQLite and without the race detector; the web tests it reaches; the plugins, if one changed |
-| 2. Before a merge: under 10 minutes on each of two machines with 4 cores | `task test:merge -- server` | linters and complexity of Go and Rust, one build for each kind of system, the plugins' own tests, the Python, Go and TypeScript clients, the website with the guides and its links, all Go tests of the server, the agent and the desktop app with the race detector, on SQLite, PostgreSQL and S3 |
+| 2. Before a merge: under 10 minutes on each of two machines with 4 cores | `task test:merge -- server` | linters and complexity of Go and Rust, one build for each kind of system, the plugins' own tests, the Python, Go and TypeScript clients, generated clients in PHP and Ruby, the website with the guides and its links, all Go tests of the server, the agent and the desktop app with the race detector, on SQLite, PostgreSQL and S3 |
 | | `task test:merge -- web` | types and linter of the web UI, all Vitest tests, all of `e2e` in a real browser |
 | 3. Every night and before a release: about half an hour, longer with empty caches | `task test:nightly` | folders of 100,000 files, two tests that collect all there is on this machine, the language choice of the website, system plugins on real Linux systems, every platform of a release, 160 simulated hosts that connect at once, fuzzing, known vulnerabilities |
 

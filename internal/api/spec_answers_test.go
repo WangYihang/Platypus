@@ -29,12 +29,14 @@ type answerSchema struct {
 	Required   []string                 `json:"required"`
 	Values     json.RawMessage          `json:"additionalProperties"`
 	Nullable   bool                     `json:"x-nullable"`
+	GoType     string                   `json:"x-go-type"`
 }
 
 // answerCheck is gin's JSON codec, which also checks what it writes.
 type answerCheck struct {
 	ginjson.Core
 	types map[string]*answerSchema
+	names map[string]string // of the types, by x-go-type
 
 	mu     sync.Mutex
 	faults map[string]bool
@@ -51,7 +53,13 @@ func checkAnswers() *answerCheck {
 	if err := json.Unmarshal(raw, &spec); err != nil {
 		panic(err)
 	}
-	c := &answerCheck{Core: ginjson.API, types: spec.Definitions, faults: map[string]bool{}}
+	c := &answerCheck{Core: ginjson.API, types: spec.Definitions, names: map[string]string{}, faults: map[string]bool{}}
+	for name, s := range spec.Definitions {
+		if s.GoType == "" {
+			panic("docs/swagger.json: " + name + " has no x-go-type, so no answer would be held against it")
+		}
+		c.names[s.GoType] = name
+	}
 	ginjson.API = c
 	return c
 }
@@ -84,8 +92,9 @@ func (c *answerCheck) find(v reflect.Value) {
 		// swag's names: internal/api.X is internal_api.X, and a package that
 		// is only a dependency has its whole path.
 		full := strings.NewReplacer("/", "_", ".", "_").Replace(v.Type().PkgPath()) + "." + v.Type().Name()
-		for _, name := range []string{full, strings.TrimPrefix(full, "github_com_WangYihang_Platypus_")} {
-			if c.types[name] == nil {
+		for _, goType := range []string{full, strings.TrimPrefix(full, "github_com_WangYihang_Platypus_")} {
+			name := c.names[goType]
+			if name == "" {
 				continue
 			}
 			raw, err := json.Marshal(v.Interface())

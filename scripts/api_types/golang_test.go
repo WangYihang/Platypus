@@ -21,23 +21,23 @@ func goFor(t *testing.T, swagger string) (string, error) {
 func TestGolang(t *testing.T) {
 	got, err := goFor(t, `{
 	"definitions": {
-		"a.Asked": {"type": "object", "required": ["name"], "properties": {
+		"Asked": {"type": "object", "required": ["name"], "properties": {
 			"name": {"type": "string"},
 			"note": {"type": "string"},
 			"tags": {"type": "array", "items": {"type": "string"}},
 			"value": {}
 		}},
-		"a.Row": {"type": "object", "description": "One row.", "required": ["agent_ids", "gone"], "properties": {
+		"Row": {"type": "object", "description": "One row.", "required": ["agent_ids", "gone"], "properties": {
 			"agent_ids": {"type": "array", "items": {"type": "string"}},
 			"state": {"type": "string", "enum": ["up", "down"], "description": "As seen."},
 			"gone": {"type": "integer", "x-nullable": true},
 			"count": {"type": "integer"},
-			"other": {"description": "Another one.", "allOf": [{"$ref": "#/definitions/a.Row"}]},
-			"kind": {"$ref": "#/definitions/a.Kind"},
+			"other": {"description": "Another one.", "allOf": [{"$ref": "#/definitions/Row"}]},
+			"kind": {"$ref": "#/definitions/Kind"},
 			"raw": {}
 		}},
-		"a.Kind": {"type": "string", "enum": ["fs.read", "no_space"], "x-enum-descriptions": ["Reads.", ""]},
-		"a.Page": {"type": "object", "properties": {"next_cursor": {"type": "string"}, "raw_b64": {"type": "string", "format": "base64"}}}
+		"Kind": {"type": "string", "enum": ["fs.read", "no_space"], "x-enum-descriptions": ["Reads.", ""]},
+		"Page": {"type": "object", "properties": {"next_cursor": {"type": "string"}, "raw_b64": {"type": "string", "format": "base64"}}}
 	},
 	"paths": {
 		"/p/{pid}/rows/{seq}": {
@@ -49,10 +49,10 @@ func TestGolang(t *testing.T) {
 					{"name": "live", "in": "query", "type": "boolean"},
 					{"name": "tag", "in": "query", "type": "array", "items": {"type": "string"}, "collectionFormat": "multi"}
 				],
-				"responses": {"200": {"description": "OK", "schema": {"$ref": "#/definitions/a.Page"}}, "404": {"schema": {"$ref": "#/definitions/a.Row"}}}},
+				"responses": {"200": {"description": "OK", "schema": {"$ref": "#/definitions/Page"}}, "404": {"schema": {"$ref": "#/definitions/Row"}}}},
 			"put": {"operationId": "put_row",
 				"parameters": [
-					{"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/a.Asked"}},
+					{"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/Asked"}},
 					{"name": "Content-Digest", "in": "header", "type": "string"},
 					{"name": "Range", "in": "header", "type": "string"}
 				],
@@ -66,8 +66,8 @@ func TestGolang(t *testing.T) {
 		"/page": {"get": {"operationId": "page_figures", "x-web-ui": true, "responses": {}}},
 		"/ws": {"get": {"operationId": "open_terminal", "responses": {}}},
 		"/run": {"post": {"operationId": "run", "responses": {
-			"200": {"description": "OK", "schema": {"$ref": "#/definitions/a.Row"}},
-			"202": {"description": "Later", "schema": {"$ref": "#/definitions/a.Page"}}}}}
+			"200": {"description": "OK", "schema": {"$ref": "#/definitions/Row"}},
+			"202": {"description": "Later", "schema": {"$ref": "#/definitions/Page"}}}}}
 	}}`)
 	if err != nil {
 		t.Fatal(err)
@@ -113,12 +113,12 @@ func TestGolang(t *testing.T) {
 }
 
 func TestGolangRefuses(t *testing.T) {
-	const get = `{"definitions": {"a.X": {}}, "paths": {"/a": {"get": {"operationId": "a", "responses": {}, "parameters": [%s]}}}}`
+	const get = `{"definitions": {"X": {}}, "paths": {"/a": {"get": {"operationId": "a", "responses": {}, "parameters": [%s]}}}}`
 	for name, spec := range map[string]string{
-		"two fields with one name":   `{"definitions": {"a.X": {"type": "object", "properties": {"a_b": {"type": "string"}, "a.b": {"type": "string"}}}}}`,
-		"two types with one name":    `{"definitions": {"a.AAnswer": {}}, "paths": {"/a": {"get": {"operationId": "a", "responses": {"200": {"schema": {"type": "object"}}}}}}}`,
-		"a type it does not know":    `{"definitions": {"a.X": {"type": "date"}}}`,
-		"fields and other values":    `{"definitions": {"a.X": {"type": "object", "properties": {"a": {}}, "additionalProperties": true}}}`,
+		"two fields with one name":   `{"definitions": {"X": {"type": "object", "properties": {"a_b": {"type": "string"}, "a.b": {"type": "string"}}}}}`,
+		"two types with one name":    `{"definitions": {"AAnswer": {}}, "paths": {"/a": {"get": {"operationId": "a", "responses": {"200": {"schema": {"type": "object"}}}}}}}`,
+		"a type it does not know":    `{"definitions": {"X": {"type": "date"}}}`,
+		"fields and other values":    `{"definitions": {"X": {"type": "object", "properties": {"a": {}}, "additionalProperties": true}}}`,
 		"a list with commas":         fmt.Sprintf(get, `{"name": "l", "in": "query", "type": "array", "items": {"type": "string"}, "collectionFormat": "csv"}`),
 		"a form":                     fmt.Sprintf(get, `{"name": "f", "in": "formData", "type": "string"}`),
 		"two operations of one name": `{"paths": {"/a": {"get": {"operationId": "a_b", "responses": {}}, "put": {"operationId": "a.b", "responses": {}}}}}`,

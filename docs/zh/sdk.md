@@ -20,6 +20,7 @@
 |---|---|
 | 手动操作、shell 脚本 | [`platypus-cli`](command-line.md) |
 | Python、Go 或 TypeScript 程序 | SDK |
+| Java、C#、Rust、PHP 或 Ruby | [生成的客户端](other-languages.md) |
 | 其他语言 | [REST API](api.md) |
 | AI 客户端 | [MCP](mcp.md) |
 

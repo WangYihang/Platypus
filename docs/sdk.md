@@ -21,6 +21,7 @@ and work with every later server of version 2.
 |---|---|
 | Work by hand, a shell script | [`platypus-cli`](command-line.md) |
 | A program in Python, Go or TypeScript | an SDK |
+| Java, C#, Rust, PHP or Ruby | a [generated client](other-languages.md) |
 | Another language | the [REST API](api.md) |
 | An AI client | [MCP](mcp.md) |
 

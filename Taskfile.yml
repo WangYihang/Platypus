@@ -159,7 +159,7 @@ tasks:
         vars: { SCOPES: '{{.SCOPES}}' }
 
   test:
-    desc: 'Plugin cargo tests, Go (race), desktop Go, frontend  [-- rust go desktop sdk-go sdk-ts ts python]'
+    desc: 'Plugin cargo tests, Go (race), desktop Go, frontend  [-- rust go desktop sdk-go sdk-ts ts python other-languages]'
     summary: |
       Scopes, in run order:
         rust     cargo test in every plugin crate
@@ -179,13 +179,16 @@ tasks:
         python   the Python client (sdk/python), and the Go and TypeScript clients
                  too, with a server and an agent built from source; only when asked
                  for (needs Python 3.11, Java 11 and Node 22.18)
+        other-languages  the clients in PHP and Ruby that docs/other-languages.md makes,
+                 and the Ansible inventory, with a server and an agent; only when asked
+                 for (needs Python 3.11, Java 11, PHP, Composer, Ruby and jq)
         s3       only the S3 tests (not in the default set; `go` covers
                  them): PLATYPUS_TEST_S3_URL, else a pinned MinIO container
                  (needs docker); fails when neither works
         postgres only the PostgreSQL pass of the storage suite and
                  migrate-to-postgres (not in the default set; `go` covers it)
     vars:
-      ALL: rust go go-merge go-nightly desktop sdk-go sdk-ts ts python s3 postgres
+      ALL: rust go go-merge go-nightly desktop sdk-go sdk-ts ts python other-languages s3 postgres
       SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop sdk-go sdk-ts ts"}}'
       BAD: '{{if not .FROM_CHECK}}{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}{{end}}'
     preconditions: *scopes
@@ -252,6 +255,7 @@ tasks:
       - task: _test:sdk-ts
       - task: _lint:python
       - task: _test:python
+      - task: _test:other-languages
       - cd website && pnpm install --frozen-lockfile && pnpm test
       - task: _lint:docs
 
@@ -1355,6 +1359,16 @@ tasks:
     deps: [_gen:python, "_deps:sdk-ts"]
     cmds:
       - .venv/bin/python -m pytest -q
+
+  _test:other-languages:
+    internal: true
+    dir: sdk/python
+    deps: [_gen:python]
+    preconditions:
+      - sh: command -v php && command -v composer && command -v ruby && command -v jq
+        msg: 'needs PHP, Composer, Ruby and jq'
+    cmds:
+      - .venv/bin/python -m pytest -q tests/other_languages.py
 
   # lint
 

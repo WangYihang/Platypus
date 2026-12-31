@@ -21,7 +21,7 @@ For tools the same is in [swagger.yaml](swagger.yaml) (also
 For Python, Go and TypeScript there are [SDKs](sdk.md) with short calls for
 hosts, commands, terminals, files and alerts, and with paging, retries and errors by code for the rest.
 
-For a generated client in another language: each route has an `operationId`, such as `list_hosts`. It
+For Java, C#, Rust, PHP and Ruby you can [generate a client](other-languages.md). Each route has an `operationId`, such as `list_hosts`. It
 is the name of the operation, the same as that of its [MCP](mcp.md) tool if there
 is one, and is as [stable](#what-stays-stable) as the route.
 

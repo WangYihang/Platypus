@@ -79,7 +79,7 @@ func TestSwagger_DocumentsRoutes(t *testing.T) {
 
 // Activity rows carry the coalescing fields.
 func TestSwagger_ActivityItemFields(t *testing.T) {
-	props := loadSpec(t).Definitions["github_com_WangYihang_Platypus_internal_operations.ActivityView"].Properties
+	props := loadSpec(t).Definitions["ActivityView"].Properties
 	for _, f := range []string{"count", "first_at", "last_at"} {
 		if _, ok := props[f]; !ok {
 			t.Errorf("ActivityView lacks %s", f)
@@ -160,11 +160,11 @@ func TestSwagger_InventoryRedactionFields(t *testing.T) {
 	for _, c := range []struct {
 		def, field string
 	}{
-		{"github_com_WangYihang_Platypus_internal_operations.HostEnvironmentResult", "redaction"},
-		{"github_com_WangYihang_Platypus_internal_operations.CommandHistoryResult", "redaction"},
-		{"github_com_WangYihang_Platypus_internal_operations.EnvSearchResult", "redaction"},
-		{"github_com_WangYihang_Platypus_internal_operations.HistorySearchResult", "redaction"},
-		{"github_com_WangYihang_Platypus_internal_operations.InventoryPolicyView", "inherited"},
+		{"HostEnvironmentResult", "redaction"},
+		{"CommandHistoryResult", "redaction"},
+		{"EnvSearchResult", "redaction"},
+		{"HistorySearchResult", "redaction"},
+		{"InventoryPolicyView", "inherited"},
 	} {
 		if _, ok := defs[c.def].Properties[c.field]; !ok {
 			t.Errorf("%s lacks %s", c.def, c.field)
@@ -174,8 +174,8 @@ func TestSwagger_InventoryRedactionFields(t *testing.T) {
 
 // The host list's rows carry their tags.
 func TestSwagger_HostListTags(t *testing.T) {
-	if _, ok := loadSpec(t).Definitions["internal_api.hostResponse"].Properties["tags"]; !ok {
-		t.Error("hostResponse lacks tags")
+	if _, ok := loadSpec(t).Definitions["HostResponse"].Properties["tags"]; !ok {
+		t.Error("HostResponse lacks tags")
 	}
 }
 
@@ -183,7 +183,7 @@ func TestSwagger_HostListTags(t *testing.T) {
 // the list of codes.
 func TestSwagger_ErrorsHaveOneShape(t *testing.T) {
 	spec := loadSpec(t)
-	const codes = "github_com_WangYihang_Platypus_internal_apierror.Code"
+	const codes = "Code"
 	if _, ok := spec.Definitions[codes]; !ok {
 		t.Fatalf("no definition of %s", codes)
 	}
@@ -202,7 +202,7 @@ func TestSwagger_ErrorsHaveOneShape(t *testing.T) {
 					t.Fatal(err)
 				}
 				props := spec.Definitions[strings.TrimPrefix(r.Schema.Ref, "#/definitions/")].Properties
-				if props["error"] == nil || !strings.Contains(string(props["code"]), codes) {
+				if props["error"] == nil || !strings.Contains(string(props["code"]), `"#/definitions/`+codes+`"`) {
 					t.Errorf("%s %s: %s has no error and code: use errorJSON, or a type that embeds apierror.Body", method, path, status)
 				}
 			}

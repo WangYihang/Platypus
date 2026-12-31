@@ -7,17 +7,17 @@ import (
 
 func TestTypescript(t *testing.T) {
 	d, err := parse([]byte(`{"definitions": {
-		"internal_api.hostRow": {"type": "object", "description": "One host.", "required": ["id", "tags"], "properties": {
+		"HostRow": {"type": "object", "description": "One host.", "required": ["id", "tags"], "properties": {
 			"id": {"type": "string"},
-			"tags": {"type": "array", "x-nullable": true, "items": {"$ref": "#/definitions/storage.Item"}},
+			"tags": {"type": "array", "x-nullable": true, "items": {"$ref": "#/definitions/StorageItem"}},
 			"state": {"type": "string", "enum": ["up", "down"], "description": "As seen\nlast."},
 			"kinds": {"type": "array", "items": {"type": "string", "enum": ["a", "b"]}},
 			"counts": {"type": "object", "additionalProperties": {"type": "integer"}},
 			"raw": {}
 		}},
-		"storage.Item": {"type": "object", "properties": {"n": {"type": "integer"}}},
-		"alerts.Item": {"type": "string", "enum": ["x"]},
-		"ops.List-storage_Item": {"type": "object"}
+		"StorageItem": {"type": "object", "properties": {"n": {"type": "integer"}}},
+		"AlertsItem": {"type": "string", "enum": ["x"]},
+		"ListStorageItem": {"type": "object"}
 	}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -43,8 +43,8 @@ func TestTypescript(t *testing.T) {
 func TestTypescriptOperations(t *testing.T) {
 	d, err := parse([]byte(`{
 	"definitions": {
-		"a.Row": {"type": "object", "properties": {"state": {"type": "string", "enum": ["up"]}}},
-		"a.Page": {"type": "object"}
+		"Row": {"type": "object", "properties": {"state": {"type": "string", "enum": ["up"]}}},
+		"Page": {"type": "object"}
 	},
 	"paths": {
 		"/p/{agent_id}/rows": {
@@ -55,20 +55,20 @@ func TestTypescriptOperations(t *testing.T) {
 					{"name": "tag", "in": "query", "type": "array", "items": {"type": "string"}, "collectionFormat": "multi", "description": "Of the host"},
 					{"name": "X-Id", "in": "header", "type": "string"}
 				],
-				"responses": {"200": {"schema": {"$ref": "#/definitions/a.Page"}}, "404": {"schema": {"$ref": "#/definitions/a.Row"}}}},
+				"responses": {"200": {"schema": {"$ref": "#/definitions/Page"}}, "404": {"schema": {"$ref": "#/definitions/Row"}}}},
 			"put": {"operationId": "put_row",
-				"parameters": [{"name": "agent_id", "in": "path", "required": true, "type": "string"}, {"name": "body", "in": "body", "schema": {"$ref": "#/definitions/a.Row"}}],
+				"parameters": [{"name": "agent_id", "in": "path", "required": true, "type": "string"}, {"name": "body", "in": "body", "schema": {"$ref": "#/definitions/Row"}}],
 				"responses": {"204": {"description": "No Content"}}}
 		},
 		"/file": {
 			"get": {"operationId": "get_file", "responses": {"200": {"schema": {"type": "file"}}}},
 			"post": {"operationId": "send_file", "parameters": [{"name": "body", "in": "body", "required": true, "schema": {"type": "string"}}],
-				"responses": {"200": {"schema": {"type": "object", "required": ["n"], "properties": {"n": {"type": "integer"}, "m": {"$ref": "#/definitions/a.Row"}}}}}}
+				"responses": {"200": {"schema": {"type": "object", "required": ["n"], "properties": {"n": {"type": "integer"}, "m": {"$ref": "#/definitions/Row"}}}}}}
 		},
 		"/page": {"get": {"operationId": "page_figures", "x-web-ui": true, "responses": {}}},
 		"/ws": {"get": {"operationId": "open_terminal", "responses": {}}},
 		"/run": {"post": {"operationId": "run", "responses": {
-			"200": {"schema": {"$ref": "#/definitions/a.Row"}}, "202": {"schema": {"$ref": "#/definitions/a.Page"}}}}}
+			"200": {"schema": {"$ref": "#/definitions/Row"}}, "202": {"schema": {"$ref": "#/definitions/Page"}}}}}
 	}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -102,8 +102,7 @@ func TestTypescriptOperations(t *testing.T) {
 
 func TestParseRefuses(t *testing.T) {
 	for name, spec := range map[string]string{
-		"a keyword it does not know": `{"definitions": {"a.B": {"type": "object", "oneOf": []}}}`,
-		"two types with one name":    `{"definitions": {"a.ListItem": {}, "a.List-a_Item": {}, "a.Item": {}}}`,
+		"a keyword it does not know": `{"definitions": {"B": {"type": "object", "oneOf": []}}}`,
 		"an unknown word of a route": `{"paths": {"/a": {"get": {"operationId": "a", "deprecated": true}}}}`,
 	} {
 		if _, err := parse([]byte(spec)); err == nil {

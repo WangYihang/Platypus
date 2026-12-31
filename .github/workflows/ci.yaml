@@ -150,6 +150,10 @@ jobs:
       - name: Test
         run: scripts/task test -- python sdk-ts
 
+      # PHP, Composer, Ruby and jq come with the runner.
+      - name: Test the clients in PHP and Ruby of docs/other-languages.md
+        run: scripts/task test -- other-languages
+
   # Complexity ratchet over Go, the frontend and the Rust plugins; see
   # scripts/complexity_ratchet. Fails on a new function over the limit,
   # a baselined one that got worse, or a stale baseline entry.
