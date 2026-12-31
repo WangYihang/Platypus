@@ -1,9 +1,10 @@
-# What is new in 2.13.0
+# What is new in 2.14.0
 
-What the next release has for you, if you come from v2.11.0. Every change, with its routes and
+What the next release has for you, if you come from v2.13.0. Every change, with its routes and
 settings, is in the [changelog](../CHANGELOG.md).
 
-- **From v2.10.0**: read [what v2.11.0 brought](whats-new.md#before-you-upgrade-to-2110) as well.
+- **From v2.11.0**: read [what v2.13.0 brought](whats-new.md#before-you-upgrade-to-2130) as well. The version 2.12 was not released.
+- **From v2.10.0**: read [what v2.11.0 brought](whats-new.md#before-you-upgrade-to-2110) too.
 - **From v2.9.0**: read [what v2.10.0 brought](whats-new.md#before-you-upgrade-to-2100) too.
 - **From v2.8.0**: read [what v2.9.0 brought](whats-new.md#before-you-upgrade-to-290) too.
 - **From v2.2.0**: read [what v2.8.0 brought](whats-new.md#before-you-upgrade-to-280) too. The versions 2.3 to 2.7 were not released.
@@ -15,6 +16,33 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ## Before you upgrade
 
+[Upgrading](upgrading.md#from-v2130-to-v2140) has the steps, and how to go back.
+
+- **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
+- **Your settings stay as they are**, and the passwords that you have go on working. The stricter defaults are for new servers.
+- **Scripts that set passwords** get an error for a common one. Scripts that set up new servers need a first password of 12 characters or more.
+- **Look for old backups of `upgrade.sh`** in the folder where you ran it. They hold the whole database, not encrypted.
+
+## What is new since v2.13.0
+
+### Safer from the start
+
+- [The setup of a new server](hardening.md#a-second-factor) offers a second factor, a passkey or an app, and to require one of everybody.
+- New servers want passwords of 12 characters. No server takes the most common passwords, the user name or one character repeated.
+- [*Admin → Protections*](hardening.md#the-page-protections) shows which protections are off, and leads to each.
+- Before a shorter time for recordings is saved, the page says how many recordings it deletes.
+
+### A busy server
+
+- [A refresh waits when the server is busy](hosts.md#tasks), in place of being refused, and starts by itself. The page says so, and you can cancel it.
+- Readings always leave places free for actions, so a service can be restarted however many hosts are read.
+
+### Clients in other languages
+
+- [A client in Java, C#, Rust, PHP or Ruby](other-languages.md) can be generated in a few minutes, and Ansible can read the hosts and tags of a project.
+
+## Before you upgrade to 2.13.0
+
 [Upgrading](upgrading.md#from-v2110-to-v2130) has the steps, and how to go back.
 
 - **Back up first**, with the [recordings](upgrading.md#from-v2110-to-v2130). Recordings of terminals are packed, and v2.11.0 cannot play those, so go back only with this backup. Upgrade several replicas soon after each other.
@@ -22,7 +50,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 - **System plugins signed with a key of your own** need [agents built with the same key](upgrading.md#from-v2110-to-v2130).
 - **Then upgrade the agents and `platypus-cli`.** The agents you have go on working, but only new ones can be set to look only.
 
-## What is new since v2.11.0
+## What is new in 2.13.0, since v2.11.0
 
 ### Sign in
 
