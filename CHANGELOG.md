@@ -29,6 +29,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server) The install commands and scripts give the token to the agent in its environment. It is no longer an argument of a process. Install commands handed out before, and older agents, keep working.
 - (agent) An agent that starts itself again before its host is enrolled, as after `platypus-agent look-only on`, keeps the install token or the join key that it was given in the environment, and goes on enrolling. Before, it ended.
 
+### Fixed (v2.14.0)
+
+- (server) `POST .../env/refresh` and `POST .../command-history/refresh` answer 202, as the other collections do, when it takes longer than two seconds. Before, they answered 500, though the result was stored (#703).
+
 ### API and SDK (v2.14.0)
 
 - A refresh of an inventory on a busy server answers 202, as one that takes long, in place of 503 (#703). `reading` and `GET .../inventory/status` then have [`waiting_task_id`](docs/api.md#work-on-one-host). An AI client gets 409 with the reason after about two seconds, where it got 503 after ten.

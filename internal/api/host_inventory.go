@@ -107,11 +107,7 @@ func (h *HostsHandler) GetHostEnvironmentSummary(c *gin.Context) {
 func (h *HostsHandler) RefreshHostEnvironment(c *gin.Context) {
 	res, err := h.ops.RefreshHostEnvironment.Do(c.Request.Context(), restCaller(c),
 		&operations.RefreshRequest{HostTarget: restHostTarget(c)})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	writeInventoryJSON(c, res)
+	writeInventoryResult(c, res, err)
 }
 
 // ListHostCommandHistory handles GET /projects/:pid/hosts/:hid/command-history.
@@ -182,11 +178,7 @@ func parsePositiveInt(raw string, fallback int) int {
 func (h *HostsHandler) RefreshHostCommandHistory(c *gin.Context) {
 	res, err := h.ops.RefreshCommandHistory.Do(c.Request.Context(), restCaller(c),
 		&operations.RefreshRequest{HostTarget: restHostTarget(c)})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, res)
+	writeInventoryResult(c, res, err)
 }
 
 // inventoryPolicyTarget is the policy a route names: the project's on

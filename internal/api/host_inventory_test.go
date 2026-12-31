@@ -17,6 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -349,5 +350,56 @@ func TestHostInventory_OtherSystems(t *testing.T) {
 				call("POST", v+"/refresh", nil, http.StatusConflict)
 			}
 		})
+	}
+}
+
+// Every collection answers 202 while the host is being read, so none may take
+// that for an error. The routes come from the router, so a new one is checked too.
+func TestHostInventory_RefreshAnswersWhileItIsRead(t *testing.T) {
+	db, err := storage.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	proj := seedProjectForAPITest(t, db, "prod", admin)
+	const agentID = "agent-alpha"
+	host, err := db.Hosts().Upsert(t.Context(), &storage.HostIdentity{
+		ProjectID: proj.ID, MachineID: "m-alpha", Fingerprint: "fp-alpha", Hostname: "alpha", OS: "linux", SeenAt: time.Now().UTC(), AgentID: agentID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.New(db, nil).Set(t.Context(), settings.KeyVulnerabilitiesEnabled, "true", admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	// With nothing skipped, also what is off by default.
+	if err := db.InventoryPolicies().Put(t.Context(), &storage.InventoryPolicy{ProjectID: proj.ID, Mode: storage.InventoryModeFull}); err != nil {
+		t.Fatal(err)
+	}
+	links := fakePluginAgent(t, agentID, func(*v2pb.PluginCallRequest) *v2pb.PluginCallResponse {
+		return &v2pb.PluginCallResponse{Error: "asked although the host is being read"}
+	})
+	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
+	r := hostsRouterWithHandler(t, db, NewHostsHandler(db).WithAgentLinks(links))
+	for _, kind := range inventory.Kinds {
+		if _, _, err := db.HostWork().BeginRead(t.Context(), host, admin.ID, kind, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const hosts = "/api/v1/projects/:pid/hosts/:hid/"
+	n := 0
+	for _, route := range r.Routes() {
+		if route.Method != http.MethodPost || !strings.HasPrefix(route.Path, hosts) || !strings.HasSuffix(route.Path, "/refresh") {
+			continue
+		}
+		n++
+		w := probeReqWithPath(r, "POST", strings.NewReplacer(":pid", proj.ID, ":hid", host.ID).Replace(route.Path), tok, nil)
+		if w.Code != http.StatusAccepted || !strings.Contains(w.Body.String(), `"reading_since_unix"`) {
+			t.Errorf("%s: %d %s", route.Path, w.Code, w.Body)
+		}
+	}
+	if n < 15 {
+		t.Errorf("only %d routes", n)
 	}
 }
