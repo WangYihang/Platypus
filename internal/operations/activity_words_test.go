@@ -23,7 +23,7 @@ var notOfAHost = []string{
 	"inventory.compare", "inventory.compare.", "inventory.env.export", "inventory.env.search", "inventory.history.export",
 	"inventory.history.search", "inventory.machines.", "inventory.policy.update", "inventory.ssh.search", "join_key.", "marketplace.",
 	"new_version.", "pat.", "plugin.publisher.", "project.", "project_secret.", "resumable_schedule.create", "role.", "script.",
-	"server.", "server_channel.", "server_delivery.", "settings.", "user.",
+	"server.", "server_channel.", "server_delivery.", "settings.", "usage_statistics.", "user.",
 	// prepare.json has their words.
 	"host.prepare_failed", "host.prepare_retry", "host.prepared",
 }

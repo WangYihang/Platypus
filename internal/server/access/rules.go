@@ -119,6 +119,8 @@ a person who is an administrator
 	POST /api/v1/admin/backup/file
 	DELETE /api/v1/admin/backup/file
 	POST /api/v1/admin/backup/file/link
+a person admin:settings
+	PUT /api/v1/admin/usage-statistics
 a person admin:users
 	POST /api/v1/users/:id/second-factor/remove
 	POST /api/v1/users/:id/passkeys/remove
@@ -148,6 +150,7 @@ admin:roles
 admin:settings
 	GET /api/v1/admin/backup
 	GET /api/v1/admin/new-version
+	GET /api/v1/admin/usage-statistics
 	GET /api/v1/admin/checks
 	GET /api/v1/admin/storage
 	GET /api/v1/admin/protections

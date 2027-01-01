@@ -13,6 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/usage"
 )
 
 // ErrInvalid wraps every validation failure so callers can tell
@@ -38,6 +39,7 @@ func (o *Options) Check() error {
 		o.validateLLMBaseURL,
 		o.validatePluginIndex,
 		o.validateReleaseURL,
+		o.validateUsageStatistics,
 		o.validateDurations,
 		o.validateAgentHostnames,
 		o.validateTrustedProxies,
@@ -228,6 +230,26 @@ func (o *Options) validateReleaseURL() error {
 		return fmt.Errorf("--release-url (PLATYPUS_RELEASE_URL) %q: %w; or off to disable downloads", o.ReleaseURL, err)
 	}
 	return nil
+}
+
+// validateUsageStatistics lets nobody believe that a configuration can agree.
+func (o *Options) validateUsageStatistics() error {
+	if o.UsageStatistics == "" || o.UsageStatistics == "off" {
+		return nil
+	}
+	return fmt.Errorf("--usage-statistics (PLATYPUS_USAGE_STATISTICS) %q: only off can be set; an administrator can agree in Admin → Server settings", o.UsageStatistics)
+}
+
+// UsageStatisticsOffBy is what switches the usage statistics off for good, in
+// the words of usage.Statistics, or "".
+func (o *Options) UsageStatisticsOffBy() string {
+	switch {
+	case o.UsageStatistics != "":
+		return usage.OffByOption
+	case o.DoNotTrack != "" && o.DoNotTrack != "0" && !strings.EqualFold(o.DoNotTrack, "false"):
+		return usage.OffByDoNotTrack
+	}
+	return ""
 }
 
 // SMTP is the mail server, nil without one.

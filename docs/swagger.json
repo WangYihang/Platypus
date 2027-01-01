@@ -3728,6 +3728,110 @@
                 ]
             }
         },
+        "/api/v1/admin/usage-statistics": {
+            "get": {
+                "description": "Whether they are shared, the message as it would be sent now, what each of its fields\nis for, and the last attempt to send one. If available is false, this build has nobody to send\nthem to, and nothing is asked or sent. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Show the usage statistics",
+                "operationId": "get_usage_statistics",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Statistics"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/DeniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "admin:settings"
+                ]
+            },
+            "put": {
+                "description": "The answer for the whole server, now and after upgrades, until what is sent changes: then\nnothing is sent before a new yes. After a yes the first message is sent a day later. A no\napplies at once. Needs admin:settings and a signed-in session.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Share the usage statistics, or not",
+                "operationId": "set_usage_statistics",
+                "parameters": [
+                    {
+                        "description": "The answer",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ShareUsageRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/Statistics"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings, or not a session",
+                        "schema": {
+                            "$ref": "#/definitions/DeniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured, switched off in the configuration, or a build without a receiver",
+                        "schema": {
+                            "$ref": "#/definitions/ErrorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "share": false
+                },
+                "x-permissions": [
+                    "admin:settings"
+                ],
+                "x-session-only": true
+            }
+        },
         "/api/v1/auth/bootstrap": {
             "post": {
                 "description": "Works once, on a server without users, with the secret from its data\ndirectory. Signs the new administrator in.",
@@ -35656,6 +35760,27 @@
             },
             "x-go-type": "github_com_WangYihang_Platypus_internal_hostfacts_hardware.ArrayMember"
         },
+        "Attempt": {
+            "type": "object",
+            "required": [
+                "arrived",
+                "at",
+                "message"
+            ],
+            "properties": {
+                "arrived": {
+                    "description": "Arrived: the receiver confirmed it.",
+                    "type": "boolean"
+                },
+                "at": {
+                    "type": "string"
+                },
+                "message": {
+                    "$ref": "#/definitions/Message"
+                }
+            },
+            "x-go-type": "github_com_WangYihang_Platypus_internal_usage.Attempt"
+        },
         "Attribute": {
             "type": "object",
             "required": [
@@ -50654,6 +50779,53 @@
             },
             "x-go-type": "github_com_WangYihang_Platypus_internal_hostfacts_hardware.Memory"
         },
+        "Message": {
+            "type": "object",
+            "required": [
+                "age",
+                "database",
+                "features",
+                "format",
+                "host_systems",
+                "hosts",
+                "system",
+                "version"
+            ],
+            "properties": {
+                "age": {
+                    "type": "string"
+                },
+                "database": {
+                    "type": "string"
+                },
+                "features": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "format": {
+                    "type": "integer",
+                    "format": "int64"
+                },
+                "host_systems": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "hosts": {
+                    "type": "string"
+                },
+                "system": {
+                    "type": "string"
+                },
+                "version": {
+                    "type": "string"
+                }
+            },
+            "x-go-type": "github_com_WangYihang_Platypus_internal_usage.Message"
+        },
         "MetricsValue": {
             "type": "object",
             "required": [
@@ -54482,6 +54654,22 @@
                 }
             },
             "x-go-type": "github_com_WangYihang_Platypus_internal_operations.ReadyScripts"
+        },
+        "Reason": {
+            "type": "object",
+            "required": [
+                "name",
+                "why"
+            ],
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "why": {
+                    "$ref": "#/definitions/Text"
+                }
+            },
+            "x-go-type": "github_com_WangYihang_Platypus_internal_usage.Reason"
         },
         "ReauditRequest": {
             "type": "object",
@@ -58413,6 +58601,18 @@
             },
             "x-go-type": "github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
         },
+        "ShareUsageRequest": {
+            "type": "object",
+            "required": [
+                "share"
+            ],
+            "properties": {
+                "share": {
+                    "type": "boolean"
+                }
+            },
+            "x-go-type": "internal_api.shareUsageRequest"
+        },
         "SshPolicyRequest": {
             "type": "object",
             "required": [
@@ -58643,6 +58843,68 @@
                 }
             },
             "x-go-type": "github_com_WangYihang_Platypus_internal_operations.StartUpgradeBatchRequest"
+        },
+        "Statistics": {
+            "type": "object",
+            "required": [
+                "ask",
+                "available",
+                "sharing"
+            ],
+            "properties": {
+                "ask": {
+                    "description": "Ask: nobody has answered yet; or somebody agreed, and what is sent has\nchanged since.",
+                    "type": "boolean"
+                },
+                "available": {
+                    "description": "Available: this build knows where to send to. If not, the rest is empty.",
+                    "type": "boolean"
+                },
+                "fields": {
+                    "description": "Fields say what each field is for.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/Reason"
+                    }
+                },
+                "last": {
+                    "description": "Last is the last attempt to send one.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/Attempt"
+                        }
+                    ]
+                },
+                "message": {
+                    "description": "Message is what would be sent now.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/Message"
+                        }
+                    ]
+                },
+                "next": {
+                    "description": "Next is when the next message is sent.",
+                    "type": "string"
+                },
+                "off_by": {
+                    "description": "OffBy is what switched the statistics off in the configuration.",
+                    "type": "string",
+                    "enum": [
+                        "usage_statistics",
+                        "do_not_track"
+                    ]
+                },
+                "receiver": {
+                    "description": "Receiver is the name of the host that gets the messages.",
+                    "type": "string"
+                },
+                "sharing": {
+                    "description": "Sharing: an administrator switched it on.",
+                    "type": "boolean"
+                }
+            },
+            "x-go-type": "github_com_WangYihang_Platypus_internal_usage.Statistics"
         },
         "StillReading": {
             "type": "object",
@@ -59355,6 +59617,22 @@
                 }
             },
             "x-go-type": "internal_api.terminalSignInResponse"
+        },
+        "Text": {
+            "type": "object",
+            "required": [
+                "en",
+                "zh"
+            ],
+            "properties": {
+                "en": {
+                    "type": "string"
+                },
+                "zh": {
+                    "type": "string"
+                }
+            },
+            "x-go-type": "github_com_WangYihang_Platypus_internal_usage.Text"
         },
         "TimelineConnection": {
             "type": "object",

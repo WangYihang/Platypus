@@ -781,6 +781,13 @@ type ArrayMember struct {
 	State  string `json:"state,omitzero"`
 }
 
+type Attempt struct {
+	// Arrived: the receiver confirmed it.
+	Arrived bool    `json:"arrived"`
+	At      string  `json:"at"`
+	Message Message `json:"message"`
+}
+
 type Attribute struct {
 	ID    int64  `json:"id,omitzero"`
 	Name  string `json:"name"`
@@ -5572,6 +5579,17 @@ type Memory struct {
 	UncorrectedErrors int64 `json:"uncorrected_errors,omitzero"`
 }
 
+type Message struct {
+	Age         string   `json:"age"`
+	Database    string   `json:"database"`
+	Features    []string `json:"features"`
+	Format      int64    `json:"format"`
+	HostSystems []string `json:"host_systems"`
+	Hosts       string   `json:"hosts"`
+	System      string   `json:"system"`
+	Version     string   `json:"version"`
+}
+
 type MetricsValue struct {
 	Avg float64 `json:"avg"`
 	Max float64 `json:"max"`
@@ -6831,6 +6849,11 @@ type ReadyScript struct {
 
 type ReadyScripts struct {
 	Scripts []ReadyScript `json:"scripts"`
+}
+
+type Reason struct {
+	Name string `json:"name"`
+	Why  Text   `json:"why"`
 }
 
 type ReauditRequest struct {
@@ -8093,6 +8116,10 @@ type SeverityCounts struct {
 	Medium   int64 `json:"medium"`
 }
 
+type ShareUsageRequest struct {
+	Share bool `json:"share"`
+}
+
 type SshPolicyRequest struct {
 	Enabled bool `json:"enabled"`
 }
@@ -8169,6 +8196,29 @@ type StartUpgradeBatchRequest struct {
 	Selector *string `json:"selector,omitzero"`
 	// TargetVersion / Channel as for one agent.
 	TargetVersion *string `json:"target_version,omitzero"`
+}
+
+type Statistics struct {
+	// Ask: nobody has answered yet; or somebody agreed, and what is sent has
+	// changed since.
+	Ask bool `json:"ask"`
+	// Available: this build knows where to send to. If not, the rest is empty.
+	Available bool `json:"available"`
+	// Fields say what each field is for.
+	Fields []Reason `json:"fields,omitzero"`
+	// Last is the last attempt to send one.
+	Last *Attempt `json:"last,omitzero"`
+	// Message is what would be sent now.
+	Message *Message `json:"message,omitzero"`
+	// Next is when the next message is sent.
+	Next string `json:"next,omitzero"`
+	// OffBy is what switched the statistics off in the configuration.
+	// One of: usage_statistics, do_not_track
+	OffBy string `json:"off_by,omitzero"`
+	// Receiver is the name of the host that gets the messages.
+	Receiver string `json:"receiver,omitzero"`
+	// Sharing: an administrator switched it on.
+	Sharing bool `json:"sharing"`
 }
 
 type StillReading struct {
@@ -8434,6 +8484,11 @@ type TerminalSignInResponse struct {
 	Token    string `json:"token"`
 	TokenID  string `json:"token_id"`
 	Username string `json:"username"`
+}
+
+type Text struct {
+	En string `json:"en"`
+	Zh string `json:"zh"`
 }
 
 type TimelineConnection struct {

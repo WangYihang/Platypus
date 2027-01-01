@@ -153,7 +153,7 @@ var nonCoalescibleActions = []string{
 	"settings.reset", "settings.set",
 	"shell.close", "shell.open",
 	"tunnel.create",
-	"upload.file",
+	"upload.file", "usage_statistics.set",
 	"user.bootstrap", "user.create", "user.delete", "user.login",
 	"user.login_blocked", "user.login_failed", "user.logout", "user.update",
 	// Not real actions: unknown names must not coalesce either.

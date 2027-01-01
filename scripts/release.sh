@@ -50,6 +50,9 @@ IMAGE_REPO="${IMAGE_REPO:-ghcr.io/wangyihang}"
 CHART_REPO="${CHART_REPO:-oci://ghcr.io/wangyihang/charts}"
 CHART_DIR=deploy/helm/platypus
 REPO=WangYihang/Platypus
+# The receiver of the usage statistics (docs/design/usage-statistics.md). As
+# long as this is empty, servers of a release ask nobody and send nothing.
+USAGE_ADDRESS=""
 NOTES_SOURCE=docs/whats-new.md
 PLATFORMS=linux/amd64,linux/arm64
 
@@ -164,7 +167,7 @@ export GORELEASER_CURRENT_TAG="$VERSION"
 # here, so that the same tag gives the same binaries anywhere.
 GOTOOLCHAIN="$(sed -n 's/^toolchain //p' go.mod)"
 export GOTOOLCHAIN
-export PLATYPUS_VERSION="$VERSION" RELEASE_PUBKEY_B64 RELEASE_SIGNING_KEY
+export PLATYPUS_VERSION="$VERSION" USAGE_ADDRESS RELEASE_PUBKEY_B64 RELEASE_SIGNING_KEY
 
 step "helm chart $CHART_DIR"
 # The chart's Grafana copies must match deploy/grafana, and its
@@ -216,6 +219,7 @@ build_images() {
       --build-arg "COMMIT=$commit"
       --build-arg "DATE=$DATE"
       --build-arg "RELEASE_PUBKEY_B64=$RELEASE_PUBKEY_B64"
+      --build-arg "USAGE_ADDRESS=$USAGE_ADDRESS"
       --build-arg "RELEASE_SIGNED=1"
       --secret "id=release_signing_key,src=$RELEASE_SIGNING_KEY"
       --label "org.opencontainers.image.source=https://github.com/WangYihang/Platypus"

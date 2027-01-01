@@ -1903,6 +1903,14 @@ func (c *Client) GetUpgradeBatch(ctx context.Context, pid string, batchID string
 	return call[UpgradeBatch](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agent_upgrades/" + url.PathEscape(batchID)})
 }
 
+// GetUsageStatistics: Show the usage statistics
+// Whether they are shared, the message as it would be sent now, what each of its fields
+// is for, and the last attempt to send one. If available is false, this build has nobody to send
+// them to, and nothing is asked or sent. Needs admin:settings.
+func (c *Client) GetUsageStatistics(ctx context.Context) (*Statistics, error) {
+	return call[Statistics](ctx, c, request{method: "GET", path: "/api/v1/admin/usage-statistics"})
+}
+
 // GetUser: Get a user
 // Needs admin:users.
 func (c *Client) GetUser(ctx context.Context, id string) (*UserBody, error) {
@@ -5230,6 +5238,14 @@ func (c *Client) SetSSHPolicy(ctx context.Context, pid string, body *SshPolicyRe
 // Needs projects:settings.
 func (c *Client) SetTunnelPolicy(ctx context.Context, pid string, body *TunnelPolicyRequest) (*TunnelPolicyResponse, error) {
 	return call[TunnelPolicyResponse](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/tunnel_policy", body: body})
+}
+
+// SetUsageStatistics: Share the usage statistics, or not
+// The answer for the whole server, now and after upgrades, until what is sent changes: then
+// nothing is sent before a new yes. After a yes the first message is sent a day later. A no
+// applies at once. Needs admin:settings and a signed-in session.
+func (c *Client) SetUsageStatistics(ctx context.Context, body *ShareUsageRequest) (*Statistics, error) {
+	return call[Statistics](ctx, c, request{method: "PUT", path: "/api/v1/admin/usage-statistics", body: body})
 }
 
 // ShareTerminal: Share your terminal or desktop

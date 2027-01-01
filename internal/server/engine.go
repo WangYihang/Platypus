@@ -40,6 +40,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/share"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/usage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 	"github.com/WangYihang/Platypus/internal/webui"
 	"github.com/WangYihang/Platypus/pkg/version"
@@ -466,7 +467,10 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1CARoutes(rest, caH, rbac)
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)
 	api.RegisterV1IPInfoRoutes(rest, api.NewIPInfoHandler(), rbac)
-	api.RegisterV1AdminSettingsRoutes(rest, api.NewAdminSettingsHandler(settingsReg).WithDisks(ownDisks(cfg)).WithChecks(status).WithKeyWithData(cfg.KEKWithData()), rbac)
+	usageStatistics := usage.New(usage.Options{DB: db, Address: usage.Address, OffBy: cfg.UsageStatisticsOffBy(), Log: log.L})
+	cl.elector.Add("usage-statistics", usageStatistics.Run)
+	api.RegisterV1AdminSettingsRoutes(rest, api.NewAdminSettingsHandler(settingsReg).WithDisks(ownDisks(cfg)).WithChecks(status).
+		WithKeyWithData(cfg.KEKWithData()).WithUsage(usageStatistics), rbac)
 	if err := startEdition(Host{
 		Context: ctx, Config: cfg, DB: db, Leader: cl.elector.Add, Checks: status,
 		Routes: rest, RBAC: rbac, Operations: authH.Operations(rbac), UserChanged: tokenVerifier.InvalidateUser,

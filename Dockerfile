@@ -65,6 +65,7 @@ ARG VERSION=
 ARG COMMIT=
 ARG DATE=
 ARG RELEASE_PUBKEY_B64=
+ARG USAGE_ADDRESS=
 ARG RELEASE_SIGNED=0
 # Agent binaries embedded in every server image so an amd64 server can
 # bootstrap arm64 hosts and vice versa, plus macOS/Windows targets over
@@ -81,6 +82,9 @@ RUN set -eu; \
     if [ -n "$RELEASE_PUBKEY_B64" ]; then \
       srv="$srv -X github.com/WangYihang/Platypus/internal/releases.PublicKey=$RELEASE_PUBKEY_B64"; \
       agt="$agt -X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=$RELEASE_PUBKEY_B64"; \
+    fi; \
+    if [ -n "$USAGE_ADDRESS" ]; then \
+      srv="$srv -X github.com/WangYihang/Platypus/internal/usage.Address=$USAGE_ADDRESS"; \
     fi; \
     export CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH"; \
     go build -trimpath -ldflags="$srv" -o /out/platypus-server ./cmd/platypus-server; \

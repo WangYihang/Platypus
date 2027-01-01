@@ -1701,6 +1701,16 @@ export class Operations {
     }
 
     /**
+     * Show the usage statistics
+     * Whether they are shared, the message as it would be sent now, what each of its fields
+     * is for, and the last attempt to send one. If available is false, this build has nobody to send
+     * them to, and nothing is asked or sent. Needs admin:settings.
+     */
+    getUsageStatistics(): Promise<t.Statistics> {
+        return this.#http.json("GET", `/api/v1/admin/usage-statistics`);
+    }
+
+    /**
      * Get a user
      * Needs admin:users.
      */
@@ -3687,6 +3697,16 @@ export class Operations {
      */
     setTunnelPolicy(pid: string, body: t.TunnelPolicyRequest): Promise<t.TunnelPolicyResponse> {
         return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/tunnel_policy`, { body });
+    }
+
+    /**
+     * Share the usage statistics, or not
+     * The answer for the whole server, now and after upgrades, until what is sent changes: then
+     * nothing is sent before a new yes. After a yes the first message is sent a day later. A no
+     * applies at once. Needs admin:settings and a signed-in session.
+     */
+    setUsageStatistics(body: t.ShareUsageRequest): Promise<t.Statistics> {
+        return this.#http.json("PUT", `/api/v1/admin/usage-statistics`, { body });
     }
 
     /**

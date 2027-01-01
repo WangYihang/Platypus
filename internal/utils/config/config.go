@@ -156,6 +156,12 @@ type Options struct {
 
 	ReleaseURL string `name:"release-url" env:"PLATYPUS_RELEASE_URL" default:"https://github.com" placeholder:"URL" help:"Where the official release of this server's version is fetched from (<url>/<repo>/releases/download/<version>/): agent binaries for install links and self-upgrade, and the ip2region geo databases. Every file is checked against the release's checksums and their Ed25519 signature before use, and cached under <data-dir>. A mirror with the same layout works. Agent binaries under <data-dir>/releases or embedded in a full build take precedence. off disables downloads."`
 
+	// --- Usage statistics ---------------------------------------------
+
+	UsageStatistics string `name:"usage-statistics" env:"PLATYPUS_USAGE_STATISTICS" placeholder:"off" help:"off: this server never shares usage statistics, and asks nobody about them. Nothing else can be set here: only an administrator can agree, in the web UI, and without that nothing is sent. Set it on every replica. See docs/usage-statistics.md."`
+
+	DoNotTrack string `name:"do-not-track" env:"DO_NOT_TRACK" placeholder:"1" help:"Any value but 0 and false does the same as --usage-statistics=off."`
+
 	// --- Recording summaries (LLM) ------------------------------------
 
 	LLMBaseURL string `name:"llm-base-url" env:"PLATYPUS_LLM_BASE_URL" default:"https://api.openai.com/v1" placeholder:"URL" help:"OpenAI-compatible API base URL used to summarise terminal recordings."`

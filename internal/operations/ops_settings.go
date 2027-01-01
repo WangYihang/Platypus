@@ -43,6 +43,10 @@ func (s *Service) registerSettings() {
 	s.HideNewVersion = define(s, Spec{
 		Name: "hide_new_version", Action: authz.AdminSettings, Reach: ReachNoHosts, SideEffect: Destructive, Audit: settingsAudit("new_version.hide"),
 	}, s.hideNewVersion)
+	s.GetUsageStatistics = define(s, Spec{Name: "get_usage_statistics", Action: authz.AdminSettings, Reach: ReachNoHosts}, s.getUsageStatistics)
+	s.SetUsageStatistics = define(s, Spec{
+		Name: "set_usage_statistics", Action: authz.AdminSettings, Reach: ReachNoHosts, SideEffect: Destructive, Audit: settingsAudit("usage_statistics.set"),
+	}, s.setUsageStatistics)
 	s.ListSettings = define(s, Spec{Name: "list_settings", Action: authz.AdminSettings, Reach: ReachNoHosts}, s.listSettings)
 	s.SecondFactorCoverage = define(s, Spec{Name: "second_factor_coverage", Action: authz.AdminSettings, Reach: ReachNoHosts}, s.secondFactorCoverage)
 	s.SetSetting = define(s, Spec{

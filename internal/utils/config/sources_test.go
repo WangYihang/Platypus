@@ -533,3 +533,37 @@ func TestBootstrapConfig(t *testing.T) {
 		})
 	}
 }
+
+// A configuration can switch the usage statistics off, and never on.
+func TestUsageStatistics(t *testing.T) {
+	for _, c := range []struct {
+		argv []string
+		env  map[string]string
+		want string
+	}{
+		{nil, nil, ""},
+		{nil, map[string]string{"PLATYPUS_USAGE_STATISTICS": "off"}, "usage_statistics"},
+		{[]string{"--usage-statistics=off"}, nil, "usage_statistics"},
+		{nil, map[string]string{"DO_NOT_TRACK": "1"}, "do_not_track"},
+		{nil, map[string]string{"DO_NOT_TRACK": "true"}, "do_not_track"},
+		{nil, map[string]string{"DO_NOT_TRACK": "yes please"}, "do_not_track"},
+		{nil, map[string]string{"DO_NOT_TRACK": "0"}, ""},
+		{nil, map[string]string{"DO_NOT_TRACK": "False"}, ""},
+		{nil, map[string]string{"DO_NOT_TRACK": "", "PLATYPUS_USAGE_STATISTICS": ""}, ""},
+		{nil, map[string]string{"DO_NOT_TRACK": "0", "PLATYPUS_USAGE_STATISTICS": "off"}, "usage_statistics"},
+	} {
+		env := map[string]string{"PLATYPUS_CA_KEK": testKEK}
+		for k, v := range c.env {
+			env[k] = v
+		}
+		opts, err := parseArgs(t, append([]string{"--external-addr", "a:1"}, c.argv...), env)
+		if err != nil || opts.UsageStatisticsOffBy() != c.want {
+			t.Errorf("%v %v: %q, %v", c.argv, c.env, opts.UsageStatisticsOffBy(), err)
+		}
+	}
+	for _, v := range []string{"on", "yes", "true", "1", "OFF"} {
+		if _, err := parseArgs(t, []string{"--external-addr", "a:1", "--usage-statistics", v}, map[string]string{"PLATYPUS_CA_KEK": testKEK}); err == nil || !strings.Contains(err.Error(), "only off can be set") {
+			t.Errorf("%s: %v", v, err)
+		}
+	}
+}

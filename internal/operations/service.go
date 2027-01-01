@@ -26,6 +26,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/usage"
 	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -157,6 +158,9 @@ type Deps struct {
 	Disks *datadisk.Disks
 	// Checks say whether the server is well. Nil makes asking unavailable.
 	Checks *checks.List
+	// Usage are the usage statistics that an administrator can share. Nil makes
+	// those operations unavailable.
+	Usage *usage.Service
 	// KeyWithData: see Protections.
 	KeyWithData bool
 	// Restores takes a backup that a new server restores. Nil refuses those
@@ -279,6 +283,7 @@ type Service struct {
 	disks       *datadisk.Disks
 	checks      *checks.List
 	keyWithData bool
+	usage       *usage.Service
 	restores    *backup.Incoming
 	chain       []Interceptor
 	specs       []Spec
@@ -798,6 +803,9 @@ type Service struct {
 	GetNewVersion  *Op[SettingsRequest, NewVersion]
 	HideNewVersion *Op[HideNewVersionRequest, Done]
 
+	GetUsageStatistics *Op[SettingsRequest, usage.Statistics]
+	SetUsageStatistics *Op[SetUsageStatisticsRequest, usage.Statistics]
+
 	SetSetting   *Op[SetSettingRequest, Done]
 	ResetSetting *Op[SetSettingRequest, Done]
 
@@ -818,7 +826,7 @@ func New(d Deps) *Service {
 		secondFactorRequired: d.SecondFactorRequired, passkeys: d.Passkeys,
 		refresh: d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck, workAfter: workShownAfter, readWait: readShownAfter, serviceLook: serviceLookEvery,
 		enrollment: d.Enrollment, pki: d.PKI, ownHost: d.OwnHost,
-		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, checks: d.Checks, keyWithData: d.KeyWithData, restores: d.Restores, now: time.Now, started: time.Now(),
+		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, disks: d.Disks, checks: d.Checks, keyWithData: d.KeyWithData, usage: d.Usage, restores: d.Restores, now: time.Now, started: time.Now(),
 		comparing: newPlaces(maxComparisons, "comparisons"), follows: d.BulkTasks != nil,
 	}
 	// Half of a line of hosts waits: one or two always do on a busy server.

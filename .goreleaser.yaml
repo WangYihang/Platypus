@@ -60,6 +60,7 @@ builds:
       - -X github.com/WangYihang/Platypus/pkg/version.Commit={{ .FullCommit }}
       - -X github.com/WangYihang/Platypus/pkg/version.Date={{ .CommitDate }}
       - -X github.com/WangYihang/Platypus/internal/releases.PublicKey={{ .Env.RELEASE_PUBKEY_B64 }}
+      - -X github.com/WangYihang/Platypus/internal/usage.Address={{ .Env.USAGE_ADDRESS }}
 
   - id: platypus-cli
     main: ./cmd/platypus-cli

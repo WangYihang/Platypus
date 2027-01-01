@@ -117,6 +117,8 @@ plugin-index: https://plugins.example.com/index.json
 | `--plugin-index` | `PLATYPUS_PLUGIN_INDEX` |  | 插件市场索引的 URL（`https://`、`http://` 或 file://）。留空表示不设置，管理员可以在“插件市场”页面开启官方目录。索引可以在内网主机上；它列出的文件必须在同一台主机上、在公网地址上，或者在 --allow-internal-address 中的地址上；如果索引是 file://，文件必须在它所在的目录中。 |
 | `--plugin-index-refresh-interval` | `PLATYPUS_PLUGIN_INDEX_REFRESH_INTERVAL` | `15m` | 重新获取插件市场索引的间隔。0 表示关闭定期获取，仍可手动刷新。 |
 | `--release-url` | `PLATYPUS_RELEASE_URL` | `https://github.com` | 与服务端版本相同的正式发布文件的下载地址（&lt;url&gt;/&lt;repo&gt;/releases/download/&lt;version&gt;/）：安装链接和 agent 自己升级时用的 agent 程序，以及 ip2region 地理位置数据库。使用之前，每个文件都会与发布的校验和比对，并验证校验和的 Ed25519 签名；下载的文件缓存在 &lt;data-dir&gt; 下。目录结构相同的镜像站也可以用。&lt;data-dir&gt;/releases 下的 agent 程序，或者完整构建中内置的，优先于下载的。off 表示不下载。 |
+| `--usage-statistics` | `PLATYPUS_USAGE_STATISTICS` |  | off：此服务端从不共享使用统计，也不会询问任何人。只能填 off：只有管理员能在 Web 界面中同意共享，未经同意不会发送任何内容。有多个副本时，每个副本都要设置。参见 docs/usage-statistics.md。 |
+| `--do-not-track` | `DO_NOT_TRACK` |  | 除 0 和 false 以外的任何值，效果与 --usage-statistics=off 相同。 |
 | `--llm-base-url` | `PLATYPUS_LLM_BASE_URL` | `https://api.openai.com/v1` | 用来生成终端录像摘要的 API 地址，要与 OpenAI 的 API 兼容。 |
 | `--llm-api-key` | `PLATYPUS_LLM_API_KEY` |  | **机密信息** --llm-base-url 的 API key。留空则不生成录像摘要。 |
 | `--llm-api-key-file` | `PLATYPUS_LLM_API_KEY_FILE` |  | 从这个文件读取 --llm-api-key（去掉末尾的换行）。不能和 --llm-api-key 同时设置。 |

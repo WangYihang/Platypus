@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/datadisk"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/settings"
+	"github.com/WangYihang/Platypus/internal/usage"
 )
 
 // AdminSettingsHandler exposes the admin-settings registry over HTTP:
@@ -22,6 +23,7 @@ type AdminSettingsHandler struct {
 	reg    *settings.Registry
 	// keyWithData: see operations.Protections.
 	keyWithData bool
+	usage       *usage.Service
 	ops         *operations.Service
 }
 
@@ -49,11 +51,17 @@ func (h *AdminSettingsHandler) WithKeyWithData(is bool) *AdminSettingsHandler {
 	return h
 }
 
+// WithUsage has the handler serve the usage statistics.
+func (h *AdminSettingsHandler) WithUsage(svc *usage.Service) *AdminSettingsHandler {
+	h.usage = svc
+	return h
+}
+
 // RegisterV1AdminSettingsRoutes mounts the admin-settings CRUD surface.
 // Settings writes always go to the DB; reads are cached and
 // invalidated on write, so successive calls return the newest value.
 func RegisterV1AdminSettingsRoutes(engine *gin.Engine, h *AdminSettingsHandler, rbac *RBAC) {
-	h.ops = operations.New(operations.Deps{DB: rbac.storage, Settings: h.reg, Disks: h.disks, Checks: h.checks, KeyWithData: h.keyWithData, Passkeys: rbac.passkeys})
+	h.ops = operations.New(operations.Deps{DB: rbac.storage, Settings: h.reg, Disks: h.disks, Checks: h.checks, KeyWithData: h.keyWithData, Usage: h.usage, Passkeys: rbac.passkeys})
 	engine.GET("/api/v1/admin/backup", rbac.RequireAuth(), h.ServerBackup)
 	engine.GET("/api/v1/admin/checks", rbac.RequireAuth(), h.ServerChecks)
 	engine.GET("/api/v1/admin/protections", rbac.RequireAuth(), h.Protections)
@@ -61,6 +69,8 @@ func RegisterV1AdminSettingsRoutes(engine *gin.Engine, h *AdminSettingsHandler, 
 	engine.GET("/api/v1/admin/storage", rbac.RequireAuth(), h.ServerStorage)
 	engine.GET("/api/v1/admin/new-version", rbac.RequireAuth(), h.NewVersion)
 	engine.POST("/api/v1/admin/new-version/:version/hide", rbac.RequireAuth(), h.HideNewVersion)
+	engine.GET("/api/v1/admin/usage-statistics", rbac.RequireAuth(), h.UsageStatistics)
+	engine.PUT("/api/v1/admin/usage-statistics", rbac.RequireAuth(), h.SetUsageStatistics)
 	grp := engine.Group("/api/v1/admin/settings")
 	grp.Use(rbac.RequireAuth())
 	{

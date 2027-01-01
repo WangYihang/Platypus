@@ -881,6 +881,13 @@ export interface ArrayMember {
     state?: string;
 }
 
+export interface Attempt {
+    /** Arrived: the receiver confirmed it. */
+    arrived: boolean;
+    at: string;
+    message: Message;
+}
+
 export interface Attribute {
     id?: number;
     name: string;
@@ -5960,6 +5967,17 @@ export interface Memory {
     uncorrected_errors?: number;
 }
 
+export interface Message {
+    age: string;
+    database: string;
+    features: string[];
+    format: number;
+    host_systems: string[];
+    hosts: string;
+    system: string;
+    version: string;
+}
+
 export interface MetricsValue {
     avg: number;
     max: number;
@@ -7293,6 +7311,11 @@ export interface ReadyScripts {
     scripts: ReadyScript[];
 }
 
+export interface Reason {
+    name: string;
+    why: Text;
+}
+
 export interface ReauditRequest {
     auditor_ids?: string[];
     categories?: string[];
@@ -8615,6 +8638,10 @@ export interface SeverityCounts {
     medium: number;
 }
 
+export interface ShareUsageRequest {
+    share: boolean;
+}
+
 export interface SshPolicyRequest {
     enabled: boolean;
 }
@@ -8697,6 +8724,30 @@ export interface StartUpgradeBatchRequest {
     selector?: string;
     /** TargetVersion / Channel as for one agent. */
     target_version?: string;
+}
+
+export interface Statistics {
+    /**
+     * Ask: nobody has answered yet; or somebody agreed, and what is sent has
+     * changed since.
+     */
+    ask: boolean;
+    /** Available: this build knows where to send to. If not, the rest is empty. */
+    available: boolean;
+    /** Fields say what each field is for. */
+    fields?: Reason[];
+    /** Last is the last attempt to send one. */
+    last?: Attempt;
+    /** Message is what would be sent now. */
+    message?: Message;
+    /** Next is when the next message is sent. */
+    next?: string;
+    /** OffBy is what switched the statistics off in the configuration. */
+    off_by?: "usage_statistics" | "do_not_track" | (string & {});
+    /** Receiver is the name of the host that gets the messages. */
+    receiver?: string;
+    /** Sharing: an administrator switched it on. */
+    sharing: boolean;
 }
 
 export interface StillReading {
@@ -8984,6 +9035,11 @@ export interface TerminalSignInResponse {
     token: string;
     token_id: string;
     username: string;
+}
+
+export interface Text {
+    en: string;
+    zh: string;
 }
 
 export interface TimelineConnection {

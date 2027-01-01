@@ -1890,6 +1890,21 @@ definitions:
     - name
     type: object
     x-go-type: github_com_WangYihang_Platypus_internal_hostfacts_hardware.ArrayMember
+  Attempt:
+    properties:
+      arrived:
+        description: 'Arrived: the receiver confirmed it.'
+        type: boolean
+      at:
+        type: string
+      message:
+        $ref: '#/definitions/Message'
+    required:
+    - arrived
+    - at
+    - message
+    type: object
+    x-go-type: github_com_WangYihang_Platypus_internal_usage.Attempt
   Attribute:
     properties:
       id:
@@ -13524,6 +13539,40 @@ definitions:
         type: integer
     type: object
     x-go-type: github_com_WangYihang_Platypus_internal_hostfacts_hardware.Memory
+  Message:
+    properties:
+      age:
+        type: string
+      database:
+        type: string
+      features:
+        items:
+          type: string
+        type: array
+      format:
+        format: int64
+        type: integer
+      host_systems:
+        items:
+          type: string
+        type: array
+      hosts:
+        type: string
+      system:
+        type: string
+      version:
+        type: string
+    required:
+    - age
+    - database
+    - features
+    - format
+    - host_systems
+    - hosts
+    - system
+    - version
+    type: object
+    x-go-type: github_com_WangYihang_Platypus_internal_usage.Message
   MetricsValue:
     properties:
       avg:
@@ -16479,6 +16528,17 @@ definitions:
     - scripts
     type: object
     x-go-type: github_com_WangYihang_Platypus_internal_operations.ReadyScripts
+  Reason:
+    properties:
+      name:
+        type: string
+      why:
+        $ref: '#/definitions/Text'
+    required:
+    - name
+    - why
+    type: object
+    x-go-type: github_com_WangYihang_Platypus_internal_usage.Reason
   ReauditRequest:
     properties:
       auditor_ids:
@@ -19519,6 +19579,14 @@ definitions:
     - medium
     type: object
     x-go-type: github_com_WangYihang_Platypus_internal_storage.SeverityCounts
+  ShareUsageRequest:
+    properties:
+      share:
+        type: boolean
+    required:
+    - share
+    type: object
+    x-go-type: internal_api.shareUsageRequest
   SshPolicyRequest:
     properties:
       enabled:
@@ -19692,6 +19760,51 @@ definitions:
         type: string
     type: object
     x-go-type: github_com_WangYihang_Platypus_internal_operations.StartUpgradeBatchRequest
+  Statistics:
+    properties:
+      ask:
+        description: |-
+          Ask: nobody has answered yet; or somebody agreed, and what is sent has
+          changed since.
+        type: boolean
+      available:
+        description: 'Available: this build knows where to send to. If not, the rest
+          is empty.'
+        type: boolean
+      fields:
+        description: Fields say what each field is for.
+        items:
+          $ref: '#/definitions/Reason'
+        type: array
+      last:
+        allOf:
+        - $ref: '#/definitions/Attempt'
+        description: Last is the last attempt to send one.
+      message:
+        allOf:
+        - $ref: '#/definitions/Message'
+        description: Message is what would be sent now.
+      next:
+        description: Next is when the next message is sent.
+        type: string
+      off_by:
+        description: OffBy is what switched the statistics off in the configuration.
+        enum:
+        - usage_statistics
+        - do_not_track
+        type: string
+      receiver:
+        description: Receiver is the name of the host that gets the messages.
+        type: string
+      sharing:
+        description: 'Sharing: an administrator switched it on.'
+        type: boolean
+    required:
+    - ask
+    - available
+    - sharing
+    type: object
+    x-go-type: github_com_WangYihang_Platypus_internal_usage.Statistics
   StillReading:
     properties:
       read:
@@ -20247,6 +20360,17 @@ definitions:
     - username
     type: object
     x-go-type: internal_api.terminalSignInResponse
+  Text:
+    properties:
+      en:
+        type: string
+      zh:
+        type: string
+    required:
+    - en
+    - zh
+    type: object
+    x-go-type: github_com_WangYihang_Platypus_internal_usage.Text
   TimelineConnection:
     properties:
       online:
@@ -24383,6 +24507,80 @@ paths:
       - settings
       x-permissions:
       - admin:settings
+  /api/v1/admin/usage-statistics:
+    get:
+      description: |-
+        Whether they are shared, the message as it would be sent now, what each of its fields
+        is for, and the last attempt to send one. If available is false, this build has nobody to send
+        them to, and nothing is asked or sent. Needs admin:settings.
+      operationId: get_usage_statistics
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Statistics'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/DeniedJSON'
+        "503":
+          description: not configured
+          schema:
+            $ref: '#/definitions/ErrorJSON'
+      security:
+      - BearerAuth: []
+      summary: Show the usage statistics
+      tags:
+      - settings
+      x-permissions:
+      - admin:settings
+    put:
+      consumes:
+      - application/json
+      description: |-
+        The answer for the whole server, now and after upgrades, until what is sent changes: then
+        nothing is sent before a new yes. After a yes the first message is sent a day later. A no
+        applies at once. Needs admin:settings and a signed-in session.
+      operationId: set_usage_statistics
+      parameters:
+      - description: The answer
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/ShareUsageRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/Statistics'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/ErrorJSON'
+        "403":
+          description: missing admin:settings, or not a session
+          schema:
+            $ref: '#/definitions/DeniedJSON'
+        "503":
+          description: not configured, switched off in the configuration, or a build
+            without a receiver
+          schema:
+            $ref: '#/definitions/ErrorJSON'
+      security:
+      - BearerAuth: []
+      summary: Share the usage statistics, or not
+      tags:
+      - settings
+      x-example:
+        share: false
+      x-permissions:
+      - admin:settings
+      x-session-only: true
   /api/v1/auth/bootstrap:
     post:
       consumes:
