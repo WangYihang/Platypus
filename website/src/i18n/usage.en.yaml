@@ -27,7 +27,11 @@ off:
 responsible:
   h: Who is responsible
   rows:
-    - what: Name, address and email
+    - what: Who
+      text: WangYihang
+    - what: Contact
+      text: privacy@overflow.host
+    - what: Address
       text: TO FILL IN
     - what: Purpose
       text: To decide which systems to build for, how long to fix old versions, and what to improve.

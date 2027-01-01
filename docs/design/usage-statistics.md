@@ -193,11 +193,13 @@ With few servers **the owner learns little in the first months**. Most of it wil
 
 **For the owner or a lawyer. This document does not guess:**
 
-1. The name and address of who is responsible.
+1. Whether a postal address and a country have to be published. The notice names WangYihang and privacy@overflow.host, and nothing more; the owner has to set up that mailbox before the page is public.
 2. Whether the message together with the IP address is personal data, and on what legal basis it is received. Asking first is what we do in any case.
 3. Which laws apply besides that of the EU, such as that of China, as many users read Chinese and the receiver is outside China.
-4. The contract with Cloudflare about processing data.
-5. Whether an administrator may agree for a company.
+4. What rights people have by those laws, and the authority to complain to.
+5. The contract with Cloudflare about processing data, and where it is processed.
+6. Whether an administrator may agree for a company.
+7. The date of the notice, when all this is filled in.
 
 Not known either: whether the address can be reached from everywhere in China. If not, servers there are missing in the numbers.
 

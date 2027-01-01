@@ -25,7 +25,11 @@ off:
 responsible:
   h: 责任方
   rows:
-    - what: 名称、地址和邮箱
+    - what: 姓名
+      text: WangYihang
+    - what: 联系方式
+      text: privacy@overflow.host
+    - what: 地址
       text: 待填写
     - what: 目的
       text: 决定为哪些系统构建、旧版本维护多久，以及优先改进哪些功能。
