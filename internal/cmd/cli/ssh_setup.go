@@ -94,6 +94,7 @@ func (c *sshSetupCmd) Run(rc *runContext) error {
 	}
 
 	file := filepath.Join(dir, sshOwnFile)
+	_, _ = updateSSHFile(file) // the other sections; what somebody changed there stays
 	others, err := sshSections(file, sshSection+project+" at "+a.profile)
 	if err != nil {
 		return err
@@ -111,10 +112,7 @@ func (c *sshSetupCmd) Run(rc *runContext) error {
 	small := smallNames(hosts, string(c.Prefix), names, taken)
 	text := sshFileHead + strings.Join(others, "")
 	if len(names) > 0 {
-		text += "\n" + sshSection + project + " at " + a.profile + "\nHost " + strings.Join(append(slices.Clip(names), small...), " ") + "\n" +
-			"  User " + sshRoleUser + "\n" +
-			"  ProxyCommand " + proxyCommand(program, a.profile, project, string(c.Prefix)) + "\n" +
-			"  StrictHostKeyChecking no\n  UserKnownHostsFile " + os.DevNull + "\n  LogLevel ERROR\n  ServerAliveInterval 30\n"
+		text += "\n" + sshSectionText(project+" at "+a.profile, append(slices.Clip(names), small...), proxyCommand(program, a.profile, project, string(c.Prefix)))
 	}
 	if err := writeSSH(dir, text); err != nil {
 		return err
@@ -210,7 +208,22 @@ func hostInSmall(hosts []api.HostResponse, name string) (found *api.HostResponse
 	return found
 }
 
-// proxyCommand is the line that ssh runs, on Unix with a shell.
+// sshSectionText is a section of the file. Which user was given, ssh itself
+// compares. Host is there twice, as Match takes capitals for small letters, and
+// would take a host of the person's own.
+func sshSectionText(title string, names []string, command string) string {
+	host := "Host " + strings.Join(names, " ") + "\n"
+	return sshSection + title + "\n" + host +
+		"  User " + sshRoleUser + "\n" +
+		"  StrictHostKeyChecking no\n  UserKnownHostsFile " + os.DevNull + "\n  LogLevel ERROR\n  ServerAliveInterval 30\n" +
+		"Match originalhost " + strings.Join(names, ",") + " user " + sshRoleUser + "\n" +
+		"  ProxyCommand " + command + " --user=" + sshRoleUser + " %n\n" +
+		host +
+		"  ProxyCommand " + command + " --other-user %n\n"
+}
+
+// proxyCommand is the line that ssh runs, on Unix with a shell, without the user
+// and the host.
 func proxyCommand(program, profile, project, prefix string) string {
 	words := []string{program, "ssh", "proxy", "--profile=" + profile, "--project=" + project}
 	if prefix != "" {
@@ -225,7 +238,7 @@ func proxyCommand(program, profile, project, prefix string) string {
 		}
 		line = strings.Join(words, " ")
 	}
-	return strings.ReplaceAll(line, "%", "%%") + " --user=%r %n"
+	return strings.ReplaceAll(line, "%", "%%")
 }
 
 // ownProgram is the path of this program: the one that the shell finds, if that

@@ -45,6 +45,7 @@ type commands struct {
 func Main() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	updateSSH(os.Stderr, os.Args[1:])
 	return run(&runContext{
 		Context: ctx, in: os.Stdin, out: os.Stdout, errOut: os.Stderr,
 		terminal: term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stderr.Fd())),

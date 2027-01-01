@@ -683,3 +683,24 @@ func TestBecomeRefuses(t *testing.T) {
 		}
 	}
 }
+
+// The server hears which user the client named, in a form that it can send.
+func TestNamedUser(t *testing.T) {
+	h := newHost(t, nil)
+	for named, want := range map[string]string{"": "platypus", "root": "root", "a\tb": "a\tb", "x\xff": "x\uFFFD", strings.Repeat("y", 300): strings.Repeat("y", maxUser)} {
+		args := []string{"web-01", "true"}
+		if named != "" {
+			args = append([]string{"-o", "User=" + named}, args...)
+		}
+		if _, errs, code := h.ssh("", args...); code != 0 {
+			t.Logf("this ssh refuses %q: %s", named, errs)
+			continue
+		}
+		h.mu.Lock()
+		last := h.starts[len(h.starts)-1]
+		h.mu.Unlock()
+		if last.User == nil || last.GetUser() != want {
+			t.Errorf("%q: the server heard %q", named, last.GetUser())
+		}
+	}
+}

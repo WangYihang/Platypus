@@ -36,6 +36,9 @@ type wire struct {
 	lastID  uint32
 	waiting map[uint32]chan *v2pb.SshAnswer
 	closed  bool
+
+	// user is the one that the SSH client named. It is there before the first ask.
+	user string
 }
 
 var errGone = errors.New("the connection has ended")
@@ -94,7 +97,7 @@ func (c *wire) ask(s *v2pb.SshStart) (*v2pb.SshAnswer, error) {
 		return nil, errGone
 	}
 	c.lastID++
-	s.Id = c.lastID
+	s.Id, s.User = c.lastID, &c.user
 	c.waiting[s.Id] = ch
 	c.mu.Unlock()
 	if err := c.send(&v2pb.SshFrame{Payload: &v2pb.SshFrame_Start{Start: s}}); err != nil {

@@ -52,6 +52,9 @@ message SshStart {
   bool terminal = 4;
   uint32 cols = 5;
   uint32 rows = 6;
+  // The user that the SSH client named: only what it says. Agents before v2.14.0
+  // do not send it.
+  optional string user = 7;
 }
 
 message SshAnswer {

@@ -388,3 +388,43 @@ func TestSSHRefused(t *testing.T) {
 		refused(t, s, s.member, "", http.StatusConflict, "upgrade the agent", `"refused":"needs_agent_upgrade"`)
 	})
 }
+
+// The person gave ssh another user than platypus, and only the agent hears
+// which one.
+func TestSSHNamedUser(t *testing.T) {
+	s := newSSHScene(t, plugincompat.FeatureSSH)
+	ws, _, body := s.dial(t, s.member, "another%20user")
+	if ws == nil {
+		t.Fatal(body)
+	}
+	agent := within(t, "ssh at the agent", s.streams)
+	named := func(name string) *string { return &name }
+	const not = "on this host you are deploy, as your role decides, and not "
+	for i, c := range []struct {
+		user *string
+		why  string
+	}{
+		{named("deploy"), ""},
+		{named("platypus"), ""},
+		{named("root"), not + "root: leave out the user"},
+		{named(""), not + ": leave out the user"},
+		{named("a\x1b[2J\nb"), not + "a\uFFFD[2J\uFFFDb: leave out the user"},
+		{named(strings.Repeat("x", 5000)), not + strings.Repeat("x", 64) + "…: leave out the user"},
+		{nil, "the agent of this host is too old to check the user that you gave: leave out the user, or upgrade the agent"},
+	} {
+		start := &v2pb.SshStart{Id: uint32(i + 1), Kind: v2pb.SshStart_KIND_SHELL, Text: "/bin/sh", Terminal: true, User: c.user}
+		answer := sshStart(t, agent, start)
+		if answer.GetRefused() != c.why || c.why != "" && answer.GetRecord() {
+			t.Errorf("%q: %v", start.GetUser(), answer)
+		}
+	}
+	denied := 0
+	for _, r := range s.logged(t, 8) { // with ssh.open
+		if r.Action == "ssh.shell" && r.Outcome == storage.OutcomeError && strings.Contains(r.Error, "leave out the user") {
+			denied++
+		}
+	}
+	if denied != 5 {
+		t.Errorf("%d rows say why it did not start", denied)
+	}
+}

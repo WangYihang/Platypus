@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -51,6 +52,9 @@ type server struct {
 	running map[*session]struct{}
 }
 
+// maxUser is how much of the name that the client gave is sent to the server.
+const maxUser = 256
+
 // serve speaks SSH on in and out until the client is gone. It returns once
 // all that it started has ended or was killed: nothing goes on for nobody,
 // except what a program left behind when it ended, or detached from its process
@@ -73,6 +77,7 @@ func serve(in io.Reader, out io.Writer, stop <-chan os.Signal, home string, env 
 	if err != nil {
 		return err
 	}
+	s.wire.user = strings.ToValidUTF8(conn.User()[:min(len(conn.User()), maxUser)], "\uFFFD")
 	go ssh.DiscardRequests(requests) // ssh -R among them; the answer to a keepalive is a no
 	open := make(chan struct{}, maxChannels)
 	var sessions sync.WaitGroup
