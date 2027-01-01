@@ -162,6 +162,9 @@ RELEASE_PUBKEY_B64="$(tr -d '\n' <"$PUB_FILE")"
 # Pin the tag goreleaser uses: other tags in the clone (e.g. archive/*)
 # are not valid versions and must not be picked by `git describe`.
 export GORELEASER_CURRENT_TAG="$VERSION"
+# The one before it too, or that is a tag of pkg/ssh or sdk/go.
+GORELEASER_PREVIOUS_TAG="$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)"
+export GORELEASER_PREVIOUS_TAG
 # Build with the Go of go.mod's toolchain line, not a newer one installed
 # here, so that the same tag gives the same binaries anywhere.
 GOTOOLCHAIN="$(sed -n 's/^toolchain //p' go.mod)"
