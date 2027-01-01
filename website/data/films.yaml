@@ -2,6 +2,8 @@
 # (site.config.ts), not in the repository. A changed film gets a new file name,
 # -v2, as browsers keep the old one. It is compressed with
 #   ffmpeg -i in.mp4 -c:v libx264 -preset slow -crf 28 -tune animation -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart out.mp4
+# Next to it lies <the same name>.frames.webp, 100 small pictures of it for the time line, made from the finished film:
+#   ffmpeg -i out.mp4 -vf "tpad=stop_mode=clone:stop=-1,fps=100/$(ffprobe -v error -show_entries format=duration -of csv=p=0 out.mp4):round=up,scale=240:-2,tile=10x10" -frames:v 1 -c:v libwebp -quality 60 out.frames.webp
 # Its cover is public/films/<the same name>.webp,
 # 1280 px wide and below 60 kB: a short title with the logo, the same for all films.
 # The button lies on it at the bottom right. A film with "on: /" also needs

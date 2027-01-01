@@ -33,6 +33,9 @@ export function placeIn(html: string, heading?: string) {
 /** The cover of a film. The first page has a quieter one, a diagram from the film. */
 export const posterOf = (file: string, diagram = false) => `/films/${file.replace(/\.mp4$/, diagram ? "-diagram.webp" : ".webp")}`;
 
+/** 100 small pictures of a film in one image, which the player shows over its time line. It lies next to the film at MEDIA. */
+export const framesOf = (file: string) => file.replace(/\.mp4$/, ".frames.webp");
+
 /** The chapters of a film for the player. They are on this site, as a browser takes no text track from another one. */
 export const chaptersOf = (file: string) => `/films/${file.replace(/\.mp4$/, ".vtt")}`;
 /** The file at that address: each chapter ends where the next one begins, and the last one with the film. */
