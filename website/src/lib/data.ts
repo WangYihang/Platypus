@@ -127,10 +127,28 @@ const Correction = z.object({ version: z.string(), pages: z.array(z.string()).mi
 export type Correction = z.infer<typeof Correction>;
 export const readDocs = () => readYaml(z.object({ versions: z.array(Version), corrections: z.array(Correction), sidebar: z.array(z.object({ title: z.string(), zh: z.string(), pages: z.array(z.string()) })), related: z.record(z.string(), z.array(z.string())) }), "website/data/docs.yaml");
 
-const FilmText = z.strictObject({ file: z.string().regex(/^[a-z0-9-]+-v\d+\.mp4$/, "a name such as film-zh-v1.mp4"), seconds: z.int().positive(), title: z.string(), text: z.string(), only_listed: z.literal(true).optional() });
+/** "0:35 Title" as its second and its title. */
+export function chapterOf(text: string) {
+    const [, minutes, seconds, title = ""] = text.match(/^(\d+):([0-5]\d) (\S.*)$/) ?? [];
+    return title && title === title.trim() && !title.includes("-->") ? { second: Number(minutes) * 60 + Number(seconds), title } : undefined;
+}
+const FilmText = z.strictObject({ file: z.string().regex(/^[a-z0-9-]+-v\d+\.mp4$/, "a name such as film-zh-v1.mp4"), seconds: z.int().positive(), title: z.string(), text: z.string(), only_listed: z.literal(true).optional(), chapters: z.array(z.string()).min(1).optional() }).superRefine(({ file, seconds, chapters = [] }, { addIssue }) => {
+    // The name of the file says which film and which language it is.
+    const wrong = (i: number, message: string) => addIssue({ code: "custom", path: ["chapters", i], message: `${file}: chapter "${chapters[i]}" ${message}` });
+    let before = -1;
+    for (const [i, text] of chapters.entries()) {
+        const chapter = chapterOf(text);
+        if (!chapter) { wrong(i, 'is not like "0:35 Title"'); continue; }
+        if (i === 0 && chapter.second !== 0) wrong(i, "is the first and has to begin at 0:00");
+        if (i > 0 && chapter.second <= before) wrong(i, "does not begin after the one before it");
+        if (chapter.second >= seconds) wrong(i, `begins at the end of the film or later: it is ${seconds} seconds long`);
+        before = chapter.second;
+    }
+});
 const Film = z.strictObject({ id: z.string(), release: z.string().regex(/^v\d+\.\d+\.\d+$/), on: z.string(), more: z.string().optional(), replaced_by: z.string().optional(), en: FilmText.optional(), zh: FilmText.optional() });
 export type Film = z.infer<typeof Film>;
-export const readFilms = () => readYaml(z.array(Film), "website/data/films.yaml");
+export const Films = z.array(Film);
+export const readFilms = () => readYaml(Films, "website/data/films.yaml");
 
 /** Remembers the English text each translation was made from (scripts/zh.ts). */
 export const RECORD = "website/src/i18n/zh.json";

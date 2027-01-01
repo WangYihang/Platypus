@@ -23,7 +23,7 @@ const films = await Promise.all(listed(lang).map(async (film) => ({ film, guides
     <ul>
       {films.map(({ film, guides }) => (
         <li>
-          <Film film={film} lang={lang} caption={false} />
+          <Film film={film} caption={false} />
           <h2 id={film.id}>{film.instead.map((id) => <span id={id} />)}{film.title}</h2>
           <p class="small soft">{film.text}</p>
           {guides.map((x) => <p class="small"><a href={x.href}>{t.docs}{x.text}</a></p>)}

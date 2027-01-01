@@ -1,58 +1,36 @@
 ---
-// One film. Only its poster comes with the page: the video, from another host,
-// is fetched after the click.
-import { clock, posterOf, type Shown } from "../lib/films.ts";
-import { type Lang, ui } from "../lib/i18n.ts";
-import { MEDIA } from "../../site.config.ts";
+// One film, in the player teevy: before it plays, a cover with the button and the
+// length, and below it the reactions of the visitors. Until the script is there,
+// or without it, the browser has controls of its own.
+import { chaptersOf, framesOf, posterOf, type Shown } from "../lib/films.ts";
+import { MEDIA, PLAYER } from "../../site.config.ts";
 
-interface Props { film: Shown; lang: Lang; caption?: boolean; diagram?: boolean }
-const { film, lang, caption = true, diagram } = Astro.props;
-const url = `${MEDIA}/${film.file}`;
-const words = ui(lang);
-const label = words.film.replace("{title}", film.title).replace("{seconds}", String(film.seconds));
+interface Props { film: Shown; caption?: boolean; diagram?: boolean }
+const { film, caption = true, diagram } = Astro.props;
 ---
 <figure class="film" data-pagefind-ignore>
-  <button type="button" aria-label={label} data-film={url} data-title={film.title}>
+  <teevy-player name={film.id} video={film.video} seconds={film.seconds} frames={`${MEDIA}/${framesOf(film.file)}`}>
     <img src={posterOf(film.file, diagram)} alt="" width="1280" height="720" loading="lazy" decoding="async" />
-    <span class="play" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4.5 2.6v10.8L13 8z" /></svg>{clock(film.seconds)}</span>
-  </button>
-  <p class="failed small" role="alert" hidden>{words.filmFailed} <button type="button">{words.filmAgain}</button> <a href={url}>{words.filmFile}</a></p>
+    <video src={`${MEDIA}/${film.file}`} controls playsinline preload="none" aria-label={film.title}>
+      {film.chapters && <track kind="chapters" src={chaptersOf(film.file)} />}
+    </video>
+  </teevy-player>
   {caption && <figcaption class="small"><strong>{film.title}</strong> <span class="soft">{film.text}</span></figcaption>}
-  <noscript><a class="small" href={url}>{label}</a></noscript>
 </figure>
-<script>
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-film]")) {
-    const failed = button.parentElement!.querySelector<HTMLElement>(".failed")!;
-    failed.querySelector("button")!.addEventListener("click", () => button.click());
-    button.addEventListener("click", () => {
-      failed.hidden = true;
-      const video = document.createElement("video");
-      // The poster comes back, with a line that says why.
-      video.addEventListener("error", () => { video.replaceWith(button); failed.hidden = false; });
-      video.src = button.dataset.film!;
-      video.poster = button.querySelector("img")!.currentSrc;
-      video.controls = video.playsInline = true;
-      video.setAttribute("aria-label", button.dataset.title!);
-      video.addEventListener("play", () => { for (const other of document.querySelectorAll("video")) if (other !== video) other.pause(); });
-      button.replaceWith(video);
-      video.focus({ preventScroll: true });
-      video.play().catch(() => undefined); // Then the controls start it.
-    });
-  }
-</script>
+<!-- The browser loads it once, however many films there are. "async": the scripts of the page do not wait for it. -->
+<script is:inline type="module" async src={PLAYER}></script>
 <style>
   .film { margin-inline: 0; margin-block-end: 0; min-width: 0; }
   .film:not(:global(.md *)) { margin-block-start: 0; }
-  .film > button, .film > :global(video) { display: block; width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: #000; }
-  .film > button { position: relative; overflow: hidden; padding: 0; color: inherit; cursor: pointer; }
-  .film > button:hover { border-color: var(--color-border-strong); }
-  .film img { width: 100%; height: 100%; object-fit: cover; border: 0; border-radius: 0; }
-  .play { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; font: 500 14px/20px var(--font-sans); font-variant-numeric: tabular-nums; color: var(--color-text-primary); background: var(--color-rail); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); }
-  @media (max-width: 540px) { .play { right: 4px; bottom: 4px; gap: 2px; padding: 0 5px 0 3px; font-size: 11px; line-height: 18px; } .play svg { width: 10px; } }
-  button:hover .play { color: var(--color-brand-fg); background: var(--color-brand); }
-  svg { width: 14px; height: 14px; fill: currentColor; }
-  figcaption, .failed { margin-top: 10px; }
-  .failed button { padding: 0; font: inherit; color: var(--color-text-primary); text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }
-  .failed a { margin-left: 8px; }
+  /* From teevy's README: the place of the player, until its script is there. */
+  .film teevy-player { display: block; position: relative; container-type: inline-size; --teevy-ink: var(--color-text-primary); --teevy-soft: var(--color-text-secondary); --teevy-tint: var(--color-surface); --teevy-raised: var(--color-border-strong); --teevy-line: var(--color-border); }
+  .film teevy-player > :is(img, video) { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; max-height: 80vh; object-fit: cover; border: 0; border-radius: 8px; }
+  .film teevy-player > img { outline: 1px solid var(--teevy-line); outline-offset: -1px; }
+  .film teevy-player > img + video { position: absolute; top: 0; object-fit: contain; }
+  .film teevy-player:has(> video)::after { content: ""; display: block; height: 46px; }
+  @container (max-width: 575.99px) { .film teevy-player:has(> video)::after { height: 108px; } }
+  @media (scripting: enabled) { .film teevy-player > video { animation: wait 2s; } }
+  @keyframes wait { from, to { visibility: hidden; } }
+  figcaption { margin-top: 10px; }
   strong { margin-right: 6px; font-weight: 500; }
 </style>

@@ -42,7 +42,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - Client generators accept `docs/swagger.json` as it is. Its types have short names, `HostResponse` in place of `internal_api.hostResponse`, and its integers the format `int64`. The SDKs do not change. A client that you have generated yourself gets the new names when you generate it again (#632).
 - New are `GET /api/v1/admin/protections` and `GET /api/v1/admin/old-recordings?days=`, both for `admin:settings`.
 
-## v2.13.0
+## v2.13.0 (2027-01-01)
 
 ### Upgrading (v2.13.0)
 

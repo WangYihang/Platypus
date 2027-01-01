@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { type Film, WEB, read, readFilms } from "../src/lib/data.ts";
-import { allFilms, clock, filmsOn, listed, placeIn, posterOf } from "../src/lib/films.ts";
+import { type Film, Films, WEB, parseYaml, read, readFilms } from "../src/lib/data.ts";
+import { allFilms, chapterFile, chaptersOf, filmsOn, listed, placeIn, posterOf, videoList } from "../src/lib/films.ts";
 import { ZH } from "../src/lib/i18n.ts";
 import { idsOf, published, translated } from "../src/lib/guides.ts";
 
@@ -47,12 +47,17 @@ test("both pages have films, and every replaced one its other film", () => {
     for (const { id, replaced_by } of readFilms()) assert.ok(!replaced_by || readFilms().some((f) => f.id === replaced_by), `${id}: no film ${replaced_by}`);
 });
 
+test("the video server is told of each film in each language, with its place on the page of all films", () => {
+    const both = film({ id: "a", en: { file: "a-en-v1.mp4", seconds: 20, title: "a", text: "a" } });
+    assert.deepEqual(videoList([both, film({ id: "b", release: "v2.3.0" })], "v2.2.0"), [{ id: "a-en", title: "a", page: "/videos/#a", seconds: 20 }, { id: "a-zh", title: "x", page: "/zh/videos/#a", seconds: 30 }]);
+    for (const { id } of videoList()) assert.match(id, /^[\w.-]{1,200}$/);
+});
+
 test("a film goes before the first section or below its heading", () => {
     const html = '<h1 id="t">T</h1><p>x</p><h2 id="a">A</h2><p>y</p>';
     assert.equal(html.slice(placeIn(html)), '<h2 id="a">A</h2><p>y</p>');
     assert.equal(html.slice(placeIn(html, "a")), "<p>y</p>");
     assert.equal(placeIn(html, "b"), -1);
-    assert.equal(clock(96), "1:36");
 });
 
 test("every film has a page, a small poster, and every poster a film", () => {
@@ -70,4 +75,30 @@ test("every film has a page, a small poster, and every poster a film", () => {
         }
     }
     assert.deepEqual(readdirSync(path.join(WEB, "public/films")).sort(), [...posters].sort());
+});
+
+const withChapters = (chapters: string, lang = "zh") => parseYaml(Films, `[{ id: x, release: v2.2.0, on: a.md, ${lang}: { file: x-${lang}-v1.mp4, seconds: 70, title: x, text: x, chapters: ${chapters} } }]`, "films.yaml");
+
+test("the chapters of a film are a file of the site", () => {
+    const [{ zh } = film({})] = withChapters('["0:00 A & B <c>", "0:35 二", "1:09 三"]');
+    assert.ok(zh);
+    assert.equal(chaptersOf(zh.file), "/films/x-zh-v1.vtt");
+    assert.equal(chapterFile(zh), "WEBVTT\n\n00:00:00.000 --> 00:00:35.000\nA &amp; B &lt;c&gt;\n\n00:00:35.000 --> 00:01:09.000\n二\n\n00:01:09.000 --> 00:01:10.000\n三\n");
+    assert.equal(chapterFile({ chapters: ["0:00 a", "61:01 b"], seconds: 3700 }).split("\n")[5], "01:01:01.000 --> 01:01:40.000");
+});
+
+test("wrong chapters stop the build, with the film and its language", () => {
+    for (const [chapters, why] of [
+        ['["0:01 a"]', /first and has to begin at 0:00/],
+        ['["0:00 a", "0:20 b", "0:20 c"]', /"0:20 c" does not begin after/],
+        ['["0:00 a", "0:20 b", "0:10 c"]', /"0:10 c" does not begin after/],
+        ['["0:00 a", "1:10 b"]', /"1:10 b" begins at the end of the film or later: it is 70/],
+        ['["0:00 a", "2:00 b"]', /"2:00 b" begins at the end/],
+        ...['"0:00"', '"0:00 "', '"0:00  a"', '"0:00 a "', '"0:0 a"', '"0:60 a"', '"a 0:00"', '"0:00 a --> b"', '"0:00 a\\nb"'].map((text) => [`[${text}]`, /is not like "0:35 Title"/] as const),
+    ] as const) for (const lang of ["en", "zh"]) assert.throws(() => withChapters(chapters, lang), (e: Error) => why.test(e.message) && e.message.includes(`x-${lang}-v1.mp4`), chapters);
+    for (const chapters of ["[]", "[0:35: a]", "0:00 a"]) assert.throws(() => withChapters(chapters), chapters);
+});
+
+test("the video server is told nothing of chapters", () => {
+    for (const film of videoList()) assert.deepEqual(Object.keys(film), ["id", "title", "page", "seconds"]);
 });
