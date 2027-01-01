@@ -38,6 +38,7 @@ commands on every host, so treat it like a jump host.
 | Grafana of the Compose profile | `127.0.0.1:3000`, `admin` / `admin` | set `GRAFANA_ADMIN_PASSWORD` in `.env` before the first start |
 | Outgoing, agents | the server; `api.ipify.org` or `ident.me` if a host's [public address](hosts.md#the-public-address) is not found otherwise | turn off *Ask websites* in *Admin → Server settings* |
 | Outgoing | agent binaries, geo data from github.com, checked against the release key | `PLATYPUS_RELEASE_URL=off`, or a mirror |
+| Outgoing, [usage statistics](usage-statistics.md) | nothing. One message a week once an administrator agrees, and only in a release that has an address for it | `PLATYPUS_USAGE_STATISTICS=off`, so that nobody can agree |
 
 ## The page Protections
 

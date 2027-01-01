@@ -5,6 +5,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.15.0)
+
+- (web, server) **[Usage statistics, only after a yes](docs/usage-statistics.md)** (#578, #580): one message of eight fields a week about the server itself, without anything that tells it from another. A new server asks in its setup, where closing the page is a *no*; a server that exists shows one notice under *Admin → Server status*. **No release has an address to send to yet**, so the question, the notice and the switch are not there, and nothing is sent. The same goes for servers you build yourself.
+- (server) `--usage-statistics=off` (`PLATYPUS_USAGE_STATISTICS`) and `DO_NOT_TRACK=1` switch them off for good.
+- (API) `GET` and `PUT /api/v1/admin/usage-statistics`, for administrators in a session and not for tokens.
+- (website) A [page with the totals and the privacy notice](https://platypus.overflow.host/usage-statistics/), and the receiver (#579, `website/receiver`), which adds a message to the totals of its week and does not keep it. It is not published yet.
+
 ### Upgrading (v2.14.0)
 
 - [The guide](docs/upgrading.md#from-v2130-to-v2140) has the steps. **Your settings stay as they are**: the stricter defaults are for new servers.

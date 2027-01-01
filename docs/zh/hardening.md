@@ -30,6 +30,7 @@
 | Compose 可观测性 profile 中的 Grafana | `127.0.0.1:3000`，`admin` / `admin` | 第一次启动之前，在 `.env` 中设置 `GRAFANA_ADMIN_PASSWORD` |
 | agent 对外访问 | 服务端；用其他方式得不到主机的[公网地址](hosts.md#公网地址)时，还会访问 `api.ipify.org` 或 `ident.me` | 在*管理 → 服务端设置*中关闭*向网站查询* |
 | 对外访问 | 从 github.com 下载 agent 和地理位置数据，并用发布公钥验证 | `PLATYPUS_RELEASE_URL=off`，或使用镜像站 |
+| 对外发送[使用统计](usage-statistics.md) | 不发送。管理员同意后每周一条消息，且仅限设置了接收地址的发布版本 | `PLATYPUS_USAGE_STATISTICS=off`，此后任何人都无法同意 |
 
 ## 安全防护页面
 
