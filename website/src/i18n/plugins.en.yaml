@@ -58,6 +58,9 @@ page:
   granted: The server grants a built-in plugin all of them.
   asked: You see the permissions again when you install, and the agent allows only what was granted.
   scale: What the risk means
+  downloads:
+    h: Downloads
+    text: "Since {day}, all versions. Not the number of installations: a server downloads a version and can install it on many hosts."
   risk: Risk
   read: Read more
   guide: Guide
