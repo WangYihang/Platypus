@@ -1,5 +1,5 @@
 // Downloads of plugins, read once a day from Cloudflare's own figures of this
-// website (docs/design/usage-statistics.md, section 8). The download itself does
+// website (docs/design/plugin-downloads.md). The download itself does
 // not come through here. Nothing happens without the database and the key.
 import { SITE } from "./site.config.ts";
 

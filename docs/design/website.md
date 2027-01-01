@@ -38,6 +38,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 | `/blog/`, `/blog/<slug>/`, and both below `/zh/` | News, such as a release. Each language has an Atom feed, `atom.xml`. Not there, and not linked, while no post is published | `website/blog/`, see [writing a post](#writing-a-post) |
 | `/plugins/`, `/plugins/<function>/`, and both below `/zh/` | Find a plugin, see what it may do before installing it | The signed bundles the server embeds, and the packages in the signed index; the words in `src/i18n` |
 | `/plugins/index.json`, `.minisig` | The signed index a server reads. There is none yet | `data/plugin-index.json`, which the maintainer signs ([plugin-directory.md](plugin-directory.md)) |
+| `/plugins/downloads.json` | How often servers downloaded each plugin, from 20 on, for the next build ([plugin-downloads.md](plugin-downloads.md)) | The database `platypus-downloads`, read by `worker.ts` |
 | `/download/`, `/zh/download/` | The newest release: every program with size and sha256, and how to check a download | GitHub's release API, asked by the build. `data/release.json` when it does not answer; the words in `src/i18n` |
 | `/sponsor/`, `/zh/sponsor/` | How to give money, and other ways to help | The words in `src/i18n`; the sponsors from Open Collective |
 | `/usage-statistics/`, `/zh/usage-statistics/` | What a server sends if its administrator agrees, the totals, and the privacy notice for it ([design](usage-statistics.md)). Not linked and not in search engines until releases have an address to send to | The totals from the receiver, asked by the build; the fields from `internal/usage/fields.json`; the words in `src/i18n` |
@@ -299,7 +300,7 @@ The build is a folder of static files, so every option works and moving later is
 
 **The address** is https://platypus.overflow.host, a custom domain of the Worker. The one before, `platypus.execve.workers.dev`, stays for ever, because released programs link to it. `website/worker.ts` answers there with a 301 to the same path at the new address; previews, whose names are `<version>-platypus.execve.workers.dev`, are not redirected.
 
-`run_worker_first` in `wrangler.jsonc` sends only pages, whose addresses end in a slash, to the worker first. Files are served without it, at the old address too. The price: when the worker fails, pages answer with an error at both addresses until it is repaired; files still work. The account is on the paid plan: beyond 10 million requests a month to all its Workers, more [cost money](https://developers.cloudflare.com/workers/platform/pricing/), and files stay free. (On the free plan pages would stop after 100,000 requests in a day.)
+`run_worker_first` in `wrangler.jsonc` sends only pages, whose addresses end in a slash, and `/plugins/downloads.json` to the worker first. Files are served without it, at the old address too. The price: when the worker fails, pages answer with an error at both addresses until it is repaired; files still work. The account is on the paid plan: beyond 10 million requests a month to all its Workers, more [cost money](https://developers.cloudflare.com/workers/platform/pricing/), and files stay free. (On the free plan pages would stop after 100,000 requests in a day.)
 
 **The daily build** brings the figures, the contributors, the sponsors and the newest release up to date. The worker asks for it once a day, at the time in `wrangler.jsonc`. It needs two values, both of the type *Secret*, in the settings of the Worker `platypus` at Cloudflare:
 
@@ -308,15 +309,15 @@ The build is a folder of static files, so every option works and moving later is
 | `DEPLOY_HOOK_URL` | *Settings > Variables and Secrets* | The address of a [deploy hook](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/) for the branch `main`, made in *Settings > Builds > Deploy Hooks*. Whoever has it can start builds | A build only after a push |
 | `GITHUB_TOKEN` | *Settings > Build > Build variables and secrets* | A [fine-grained token](https://github.com/settings/personal-access-tokens/new) with read-only access to public repositories and no other permission | GitHub often refuses, and the build takes the copies in `data/` |
 
-**Downloads of plugins** are [read from Cloudflare's figures](usage-statistics.md#8-downloads-of-plugins-577) by the same worker, just before it asks for the build. Nobody counts until the owner of the account has done this.
+**Downloads of plugins** are [read from Cloudflare's figures](plugin-downloads.md) by the same worker, just before it asks for the build. The database is there: `platypus-downloads`, in the EU, with its ID in `wrangler.jsonc`. Without the two secrets nobody counts, the pages look as if there were no count, and the build starts as always. What the owner of the account has to do:
 
-1. In `website/`: `npx wrangler d1 create platypus-downloads --jurisdiction eu`. Write the ID it prints into `d1_databases` in `wrangler.jsonc`, without the `//` before it, and then `npx wrangler d1 migrations apply DOWNLOADS --remote`.
-2. At Cloudflare, *My Profile > API Tokens > Create Token > Create Custom Token*: one permission, *Zone > Analytics > Read*, and under *Zone Resources* *Include > Specific zone > overflow.host*. Nothing else, and not the account. Give it an end, such as in a year. It can read the analytics of everything below overflow.host, which include the addresses of visitors, and change nothing.
-3. In the settings of the Worker `platypus`, *Settings > Variables and Secrets*, both of the type *Secret*: `ANALYTICS_TOKEN` is the token, `ANALYTICS_ZONE` the *Zone ID*, which is on the overview page of overflow.host.
-4. Publish `wrangler.jsonc` with a push to `main`.
-5. After the next run, `npx wrangler d1 execute DOWNLOADS --remote --command "SELECT * FROM days ORDER BY day"` has ten more days. The first three runs read the last 30 days, each run ten.
+1. At Cloudflare, *My Profile > API Tokens > Create Token > Create Custom Token*: one permission, *Zone > Analytics > Read*, and under *Zone Resources* *Include > Specific zone > overflow.host*. Nothing else, and not the account. Give it an end, such as in a year. It can read the analytics of everything below overflow.host, which include the addresses of visitors, and change nothing.
+2. In the settings of the Worker `platypus`, *Settings > Variables and Secrets*, both of the type *Secret*: `ANALYTICS_TOKEN` is the token, `ANALYTICS_ZONE` the *Zone ID*, which is on the overview page of overflow.host.
+3. After the next run, in `website/`, `npx wrangler d1 execute DOWNLOADS --remote --command "SELECT * FROM days ORDER BY day"` has ten more days. The first three runs read the last 30 days, each run ten.
 
 To take it back: delete the token under *My Profile > API Tokens*, which works at once, and the two secrets. The numbers stay as they are. To stop showing them too, make `d1_databases` a comment again and empty `data/downloads.json`.
+
+A new table or column is a new file in `migrations/`, and `npx wrangler d1 migrations apply DOWNLOADS --remote` before the push that needs it. Neither a build nor a deploy does it.
 
 When something is wrong, the build starts all the same, the run of that day counts as failed in Cloudflare's list, and the log says why. The next run reads what is missing, up to 30 days back. `node scripts/downloads.ts --save` writes the numbers into `data/downloads.json`, which the build takes when the website does not answer.
 

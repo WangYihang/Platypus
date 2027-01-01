@@ -195,13 +195,6 @@ them, gives "Unreleased" in the changelog its version, and has the website
 publish the docs of the release, to which its web UI links. The website's
 `pnpm check` fails when they differ.
 
-### Usage statistics
-
-`USAGE_ADDRESS` in `scripts/release.sh` is where a released server sends its
-[usage statistics](usage-statistics.md) if an administrator agrees. It is empty, and with that no server asks or
-sends. Before it is set, the receiver has to be published and the privacy notice on the website complete:
-[website/receiver/README.md](../website/receiver/README.md) has the steps. Snapshots, packages by others and own builds have no address.
-
 ### With GitHub Actions instead
 
 When Actions runs, **Actions → Publish the Python client** and **Publish the TypeScript
@@ -216,6 +209,13 @@ afterwards says `there already`. The setup, once:
 
 On GitHub, make both environments under **Settings → Environments**: yourself under *Required reviewers*,
 and under *Deployment branches and tags* only tags `v2.*`.
+
+### Usage statistics
+
+`USAGE_ADDRESS` in `scripts/release.sh` is where a released server sends its
+[usage statistics](usage-statistics.md) if an administrator agrees. It is empty, and with that no server asks or
+sends. Before it is set, the receiver has to be published and the privacy notice on the website complete:
+[website/receiver/README.md](../website/receiver/README.md) has the steps. Snapshots, packages by others and own builds have no address.
 
 ### Homebrew and Scoop
 

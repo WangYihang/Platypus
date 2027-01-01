@@ -13,8 +13,8 @@
     // The one other address is the downloads of plugins.
     "run_worker_first": ["/", "/*/", "/plugins/downloads.json"]
   },
-  // The downloads of plugins. Nobody counts while this is a comment; docs/design/website.md has the steps.
-  // "d1_databases": [{ "binding": "DOWNLOADS", "database_name": "platypus-downloads", "database_id": "..." }],
+  // The downloads of plugins. Nobody counts without the two secrets in docs/design/website.md.
+  "d1_databases": [{ "binding": "DOWNLOADS", "database_name": "platypus-downloads", "database_id": "ec72ce10-248a-4359-9e26-093057dad38c" }],
   // Once a day, in UTC. Not on the full hour, when many others run too.
   "triggers": { "crons": ["23 19 * * *"] }
 }
