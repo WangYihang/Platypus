@@ -6,7 +6,7 @@
 //
 // Serve asks for no key and no password. Whoever can write to the stream gets
 // what Options.Allow lets them have: a shell, commands and files as the user that
-// this process runs as, and the ports and sockets of this machine. The caller
+// this process runs as, and the ports of this machine. The caller
 // must have authenticated and encrypted the stream before it calls Serve. Never
 // pass it a connection from a listener that others can reach.
 //
@@ -51,8 +51,9 @@ type Options struct {
 	// Target says which targets of port forwarding (ssh -L, -D, -W) can be
 	// reached; an error refuses one, and is also shown in the terminals of the
 	// connection, as ssh keeps it to itself. It is asked before Allow, which cannot
-	// allow what it refused. nil allows what Target.Local says: localhost and
-	// sockets of this machine.
+	// allow what it refused. nil allows what Target.Local says: ports of localhost,
+	// and no sockets. A socket can be worth more than a shell: that of Docker makes
+	// whoever may write to it root.
 	//
 	// It sees the name that the client gave. That is resolved later, so a name
 	// that somebody else controls can lead to any address.
@@ -125,10 +126,11 @@ type Target struct {
 	Socket string
 }
 
-// Local says whether the target is on this machine: a socket, the name localhost
-// or a loopback address. Other names are not, whatever they resolve to.
+// Local says whether the target is a port of this machine: of the name localhost
+// or a loopback address. Other names are not, whatever they resolve to, and nor is
+// a socket.
 func (t Target) Local() bool {
-	return t.Socket != "" || t.Host == "localhost" || net.ParseIP(t.Host).IsLoopback()
+	return t.Socket == "" && (t.Host == "localhost" || net.ParseIP(t.Host).IsLoopback())
 }
 
 // String is host:port or the path of the socket.

@@ -433,6 +433,40 @@ func TestRefused(t *testing.T) {
 	}
 }
 
+// The sockets of the host are its own, as its ports are.
+func TestSocketOfTheHost(t *testing.T) {
+	h := newHost(t, nil)
+	here, there := h.config+".here", h.config+".there"
+	l, err := net.Listen("unix", there)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	go func() {
+		for c, err := l.Accept(); err == nil; c, err = l.Accept() {
+			_, _ = io.WriteString(c, "reached")
+			_ = c.Close()
+		}
+	}()
+	cmd := h.command("ssh", "-N", "-L", here+":"+there, "web-01")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
+	eventually(t, "the socket", func() bool {
+		c, err := net.Dial("unix", here)
+		if err != nil {
+			return false
+		}
+		defer func() { _ = c.Close() }()
+		got, _ := io.ReadAll(c)
+		return string(got) == "reached"
+	})
+	if !strings.Contains(h.started(), "CONNECT "+there) {
+		t.Errorf("the server heard of\n%s", h.started())
+	}
+}
+
 func TestPorts(t *testing.T) {
 	h := newHost(t, nil)
 	l, err := net.Listen("tcp", "127.0.0.1:0")

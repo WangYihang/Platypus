@@ -378,7 +378,7 @@ func TestTerminal(t *testing.T) {
 	if conn, err := net.Dial("unix", h.config+".l"); err == nil {
 		_ = conn.Close()
 	}
-	eventually(t, "why -L ends", func() bool { return strings.Contains(out(), "Example: ssh reaches only localhost") })
+	eventually(t, "why -L ends", func() bool { return strings.Contains(out(), "Example: ssh reaches only ports of localhost") })
 	type_("\x03")
 	type_("echo aga''in; exit 5\n")
 	eventually(t, "Ctrl+C", func() bool { return strings.Contains(out(), "again") })
@@ -449,7 +449,7 @@ func TestPorts(t *testing.T) {
 		t.Errorf("it asked for\n%s", got)
 	}
 	for _, target := range []string{"10.0.0.1:80", "example.com:80", "169.254.169.254:80", "0.0.0.0:80", "localhost.example.com:80", "[::]:80", "2130706433:80"} {
-		if _, errs, code := h.ssh("", "-o", "LogLevel=INFO", "-W", target, "web-01"); code == 0 || !strings.Contains(errs, "only localhost") {
+		if _, errs, code := h.ssh("", "-o", "LogLevel=INFO", "-W", target, "web-01"); code == 0 || !strings.Contains(errs, "only ports of localhost") {
 			t.Errorf("%s: exit code %d, %q", target, code, errs)
 		}
 	}
@@ -478,5 +478,48 @@ func TestTargets(t *testing.T) {
 	_, _, _ = h.ssh("x", "-W", name+":"+port, "web-01") // it may not listen there
 	if got := h.requests(); got != "forward "+name+":"+port+"\n" {
 		t.Errorf("it asked for %q", got)
+	}
+}
+
+// A socket is no port of localhost: only Target can allow it.
+func TestSockets(t *testing.T) {
+	h := newHost(t, Options{}) // for a short folder
+	path := filepath.Join(filepath.Dir(h.config), "target")
+	l, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	go func() {
+		for c, err := l.Accept(); err == nil; c, err = l.Accept() {
+			_, _ = io.WriteString(c, "here")
+			_ = c.Close()
+		}
+	}()
+	if (Target{Socket: path}).Local() {
+		t.Error("a socket is Local")
+	}
+	for name, allowed := range map[string]func(Target) error{"by default": nil, "with Target": func(Target) error { return nil }} {
+		asked := make(chan Request, 1)
+		client, _, _ := direct(t, t.Context(), Options{Target: allowed, Allow: func(_ context.Context, r Request) (Watch, error) {
+			asked <- r
+			return Watch{}, nil
+		}})
+		c, err := client.Dial("unix", path)
+		if allowed == nil {
+			if err == nil || len(asked) != 0 {
+				t.Errorf("%s: it was reached, %v", name, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got, err := io.ReadAll(c); string(got) != "here" {
+			t.Errorf("%s: %q, %v", name, got, err)
+		}
+		if r := <-asked; r.Target.Socket != path || r.Text != path {
+			t.Errorf("%s: asked about %+v", name, r)
+		}
 	}
 }

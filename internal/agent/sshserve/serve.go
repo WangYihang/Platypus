@@ -40,10 +40,11 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, home string, env []
 	return err
 }
 
-// target lets ssh reach only the host itself: a shell there reaches it anyway.
+// target lets ssh reach only the host itself, its sockets too: a shell there
+// reaches it anyway.
 func (a *asker) target(t sshserve.Target) error {
 	switch {
-	case !t.Local():
+	case t.Socket == "" && !t.Local():
 		return errors.New("ssh reaches only localhost of the host. For other targets: platypus-cli forward")
 	case a.portless:
 		return errors.New("the agent of this host runs with --no-forwarding, so ssh reaches no ports here, and VS Code does not work")

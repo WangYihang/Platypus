@@ -138,11 +138,11 @@ func (s *server) connectSocket(ch ssh.NewChannel) {
 	s.connect(ch, Target{Socket: to.Path})
 }
 
-// mayReach asks the caller about a target, or takes only this machine.
+// mayReach asks the caller about a target, or takes only ports of this machine.
 func (s *server) mayReach(t Target) (err error) {
 	if s.options.Target == nil {
 		if !t.Local() {
-			return errors.New("ssh reaches only localhost here")
+			return errors.New("ssh reaches only ports of localhost here")
 		}
 		return nil
 	}

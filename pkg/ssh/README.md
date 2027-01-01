@@ -28,9 +28,8 @@ gets a shell as the user of your process, if your `Allow` does not say no. So:
 - Answer in `Allow` who may do what. Without `Allow`, `Serve` refuses to work.
 - Set `Env`. Without it, programs get the environment of your process, with the
   secrets in it.
-- Forwarding reaches only localhost and the sockets of the machine, until you set
-  `Target`. That is a lot already: the socket of Docker, for example, makes its user
-  root.
+- Forwarding reaches only ports of localhost, until you set `Target`. Think before you
+  allow sockets there: that of Docker, for example, makes its user root.
 - The host key is new for each connection, and `sshconfig` tells ssh not to check it.
   Your transport has to prove which machine this is.
 - To run programs as another user, start a process as that user and call `Serve` in it.
