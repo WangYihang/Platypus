@@ -145,6 +145,9 @@ sudo systemctl start platypus-server
 - **部署新服务端的脚本**需要使用至少 12 个字符的密码。`PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD` 中的密码过短或过于常见时，首次启动会停止并说明原因。
   已有管理员的服务端不会读取它。
 - **录像和批量任务的输出**仍然永久保留。录像中可能有输入过的密码，如果不需要长期保存，请[设置保留时间](object-storage.md#关闭录制和保留时间)。
+- **通过 Platypus 使用 [`ssh`](ssh-tools.md) 的用户**应升级自己电脑上的 `platypus-cli`，并运行一次，例如 `platypus-cli status`。
+  `ssh setup` 现在以另一种方式传递用户名，这次运行会把 `~/.ssh/platypus_config` 改为新格式。
+  如需在主机前写用户名，例如 `ssh root@web-01`，服务端和 agent 也必须是 v2.14.0。`ssh web-01` 仍可用于旧版本。
 - **检查 `upgrade.sh` 以前留下的备份**：运行脚本的目录中的 `platypus-v2.*.tar.gz` 包含整个数据库，且未加密。脚本现在会列出它们。
 
 **有多个副本时**，尚未升级的副本仍会接受常见密码，并把[正在等待的采集](hosts.md#任务)留给已升级的副本。

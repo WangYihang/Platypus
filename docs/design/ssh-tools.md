@@ -26,15 +26,18 @@ $ ssh -L 8080:localhost:8080 web-01                   # a service on the host it
 ```
 Host web-01 web-02 cache-01
   User platypus
-  ProxyCommand "/usr/local/bin/platypus-cli" ssh proxy --profile platypus.example.com --project 7c1e… --user %r %n
   StrictHostKeyChecking no
   UserKnownHostsFile /dev/null
   LogLevel ERROR
+Match originalhost web-01,web-02,cache-01 user platypus
+  ProxyCommand /usr/local/bin/platypus-cli ssh proxy --profile=platypus.example.com --project=7c1e… --user=platypus %n
+Host web-01 web-02 cache-01
+  ProxyCommand /usr/local/bin/platypus-cli ssh proxy --profile=platypus.example.com --project=7c1e… --other-user %n
 ```
 
 - **Names are those of Platypus**, written out, so VS Code shows them. After new hosts, run `setup` again.
 - **No host by mistake.** Profile and project are fixed in the entry. For a second project with a `web-01` too, `setup` leaves the name out and proposes `--prefix shop-`, which gives `ssh shop-web-01`.
-- **`User platypus` stands for the user of your role.** `ssh root@web-01` is refused with "on this host you are deploy, as your role decides", instead of being somebody else silently.
+- **`User platypus` stands for the user of your role.** `ssh root@web-01` is refused with "on this host you are deploy, as your role decides", instead of being somebody else silently. `ssh` tells the name to the agent, which passes it to the server with the first thing that starts.
 - **No question about a host key.** Platypus knows the host by the agent's certificate, so a key of SSH adds nothing.
 
 ## The choice: an SSH server inside the agent

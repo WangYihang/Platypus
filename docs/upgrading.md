@@ -201,6 +201,9 @@ What you may have to do:
   `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD` the first start stops and says so. Servers that have an administrator do not read it.
 - **Recordings and the output of bulk tasks** are still kept for ever. Recordings can contain typed passwords, so
   [set a time](object-storage.md#turning-recording-off-and-retention) if you do not need them that long.
+- **Who uses [`ssh`](ssh-tools.md) with Platypus** should upgrade `platypus-cli`, also on their own computer, and run it once, for example `platypus-cli status`.
+  `ssh setup` passes the user in another way now, and that brings `~/.ssh/platypus_config` into the new form.
+  For `ssh root@web-01`, with a user in front of the host, the server and the agent have to be v2.14.0 as well. `ssh web-01` works with older ones too.
 - **Look for old backups of `upgrade.sh`** in the folder where you ran it: `platypus-v2.*.tar.gz` holds the whole database, not encrypted. The script now names them.
 
 **With several replicas**, a replica that is not upgraded yet still takes common passwords.

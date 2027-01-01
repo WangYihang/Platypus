@@ -288,9 +288,12 @@ type SshStart struct {
 	Kind  SshStart_Kind          `protobuf:"varint,2,opt,name=kind,proto3,enum=platypus.v2.SshStart_Kind" json:"kind,omitempty"`
 	Text  string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
 	// On a terminal, of this size.
-	Terminal      bool   `protobuf:"varint,4,opt,name=terminal,proto3" json:"terminal,omitempty"`
-	Cols          uint32 `protobuf:"varint,5,opt,name=cols,proto3" json:"cols,omitempty"`
-	Rows          uint32 `protobuf:"varint,6,opt,name=rows,proto3" json:"rows,omitempty"`
+	Terminal bool   `protobuf:"varint,4,opt,name=terminal,proto3" json:"terminal,omitempty"`
+	Cols     uint32 `protobuf:"varint,5,opt,name=cols,proto3" json:"cols,omitempty"`
+	Rows     uint32 `protobuf:"varint,6,opt,name=rows,proto3" json:"rows,omitempty"`
+	// The user that the SSH client named: only what it says. Agents before v2.14.0
+	// do not send it.
+	User          *string `protobuf:"bytes,7,opt,name=user,proto3,oneof" json:"user,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -365,6 +368,13 @@ func (x *SshStart) GetRows() uint32 {
 		return x.Rows
 	}
 	return 0
+}
+
+func (x *SshStart) GetUser() string {
+	if x != nil && x.User != nil {
+		return *x.User
+	}
+	return ""
 }
 
 type SshAnswer struct {
@@ -602,21 +612,23 @@ const file_ssh_proto_rawDesc = "" +
 	"\x03end\x18\x15 \x01(\v2\x13.platypus.v2.SshEndH\x00R\x03endB\t\n" +
 	"\apayload\"\x1e\n" +
 	"\bSshReady\x12\x12\n" +
-	"\x04user\x18\x01 \x01(\tR\x04user\"\x83\x02\n" +
+	"\x04user\x18\x01 \x01(\tR\x04user\"\xa5\x02\n" +
 	"\bSshStart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12.\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1a.platypus.v2.SshStart.KindR\x04kind\x12\x12\n" +
 	"\x04text\x18\x03 \x01(\tR\x04text\x12\x1a\n" +
 	"\bterminal\x18\x04 \x01(\bR\bterminal\x12\x12\n" +
 	"\x04cols\x18\x05 \x01(\rR\x04cols\x12\x12\n" +
-	"\x04rows\x18\x06 \x01(\rR\x04rows\"_\n" +
+	"\x04rows\x18\x06 \x01(\rR\x04rows\x12\x17\n" +
+	"\x04user\x18\a \x01(\tH\x00R\x04user\x88\x01\x01\"_\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\x0e\n" +
 	"\n" +
 	"KIND_SHELL\x10\x01\x12\x10\n" +
 	"\fKIND_COMMAND\x10\x02\x12\r\n" +
 	"\tKIND_SFTP\x10\x03\x12\x10\n" +
-	"\fKIND_CONNECT\x10\x04\"e\n" +
+	"\fKIND_CONNECT\x10\x04B\a\n" +
+	"\x05_user\"e\n" +
 	"\tSshAnswer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\rR\x02id\x12\x18\n" +
 	"\arefused\x18\x02 \x01(\tR\arefused\x12\x16\n" +
@@ -684,6 +696,7 @@ func file_ssh_proto_init() {
 		(*SshFrame_Terminal)(nil),
 		(*SshFrame_End)(nil),
 	}
+	file_ssh_proto_msgTypes[2].OneofWrappers = []any{}
 	file_ssh_proto_msgTypes[4].OneofWrappers = []any{
 		(*SshTerminal_Output)(nil),
 		(*SshTerminal_Input)(nil),

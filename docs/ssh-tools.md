@@ -65,6 +65,7 @@ and containers, for which there is [`platypus-cli terminal --container`](command
 The same user as in a [terminal](terminal.md) of Platypus: the one that
 [your role names](permissions.md#a-user-of-the-hosts-for-a-role), and else the user of the agent,
 often root. You cannot choose one: `ssh root@web-01` is refused if you would be somebody else there.
+To name the right one works too, if the server and the agent have v2.14.0 or later.
 You need the same permission, `hosts:exec`, and you reach the hosts that you see in the web UI.
 `scp` and `sftp` may do with files what this user may do on the host: the permissions and limits of
 the page *Files* do not apply to them.
@@ -141,6 +142,8 @@ What was started in the connection ends with it. What detached itself goes on, a
 | ssh is turned off in this project | A project admin [can turn it on](#turn-it-off-for-a-project) |
 | the agent of this host is too old for ssh | [Upgrade the agent](upgrading.md) |
 | on this host you are deploy, as your role decides | Leave out the user: `ssh web-01` |
+| the agent of this host is too old to check the user | Leave out the user, or [upgrade the agent](upgrading.md) |
+| not another user: leave out the user | The server is older than your `platypus-cli`. Leave out the user |
 | the user … was not found on this host | Your role names a user that this host does not have |
 | the agent cannot become another user on Windows | Your role names a user. Windows hosts take only roles without one |
 | the agent of this host runs with --no-forwarding | [Its ports are closed to `ssh`](#ports-of-the-host), so VS Code and `ssh -L` do not work |

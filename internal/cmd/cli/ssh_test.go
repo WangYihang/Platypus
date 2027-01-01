@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -79,7 +80,9 @@ func hostLines(t *testing.T, dir string) string {
 	var out []string
 	for line := range strings.Lines(read(t, filepath.Join(dir, sshOwnFile))) {
 		if names, ok := strings.CutPrefix(line, "Host "); ok {
-			out = append(out, strings.TrimSpace(names))
+			if names = strings.TrimSpace(names); !slices.Contains(out, names) { // each is there twice
+				out = append(out, names)
+			}
 		}
 	}
 	return strings.Join(out, " | ")
@@ -250,13 +253,15 @@ func TestSSHReadsTheFile(t *testing.T) {
 	if r := cli(t, "", "ssh", "setup", "--prefix", "shop-"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	out, err := exec.CommandContext(t.Context(), ssh, "-F", filepath.Join(dir, sshOwnFile), "-G", "shop-web-01").CombinedOutput() //nolint:gosec // G204: ssh
-	if err != nil {
-		t.Fatalf("%v: %s", err, out)
-	}
-	for _, want := range []string{"\nuser platypus\n", "\nstricthostkeychecking false\n", "\nuserknownhostsfile " + os.DevNull + "\n", " --project=p1 --prefix=shop- --user=%r %n\n"} {
-		if !strings.Contains(strings.ReplaceAll("\n"+string(out), "\r", ""), want) {
-			t.Errorf("no %q in %s", want, out)
+	for _, c := range [][3]string{{"", "platypus", "--user=platypus"}, {"platypus@", "platypus", "--user=platypus"}, {"root@", "root", "--other-user"}} {
+		out, err := exec.CommandContext(t.Context(), ssh, "-F", filepath.Join(dir, sshOwnFile), "-G", c[0]+"shop-web-01").CombinedOutput() //nolint:gosec // G204: ssh
+		if err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		for _, want := range []string{"\nuser " + c[1] + "\n", "\nstricthostkeychecking false\n", "\nuserknownhostsfile " + os.DevNull + "\n", " --project=p1 --prefix=shop- " + c[2] + " %n\n"} {
+			if !strings.Contains(strings.ReplaceAll("\n"+string(out), "\r", ""), want) {
+				t.Errorf("%s: no %q in %s", c[0], want, out)
+			}
 		}
 	}
 }
@@ -291,9 +296,9 @@ func TestSSHProxy(t *testing.T) {
 		}, exitFailed, "upgrade the agent"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			typed, server := "web-01", "web-01"
+			typed, server, given, as := "web-01", "web-01", "--user=platypus", "platypus"
 			if name == "ended" {
-				server = "WEB-01"
+				server, given, as = "WEB-01", "--other-user", "another user"
 			}
 			sshHome(t, sshServer(t, c.open, [2]string{server}))
 			in, ssh := io.Pipe()
@@ -306,11 +311,11 @@ func TestSSHProxy(t *testing.T) {
 				return out.Write(p)
 			})
 			code := run(&runContext{Context: t.Context(), in: in, out: seen, errOut: &errOut},
-				[]string{"ssh", "proxy", "--prefix=shop-", "--user=platypus", "shop-" + typed})
+				[]string{"ssh", "proxy", "--prefix=shop-", given, "shop-" + typed})
 			if code != c.exit || !strings.Contains(errOut.String(), c.text) || c.text == "" && errOut.Len() > 0 {
 				t.Errorf("%d %s, want %d %s", code, errOut.String(), c.exit, c.text)
 			}
-			if name != "refused" && (out.String() != "got SSH-2.0-x" || asked != "Bearer pat_x as platypus") {
+			if name != "refused" && (out.String() != "got SSH-2.0-x" || asked != "Bearer pat_x as "+as) {
 				t.Errorf("%q, asked %s", out.String(), asked)
 			}
 		})

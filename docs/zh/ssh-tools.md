@@ -59,6 +59,7 @@ $ ssh web-01
 
 与 Platypus 的[终端](terminal.md)中相同：如果[你的角色指定了用户](permissions.md#为角色指定主机上的用户)，则使用该用户；
 否则使用运行 agent 的用户，通常是 root。用户不可自行选择：如果你在该主机上的用户不是 root，`ssh root@web-01` 会被拒绝。
+如果写的正是该用户，且服务端和 agent 均为 v2.14.0 或更高版本，则可以连接。
 所需权限也相同，即 `hosts:exec`；可连接的主机与网页界面中可见的主机一致。
 `scp` 和 `sftp` 可执行的文件操作由该用户在主机上的权限决定，不受*文件*页面的权限和限制约束。
 
@@ -129,6 +130,8 @@ shell、命令和 `scp` 不受影响。要访问主机所在网络中的其他�
 | ssh is turned off in this project | 项目管理员[可以开启](#在项目中关闭) |
 | the agent of this host is too old for ssh | [升级 agent](upgrading.md) |
 | on this host you are deploy, as your role decides | 不要写用户名：`ssh web-01` |
+| the agent of this host is too old to check the user | 不要写用户名，或[升级 agent](upgrading.md) |
+| not another user: leave out the user | 服务端版本比 `platypus-cli` 旧。不要写用户名 |
 | the user … was not found on this host | 你的角色指定的用户在这台主机上不存在 |
 | the agent cannot become another user on Windows | 你的角色指定了用户，而 Windows 主机只接受没有指定用户的角色 |
 | the agent of this host runs with --no-forwarding | [`ssh` 不能访问它的端口](#主机的端口)，所以 VS Code 和 `ssh -L` 不能使用 |
