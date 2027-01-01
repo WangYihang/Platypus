@@ -77,6 +77,15 @@ func (pctx *pluginCtx) nextProcessHandleID() uint32 {
 	return atomic.AddUint32(&pctx.processHandleCounter, 1)
 }
 
+// terminalFor is the terminal of a process, which its user may open again.
+func terminalFor(ctx context.Context, req processHandleRequest) ptyproc.Options {
+	on := ptyproc.Options{Cols: ptyDim(req.Cols), Rows: ptyDim(req.Rows)}
+	if u := runas.From(ctx); u != nil {
+		on.Prepare = u.OwnTerminal
+	}
+	return on
+}
+
 // hostProcessSpawn validates + spawns. Returns {handle, pid} on
 // success; envelope.error otherwise. The spawn is rejected without
 // touching the OS if the manifest's allowlist doesn't include the
@@ -123,11 +132,7 @@ func (pctx *pluginCtx) hostProcessSpawn(ctx context.Context, p *extism.CurrentPl
 
 	h := &processHandle{}
 	if req.Pty {
-		on := ptyproc.Options{Cols: ptyDim(req.Cols), Rows: ptyDim(req.Rows)}
-		if u := runas.From(ctx); u != nil {
-			on.Prepare = u.OwnTerminal
-		}
-		sess, perr := ptyproc.Start(cmd, on)
+		sess, perr := ptyproc.Start(cmd, terminalFor(ctx, req))
 		if perr != nil {
 			returnEnvelope(p, stack, failed("spawn_pty: "+perr.Error()))
 			return

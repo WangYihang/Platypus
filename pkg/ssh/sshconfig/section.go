@@ -42,6 +42,10 @@ func (s Section) check() error {
 	if s.Program == "" && len(s.Hosts) == 0 {
 		return nil // it is taken out
 	}
+	return s.checkCommand()
+}
+
+func (s Section) checkCommand() error {
 	if s.Program == "" || strings.HasPrefix(s.Program, "-") || !canQuote(s.Program, runtime.GOOS) || isBatch(s.Program, runtime.GOOS) {
 		return invalid("Program", s.Program)
 	}
