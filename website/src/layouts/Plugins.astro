@@ -3,6 +3,7 @@
 // those about each plugin come from src/lib/directory.ts.
 import Base from "./Base.astro";
 import Risk from "../components/Risk.astro";
+import { readDownloads } from "../lib/data.ts";
 import { type DirectoryEntry, directory, directoryIn, levelsIn } from "../lib/directory.ts";
 import { langOf } from "../lib/i18n.ts";
 import { initial, keys, must } from "../lib/util.ts";
@@ -70,6 +71,11 @@ const text = (p: DirectoryEntry) => (en ? textOf(p) : `${textOf(p)} ${textOf(mus
       <p>{t.risk.p}</p>
       <dl>{levelsIn(lang).map((l) => <><dt><span class={`badge ${l.level}`}>{l.label}</span></dt><dd>{l.permissions.join(w.comma)}</dd></>)}</dl>
     </details>
+
+    {readDownloads().since && <section id="downloads">
+      <h2>{t.downloads.h}</h2>
+      {t.downloads.text.map((p) => <p class="soft">{p}</p>)}
+    </section>}
 
     <section id="publish">
       <h2>{t.publish.h}</h2>

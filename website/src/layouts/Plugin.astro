@@ -101,7 +101,7 @@ const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filte
           <section>
             <h2 class="side">{t.downloads.h}</h2>
             <p class="count">{downloads.toLocaleString("en-US")}</p>
-            <p class="small soft">{fill(t.downloads.text, { day: dayIn(lang, since) })} <a href="/usage-statistics/#downloads">{t.downloads.how}</a></p>
+            <p class="small soft">{fill(t.downloads.text, { day: dayIn(lang, since) })} <a href="/plugins/#downloads">{t.downloads.how}</a></p>
           </section>
         )}
         <section>
