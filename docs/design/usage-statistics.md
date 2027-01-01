@@ -1,18 +1,30 @@
 # Usage statistics that people choose to share (#576)
 
-**Status: a proposal. Nothing is built, and nothing exists at Cloudflare.** Covers #578 (send), #579 (receive), #580 (website) and, apart from them, [#577](#8-downloads-of-plugins-577) (downloads of plugins).
+**Status: accepted by the owner on 2027-01-01** for #578, #579 and #580, which are built on this branch. Nothing exists at Cloudflare yet, and no build has an address, so no server
+asks or sends anything. [Downloads of plugins (#577)](#8-downloads-of-plugins-577) are still a proposal. Covers #578 (send), #579 (receive), #580 (website) and, apart from them, [#577](#8-downloads-of-plugins-577) (downloads of plugins).
 
 **In short.** The first setup asks once whether the server may send a short message a week. Nothing is ticked, and no answer means no. The message has seven facts about the
 server and no number that tells servers apart. A small Cloudflare Worker adds it to totals and does not keep it, so there is nothing to delete later. The website
 shows the totals once 20 servers share. Downloads of plugins are another matter: Cloudflare counts them already, and we only read the number once a day.
 
-**There was a design before this one**, accepted on 2026-12-23, with code on the branch `claude/576-review` that was never merged. This one replaces it. It differs in four points:
-the question is in the first setup, not after the first host; no random number; no single messages kept; fewer fields. Parts of that code can be carried over by hand,
-since the branch is far behind.
+## The decision of 2026-12-23 is replaced
+
+On 2026-12-23 the owner accepted a design with **a random number for each server**. It was built on the branch `claude/576-review`, reviewed, and never merged.
+**On 2027-01-01 this design replaced it: no number, no single messages, nothing to delete.** Also, the question is in the first setup and not after the first host.
+
+| Of the earlier code | What is taken, by hand | What goes |
+|---|---|---|
+| `internal/usage`: list of fields | One file with fields, values and reasons in both languages, embedded; the check of each message against it | `id`, `oldest_agent`, `keep_days`; processors of the hosts; recordings |
+| `internal/usage`: answer and state | A yes counts for one `format`; an answer may be there or not | Making, keeping and renewing the number. `admin_settings` as the place: now `server_state` |
+| `internal/usage`: sending | The client: one try, 10 seconds, no redirect, `HTTPS_PROXY`, no connection shared. Noted before it is sent | The second try after 429, and the request to delete. The address of the website as the receiver's |
+| `internal/storage` | The questions to the database for hosts, alerts, inspections and MCP | Versions of the agents |
+| API and web UI | `GET` and `PUT /api/v1/admin/usage-statistics`; the structure of the card | `DELETE`; "delete what was sent"; the question after the first host |
+| `website/receiver` | A Worker of its own, published by hand; the check of fields and values; the limit for each minute and each day; the rules for publishing; the cached answer with the totals | The table of documents, the 90 days, the daily clean-up, `DELETE`, how many servers stayed for 4 or 8 weeks |
+| Website | The list of fields from the same file, the page in both languages | The paragraphs about the number and deletion |
 
 ## What a person sees
 
-The pictures are of a mock with invented data, made from the parts of the web UI and the website.
+The pictures were made before the code, of a mock with invented data. The owner agreed to them.
 
 | Page | English | Chinese |
 |---|---|---|
@@ -231,26 +243,24 @@ Built-in plugins have no number, as nobody downloads them. The list of plugins i
 
 **For the owner or a lawyer:** the privacy notice has to name the analytics of Cloudflare for the whole website. They exist today already, without any of this.
 
-## Steps
+## What the owner decided, and what is assumed
 
-1. The list of fields, the message and the page on the website.
-2. The receiver, tested without Cloudflare. The owner publishes it.
-3. The question, the switch, the hint and the sending; the security review; then the release that has the address.
+Decided on 2027-01-01: no number for a server (1), no word "anonymous" (2), one notice for existing servers (3), the step of its own in the first setup, the switch with the message, and the list of fields.
 
-The downloads of section 8 depend on none of these steps and can come first.
+The owner has not been asked about the rest. The code follows these proposals, and each is in one place:
 
-State is in `server_state`, so no migration is needed. New are one setup step, one card, one notice, one package and one Worker.
+| | Proposal | Where to change it | What the other answer costs |
+|---|---|---|---|
+| 4 | **The public page starts at 20 servers**, and 5 for a value | `publish` in `internal/usage/fields.json` | Lower: numbers sooner, but single servers can be guessed |
+| 5 | **The receiver is in the Cloudflare account of the website**, at `platypus-usage.overflow.host`, with the one rule against floods | `address` in `internal/usage/fields.json`; the release build has to set the same | An account of its own protects the website fully, but needs another domain or an address at `workers.dev` |
+| 6 | **The database is kept in the EU** (`--jurisdiction eu`). It can only be chosen when it is made | The steps in `website/receiver/README.md` | Without it Cloudflare chooses the place, and it cannot be moved later |
+| | **The owner sees the totals with a command**, `pnpm usage` | `website/receiver` | A page needs a sign-in |
+| 7 | **No release before the privacy notice has a name, and a lawyer has looked at section 7** | No build has the address | Faster, at the owner's own risk |
+| 8 | **Downloads of plugins are read from Cloudflare's figures**, not counted by a Worker as #577 says | not built | A Worker counts exactly at any size, but sits in the way of every download, and the daily limit can stop installations |
+| 9 | **The plugin's page shows the number from 20 on, before that nothing** | not built | Always: honest, but it would be 0 today for both plugins |
 
-## Questions for the owner
+## Steps left for the owner
 
-| | Proposal | What the other answer costs |
-|---|---|---|
-| 1 | **No random number, no single messages.** On 2026-12-23 the decision was for a number | With a number we see who stays and can combine fields. It needs messages kept for 90 days, a way to delete them, a button for a new number and a contact for people who lost their server, and the data is clearly not anonymous |
-| 2 | **Do not write "anonymous"**, but what is true | The word reads better. It is open to attack because of the IP address at Cloudflare, and a lawyer should agree first |
-| 3 | **Existing servers get one notice** in *Server status* | None: fewer servers, and only new ones. In the status bar: more answers, but it nags, and the first load needs room |
-| 4 | **The public page starts at 20 servers**, and 5 for a value | Lower: numbers sooner, but single servers can be guessed |
-| 5 | **The receiver is in the Cloudflare account of the website**, at `platypus-usage.overflow.host`, with the one rule against floods | An account of its own protects the website fully, but needs another domain or an address at `workers.dev` |
-| 6 | **The database is kept in the EU** (`--jurisdiction eu`). It can only be chosen when it is made | Without it Cloudflare chooses the place, and it cannot be moved later |
-| 7 | **No release before the privacy notice has a name, and a lawyer has looked at section 7** | Faster, at the owner's own risk |
-| 8 | **Downloads of plugins are read from Cloudflare's figures**, not counted by a Worker as #577 says | A Worker counts exactly at any size, but sits in the way of every download, and the daily limit can stop installations |
-| 9 | **The plugin's page shows the number from 20 on, before that nothing** | Always: honest, but it would be 0 today for both plugins |
+1. Fill in the gaps of the privacy notice, which is the page on the website.
+2. Publish the receiver, as `website/receiver/README.md` says.
+3. After the security review: give the release build the address. Only then do servers ask.
