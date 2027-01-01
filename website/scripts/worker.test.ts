@@ -31,7 +31,7 @@ test("the hook gets one POST; when it fails, nothing names its address", async (
 
 test("only the old address of production is redirected, with path and query", async () => {
     const env = { ASSETS: { fetch: () => Promise.resolve(new Response("page")) } };
-    const ask = async (url: string) => { const a = await worker.fetch(new Request(url), env); return [a.status, a.headers.get("location")]; };
+    const ask = async (url: string) => { const a = await worker.fetch(new Request(url), env, { waitUntil: () => {} }); return [a.status, a.headers.get("location")]; };
     assert.deepEqual(await ask("https://platypus.execve.workers.dev/zh/docs/v2.1/install/?a=1&b=%2F"), [301, "https://platypus.overflow.host/zh/docs/v2.1/install/?a=1&b=%2F"]);
     for (const host of ["https://platypus.overflow.host", "https://0a1b2c3d-platypus.execve.workers.dev", "http://localhost:8787"]) assert.deepEqual(await ask(`${host}/docs/install/?a=1`), [200, null], host);
 });
