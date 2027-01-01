@@ -8,8 +8,8 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    // Only pages, whose addresses all end in a slash: the free plan allows 100,000 requests a day
-    // to the worker. Files are served without it, also at the old address.
+    // Only pages, whose addresses all end in a slash: requests to the worker
+    // are counted and cost money beyond 10 million a month. Files are served without it, also at the old address.
     // The one other address is the downloads of plugins.
     "run_worker_first": ["/", "/*/", "/plugins/downloads.json"]
   },

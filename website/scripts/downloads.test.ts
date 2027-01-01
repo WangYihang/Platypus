@@ -30,6 +30,18 @@ function d1() {
 const group = (path: string, n: number, sampleInterval = 1) => ({ count: n, avg: { sampleInterval }, dimensions: { clientRequestPath: path } });
 const answer = (groups: unknown[]) => Response.json({ data: { viewer: { zones: [{ httpRequestsAdaptiveGroups: groups }] } }, errors: null });
 
+/** The cache of one data centre. */
+function cache() {
+    const kept = new Map<string, Response>();
+    Object.assign(globalThis, { caches: { default: {
+        match: async (k: string) => kept.get(k)?.clone(),
+        put: async (k: string, r: Response) => void kept.set(k, r),
+        delete: async (k: string) => kept.delete(k),
+    } } });
+    return kept;
+}
+const ctx = { waitUntil: () => {} };
+
 /** Cloudflare, with what it has for a day, and the deploy hook. */
 function cloudflare(t: TestContext, figures: (day: string) => Response | Promise<Response>) {
     const days: string[] = [], questions: string[] = [], log: string[] = [];
@@ -47,10 +59,11 @@ function cloudflare(t: TestContext, figures: (day: string) => Response | Promise
         return figures(day);
     });
     const db = d1();
+    cache();
     const env = { DOWNLOADS: db, ANALYTICS_ZONE: ZONE, ANALYTICS_TOKEN: KEY, DEPLOY_HOOK_URL: HOOK, ASSETS: { fetch: () => Promise.resolve(new Response("page", { status: 404 })) } };
     return { env, db, days, questions, log, builds: () => builds };
 }
-const json = async (env: CountEnv) => (await totals(env))?.json();
+const json = async (env: CountEnv) => (await totals(env, ctx))?.json();
 
 test("asks for each day that is over, once, and catches up by ten a run", async (t) => {
     const { env, db, days } = cloudflare(t, () => answer([]));
@@ -86,7 +99,7 @@ test("keeps plugin, version, day and number, and publishes from 20 on", async (t
         group("/plugins/x.wasm", 99), group("/plugins/a/b/c/d.wasm", 99), group("/plugins/__proto__/1.0.0/a.wasm", 99),
     ] : day === "2027-01-03" ? [group(`/plugins/${FAIL2BAN}/1.0.0/fail2ban.wasm`, 10, 10)] : []));
     assert.deepEqual(await json(env), { since: null, plugins: {} });
-    await count(env, NOW);
+    await daily(env, NOW);
     assert.deepEqual(db.rows("SELECT * FROM downloads ORDER BY day, plugin, version"), [
         { plugin: FAIL2BAN, version: "1.0.0", day: "2027-01-02", n: 12 }, { plugin: FAIL2BAN, version: "1.1.0", day: "2027-01-02", n: 7 },
         { plugin: GPU, version: "1.0.0", day: "2027-01-02", n: 19 }, { plugin: FAIL2BAN, version: "1.0.0", day: "2027-01-03", n: 10 },
@@ -136,12 +149,33 @@ test("without the key or the database nobody counts, and the build starts as tod
 
 test("the numbers have an address only where somebody counts", async (t) => {
     const { env } = cloudflare(t, () => answer([]));
-    const ask = (e: typeof env | Omit<typeof env, "DOWNLOADS">, method = "GET") => worker.fetch(new Request(`https://platypus.overflow.host${PATH}`, { method }), e);
+    const ask = (e: typeof env | Omit<typeof env, "DOWNLOADS">, method = "GET") => worker.fetch(new Request(`https://platypus.overflow.host${PATH}`, { method }), e, ctx);
     assert.deepEqual(await (await ask(env)).json(), { since: null, plugins: {} });
+    cache();
     const { DOWNLOADS: _, ...none } = env;
     assert.equal((await ask(none)).status, 404);
     assert.equal((await ask(env, "POST")).status, 404);
     assert.equal((await ask({ ...env, DOWNLOADS: { ...env.DOWNLOADS, prepare: () => { throw new Error("gone"); } } })).status, 503);
+});
+
+test("keeps a good answer for an hour, whatever is asked after the path, and drops it after the count", async (t) => {
+    const { env, db } = cloudflare(t, () => answer([group(`/plugins/${GPU}/1.0.0/gpu.wasm`, 2)]));
+    const kept = cache();
+    let reads = 0, broken = true;
+    const counted = { ...env, DOWNLOADS: { ...db, prepare: (sql: string) => { reads++; if (broken) throw new Error("gone"); return db.prepare(sql); } } };
+    const ask = async (search = "") => { const a = await worker.fetch(new Request(`https://platypus.overflow.host${PATH}${search}`), counted, ctx); return [a.status, a.headers.get("cache-control"), a.ok && await a.json()]; };
+    assert.deepEqual([await ask(), kept.size], [[503, "no-store", false], 0]); // a fault is not kept
+    broken = false;
+    const before = [200, "public, max-age=3600", { since: null, plugins: {} }];
+    assert.deepEqual(await ask(), before);
+    reads = 0;
+    for (const search of ["", "?a=1", "?a=2"]) assert.deepEqual(await ask(search), before);
+    assert.deepEqual([reads, kept.size], [0, 1]);
+    await daily(counted, NOW);
+    assert.deepEqual(await ask(), [200, "public, max-age=3600", { since: "2027-01-02", plugins: { [GPU]: 20 } }]);
+    // A cache that fails stops neither the count nor the build.
+    Object.assign(globalThis, { caches: { default: { delete: () => Promise.reject(new Error("gone")) } } });
+    await daily(counted, NOW + DAY);
 });
 
 test("the build takes the saved copy when the website does not answer", async (t) => {

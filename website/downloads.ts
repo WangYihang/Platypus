@@ -9,6 +9,7 @@ interface Statement {
     all<Row>(): Promise<{ results: Row[] }>;
 }
 export interface Database { prepare(sql: string): Statement; batch(all: Statement[]): Promise<unknown> }
+export interface Context { waitUntil(work: Promise<unknown>): void }
 export interface CountEnv { DOWNLOADS?: Database; ANALYTICS_ZONE?: string; ANALYTICS_TOKEN?: string }
 
 /** Where the build gets the numbers. */
@@ -16,11 +17,15 @@ export const PATH = "/plugins/downloads.json";
 /** Fewer say nothing about a plugin, and are not published. */
 export const FEWEST = 20;
 
+declare const caches: { default: Pick<Cache, "match" | "put" | "delete"> };
+/** Always the same, so that no question after the path makes another copy. */
+const COPY = SITE + PATH;
+
 const API = "https://api.cloudflare.com/client/v4/graphql";
 const DAY = 24 * 60 * 60 * 1000;
 /** Cloudflare has the figures of 31 days. */
 const DAYS_BACK = 30;
-/** One question for each day, and a run may ask 50 on the free plan. The rest follows the next day. */
+/** One question for each day. The rest follows the next day. */
 const MOST_A_RUN = 10;
 const MOST_ROWS = 10_000;
 const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
@@ -84,18 +89,33 @@ export async function count(env: CountEnv, now: number) {
     }
 }
 
+/**
+ * Drops the copy from before the count. Only in this data centre: a build that
+ * asks in another one can get numbers of the day before.
+ */
+export async function forget(env: CountEnv) {
+    if (env.DOWNLOADS) await caches.default.delete(COPY).catch(() => false);
+}
+
 /** What is published: since when is counted, and the plugins with enough downloads. */
 export interface Downloads { since: string | null; plugins: Record<string, number> }
 
-/** The answer at PATH, or nothing when nobody counts. */
-export async function totals(env: CountEnv): Promise<Response | undefined> {
+/**
+ * The answer at PATH, or nothing when nobody counts. A good one is kept for an
+ * hour, so that many requests do not read the database each time.
+ */
+export async function totals(env: CountEnv, ctx: Context): Promise<Response | undefined> {
     if (!env.DOWNLOADS) return undefined;
     const db = env.DOWNLOADS;
     try {
+        const kept = await caches.default.match(COPY);
+        if (kept) return kept;
         const [first] = (await db.prepare("SELECT MIN(day) AS day FROM days").all<{ day: string | null }>()).results;
         const { results } = await db.prepare("SELECT plugin, SUM(n) AS n FROM downloads GROUP BY plugin HAVING SUM(n) >= ?1 ORDER BY plugin").bind(FEWEST).all<{ plugin: string; n: number }>();
         const all: Downloads = { since: first?.day ?? null, plugins: Object.fromEntries(results.map((r) => [r.plugin, r.n])) };
-        return Response.json(all, { headers: { "cache-control": "no-store" } });
+        const fresh = Response.json(all, { headers: { "cache-control": "public, max-age=3600" } });
+        ctx.waitUntil(caches.default.put(COPY, fresh.clone()));
+        return fresh;
     } catch {
         return new Response("the numbers are not there at the moment\n", { status: 503, headers: { "cache-control": "no-store" } });
     }
