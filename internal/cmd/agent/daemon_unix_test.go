@@ -3,6 +3,7 @@
 package agent
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -46,20 +47,50 @@ func TestRestartFnStartsTheNewBinaryInPlace(t *testing.T) {
 	}
 }
 
-// A signal to stop that comes while the agent starts itself again ends it.
+// An agent that is stopped while it starts itself again ends, and the signal is
+// never lost: one that came before keeps the new program from starting, and one
+// that comes after ends the process.
 func TestRestartFnIsStoppedMeanwhile(t *testing.T) {
-	if os.Getenv("TEST_RESTART_STOP") != "" {
-		ctx, stop := signal.NotifyContext(t.Context(), os.Interrupt, syscall.SIGTERM)
-		defer stop()
-		_ = restartFn(&options.Options{}, filepath.Join(t.TempDir(), "missing"))()
+	missing := filepath.Join(t.TempDir(), "missing")
+	use := func() *stopSignals {
+		s := newStopSignals(t.Context())
+		stopping = s
+		t.Cleanup(func() { s.cancel(); signal.Stop(s.ch); stopping = nil })
+		return s
+	}
+	t.Run("before", func(t *testing.T) {
+		for range 200 {
+			s := use()
+			_ = syscall.Kill(os.Getpid(), syscall.SIGTERM)
+			if err := restartFn(&options.Options{}, missing)(); !errors.Is(err, errStopping) {
+				t.Fatalf("the signal is lost: %v", err)
+			}
+			<-s.ctx.Done()
+		}
+	})
+	t.Run("the new program does not start", func(t *testing.T) {
+		s := use()
+		if err := restartFn(&options.Options{}, missing)(); err == nil || errors.Is(err, errStopping) {
+			t.Fatalf("error = %v, want that of the missing program", err)
+		}
 		_ = syscall.Kill(os.Getpid(), syscall.SIGTERM)
-		<-ctx.Done()
-		t.Fatal("the old program took the signal")
-	}
-	cmd := exec.Command(os.Args[0], "-test.run=^TestRestartFnIsStoppedMeanwhile$") //nolint:gosec // G204: this test
-	cmd.Env = append(os.Environ(), "TEST_RESTART_STOP=1")
-	out, _ := cmd.CombinedOutput()
-	if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); !ok || ws.Signal() != syscall.SIGTERM {
-		t.Errorf("%v: %s", cmd.ProcessState, out)
-	}
+		<-s.ctx.Done()
+	})
+	t.Run("after", func(t *testing.T) {
+		if os.Getenv("TEST_RESTART_STOP") != "" {
+			s := use()
+			if err := s.release(); err != nil {
+				t.Fatal(err)
+			}
+			_ = syscall.Kill(os.Getpid(), syscall.SIGTERM)
+			<-s.ctx.Done()
+			t.Fatal("the old program took the signal")
+		}
+		cmd := exec.Command(os.Args[0], "-test.run=^TestRestartFnIsStoppedMeanwhile$/^after$") //nolint:gosec // G204: this test
+		cmd.Env = append(os.Environ(), "TEST_RESTART_STOP=1")
+		out, _ := cmd.CombinedOutput()
+		if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); !ok || ws.Signal() != syscall.SIGTERM {
+			t.Errorf("%v: %s", cmd.ProcessState, out)
+		}
+	})
 }
