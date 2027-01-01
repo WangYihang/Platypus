@@ -24,7 +24,7 @@ On 2026-12-23 the owner accepted a design with **a random number for each server
 
 ## What a person sees
 
-The pictures were made before the code, of a mock with invented data. The owner agreed to them.
+The pictures were made before the code, of a mock with invented data. The owner agreed to them. What was built looks like them; only the list of fields has one line for each, and the page on the website says that nothing is in use yet.
 
 | Page | English | Chinese |
 |---|---|---|
@@ -35,6 +35,7 @@ The pictures were made before the code, of a mock with invented data. The owner 
 | The one hint for servers that exist, in Admin → Server status | [wide](usage-statistics/5-hint-en-1440.webp), [narrow](usage-statistics/5-hint-en-390.webp) | [wide](usage-statistics/5-hint-zh-1440.webp), [narrow](usage-statistics/5-hint-zh-390.webp) |
 | The public page with few servers | [wide](usage-statistics/6-website-few-en-1440.webp), [narrow](usage-statistics/6-website-few-en-390.webp) | [wide](usage-statistics/6-website-few-zh-1440.webp), [narrow](usage-statistics/6-website-few-zh-390.webp) |
 | The public page later, from 20 servers on | [wide](usage-statistics/7-website-later-en-1440.webp), [narrow](usage-statistics/7-website-later-en-390.webp) | [wide](usage-statistics/7-website-later-zh-1440.webp), [narrow](usage-statistics/7-website-later-zh-390.webp) |
+| The public page as built, until a release has the address: no numbers, no link to it, not in search engines, and the gaps of the privacy notice | [wide](usage-statistics/10-website-not-in-use-en-1440.webp), [narrow](usage-statistics/10-website-not-in-use-en-390.webp) | [wide](usage-statistics/10-website-not-in-use-zh-1440.webp), [narrow](usage-statistics/10-website-not-in-use-zh-390.webp) |
 | The page of a plugin below the minimum: as it is today | [wide](usage-statistics/8-plugin-without-en-1440.webp), [narrow](usage-statistics/8-plugin-without-en-390.webp) | [wide](usage-statistics/8-plugin-without-zh-1440.webp), [narrow](usage-statistics/8-plugin-without-zh-390.webp) |
 | The same with the number of downloads | [wide](usage-statistics/9-plugin-with-en-1440.webp), [narrow](usage-statistics/9-plugin-with-en-390.webp) | [wide](usage-statistics/9-plugin-with-zh-1440.webp), [narrow](usage-statistics/9-plugin-with-zh-390.webp) |
 
