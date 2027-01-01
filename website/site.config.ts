@@ -8,4 +8,4 @@ export const MEDIA = (globalThis.process?.env.MEDIA_URL || "https://media.overfl
 // PLAYER_URL is for a preview.
 export const PLAYER = globalThis.process?.env.PLAYER_URL || "https://video.overflow.host/v1/teevy.js";
 export const REPOSITORY = "https://github.com/WangYihang/Platypus";
-export const RELEASE = "v2.11.0";
+export const RELEASE = "v2.13.0";
