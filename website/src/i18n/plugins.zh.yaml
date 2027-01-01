@@ -57,6 +57,9 @@ page:
   granted: 服务端向内置插件授予全部权限。
   asked: 安装时会再次显示权限，agent 只允许插件使用已授予的权限。
   scale: 风险等级说明
+  downloads:
+    h: 下载次数
+    text: "自 {day}起，包含所有版本。不代表安装数量：服务端下载一个版本后可安装到多台主机。"
   risk: 风险等级
   read: 了解更多
   guide: 文档
