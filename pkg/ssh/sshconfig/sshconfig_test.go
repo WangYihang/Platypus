@@ -169,6 +169,7 @@ func TestRefuses(t *testing.T) {
 		"token, empty":        func(s *Section) { s.Tokens = []string{""} },
 		"token, a shell":      func(s *Section) { s.Tokens = []string{"%n;id"} },
 		"token, two words":    func(s *Section) { s.Tokens = []string{"%n x"} },
+		"token, the user":     func(s *Section) { s.Tokens = []string{"--user=%r"} },
 		"token, another one":  func(s *Section) { s.Tokens = []string{"%C"} },
 		"token, two percents": func(s *Section) { s.Tokens = []string{"%%n"} },
 		"token, a line":       func(s *Section) { s.Tokens = []string{"%n\n"} },
@@ -236,10 +237,10 @@ func TestSSHRunsTheProgram(t *testing.T) {
 	}
 	args := []string{"", "it's", "$(id) `id` $HOME", "100% %n %%", "a|b;c&d", `\`, `a\\`, `b\\\`, `it\'s`, `c:\d`, "~", "*", "#x", "名字"}
 	f := File{Name: "example_config", Dir: filepath.Join(dir, ".ssh")}
-	set(t, f, Section{Title: "a", Hosts: []string{"web-01"}, User: "somebody", Program: program, Args: args, Tokens: []string{"--user=%r", "%n"}})
+	set(t, f, Section{Title: "a", Hosts: []string{"web-01"}, User: "somebody", Program: program, Args: args, Tokens: []string{"--name=%n", "%n"}})
 	said, _ := exec.CommandContext(t.Context(), ssh, "-F", filepath.Join(f.Dir, f.Name), "web-01").CombinedOutput()
 	t.Logf("ssh: %s", said)
-	if got, want := read(t, out), strings.Join(append(args, "--user=somebody", "web-01"), "\n")+"\n"; got != want {
+	if got, want := read(t, out), strings.Join(append(args, "--name=web-01", "web-01"), "\n")+"\n"; got != want {
 		t.Errorf("the program got\n%s\nwant\n%s", got, want)
 	}
 }

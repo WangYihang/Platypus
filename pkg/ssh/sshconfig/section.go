@@ -15,7 +15,7 @@ import (
 var (
 	validName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 	// validToken has nothing that a shell reads.
-	validToken = regexp.MustCompile(`^([A-Za-z0-9._=-]|%[nhpr])+$`)
+	validToken = regexp.MustCompile(`^([A-Za-z0-9._=-]|%[nhp])+$`)
 	// plain is a word that a POSIX shell takes as it is.
 	plain = regexp.MustCompile(`^[\w@%+=:,./-]+$`)
 )

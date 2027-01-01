@@ -52,12 +52,9 @@ type Section struct {
 	// So are $ and ` on Windows, which no quoting keeps from every ssh there, and a
 	// Program that is a batch file.
 	Args []string
-	// Tokens are more arguments, in which ssh puts something for %n (the name
-	// that was typed), %h, %p and %r (the user): "%n" or "--user=%r". Beside that
-	// they have only letters, digits and . _ = -
-	//
-	// %r is what somebody typed or a URL named, and ssh before 9.6 puts it before a
-	// shell without a check (CVE-2023-51385).
+	// Tokens are more arguments, in which ssh puts something for %n (the name that
+	// was typed), %h and %p: "%n" or "--port=%p". Beside that they have only
+	// letters, digits and . _ = - For the user there is OtherUser.
 	Tokens []string
 	// OtherUser, if set, takes the place of Tokens when the person gave ssh another
 	// user than User, which then must be set: ssh root@web-01. ssh itself compares
