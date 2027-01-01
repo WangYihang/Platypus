@@ -252,7 +252,7 @@ The owner has not been asked about the rest. The code follows these proposals, a
 | | Proposal | Where to change it | What the other answer costs |
 |---|---|---|---|
 | 4 | **The public page starts at 20 servers**, and 5 for a value | `publish` in `internal/usage/fields.json` | Lower: numbers sooner, but single servers can be guessed |
-| 5 | **The receiver is in the Cloudflare account of the website**, at `platypus-usage.overflow.host`, with the one rule against floods | `address` in `internal/usage/fields.json`; the release build has to set the same | An account of its own protects the website fully, but needs another domain or an address at `workers.dev` |
+| 5 | **The receiver is in the Cloudflare account of the website**, at `platypus-usage.overflow.host`, with the one rule against floods | `routes` in `website/receiver/wrangler.jsonc`, and `USAGE_ADDRESS` in `scripts/release.sh`, which is empty until the owner sets it; a test compares them | An account of its own protects the website fully, but needs another domain or an address at `workers.dev` |
 | 6 | **The database is kept in the EU** (`--jurisdiction eu`). It can only be chosen when it is made | The steps in `website/receiver/README.md` | Without it Cloudflare chooses the place, and it cannot be moved later |
 | | **The owner sees the totals with a command**, `pnpm usage` | `website/receiver` | A page needs a sign-in |
 | 7 | **No release before the privacy notice has a name, and a lawyer has looked at section 7** | No build has the address | Faster, at the owner's own risk |

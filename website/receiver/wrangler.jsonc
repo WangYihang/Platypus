@@ -1,0 +1,16 @@
+// The Worker that receives the usage statistics of servers whose
+// administrators agreed (docs/design/usage-statistics.md). The owner of the
+// Cloudflare account publishes it by hand, see README.md.
+{
+  "name": "platypus-usage",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  // USAGE_ADDRESS in scripts/release.sh is the same with https:// before it.
+  "routes": [{ "pattern": "platypus-usage.overflow.host", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  // Cloudflare's logs can hold the address that a request came from.
+  "observability": { "enabled": false },
+  "d1_databases": [{ "binding": "DB", "database_name": "platypus-usage", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "578", "simple": { "limit": 60, "period": 60 } }]
+}

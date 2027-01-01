@@ -19,7 +19,8 @@
     "test:language": "node scripts/test-language.ts",
     "test:platforms": "node scripts/test-platforms.ts",
     "check:registry": "node scripts/check-registry.ts",
-    "test": "node --test scripts/*.test.ts",
+    "test": "node --test scripts/*.test.ts receiver/*.test.ts",
+    "usage": "node receiver/usage.ts",
     "docs:matrix": "node scripts/docs-matrix.ts"
   },
   "devDependencies": {
