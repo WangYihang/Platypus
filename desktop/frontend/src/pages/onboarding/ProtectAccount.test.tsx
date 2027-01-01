@@ -11,6 +11,8 @@ const passkeys = vi.hoisted(() => ({ listPasskeys: vi.fn(), newPasskey: vi.fn(),
 const works = vi.hoisted(() => ({ here: false }));
 const signInWithPasskey = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", () => api);
+// A build without a receiver, as every one that is not a release: no question after the step.
+vi.mock("@/lib/api/usageStatistics", () => ({ getUsageStatistics: () => Promise.resolve({ available: false, ask: false, sharing: false }), shareUsageStatistics: vi.fn() }));
 vi.mock("@/lib/api/passkeys", () => passkeys);
 vi.mock("@/lib/passkeysHere", () => ({ passkeysWorkHere: () => works.here, noPasskeysHere: () => (works.here ? undefined : "insecure") }));
 vi.mock("@/lib/passkeySignIn", () => ({ signInWithPasskey }));

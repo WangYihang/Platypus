@@ -1,0 +1,20 @@
+{
+    "title": "Usage statistics",
+    "question": "Share usage statistics?",
+    "what": "If you agree, this server sends the developers of Platypus a short message once a week: its version, system and database, roughly how many hosts it has and their systems, how long it has been in use, and which of seven features are used. This shows what to improve.",
+    "not": "The message has no names, addresses or commands, and no number for this server. It is added to totals and not kept. Our provider Cloudflare sees the IP address it comes from, as with every connection.",
+    "show": "Show the message",
+    "sentTo": "Sent to {{receiver}}. The values are those on the day of sending.",
+    "later": "You can change this at any time in Admin → Server settings.",
+    "once": "Nothing is sent unless you agree. This is asked once, for all administrators.",
+    "no": "Do not share",
+    "yes": "Share",
+    "notSaved": "Your answer was not saved: {{error}}",
+    "share": "Share usage statistics",
+    "first": "The first message is sent on {{next}}.",
+    "dates": "Last message: {{last}}. Next: {{next}}.",
+    "notArrived": "The last attempt did not arrive: {{last}}. Next: {{next}}.",
+    "offBy": "Switched off for good in the configuration of this server, by <name/>.",
+    "last": "The last message",
+    "now": "The message as it would be sent now"
+}

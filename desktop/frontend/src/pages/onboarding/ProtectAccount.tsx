@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -26,30 +26,33 @@ import SecondFactorSetup from "@/pages/account/signIn/SecondFactorSetup";
 import { useT } from "@/i18n";
 
 import { isFirstAdmin } from "./protect";
+import ShareUsage from "./ShareUsage";
 
 type Way = "passkey" | "app";
 
 // ProtectAccount is the step after the first administrator was created: a
 // passkey or an app for the account, and to require one of everybody. All of it
 // can be left for later. Nothing is required of anybody before the user's own
-// one has worked, so nobody is locked out.
+// one has worked, so nobody is locked out. After it, whether left or done,
+// comes ShareUsage.
 export default function ProtectAccount() {
     const { state } = useLocation();
+    const navigate = useNavigate();
+    const [over, setOver] = useState(false);
+    const next = returnTo(state);
+    const leave = useCallback(() => void navigate(next, { replace: true }), [navigate, next]);
     if (!isFirstAdmin(state)) return <Navigate to="/" replace />;
-    return <Protect next={returnTo(state)} />;
+    return over ? <ShareUsage onDone={leave} /> : <Protect leave={() => setOver(true)} />;
 }
 
-function Protect({ next }: { next: string }) {
+function Protect({ leave }: { leave: () => void }) {
     const t = useT();
     const heading = usePageTitle();
-    const navigate = useNavigate();
     const [session] = useState(getSession);
     const [everybody, setEverybody] = useState(true);
     const [doing, setDoing] = useState<Way | "try">();
     const [codes, setCodes] = useState<string[]>();
     useEffect(() => forgetTypedPassword, []);
-
-    const leave = () => void navigate(next, { replace: true });
 
     async function finish() {
         if (everybody) {

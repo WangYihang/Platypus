@@ -16,6 +16,7 @@ import { fullVersion, versionLabel } from "@/lib/build";
 import { formatBytes, formatUptimeSeconds } from "@/lib/format";
 import { qk } from "@/lib/queryKeys";
 import { locale, useT } from "@/i18n";
+import UsageNotice from "@/pages/usageStatistics/UsageNotice";
 
 import NewVersionAlert from "./NewVersionAlert";
 import ServerBackupCard from "./ServerBackupCard";
@@ -51,6 +52,7 @@ export default function AdminServer() {
     return (
         <PageShell title={t("layout:nav.serverStatus")} subtitle={t("admin:server.subtitle")}>
             <NewVersionAlert />
+            <UsageNotice />
             <ServerChecks />
             {!info ? (
                 <StateView state="loading" what={t("admin:server.what")} error={query.error} onRetry={query.refetch} />

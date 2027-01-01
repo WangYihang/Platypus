@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/button";
 const LoginRoute = page(() => import("./routes/LoginRoute"), "login", "onboarding");
 const AccountLink = page(() => import("./pages/AccountLink"), "login");
 const Onboarding = page(() => import("./pages/Onboarding"), "onboarding");
-const ProtectAccount = page(() => import("./pages/onboarding/ProtectAccount"), "account", "login", "onboarding");
+const ProtectAccount = page(() => import("./pages/onboarding/ProtectAccount"), "account", "login", "onboarding", "statistics");
 const ProjectsLanding = page(() => import("./pages/ProjectsLanding"), "overview");
 const ProjectOverviewRoute = page(() => import("./routes/ProjectOverviewRoute"), "findings", "hosts", "overview", "plugins", "problems");
 const BigScreen = page(() => import("./pages/bigscreen/BigScreen"), "alerts", "bigScreen", "topology");
@@ -89,14 +89,14 @@ const ConnectAgentPage = page(() => import("./pages/account/agents/ConnectAgentP
 const AdminUsers = page(() => import("./pages/admin/AdminUsers"), "admin");
 const MarketplacePage = page(() => import("./pages/MarketplacePage"), "plugins");
 const PluginDetailPage = page(() => import("./pages/marketplace/PluginDetailPage"), "plugins");
-const AdminSettings = page(() => import("./pages/admin/AdminSettings"), "admin");
+const AdminSettings = page(() => import("./pages/admin/AdminSettings"), "admin", "statistics");
 const AdminChannels = page(() => import("./pages/admin/AdminChannels"), "alerts");
 const AdminActivity = page(() => import("./pages/admin/AdminActivity"), "activities");
 const AdminPluginPublishers = page(() => import("./pages/admin/AdminPluginPublishers"), "admin", "plugins");
 const AdminAccessControl = page(() => import("./pages/admin/AdminAccessControl"), "admin");
 const RolePage = page(() => import("./pages/admin/access-control/RolePage"), "access", "admin");
 const AdminProtections = page(() => import("./pages/admin/AdminProtections"), "admin");
-const AdminServer = page(() => import("./pages/admin/AdminServer"), "admin");
+const AdminServer = page(() => import("./pages/admin/AdminServer"), "admin", "statistics");
 const AdminLayout = page(() => import("./pages/admin/AdminLayout"));
 const Servers = page(() => import("./pages/Servers"), "onboarding");
 

@@ -287,6 +287,7 @@ export const qk = {
     serverChecks: () => ["serverChecks"] as const,
     serverStorage: () => ["serverStorage"] as const,
     newVersion: () => ["newVersion"] as const,
+    usageStatistics: () => ["usageStatistics"] as const,
     topology: (projectId: string) => ["topology", projectId] as const,
     topologyHistories: (projectId: string) => ["topology", projectId, "history"] as const,
     /** of: a span up to now, or a time in the past. */

@@ -27,6 +27,7 @@ import StateView from "@/components/StateView";
 import OptionSelect from "@/components/OptionSelect";
 import SettingRow from "@/components/SettingRow";
 
+import UsageStatisticsCard from "@/pages/usageStatistics/UsageStatisticsCard";
 import OldRecordings from "./settings/OldRecordings";
 import WhoIsWithout from "./settings/WhoIsWithout";
 import { t, translated, useT, word } from "@/i18n";
@@ -265,6 +266,7 @@ export default function AdminSettings() {
                     ))}
                 </Card>
             ))}
+            {descs && <UsageStatisticsCard />}
         </PageShell>
     );
 }

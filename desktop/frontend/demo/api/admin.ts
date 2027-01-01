@@ -58,6 +58,7 @@ const without = (all: { role: string }[]): api.SecondFactorCount => ({ users: al
 export const adminRoutes: Routes = {
     "GET /api/v1/version": () => ({ version: VERSION, commit: "", date: "" }),
     "GET /api/v1/admin/new-version": (): api.NewVersionJSON => ({ version: "", security: false }),
+    "GET /api/v1/admin/usage-statistics": (): api.Statistics => ({ available: false, ask: false, sharing: false }),
     "GET /api/v1/admin/backup": (): api.ServerBackupJSON => ({ last_at: iso(world.clock.at(3, "17:42:10")), bytes: 61.4 * MB, overdue: false, warn_days: 7 }),
     "GET /api/v1/admin/backup/file": (): api.BackupFileJSON => ({ supported: true, min_password: 12, keep_hours: 24, job: null }),
     "GET /api/v1/admin/checks": checks,

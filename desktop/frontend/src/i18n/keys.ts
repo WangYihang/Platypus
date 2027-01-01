@@ -45,6 +45,7 @@ export interface Texts {
     share: typeof import("./locales/en-US/share.json");
     shortcuts: typeof import("./locales/en-US/shortcuts.json");
     sshTools: typeof import("./locales/en-US/sshTools.json");
+    statistics: typeof import("./locales/en-US/statistics.json");
     system: typeof import("./locales/en-US/system.json");
     tasks: typeof import("./locales/en-US/tasks.json");
     terminal: typeof import("./locales/en-US/terminal.json");
