@@ -48,7 +48,7 @@ sudo cat /var/lib/platypus/bootstrap.secret
 docker run -d --name platypus --restart unless-stopped --stop-timeout 40 \
   -p 9443:9443 -p 9443:9443/udp -v platypus_data:/app/data \
   -e PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 \
-  ghcr.io/wangyihang/platypus-server:v2.13.0
+  ghcr.io/wangyihang/platypus-server:v2.14.0
 ```
 
 **创建管理员。** 打开 `https://platypus.example.com:9443`，粘贴下面命令显示的密钥：
@@ -85,7 +85,7 @@ docker compose cp platypus-server:/app/data/bootstrap.secret - | tar -xO
 需要 `helm`（3.14 或更新版本）、默认的 StorageClass，以及能给 LoadBalancer 分配地址的集群：
 
 ```bash
-helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.13.0 \
+helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.14.0 \
   -n platypus --create-namespace \
   --set externalAddr=platypus.example.com:9443 --set service.type=LoadBalancer \
   --set observability.enabled=false

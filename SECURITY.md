@@ -6,8 +6,8 @@ Fixes land on the latest minor release. Older minors are not backported.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 2.13.x   | :white_check_mark: |
-| < 2.13   | :x:                |
+| 2.14.x   | :white_check_mark: |
+| < 2.14   | :x:                |
 
 ## Reporting a vulnerability
 
