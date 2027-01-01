@@ -62,6 +62,25 @@ func setState(ctx context.Context, db execer, key string, value any) error {
 	return err
 }
 
+// RaiseState stores value under key if it is higher, as text, than what is
+// there, and reports whether it did. Of several that store the same, one does.
+func (db *DB) RaiseState(ctx context.Context, key, value string) (bool, error) {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return false, err
+	}
+	res, err := db.ExecContext(ctx, `
+		INSERT INTO server_state (key, value, updated_at) VALUES (?, ?, ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+		WHERE server_state.value < excluded.value`,
+		key, string(raw), time.Now().Unix())
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
 // State reads the value of key into value. ok is false when there is none.
 func (db *DB) State(ctx context.Context, key string, value any) (ok bool, err error) {
 	var raw string

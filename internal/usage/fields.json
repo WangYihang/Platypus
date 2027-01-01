@@ -1,0 +1,49 @@
+{
+  "publish": { "servers": 20, "servers_with_value": 5, "round_share_to": 5, "round_servers_to": 10 },
+  "fields": [
+    {
+      "name": "format",
+      "value": 1,
+      "why": { "en": "The version of this message", "zh": "此消息的格式版本" }
+    },
+    {
+      "name": "version",
+      "pattern": "^([0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}|other)$",
+      "shown": ["2.15.0", "other"],
+      "why": { "en": "How long old versions need fixes", "zh": "旧版本还需维护多久" }
+    },
+    {
+      "name": "system",
+      "one": ["linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64", "windows/amd64", "windows/arm64", "other"],
+      "why": { "en": "Which systems to test the server on", "zh": "服务端需要在哪些系统上测试" }
+    },
+    {
+      "name": "database",
+      "one": ["sqlite", "postgres"],
+      "why": { "en": "Which database gets the work", "zh": "优先改进哪种数据库" }
+    },
+    {
+      "name": "hosts",
+      "one": ["0", "1-10", "11-50", "51-200", "over 200"],
+      "why": { "en": "How long the lists get. Hosts seen in the last 30 days", "zh": "列表需要容纳多少主机。仅计最近 30 天内上线过的主机" }
+    },
+    {
+      "name": "host_systems",
+      "some": ["linux", "macos", "windows", "other"],
+      "why": { "en": "Which systems the agent is needed for", "zh": "agent 需要支持哪些系统" }
+    },
+    {
+      "name": "age",
+      "one": ["under 1 month", "1-6 months", "over 6 months"],
+      "why": { "en": "Whether people stay, or only try it", "zh": "是长期使用还是仅试用" }
+    },
+    {
+      "name": "features",
+      "some": ["alerts", "inspections", "remote_desktop", "port_forwarding", "mcp", "relay", "replicas"],
+      "why": {
+        "en": "What to improve: alerts, inspections, remote desktop, port forwarding, MCP, relay, replicas. Set up, or used in the last 30 days",
+        "zh": "需要改进哪些功能：告警、巡检、远程桌面、端口转发、MCP、经由其他主机连接、多副本。仅计已设置或最近 30 天内使用过的功能"
+      }
+    }
+  ]
+}
