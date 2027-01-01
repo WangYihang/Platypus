@@ -18,6 +18,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/cmd/cli/profile"
 )
 
+const sshInclude = "Include " + sshOwnFile
+
 // sshServer has hosts, {hostname, alias} each, and answers ssh with open.
 func sshServer(t *testing.T, open http.HandlerFunc, hosts ...[2]string) string {
 	t.Helper()
@@ -320,3 +322,61 @@ func TestSSHProxy(t *testing.T) {
 type writerFunc func([]byte) (int, error)
 
 func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+// The file is byte for byte what versions before pkg/ssh/sshconfig wrote, also
+// with sections that are there already.
+func TestSSHSetupWritesTheSameFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the quotes are others there, see pkg/ssh/sshconfig")
+	}
+	server := sshServer(t, nil, [][2]string{{"WIN-01", ""}, {"web-01", ""}, {"x1", "db.main"}}...)
+	dir := sshHome(t, server)
+	store, err := profile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SignIn("it's 100% & $x", profile.Profile{Server: server, Project: "p1"}, "pat_x"); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"--profile", "a sign-in"},
+		{"--profile", "a sign-in", "--project", "p2", "--prefix", "Shop-"},
+		{"--profile", "it's 100% & $x", "--prefix", "b."},
+		{"--profile", "a sign-in"},                    // moves to the end
+		{"--profile", "a sign-in", "--project", "p2"}, // has no names left, so its section goes
+	} {
+		if r := cli(t, "", append([]string{"ssh", "setup"}, args...)...); r.code != 0 {
+			t.Fatalf("%v: %+v", args, r)
+		}
+		if args[len(args)-1] == "Shop-" {
+			// Somebody added lines to a section of another one.
+			file := filepath.Join(dir, sshOwnFile)
+			write(t, file, read(t, file)+"  # mine\n\n\n")
+		}
+	}
+	program, err := ownProgram()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rest := "  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n  LogLevel ERROR\n  ServerAliveInterval 30\n"
+	want := `# Written by "platypus-cli ssh setup", which replaces what you change here.
+# To take it out: platypus-cli ssh setup --remove
+#
+# SSH asks nothing about the key of a host here (StrictHostKeyChecking no):
+# platypus-cli reaches the host through your Platypus server, over HTTPS, and
+# the server knows the host by the certificate of its agent.
+
+# Hosts of p1 at it's 100% & $x
+Host b.WIN-01 b.db.main b.web-01 b.win-01
+  User platypus
+  ProxyCommand ` + program + ` ssh proxy '--profile=it'\''s 100%% & $x' --project=p1 --prefix=b. --user=%r %n
+` + rest + `
+# Hosts of p1 at a sign-in
+Host WIN-01 db.main web-01 win-01
+  User platypus
+  ProxyCommand ` + program + ` ssh proxy '--profile=a sign-in' --project=p1 --user=%r %n
+` + rest
+	if got := read(t, filepath.Join(dir, sshOwnFile)); got != want {
+		t.Errorf("the file is\n%s\nwant\n%s", got, want)
+	}
+}

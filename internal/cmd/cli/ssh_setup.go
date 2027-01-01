@@ -1,23 +1,14 @@
 package cli
 
 import (
-	"bufio"
-	"bytes"
-	"errors"
 	"fmt"
-	"io"
-	"io/fs"
-	"iter"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 
-	"github.com/WangYihang/Platypus/internal/shellquote"
+	"github.com/WangYihang/Platypus/pkg/ssh/sshconfig"
 	"github.com/WangYihang/Platypus/sdk/go/v2/api"
 )
 
@@ -33,42 +24,38 @@ func (*sshSetupCmd) Help() string {
 		"It writes the file ~/.ssh/platypus_config, and one line at the top of ~/.ssh/config that includes it."
 }
 
-const (
-	sshOwnFile = "platypus_config"
-	sshInclude = "Include " + sshOwnFile
-	// sshSection begins what the file has of one project of one sign-in.
-	sshSection = "# Hosts of "
+const sshOwnFile = "platypus_config"
 
-	sshFileHead = `# Written by "platypus-cli ssh setup", which replaces what you change here.
+// sshFile is what setup writes, beside the line that includes it.
+var sshFile = sshconfig.File{
+	Name: sshOwnFile,
+	Head: `# Written by "platypus-cli ssh setup", which replaces what you change here.
 # To take it out: platypus-cli ssh setup --remove
 #
 # SSH asks nothing about the key of a host here (StrictHostKeyChecking no):
 # platypus-cli reaches the host through your Platypus server, over HTTPS, and
 # the server knows the host by the certificate of its agent.
-`
-)
-
-// sshName is a name that neither ssh nor a shell reads as something else. Hosts
-// choose their names themselves.
-var sshName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+`,
+	// It begins what the file has of one project of one sign-in.
+	Mark: "# Hosts of ",
+}
 
 type sshPrefix string
 
 func (p sshPrefix) Validate() error {
-	if p != "" && !sshName.MatchString(string(p)) {
+	if p != "" && !sshconfig.ValidName(string(p)) {
 		return usagef("the prefix %q: want letters, digits, dots, underscores and hyphens, such as shop-", string(p))
 	}
 	return nil
 }
 
 func (c *sshSetupCmd) Run(rc *runContext) error {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return err
-	}
-	dir := filepath.Join(home, ".ssh")
 	if c.Remove {
-		return removeSSH(rc, dir)
+		if err := sshFile.Remove(); err != nil {
+			return err
+		}
+		rc.say("Your SSH configuration has no hosts of Platypus any more.")
+		return nil
 	}
 	a, err := c.account()
 	if err != nil {
@@ -81,7 +68,7 @@ func (c *sshSetupCmd) Run(rc *runContext) error {
 	if err != nil {
 		return err
 	}
-	if !sshName.MatchString(project) { // it comes from the server, and goes into the file
+	if !sshconfig.ValidName(project) { // it comes from the server, and goes into the file
 		return fmt.Errorf("the server gave the project the ID %q, which an SSH configuration cannot have", project)
 	}
 	hosts, err := listHosts(rc, client, project, sshHosts())
@@ -93,30 +80,28 @@ func (c *sshSetupCmd) Run(rc *runContext) error {
 		return err
 	}
 
-	file := filepath.Join(dir, sshOwnFile)
-	others, err := sshSections(file, sshSection+project+" at "+a.profile)
+	title := project + " at " + a.profile
+	uses, err := sshFile.Taken(title)
 	if err != nil {
 		return err
 	}
-	taken, err := namesIn(dir, filepath.Join(dir, "config"), file, 0)
-	if err != nil {
-		return err
-	}
-	for _, other := range others {
-		for name := range namesAfterHost(strings.NewReader(other)) {
+	taken := make(map[string]string, len(uses))
+	for name, by := range uses {
+		taken[name] = "your SSH configuration has this name already"
+		if by == sshconfig.BySection {
 			taken[name] = "another project has it"
 		}
 	}
 	names, left := chooseNames(hosts, string(c.Prefix), taken)
-	small := smallNames(hosts, string(c.Prefix), names, taken)
-	text := sshFileHead + strings.Join(others, "")
-	if len(names) > 0 {
-		text += "\n" + sshSection + project + " at " + a.profile + "\nHost " + strings.Join(append(slices.Clip(names), small...), " ") + "\n" +
-			"  User " + sshRoleUser + "\n" +
-			"  ProxyCommand " + proxyCommand(program, a.profile, project, string(c.Prefix)) + "\n" +
-			"  StrictHostKeyChecking no\n  UserKnownHostsFile " + os.DevNull + "\n  LogLevel ERROR\n  ServerAliveInterval 30\n"
-	}
-	if err := writeSSH(dir, text); err != nil {
+	err = sshFile.Set(sshconfig.Section{
+		Title:   title,
+		Hosts:   append(slices.Clip(names), smallNames(hosts, string(c.Prefix), names, taken)...),
+		User:    sshRoleUser,
+		Program: program,
+		Args:    proxyArgs(a.profile, project, string(c.Prefix)),
+		Tokens:  []string{"--user=%r", "%n"},
+	})
+	if err != nil {
 		return err
 	}
 	c.tell(rc, names, left, len(taken) > 0)
@@ -166,7 +151,7 @@ func chooseNames(hosts []api.HostResponse, prefix string, taken map[string]strin
 		name := hostName(&h)
 		why := taken[prefix+name]
 		switch {
-		case !sshName.MatchString(name):
+		case !sshconfig.ValidName(name):
 			name, why = fmt.Sprintf("%q", name), "ssh cannot take this name"
 		case owners[name] > 1:
 			why = "two hosts have this name"
@@ -210,22 +195,13 @@ func hostInSmall(hosts []api.HostResponse, name string) (found *api.HostResponse
 	return found
 }
 
-// proxyCommand is the line that ssh runs, on Unix with a shell.
-func proxyCommand(program, profile, project, prefix string) string {
-	words := []string{program, "ssh", "proxy", "--profile=" + profile, "--project=" + project}
+// proxyArgs are what platypus-cli gets from ssh, before the user and the host.
+func proxyArgs(profile, project, prefix string) []string {
+	args := []string{"ssh", "proxy", "--profile=" + profile, "--project=" + project}
 	if prefix != "" {
-		words = append(words, "--prefix="+prefix)
+		args = append(args, "--prefix="+prefix)
 	}
-	line := shellquote.Line(words)
-	if runtime.GOOS == "windows" { // where no path and no profile has a quote
-		for i, w := range words {
-			if strings.ContainsAny(w, " &()^;,") {
-				words[i] = `"` + w + `"`
-			}
-		}
-		line = strings.Join(words, " ")
-	}
-	return strings.ReplaceAll(line, "%", "%%") + " --user=%r %n"
+	return args
 }
 
 // ownProgram is the path of this program: the one that the shell finds, if that
@@ -245,173 +221,4 @@ func ownProgram() (string, error) {
 		return found, nil
 	}
 	return self, nil
-}
-
-// sshSections are the sections of the file, without the one that begins with
-// head.
-func sshSections(file, head string) (sections []string, err error) {
-	text, err := os.ReadFile(file) //nolint:gosec // G304: in the user's own folder
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	for i, s := range strings.Split("\n"+string(text), "\n"+sshSection) {
-		s = sshSection + s
-		if own, _, _ := strings.Cut(s, "\n"); i > 0 && own != head {
-			sections = append(sections, "\n"+strings.TrimRight(s, "\n")+"\n")
-		}
-	}
-	return sections, nil
-}
-
-// maxSSHIncludes is how deep OpenSSH follows Include.
-const maxSSHIncludes = 16
-
-// namesIn are the names of hosts in the user's own configuration, with what is
-// included, but not from the file own.
-func namesIn(dir, file, own string, depth int) (map[string]string, error) {
-	names := map[string]string{}
-	text, err := os.ReadFile(file) //nolint:gosec // G304: in the user's own configuration
-	if file == own || errors.Is(err, fs.ErrNotExist) {
-		return names, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	for name := range namesAfterHost(bytes.NewReader(text)) {
-		names[name] = "your SSH configuration has this name already"
-	}
-	if depth == maxSSHIncludes {
-		return names, nil
-	}
-	for words := range sshLines(bytes.NewReader(text)) {
-		if words[0] != "include" {
-			continue
-		}
-		for _, f := range includedFiles(dir, words[1:]) {
-			more, err := namesIn(dir, f, own, depth+1)
-			if err != nil {
-				return nil, err
-			}
-			maps.Copy(names, more)
-		}
-	}
-	return names, nil
-}
-
-// includedFiles are the files that the patterns after Include name.
-func includedFiles(dir string, patterns []string) (files []string) {
-	for _, pattern := range patterns {
-		if rest, ok := strings.CutPrefix(pattern, "~/"); ok {
-			pattern = filepath.Join(filepath.Dir(dir), rest)
-		} else if !filepath.IsAbs(pattern) {
-			pattern = filepath.Join(dir, pattern)
-		}
-		found, _ := filepath.Glob(pattern) // ssh takes a bad pattern as no file
-		files = append(files, found...)
-	}
-	return files
-}
-
-// namesAfterHost yields the names after Host, without patterns.
-func namesAfterHost(text io.Reader) iter.Seq[string] {
-	return func(yield func(string) bool) {
-		for words := range sshLines(text) {
-			if words[0] != "host" {
-				continue
-			}
-			for _, name := range words[1:] {
-				if !strings.ContainsAny(name, "*?!") && !yield(name) {
-					return
-				}
-			}
-		}
-	}
-}
-
-// sshLines yields the lines of an SSH configuration in words, the first in
-// small letters.
-func sshLines(text io.Reader) iter.Seq[[]string] {
-	return func(yield func([]string) bool) {
-		lines := bufio.NewScanner(text)
-		lines.Buffer(nil, 1<<20) // we write one line with all names
-		for lines.Scan() {
-			line := strings.TrimSpace(strings.ReplaceAll(lines.Text(), `"`, " "))
-			keyword, rest, _ := strings.Cut(strings.Replace(line, "=", " ", 1), " ")
-			words := append([]string{strings.ToLower(strings.TrimSpace(keyword))}, strings.Fields(rest)...)
-			if words[0] != "" && !strings.HasPrefix(words[0], "#") && !yield(words) {
-				return
-			}
-		}
-	}
-}
-
-// writeSSH writes our file, and the line that includes it at the top of the
-// user's, as what comes first counts.
-func writeSSH(dir, text string) error {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	if err := replaceFile(filepath.Join(dir, sshOwnFile), []byte(text)); err != nil {
-		return err
-	}
-	config := filepath.Join(dir, "config")
-	old, err := os.ReadFile(config) //nolint:gosec // G304: the user's own configuration
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	for line := range strings.Lines(string(old)) {
-		if strings.TrimSpace(line) == sshInclude {
-			return nil
-		}
-	}
-	return replaceFile(config, append([]byte(sshInclude+"\n"), old...))
-}
-
-func removeSSH(rc *runContext, dir string) error {
-	config := filepath.Join(dir, "config")
-	old, err := os.ReadFile(config) //nolint:gosec // G304: the user's own configuration
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	var kept strings.Builder
-	for line := range strings.Lines(string(old)) {
-		if strings.TrimSpace(line) != sshInclude {
-			kept.WriteString(line)
-		}
-	}
-	if kept.Len() != len(old) {
-		if err := replaceFile(config, []byte(kept.String())); err != nil {
-			return err
-		}
-	}
-	if err := os.Remove(filepath.Join(dir, sshOwnFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	rc.say("Your SSH configuration has no hosts of Platypus any more.")
-	return nil
-}
-
-// replaceFile writes a file at once, so that nobody finds half of it. A link
-// stays one, as people keep their configuration in a repository.
-func replaceFile(file string, text []byte) error {
-	if target, err := filepath.EvalSymlinks(file); err == nil {
-		file = target
-	}
-	mode := fs.FileMode(0o600)
-	if old, err := os.Stat(file); err == nil {
-		mode = old.Mode().Perm()
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(file), filepath.Base(file)+".*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }() // gone if all went well
-	_, err = tmp.Write(text)
-	if err = errors.Join(err, tmp.Chmod(mode), tmp.Close()); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), file)
 }
