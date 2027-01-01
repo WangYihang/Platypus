@@ -6,7 +6,7 @@ import path from "node:path";
 import { load } from "js-yaml";
 import { WEB, read } from "../src/lib/data.ts";
 
-export const PAGES = ["landing", "features", "download", "quickstart", "try", "sponsor", "plugins", "pages", "compatibility"];
+export const PAGES = ["landing", "features", "download", "quickstart", "try", "sponsor", "plugins", "pages", "compatibility", "usage"];
 export const fileOf = (page: string, lang: "en" | "zh") => `website/src/i18n/${page}.${lang}.yaml`;
 
 export function writeTexts() {

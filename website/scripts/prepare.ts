@@ -6,6 +6,7 @@
 //   .versions/<tag>/docs, and which of its translations are older than the English (from the git tags)
 //   .release.json, .figures.json                        (from GitHub, or the copies in data/)
 //   .people.json, public/people/                         (from GitHub and Open Collective, or the copies in data/)
+//   .usage.json                                         (from the receiver of the usage statistics, once there is one)
 //
 // A package that fails a check stops the build, and so does an index that is not signed.
 import { execFileSync } from "node:child_process";
@@ -18,6 +19,7 @@ import { fetchAll, indexed, readEntries, safe } from "./registry.ts";
 import { prepareFigures } from "./figures.ts";
 import { preparePeople } from "./people.ts";
 import { prepareRelease } from "./release.ts";
+import { prepareUsage } from "./usage.ts";
 
 const OUT = path.join(WEB, "public/plugins");
 
@@ -41,7 +43,7 @@ for (const p of [...packages.values()].flat()) cpSync(p.dir, path.join(OUT, p.id
 // Also one that lists nothing: it can withdraw what servers have.
 if (open && signed) for (const end of ["", ".minisig"]) cpSync(file + end, path.join(OUT, `index.json${end}`), { recursive: true });
 
-await Promise.all([prepareFigures(), preparePeople()]);
+await Promise.all([prepareFigures(), preparePeople(), prepareUsage()]);
 
 // ---- the docs of each version ----
 

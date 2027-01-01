@@ -8,6 +8,7 @@ dist/
 .release.json
 .figures.json
 .people.json
+.usage.json
 # Written by scripts/texts.ts
 .texts.json
 public/people/

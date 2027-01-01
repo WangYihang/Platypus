@@ -4,6 +4,7 @@ import Logo from "../components/Logo.astro";
 import { tokens } from "../lib/tokens.ts";
 import { shownPosts } from "../lib/blog.ts";
 import { type Lang, ZH, demoIn, inLang, isTranslated, langOf, ui } from "../lib/i18n.ts";
+import { inUse } from "../lib/usage.ts";
 import { BASE, REPOSITORY, SITE } from "../../site.config.ts";
 
 interface Props { title: string; description: string; crumb?: string; index?: boolean; feed?: string }
@@ -142,6 +143,7 @@ const current = (href: string) => (href === "/" ? page === "/" : page.startsWith
         {shownPosts().length > 0 && <a href={inLang(lang, "/blog/")}>{t.blog}</a>}
         <a href={inLang(lang, "/sponsor/")}>{t.foot[3]}</a>
         <a href={`${REPOSITORY}/blob/main/SECURITY.md`}>{t.foot[4]}</a>
+        {inUse() && <a href={inLang(lang, "/usage-statistics/")}>{t.foot[5]}</a>}
       </div>
     </footer>
     <dialog class="search" id="search" aria-label={t.search} data-english={t.english} data-found={t.found} data-broken={t.noIndex}>

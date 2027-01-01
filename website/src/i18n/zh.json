@@ -8,6 +8,7 @@
   "website/src/i18n/plugins.zh.yaml": "99bfe8aafaaad4a4",
   "website/src/i18n/pages.zh.yaml": "55802ccab7c1e24b",
   "website/src/i18n/compatibility.zh.yaml": "7b3862ba1afa86a5",
+  "website/src/i18n/usage.zh.yaml": "7ebd698387662976",
   "docs/zh/install.md": "9cbf2459bd409ab1",
   "docs/zh/quickstart.md": "e1463818cb935cd2",
   "website/data/changelog.yaml#zh": "486308d354d0d9f2",
@@ -170,8 +171,8 @@
     "date": "2026-12-28"
   },
   "docs/zh/configuration.md": {
-    "hash": "d24ac8fa9815df82",
-    "date": "2026-12-30"
+    "hash": "2f07f53d90f1a912",
+    "date": "2027-01-01"
   },
   "docs/zh/database.md": {
     "hash": "4ef37633d51d75eb",
@@ -186,8 +187,8 @@
     "date": "2026-12-30"
   },
   "docs/zh/hardening.md": {
-    "hash": "3deb7584cd739ca4",
-    "date": "2026-12-30"
+    "hash": "1c30b8b854e7b979",
+    "date": "2027-01-01"
   },
   "docs/zh/host-inventory.md": {
     "hash": "a3cea745d0ce915f",
@@ -328,6 +329,10 @@
   "docs/zh/upgrading.md": {
     "hash": "2951b9c3e37d81dd",
     "date": "2026-12-31"
+  },
+  "docs/zh/usage-statistics.md": {
+    "hash": "cd5f2087c67d6a60",
+    "date": "2027-01-01"
   },
   "docs/zh/whats-new.md": {
     "hash": "8768cf7b2c38ea33",

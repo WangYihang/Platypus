@@ -1,0 +1,40 @@
+# /zh/usage-statistics/ 的中文文字，键与 usage.en.yaml 相同。英文改了以后，先改
+# 这里，再运行 "pnpm zh:done"。各字段的说明来自 internal/usage/fields.json。
+title: 使用统计 - Platypus
+description: 管理员同意后，Platypus 服务端每周发送的内容、汇总结果、保留的内容，以及关闭方法。
+crumb: 使用统计
+h1: 使用统计
+lead: 已同意共享的服务端发送的内容及汇总结果。未经同意，服务端不发送任何内容。
+unused: 尚未启用。在新版本发布说明宣布启用之前，服务端不会询问，也不会发送任何内容。
+numbers:
+  h: 汇总结果
+  few: 上周共享统计的服务端少于 {minimum} 个。
+  why: 达到 {minimum} 个后才显示数字，以免推断出单个服务端发送的内容。
+  none: 暂时无法获取汇总结果。
+  week: "{week}当周：至少 {servers} 个服务端。比例按 {step}% 取整。少于 {fewest} 个服务端的值归入“other”或不显示。"
+  invented: 仅统计已同意共享的服务端，不代表服务端总数。任何人都可能发送虚构的消息，我们无法区分。
+sent:
+  h: 发送的内容
+  text: 每周一条消息，仅包含以下各项。服务端设置中可查看完整消息。
+kept:
+  h: 保留的内容
+  text: 每条消息计入当周汇总后不保留。消息不含服务端编号，因此没有可供查找或删除的单条记录。汇总结果长期保留。
+  address: 接收端运行在 Cloudflare 上。与任何网络连接一样，Cloudflare 可以看到来源 IP 地址，并向我们提供 31 天或更长时间的连接统计。我们不读取也不存储地址。
+off:
+  h: 关闭共享
+  text: 可随时在“管理 → 服务端设置”中关闭。如需彻底禁用，请在启动服务端时设置 `PLATYPUS_USAGE_STATISTICS=off` 或 `DO_NOT_TRACK=1`。
+responsible:
+  h: 责任方
+  rows:
+    - what: 名称、地址和邮箱
+      text: 待填写
+    - what: 目的
+      text: 决定为哪些系统构建、旧版本维护多久，以及优先改进哪些功能。
+    - what: 法律依据
+      text: 待填写
+    - what: 接收方
+      text: Cloudflare，代我们运行接收端。待填写：与 Cloudflare 的合同，以及数据处理地点。
+    - what: 你的权利和投诉途径
+      text: 待填写
+    - what: 本声明的日期
+      text: 待填写

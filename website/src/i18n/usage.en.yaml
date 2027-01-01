@@ -1,0 +1,42 @@
+# The words of /usage-statistics/. The page is also the privacy notice. What the
+# fields are for comes from internal/usage/fields.json, which the server shows too.
+# {…} is filled in by the page. A text with TO FILL IN is for the owner or a lawyer;
+# a test refuses it once releases have an address to send to.
+title: Usage statistics - Platypus
+description: What a Platypus server sends each week if its administrator agrees, the totals, what is kept, and how to turn it off.
+crumb: Usage statistics
+h1: Usage statistics
+lead: What servers send whose administrators agreed, and the totals. Without a yes, a server sends nothing.
+unused: Not in use yet. No server asks or sends anything until a release says so.
+numbers:
+  h: The numbers
+  few: Fewer than {minimum} servers shared statistics last week.
+  why: Numbers are shown from {minimum} on, so that nobody can tell what a single server sent.
+  none: The numbers are not available at the moment.
+  week: "Week of {week}: at least {servers} servers. Shares are rounded to {step}%. What fewer than {fewest} servers have is under “other” or not shown."
+  invented: Only servers whose administrators agreed are counted, so this is not how many servers there are. Anyone can send invented messages; we cannot tell them apart.
+sent:
+  h: What is sent
+  text: One message a week, with these fields and no others. The settings of your server show the exact one.
+kept:
+  h: What is kept
+  text: Each message is added to the totals of its week and not kept. It has no number for the server, so there is nothing that could be found again or deleted. The totals stay.
+  address: The receiver runs at Cloudflare, which sees the IP address of the sender, as with every connection, and shows us statistics of the connections for 31 days or longer. We neither read nor store addresses.
+off:
+  h: Turning it off
+  text: In Admin → Server settings, at any time. To switch it off for good, start the server with `PLATYPUS_USAGE_STATISTICS=off` or `DO_NOT_TRACK=1`.
+responsible:
+  h: Who is responsible
+  rows:
+    - what: Name, address and email
+      text: TO FILL IN
+    - what: Purpose
+      text: To decide which systems to build for, how long to fix old versions, and what to improve.
+    - what: Legal basis
+      text: TO FILL IN
+    - what: Who receives it
+      text: Cloudflare, which runs the receiver for us. TO FILL IN, the contract with Cloudflare, and where data is processed.
+    - what: Your rights, and where to complain
+      text: TO FILL IN
+    - what: Date of this notice
+      text: TO FILL IN

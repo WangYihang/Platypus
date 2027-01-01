@@ -40,6 +40,7 @@ The pages and the scripts are TypeScript. `pnpm check` runs `astro check` and `t
 | `/plugins/index.json`, `.minisig` | The signed index a server reads. There is none yet | `data/plugin-index.json`, which the maintainer signs ([plugin-directory.md](plugin-directory.md)) |
 | `/download/`, `/zh/download/` | The newest release: every program with size and sha256, and how to check a download | GitHub's release API, asked by the build. `data/release.json` when it does not answer; the words in `src/i18n` |
 | `/sponsor/`, `/zh/sponsor/` | How to give money, and other ways to help | The words in `src/i18n`; the sponsors from Open Collective |
+| `/usage-statistics/`, `/zh/usage-statistics/` | What a server sends if its administrator agrees, the totals, and the privacy notice for it ([design](usage-statistics.md)). Not linked and not in search engines until releases have an address to send to | The totals from the receiver, asked by the build; the fields from `internal/usage/fields.json`; the words in `src/i18n` |
 | `/docs/…`, `/docs/v2.0.0-rc.1/…`, and below `/zh/` where the tag has `docs/zh` | The guides, for main and for each release ([versions](#the-docs-of-a-release)) | `docs/`, in the tree and at the tag. Nothing is copied into the repository |
 | `/docs/install/` | The shortest commands for each way to run the server | `docs/install.md`; the quick start takes its commands from it |
 | `/zh/docs/install/`, `/zh/docs/quickstart/` | The same page and the quickstart in Chinese | `docs/zh/` |
