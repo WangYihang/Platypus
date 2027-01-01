@@ -159,7 +159,7 @@ tasks:
         vars: { SCOPES: '{{.SCOPES}}' }
 
   test:
-    desc: 'Plugin cargo tests, Go (race), desktop Go, frontend  [-- rust go desktop sdk-go sdk-ts ts python other-languages]'
+    desc: 'Plugin cargo tests, Go (race), desktop Go, frontend  [-- rust go desktop ssh sdk-go sdk-ts ts python other-languages]'
     summary: |
       Scopes, in run order:
         rust     cargo test in every plugin crate
@@ -173,6 +173,7 @@ tasks:
                  harness starts; they fail without one unless PLATYPUS_SKIP_S3=1
         go-merge, go-nightly  the two parts of `go`, see test:merge
         desktop  go test -race over desktop/internal
+        ssh      vet and tests of the module pkg/ssh, alone; vet also for Windows, macOS and FreeBSD
         sdk-go   vet and tests of the Go client (sdk/go), without a server
         sdk-ts   the TypeScript client (sdk/typescript), without a server
         ts       vitest over desktop/frontend
@@ -188,8 +189,8 @@ tasks:
         postgres only the PostgreSQL pass of the storage suite and
                  migrate-to-postgres (not in the default set; `go` covers it)
     vars:
-      ALL: rust go go-merge go-nightly desktop sdk-go sdk-ts ts python other-languages s3 postgres
-      SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop sdk-go sdk-ts ts"}}'
+      ALL: rust go go-merge go-nightly desktop ssh sdk-go sdk-ts ts python other-languages s3 postgres
+      SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop ssh sdk-go sdk-ts ts"}}'
       BAD: '{{if not .FROM_CHECK}}{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}{{end}}'
     preconditions: *scopes
     cmds:
@@ -250,6 +251,7 @@ tasks:
       - task: _test:rust
       - task: _test:desktop
       - task: _test:go-merge
+      - task: _test:ssh
       - task: _test:sdk-go
       - task: _lint:sdk-ts
       - task: _test:sdk-ts
@@ -273,7 +275,7 @@ tasks:
     summary: |
       Scopes, in run order:
         rust        build every plugin crate for wasm32 with warnings as errors
-        go          go vet + golangci-lint (pinned) over the root module
+        go          go vet + golangci-lint (pinned) over the root module, sdk/go and pkg/ssh
         desktop     go vet over desktop/internal
         ts          tsc --noEmit over desktop/frontend and e2e, oxlint over desktop/frontend
         sdk-ts      tsc over the TypeScript client, its examples and tests
@@ -313,7 +315,7 @@ tasks:
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
 
   check:
-    desc: 'Everything to run before pushing: lint, test, web UI build, vulns  [-- rust go desktop sdk-go sdk-ts ts docs python complexity vulns]'
+    desc: 'Everything to run before pushing: lint, test, web UI build, vulns  [-- rust go desktop ssh sdk-go sdk-ts ts docs python complexity vulns]'
     summary: |
       CI does not run for this repo, so `task check` is the gate to run
       before pushing. In order:
@@ -322,15 +324,15 @@ tasks:
                       oxlint, docs typecheck, complexity ratchet
         task build:targets  Go for four of the platforms of a release; all of
                       them, as CI does it, is `task build:targets` alone
-        task test     cargo test, go test -race, desktop Go, the Go and TypeScript clients, vitest
+        task test     cargo test, go test -race, desktop Go, pkg/ssh, the Go and TypeScript clients, vitest
         web UI        production bundle (vite build), and the desktop app's
         vulns         known vulnerabilities in the dependencies (see vulns)
       Arguments narrow every step to the same scopes. The Python client
       (`-- python`) is checked only when asked for. The slower build-only
       steps (docs site build, desktop package, Docker images) stay separate.
     vars:
-      ALL: rust go desktop sdk-go sdk-ts ts docs python complexity vulns
-      SCOPES: '{{.ARGS | default "rust go desktop sdk-go sdk-ts ts docs complexity vulns"}}'
+      ALL: rust go desktop ssh sdk-go sdk-ts ts docs python complexity vulns
+      SCOPES: '{{.ARGS | default "rust go desktop ssh sdk-go sdk-ts ts docs complexity vulns"}}'
       BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
     preconditions: *scopes
     cmds:
@@ -1378,6 +1380,15 @@ tasks:
     cmds:
       - '{{.GO}} test -race -count=1 -timeout=120s ./internal/...'
 
+  _test:ssh:
+    internal: true
+    dir: pkg/ssh
+    env: { GOWORK: 'off' }
+    cmds:
+      - for: [linux, windows, darwin, freebsd]
+        cmd: GOOS={{.ITEM}} {{.GO}} vet ./...
+      - '{{.GO}} test {{.RACE}} -count=1 -timeout=300s ./...'
+
   _test:sdk-go:
     internal: true
     dir: sdk/go
@@ -1441,6 +1452,7 @@ tasks:
       - '{{.GO}} vet ./...'
       - '{{.GO_RUN_TOOL}} github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}} run ./...'
       - cd sdk/go && {{.GO_RUN_TOOL}} github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}} run ./...
+      - cd pkg/ssh && {{.GO_RUN_TOOL}} github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}} run ./...
       # Reject destructive statements in new migrations (first piece of #438,
       # zero-downtime rolling upgrades); see docs/design/postgres.md.
       - internal/storage/migrations/lint.sh
@@ -1573,10 +1585,14 @@ tasks:
       - '{{.GO}} fmt ./...'
       - cmd: '{{.GO}} fmt ./...'
         dir: desktop
+      - cmd: '{{.GO}} fmt ./...'
+        dir: pkg/ssh
       - >-
         git ls-files '*.go' ':!:pkg/proto/' ':!:pkg/dependencies/' |
         xargs {{.GO}} run golang.org/x/tools/cmd/goimports@v0.44.0 -w -local github.com/WangYihang/Platypus
       - '{{.GO}} mod tidy'
+      - cmd: '{{.GO}} mod tidy'
+        dir: pkg/ssh
 
   _fmt:ts:
     internal: true

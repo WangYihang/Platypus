@@ -48,6 +48,9 @@ jobs:
           GO_COVER: -coverprofile=coverage.out
         run: scripts/task test -- go-merge
 
+      - name: Test the module pkg/ssh
+        run: scripts/task test -- ssh
+
       # With the race detector it skips its longest tests.
       - name: Test the relay without the race detector
         run: go test -count=1 ./internal/relay
@@ -88,7 +91,9 @@ jobs:
         run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
       - name: golangci-lint
-        run: $(go env GOPATH)/bin/golangci-lint run ./...
+        run: |
+          $(go env GOPATH)/bin/golangci-lint run ./...
+          cd pkg/ssh && $(go env GOPATH)/bin/golangci-lint run ./...
 
   # The other jobs compile for the runner only; a release has agents for
   # many more platforms.

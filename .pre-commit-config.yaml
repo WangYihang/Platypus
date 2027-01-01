@@ -27,9 +27,9 @@ repos:
       - id: go-mod-tidy
         name: go mod tidy
         language: system
-        files: ^(go\.mod|go\.sum|.+\.go)$
+        files: ^(.*go\.mod|.*go\.sum|.+\.go)$
         pass_filenames: false
-        entry: go mod tidy
+        entry: bash -c 'go mod tidy && cd pkg/ssh && go mod tidy'
 
       # Runs through the Taskfile so the golangci-lint version (v2.16.0)
       # and the go.mod toolchain it is built with (go1.27) are pinned in

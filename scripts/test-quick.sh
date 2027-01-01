@@ -34,7 +34,7 @@ if touched '^(examples/)?plugins/'; then
 	fi
 fi
 # It reads this computer, so its results are never cached: over a minute.
-if touched '^((examples/)?plugins|internal/(agent|pluginbundle|plugincompat|link)|pkg/proto)/|^go\.(mod|sum)$'; then
+if touched '^((examples/)?plugins|internal/(agent|pluginbundle|plugincompat|link)|pkg/(proto|ssh))/|^go\.(mod|sum)$'; then
 	plugins=1
 else
 	not_run+=("internal/agent/plugin, as neither the agent nor a plugin changed: go test ./internal/agent/plugin")
@@ -46,6 +46,7 @@ list=$(go list ./...)
 # shellcheck disable=SC2086
 PLATYPUS_SKIP_POSTGRES=1 PLATYPUS_SKIP_S3=1 go test -short $list | sed -e '/(cached)$/d' -e '/\[no test files\]$/d'
 
+if touched '^pkg/ssh/'; then (cd pkg/ssh && go vet ./... && GOOS=windows go vet ./... && go test ./...); fi
 if touched '^(sdk/|docs/swagger)'; then (cd sdk/go && go vet ./... && go test ./...); (cd sdk/typescript && npm test --silent); fi
 
 if touched '^desktop/([^f]|f[^r])'; then

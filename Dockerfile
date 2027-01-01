@@ -35,6 +35,7 @@ WORKDIR /app
 
 COPY go.mod go.sum ./
 COPY sdk/go/go.mod sdk/go/go.sum ./sdk/go/
+COPY pkg/ssh/go.mod pkg/ssh/go.sum ./pkg/ssh/
 RUN go mod download
 
 COPY . .

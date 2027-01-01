@@ -1,6 +1,6 @@
 version: 2
 
-# Manifests in this repo: three Go modules, four npm projects, a Python client, and one
+# Manifests in this repo: four Go modules, four npm projects, a Python client, and one
 # Cargo.lock per wasm plugin crate under plugins/ and examples/plugins/. Before this
 # file existed the update cadence was invisible — nothing described
 # which ecosystems were watched, how often, or how updates were
@@ -39,6 +39,26 @@ updates:
 
   - package-ecosystem: gomod
     directory: "/desktop"
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      golang-x:
+        patterns:
+          - "golang.org/x/*"
+      go-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: gomod
+    directory: "/pkg/ssh"
     target-branch: dev
     schedule:
       interval: weekly
