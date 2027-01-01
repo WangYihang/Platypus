@@ -2,14 +2,14 @@
 // One film, in the player teevy: before it plays, a cover with the button and the
 // length, and below it the reactions of the visitors. Until the script is there,
 // or without it, the browser has controls of its own.
-import { chaptersOf, posterOf, type Shown } from "../lib/films.ts";
+import { chaptersOf, framesOf, posterOf, type Shown } from "../lib/films.ts";
 import { MEDIA, PLAYER } from "../../site.config.ts";
 
 interface Props { film: Shown; caption?: boolean; diagram?: boolean }
 const { film, caption = true, diagram } = Astro.props;
 ---
 <figure class="film" data-pagefind-ignore>
-  <teevy-player name={film.id} video={film.video} seconds={film.seconds}>
+  <teevy-player name={film.id} video={film.video} seconds={film.seconds} frames={`${MEDIA}/${framesOf(film.file)}`}>
     <img src={posterOf(film.file, diagram)} alt="" width="1280" height="720" loading="lazy" decoding="async" />
     <video src={`${MEDIA}/${film.file}`} controls playsinline preload="none" aria-label={film.title}>
       {film.chapters && <track kind="chapters" src={chaptersOf(film.file)} />}
