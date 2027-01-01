@@ -92,7 +92,7 @@ means agents in the field can no longer self-upgrade to new releases
 (they would have to be reinstalled with binaries carrying a new key).
 To restore, put the file back at `scripts/.release-signing.secret`
 with mode 0600; `task release` checks that it matches the committed
-public key.
+public key. To keep it elsewhere, set `RELEASE_SIGNING_KEY` to the **path** of the file, never to the key itself.
 
 If the key leaks, mint a new one (move the old files away first),
 commit the new public key, release, and reinstall agents: they only

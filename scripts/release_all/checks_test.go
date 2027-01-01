@@ -51,6 +51,8 @@ func TestEachCheckRefuses(t *testing.T) {
 		"may not push":       {func(w *world) { w.noPush = true }, []string{"git may not push to main"}},
 		"disk":               {func(w *world) { w.env["full"] = "1" }, []string{"GB are free here"}},
 		"key":                {func(w *world) { w.broken["go run ./scripts/release_tool check"] = true }, []string{"signing key does not fit"}},
+		"key as value":       {func(w *world) { w.env["RELEASE_SIGNING_KEY"] = "-----BEGIN secret" }, []string{"signing key is not there", "the path of the file"}},
+		"key is a folder":    {func(w *world) { w.env["RELEASE_SIGNING_KEY"] = w.home }, []string{"signing key is not there"}},
 		"gh scope":           {func(w *world) { w.env["gh scopes"] = "gist, public_repo" }, []string{"no scope repo"}},
 		"immutable":          {func(w *world) { w.env["immutable"] = "true" }, []string{"release immutability is on"}},
 		"no login":           {login(""), []string{"docker has no login for ghcr.io", "helm has no login for ghcr.io", "write:packages"}},

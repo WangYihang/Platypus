@@ -267,6 +267,16 @@ func (r *release) checkKey(ctx context.Context) {
 	if secret == "" {
 		secret = "scripts/.release-signing.secret"
 	}
+	file := secret
+	if !filepath.IsAbs(file) {
+		file = filepath.Join(r.root, file)
+	}
+	// Not shown, and not given to a command: it may be the key itself by mistake.
+	if info, err := os.Stat(file); err != nil || !info.Mode().IsRegular() {
+		r.problem("put the key back from your backup, docs/releasing.md\nRELEASE_SIGNING_KEY, if you set it, is the path of the file and not the key",
+			"the file with the signing key is not there")
+		return
+	}
 	if _, err := r.read(ctx, "go", "run", "./scripts/release_tool", "check", "-secret", secret, "-pub", "scripts/release-signing.pub"); err != nil {
 		r.problem("put the key back from your backup, docs/releasing.md", "the signing key does not fit scripts/release-signing.pub: %v", err)
 	}

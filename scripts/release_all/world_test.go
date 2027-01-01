@@ -100,6 +100,8 @@ func newWorld(t *testing.T) *world {
 	w.web = httptest.NewServer(http.HandlerFunc(w.serve))
 	t.Cleanup(w.web.Close)
 	w.write(w.home+"/.docker/config.json", `{"auths":{"ghcr.io":{"auth":"`+base64.StdEncoding.EncodeToString([]byte("owner:packages"))+`"}}}`)
+	w.env["RELEASE_SIGNING_KEY"] = w.home + "/key"
+	w.write(w.home+"/key", "a key")
 	w.git(dir, "init", "-q", "--bare", "-b", "main", w.origin)
 	w.git(dir, "clone", "-q", w.origin, w.root)
 	w.git(w.root, "checkout", "-q", "-b", "main")

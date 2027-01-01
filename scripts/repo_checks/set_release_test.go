@@ -14,7 +14,7 @@ import (
 
 // TestSetRelease names a release in a small repository, with what macOS has:
 // a sed without "-i", and a bash without mapfile. The one of the system runs it,
-// so on a Mac that is bash 3.2 itself.
+// so on a Mac that is bash 3.2 itself; PLATYPUS_TEST_BASH can name another.
 func TestSetRelease(t *testing.T) {
 	script, err := os.ReadFile("../set-release.sh")
 	if err != nil {
@@ -23,6 +23,10 @@ func TestSetRelease(t *testing.T) {
 	sed, err := exec.LookPath("sed")
 	if err != nil {
 		t.Skip("no sed here")
+	}
+	bash := os.Getenv("PLATYPUS_TEST_BASH")
+	if bash == "" {
+		bash = "bash"
 	}
 	dir, bin := t.TempDir(), t.TempDir()
 	write := func(name, text string, mode os.FileMode) {
@@ -66,7 +70,7 @@ func TestSetRelease(t *testing.T) {
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
-	for _, args := range [][]string{{"git", "init", "-q"}, {"git", "add", "."}, {"bash", "scripts/set-release.sh", "v2.10.0"}} {
+	for _, args := range [][]string{{"git", "init", "-q"}, {"git", "add", "."}, {bash, "scripts/set-release.sh", "v2.10.0"}} {
 		if out, err := run(args[0], args[1:]...); err != nil {
 			t.Fatalf("%v: %v\n%s", args, err, out)
 		}
@@ -83,7 +87,7 @@ func TestSetRelease(t *testing.T) {
 	if found := regexp.MustCompile(`(?m)^[^#\n]*(\bmapfile\b|\breadarray\b|declare -A|local -n|\$\{\w+(,,|\^\^)|sed -i)`).FindString(string(script)); found != "" {
 		t.Errorf("not in bash 3.2 or the sed of macOS: %s", found)
 	}
-	if out, err := run("bash", "scripts/set-release.sh", "v2.10.0"); err == nil || !strings.Contains(out, "is set already") {
+	if out, err := run(bash, "scripts/set-release.sh", "v2.10.0"); err == nil || !strings.Contains(out, "is set already") {
 		t.Errorf("a second time: %v\n%s", err, out)
 	}
 }
