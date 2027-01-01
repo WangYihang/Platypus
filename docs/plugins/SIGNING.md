@@ -50,7 +50,7 @@ git commit -m "chore(plugins): sign the index" && git push
 shows what is new since the last index: plugins, keys, permissions, withdrawals.
 Answer `y` only if you agree. The releases of the plugins have to be public by then, and their repository too.
 
-While a release is made, from step 6 to step 11 of [the checklist](../release-checklist.md), commit nothing here
+While a release is made, steps 3 to 5 of [the checklist](../release-checklist.md), commit nothing here
 and push nothing to `main`. An index for the day of a release comes before step 3, without the `git push`: the release takes it along.
 
 The website publishes the index with its next build, but not before v2.10.0 is

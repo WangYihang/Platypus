@@ -1,9 +1,8 @@
 # Releasing
 
-For the maintainer. A release is cut from a tagged commit on the
-maintainer's machine with one command, `task release`; GitHub Actions is
-not needed for it ([what is different without](release-checklist.md#when-github-actions-does-not-run)),
-and no workflow holds the signing key. When the release is
+For the maintainer. A release is cut from a commit on the maintainer's machine
+with one command, `task release:all`; GitHub Actions is not needed for it, and no
+workflow holds the signing key. When the release is
 public, `desktop.yaml` adds the desktop packages to it; they are not signed
 and not in `checksums.txt`.
 
@@ -99,6 +98,53 @@ If the key leaks, mint a new one (move the old files away first),
 commit the new public key, release, and reinstall agents: they only
 accept manifests signed with the key they were built with.
 
+## What `task release:all` does
+
+`scripts/release_all`, in this order. The first three publish nothing.
+
+1. **Checks** (`release:check`). All problems at once: the tree and the commit, the date in the
+   changelog, `main`, disk, programs, what the logins of `gh`, docker, helm and npm may do,
+   the signing key, and whether the version is free on PyPI and npm.
+2. **A rehearsal**, `scripts/release.sh --snapshot`, and the packages of both clients: built from
+   `git archive` of the commit, tested, and installed once. They are compared with
+   what PyPI and npm have of this version, file by file: the same is skipped, other content stops it.
+3. **The stop.** It shows what goes where and what is for ever, takes the token of PyPI, and
+   goes on when you type the version. There is no option that skips it.
+4. **The tag**, signed if git has a `user.signingkey`.
+5. **`task release`**, [below](#what-task-release-does): GitHub Release, images, chart.
+6. **A look from outside** (`release:verify`), without your logins: signatures, the digests of the
+   images against the signed `release.json`, the chart, `install.sh`, and both images started.
+7. **The website and `main`** (`release:website`): `pnpm since`, `release:save`, `build` and `check`, a commit
+   of `since.json` and `release.json`, and the push. Cloudflare builds the website from `main`.
+8. **PyPI**, then 9. **npm** (`release:clients`).
+
+What cannot be taken back comes late: a fault in 4, 5 or 6 stops everything after it. The
+website, PyPI and npm do not wait for each other. They come in this order because
+the website belongs to the main release and needs nobody, while npm waits for your one-time
+code: without it, or with a fault of a registry, everything else is finished.
+
+No file remembers how far it came. Each run asks GitHub, ghcr.io, PyPI and npm, so it can
+be broken off at any moment and started again, also on another machine.
+
+`go test ./scripts/release_all` breaks a run off at every call to the outside and starts it again.
+The tests cannot reach a real registry; the top of `world_test.go` says why.
+
+### The token of PyPI
+
+Safest is a token **only for the project `platypus-client`**
+([create one](https://pypi.org/manage/account/token/), *Scope: Project*): who steals it can upload
+there and nowhere else. Make it for the release and delete it afterwards.
+
+The command asks for it without showing it, and keeps it in memory. Only `uv`
+gets it, in its environment; it is in no argument, file or log. `UV_PUBLISH_TOKEN` in the environment works
+too, for example from a password manager:
+`UV_PUBLISH_TOKEN="$(op read …)" scripts/task release:all VERSION=…`. Then Task and Go, which
+start the command, have it in their environment as well. Do not write it into a shell profile
+or into the command line itself, which the shell remembers.
+
+npm uses your `npm login`; if it has ended when its turn comes, the command starts a new
+one. npm itself asks for the one-time code.
+
 ## What `task release` does
 
 `scripts/release.sh`, in this order:
@@ -146,76 +192,20 @@ them, gives "Unreleased" in the changelog its version, and has the website
 publish the docs of the release, to which its web UI links. The website's
 `pnpm check` fails when they differ.
 
-### The Python client
+### With GitHub Actions instead
 
-`platypus-client` goes to PyPI with a workflow that is started by hand, after
-the release: **Actions → Publish the Python client → Run workflow**, and under
-*Use workflow from* the tag, `v2.1.0` or later. It checks and builds
-[`sdk/python`](../sdk/python/README.md) with the version of the tag, and waits for
-your approval before it uploads. A version on PyPI cannot be replaced, only
-followed by another one.
+When Actions runs, **Actions → Publish the Python client** and **Publish the TypeScript
+client** can upload too, with no token at all: under *Use workflow from* choose the tag, then approve. `release:clients`
+afterwards says `there already`. The setup, once:
 
-PyPI trusts the workflow itself (*trusted publishing*), so no token is stored
-anywhere. Once, before the first time:
+| | PyPI | npm |
+|---|---|---|
+| On the site, in the settings of the project | **Publishing**, add GitHub | **Trusted publisher**, GitHub Actions |
+| owner, repository | `WangYihang`, `Platypus` | the same |
+| workflow, environment | `pypi.yaml`, `pypi` | `npm.yaml`, `npm` |
 
-1. On GitHub, **Settings → Environments → New environment**, name `pypi`. Add
-   yourself under *Required reviewers*, and under *Deployment branches and tags*
-   allow only tags `v2.*`.
-2. On [pypi.org](https://pypi.org), make an account with two-factor
-   authentication.
-3. There, open **Publishing** in the sidebar of your account and add a pending
-   publisher for GitHub: project `platypus-client`, owner `WangYihang`,
-   repository `Platypus`, workflow `pypi.yaml`, environment `pypi`.
-
-A pending publisher does not reserve the name: that happens with the first
-upload.
-
-**While Actions does not run**, upload by hand, from a checkout of the release's tag. This needs Python 3.11, Java 11,
-Go and Node.js:
-
-```bash
-scripts/task check -- python
-scripts/task build VERSION=v2.1.0 -- python
-python3 -m venv /tmp/publish
-/tmp/publish/bin/pip install --require-hashes -r sdk/python/requirements-publish.txt
-/tmp/publish/bin/pip install twine
-/tmp/publish/bin/twine check --strict build/python/*
-python3 -m venv /tmp/try && /tmp/try/bin/pip install build/python/*.whl
-/tmp/try/bin/python -c 'import platypus_client'
-/tmp/publish/bin/uv publish build/python/*
-```
-
-The last command asks for a user name, which is `__token__`, and a password: an API token from the account
-settings of PyPI. It is not shown and not stored. For the first upload its scope has to be the *entire account*, as the
-project does not exist yet; delete the token right after. Then add the trusted publisher in the project,
-**Manage → Publishing**, with the values of step 3, and delete the pending one. All but the upload to PyPI was tried.
-
-### The TypeScript client
-
-`platypus-client` goes to npm in the same way, with **Actions → Publish the
-TypeScript client**: [`sdk/typescript`](../sdk/typescript/README.md) with the version of the tag. A pre-release
-gets the tag `next`, so that `npm install` does not take it.
-
-npm trusts the workflow only for a package that exists. So the first version goes there by hand:
-
-1. On [npmjs.com](https://www.npmjs.com), make an account with two-factor
-   authentication.
-2. In a checkout of the release's tag:
-
-   ```bash
-   scripts/task check -- sdk-ts
-   scripts/task build VERSION=v2.1.0 -- sdk-ts
-   npm install --prefix /tmp/try-npm build/sdk-ts/platypus-client-2.1.0.tgz
-   (cd /tmp/try-npm && node -e 'import("platypus-client")')
-   npm login
-   npm publish --access public build/sdk-ts/platypus-client-2.1.0.tgz
-   npm logout
-   ```
-3. In the settings of the package, under **Trusted publisher**, choose GitHub Actions: owner `WangYihang`,
-   repository `Platypus`, workflow `npm.yaml`, environment `npm`. Forbid publishing with tokens there.
-4. On GitHub, make the environment `npm` like `pypi` above.
-
-All but `npm login`, the upload and the workflow was tried.
+On GitHub, make both environments under **Settings → Environments**: yourself under *Required reviewers*,
+and under *Deployment branches and tags* only tags `v2.*`.
 
 ### Homebrew and Scoop
 

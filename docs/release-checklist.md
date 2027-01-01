@@ -1,170 +1,111 @@
 # Release checklist
 
-For the maintainer: what to do by hand, in this order. The example is
-v2.0.0. What stands behind the steps is in [releasing](releasing.md).
+For the maintainer: a release, in this order. The example is v2.14.0. What stands
+behind the steps is in [releasing](releasing.md).
 
-**You need** Go, Rust, Node with pnpm, Docker with buildx, `gh`,
+**You need** Go, Rust, Node with pnpm, Python 3.11, Java 11, Docker with buildx, `gh`,
 `helm` ([from its own site](https://helm.sh/docs/intro/install/): one built with
 `go install` does not know its Kubernetes version) and `goreleaser`
 (`go install github.com/goreleaser/goreleaser/v2@latest`), and the
 release key at `scripts/.release-signing.secret` with mode 0600
-([restore it](releasing.md#back-it-up) if it is not there). In one shell:
+([restore it](releasing.md#back-it-up) if it is not there).
 
-```bash
-VERSION=v2.0.0
-docker login ghcr.io -u WangYihang          # a token with write:packages
-helm registry login ghcr.io -u WangYihang   # the same token
-gh auth status                              # "Logged in to github.com", scope repo
-```
+## The short list
 
-## Before the tag
-
-1. **The checks are green.** `gh run list --branch dev --limit 10` shows
-   `completed success` for the last commit in every row. While GitHub Actions
-   does not run, every row is red after a few seconds and says nothing: run
-   [the same checks yourself](#when-github-actions-does-not-run).
-2. **`dev` is in your `main`, and the slow tests pass** here. For a release of
-   fixes only, leave out the merge, and look at `--branch main` in step 1:
-
-   After an update of `ironrdp-connector`, look at `desktop/rdp-client/osv-scanner.toml`: its
-   exceptions may no longer be needed.
+1. **Bring `dev` into your `main`**, and [test it](#what-to-test). For a release of
+   fixes only, leave out the merge:
 
    ```bash
    git fetch && git switch main && git merge --ff-only origin/main
    git merge origin/dev    # a fast-forward if all fixes of main are in dev
-   PLATYPUS_E2E_SLOW=1 scripts/task e2e:run -- --trace off
-   scripts/task test:many-hosts
    ```
 
-   The last one, about four minutes on Linux with Docker, says so if the server
-   makes people wait while [many hosts connect at once](releasing.md#many-hosts-at-once).
-
-3. **A rehearsal works.** It publishes nothing and uses a key of its own:
-
-   ```bash
-   scripts/task release:snapshot VERSION=$VERSION
-   ```
-
-   It says `verified 39 assets and 20 agent binaries` and ends with
-   `snapshot v2.0.0 done`.
-4. **Read the release notes** in `build/release/notes.md`. They are made from
-   [what is new](whats-new.md): first what an operator must do.
-   **If this release fixes a security problem**, write its version into
-   `scripts/secure-from`: servers with an older one then tell their administrators
-   so. Otherwise leave the file as it is. It says v2.10.0 now.
-5. **An upgrade from the release before works**, server and agent, with a copy
-   of real data ([upgrading](upgrading.md)).
-6. **Name the version** everywhere, then look at the difference:
+2. **If it fixes a security problem**, write its version into `scripts/secure-from`:
+   servers with an older one then tell their administrators so. Otherwise leave it.
+3. **Name the version**, read the difference, commit. This needs Linux: `sed`
+   and `bash` of macOS are too different.
 
    ```bash
-   (cd website && pnpm install)
-   scripts/set-release.sh $VERSION
+   VERSION=v2.14.0
+   (cd website && pnpm install) && scripts/set-release.sh $VERSION
    git diff
-   ```
-
-   It needs Linux: `sed` and `bash` of macOS are too different. It stops when a
-   Chinese page of the site does not follow its English.
-7. **Commit and tag, and push only the tag.** Nothing starts from it. `main`
-   follows in step 11: its Compose file and pages name images that are not
-   there yet. Until then push nothing to `main`, or that push is refused.
-   If the commit was made on another branch and picked from there,
-   `git rev-parse <commit>^{tree}` must say the same for both.
-
-   ```bash
    git commit -am "chore(release): $VERSION"
-   git tag -s $VERSION -m $VERSION           # -a without a GPG key
-   git push origin $VERSION
    ```
 
-## The release
-
-**Stop here** until all of this is true. After step 8 people have the files, and
-a version cannot be made again.
-
-- Steps 1 to 6 passed, and nothing but step 6 changed since. `git status` is clean
-  and `git describe` says `v2.0.0`.
-- Nothing else pushes images to `ghcr.io/wangyihang/platypus-server` and
-  `-agent` with this version or `latest`: it would replace those of the release.
-  Builds of `main` get only the tag `main-<commit>`. Run the two `docker run` of
-  step 9 again an hour after the release.
-- Release immutability is off (**Settings → General → Releases**): the desktop
-  packages are added after the release is public, and GitHub refuses that when
-  it is on.
-
-8. **Publish.** This takes an hour or more:
+   From here to the end push nothing else to `main`: its Compose file and pages
+   name images that are not there yet.
+4. **Log in**, and have a [token of PyPI](releasing.md#the-token-of-pypi) at hand:
 
    ```bash
-   scripts/task release VERSION=$VERSION
+   gh auth login
+   docker login ghcr.io -u WangYihang          # a token with write:packages
+   helm registry login ghcr.io -u WangYihang   # the same token
+   npm login
    ```
 
-   It ends with `released v2.0.0`. If it stops before that, nothing is
-   announced: fix the cause and run the same command again. It starts from the
-   beginning, and only what the build caches hold is faster.
-
-## After it
-
-9. **Look at it as a stranger**, on a machine without your logins:
+5. **Release:**
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | PLATYPUS_INSTALL_DIR=/tmp sh
-   docker run --rm --pull always ghcr.io/wangyihang/platypus-server:$VERSION --version
-   docker run --rm --pull always ghcr.io/wangyihang/platypus-agent:$VERSION --version
-   helm show chart oci://ghcr.io/wangyihang/charts/platypus --version ${VERSION#v}
-   curl -fsSL https://github.com/WangYihang/Platypus/releases/latest/download/compose.yaml | grep image:
+   scripts/task release:all VERSION=$VERSION
    ```
 
-   The first says `signature on checksums.txt verified` and
-   `installed /tmp/platypus-server (v2.0.0)`, both images say `v2.0.0`, and
-   the last line names it too; after a repair of an older version it names the
-   highest one. If a pull is refused, the package is private: on its page, **Package settings → Change visibility →
-   Public**. That is needed once for a new package.
-10. **Desktop packages.** `gh run list --workflow desktop.yaml --limit 1` ends as
-    `success`; then the release has five more files. If it fails:
-    `gh run rerun <id> --failed`. They can also follow
-    [later](#desktop-packages-later).
-11. **Website, and `main`.** Between the commit of step 7 and this one the
-    *Website* check is red, so push both together:
+   It makes all checks, a rehearsal and the packages, and stops. Then read
+   `build/release/notes.md` and its list of what goes where, and type the version.
+   The release takes an hour or more; at the very end npm asks for your one-time
+   code. To see every step without publishing: `-- --dry-run` behind it.
+6. **Afterwards**, by hand: [upgrade your servers](upgrading.md); delete the tokens,
+   `npm logout`; bring `main` back to `dev`; look at the website and at the check
+   *Workers Builds: platypus* on the commit.
 
-    ```bash
-    cd website
-    pnpm since && pnpm release:save
-    pnpm build && pnpm check   # ends with "every file … is in v2.0.0"
-    cd .. && git commit -am "docs(website): $VERSION" && git push origin main
-    ```
+   ```bash
+   git switch dev && git pull && git merge main && git push origin dev
+   ```
 
-    Cloudflare builds and publishes the website from `main` by itself, without
-    GitHub Actions; when the build fails, the website stays as it was. Step 6 has
-    written the version to `versions` in `website/data/docs.yaml`: the web UI of
-    the release links to these docs, in both languages. Open one from its user
-    menu. After a repair of an older version, `main` needs this line too: change
-    `tag` and `label` of its minor version. Then bring all of it back to `dev`:
+## When it stops
 
-    ```bash
-    git switch dev && git pull && git merge main && git push origin dev
-    ```
-12. **Python client**, from v2.1.0 on, not before: **Actions → Publish the Python
-    client → Run workflow**, from the tag
-    ([first time](releasing.md#the-python-client)). Then the
-    [TypeScript client](releasing.md#the-typescript-client), the first time by hand.
+**Repair what it names, and run the same command again.** It looks up what is public
+on GitHub, ghcr.io, PyPI and npm, skips that, and goes on. It asks for the version
+again if something is still to be published.
 
-## When GitHub Actions does not run
-
-For example while the account is locked. A release does not need it:
-`scripts/release.sh` builds and publishes everything from your machine and asks
-GitHub for no check. What is missing:
-
-| Step | Without Actions |
+| It says | What to do |
 |---|---|
-| 1, 2 | On one machine with Docker, `scripts/task check`, then `PLATYPUS_E2E_SLOW=1 scripts/task e2e:run -- --trace off`, `scripts/task build:targets`, `scripts/task check -- python` and, in `website/`, `pnpm build && pnpm check`. All of them end without an error. Do it before step 6: after it the website does not build until step 11. |
-| 10 | The packages follow [later](#desktop-packages-later). The run of `desktop.yaml` fails after a few seconds; that changes nothing in the release. |
-| 11 | Works. Look at the check *Workers Builds: platypus* on the commit, and at the website. |
-| 12 | [By hand](releasing.md#the-python-client), with a token that is deleted afterwards. |
+| a list of problems | Nothing was published. Each has its remedy beside it. `scripts/task release:check VERSION=…` makes only these checks. |
+| a fault in the rehearsal | Nothing was published. After a new commit it starts from the beginning. |
+| FAILED at *GitHub Release, images, chart* | The release is still a draft. Run it again: what was uploaded is replaced. If the repair needs another commit, [go back](#going-back) first. |
+| FAILED at *Seen from outside* | `… is not public`: open the package on GitHub, **Package settings → Change visibility → Public**, once for a new package. `something else pushed it`: find out what; a build of `main` may only push `main-<commit>`. Then `scripts/task release:verify VERSION=…`. |
+| FAILED at *Website and main* | The release is fine. `release:website` does only this. If `main` has new commits: `git merge origin/main`, and again. |
+| FAILED at *PyPI* or *npm* | The release is fine. `release:clients` does only this, also days later. |
+| `this version is there with other content` | Stop. Find out who uploaded it, from **Manage → History** on PyPI or from npm. A version can never be replaced; the next one is the way out. |
 
-### Desktop packages later
+## What to test
 
-The release is complete without them: `install.sh`, the images and the website
-do not use them, and the release notes say that there is none to download. When
-Actions runs again, build them from the tag:
+`gh run list --branch dev --limit 10` shows `completed success` for the last commit in
+every row. While GitHub Actions does not run, every row is red after a few seconds and
+says nothing. Then run the checks on a machine with Docker, before step 3:
+
+```bash
+scripts/task check && scripts/task check -- python && scripts/task build:targets
+(cd website && pnpm build && pnpm check)
+```
+
+In both cases:
+
+```bash
+PLATYPUS_E2E_SLOW=1 scripts/task e2e:run -- --trace off
+scripts/task test:many-hosts      # Linux with Docker, about four minutes
+```
+
+The last one says so if the server makes people wait while
+[many hosts connect at once](releasing.md#many-hosts-at-once). **Try the upgrade**
+from the release before too, server and agent, with a copy of real data
+([upgrading](upgrading.md)). After an update of `ironrdp-connector`, look at
+`desktop/rdp-client/osv-scanner.toml`: its exceptions may no longer be needed.
+
+## Desktop packages
+
+When the release is public, `desktop.yaml` adds five files to it. The release is complete
+without them, and its notes say that there is none to download. If the run fails, or
+once Actions runs again:
 
 ```bash
 gh workflow run desktop.yaml --ref $VERSION
@@ -186,12 +127,18 @@ Afterwards take the sentence *No desktop app to download yet* out of the text of
 the release (`gh release edit $VERSION --notes-file <file>`), of
 [what is new](whats-new.md) and of its Chinese page.
 
+## A repair of an older version, or a pre-release
+
+`release:all` leaves `main`, the website and everything called *latest* alone. For a
+repair, change `tag` and `label` of its minor version in `versions` of
+`website/data/docs.yaml` on `main` afterwards.
+
 ## Going back
 
 | When | What |
 |---|---|
-| Before step 7 | Nothing left your machine: `git reset --hard origin/main` throws your changes away. |
-| Before step 8 has ended | Delete the draft on the Releases page and the tag: `git push --delete origin $VERSION && git tag -d $VERSION`. Images and chart that were pushed stay under their version until you delete them on their package pages. |
-| After it, a fault that people can live with | Fix it and release the next one, v2.0.1. Never publish other files under the same version: servers and agents compare them with what was signed. |
-| After it, a fault that does harm | `gh release delete $VERSION` first, so that the install script gives the release before; then delete the image and chart versions, and release the next one. Keep the tag. |
+| Before you typed the version | Nothing left your machine: `git reset --hard origin/main` throws your changes away. |
+| Before the release is public | Delete the draft on the Releases page and the tag: `git push --delete origin $VERSION && git tag -d $VERSION`. Images and chart that were pushed stay under their version until you delete them on their package pages. If `sdk/go/$VERSION` is on GitHub, the version is used up: Go never forgets it. |
+| After it, a fault that people can live with | Fix it and release the next one, v2.14.1. Never publish other files under the same version: servers and agents compare them with what was signed. |
+| After it, a fault that does harm | `gh release delete $VERSION` first, so that the install script gives the release before; then delete the image and chart versions, and release the next one. Keep the tag. On PyPI **yank** the version, and on npm `npm deprecate platypus-client@<version> "<why>"`. |
 | A server that was upgraded already | [Upgrading](upgrading.md) says for each version whether the one before starts on the same database. If not, restore the backup. |
