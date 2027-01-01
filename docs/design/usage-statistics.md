@@ -1,6 +1,6 @@
 # Usage statistics that people choose to share (#576)
 
-**Status: accepted by the owner on 2027-01-01** for #578, #579 and #580, which are built on this branch. Nothing exists at Cloudflare yet, and no build has an address, so no server
+**Status: accepted by the owner on 2027-01-01** for #578, #579 and #580, which are built on this branch. The receiver has been at Cloudflare since that day; no build has its address, so no server
 asks or sends anything. [Downloads of plugins (#577)](#8-downloads-of-plugins-577) were agreed to on the same day. They are built too, and nobody counts until the owner sets up the key. Covers #578 (send), #579 (receive), #580 (website) and, apart from them, [#577](#8-downloads-of-plugins-577) (downloads of plugins).
 
 **In short.** The first setup asks once whether the server may send a short message a week. Nothing is ticked, and no answer means no. The message has seven facts about the
@@ -141,7 +141,7 @@ A Worker of its own with a D1 database, in `website/receiver`. It is published b
 | Size | 2 KB |
 | Form | `POST` with exactly the fields and values of the list. Anything else gets 400 |
 | A minute | 60 messages in each place of Cloudflare, with its [rate limit for Workers](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). It is approximate, and needs no address |
-| A day | 5,000 messages, enough for 35,000 servers. This keeps the database below its free limit |
+| A day | 5,000 messages, enough for 35,000 servers. This limits what a flood can write |
 | Publishing | From 20 servers a week. A value that fewer than 5 have goes into `other`; if that is still below 5, the next smallest joins it. Of fields with several values, rare ones are left out |
 | Rounding | Shares to 5%, the number of servers down to tens, so that two weeks cannot be compared to find the one that joined |
 
@@ -149,22 +149,22 @@ A Worker of its own with a D1 database, in `website/receiver`. It is published b
 and guess at the few real ones in it; they learn a pattern, not whose it is.
 
 **What Cloudflare keeps:** its logs are [on by default for new Workers](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) and last up to 7 days, so ours are switched off. The figures about connections
-cannot be switched off. The database can be [taken back](https://developers.cloudflare.com/d1/reference/time-travel/) 7 days, 30 on the paid plan.
+cannot be switched off. The database can be [taken back](https://developers.cloudflare.com/d1/reference/time-travel/) to any minute of the last 30 days, on the paid plan that we have.
 
 **What it costs**, from the prices of [Workers](https://developers.cloudflare.com/workers/platform/pricing/) and [D1](https://developers.cloudflare.com/d1/platform/pricing/), read on 2027-01-01. A message writes at most 18 rows:
 
-| | Free plan, a day | 100 servers | 10,000 servers |
+| | Included in the paid plan, a month | 100 servers | 10,000 servers |
 |---|---|---|---|
-| Requests | 100,000 | 15 | 1,430 |
-| Rows written | 100,000 | 270 | 26,000 |
-| Storage | 500 MB a database | below 1 MB | below 1 MB: it grows with weeks, not servers |
-| **Price** | | **0** | **0** |
+| Requests | 10 million | 430 | 43,000 |
+| Rows written | 50 million | 7,800 | 780,000 |
+| Storage | 5 GB | below 1 MB | below 1 MB: it grows with weeks, not servers |
+| **Price beyond the plan** | | **0** | **0** |
 
-Beyond a free limit, requests fail and nothing is charged. The 100,000 requests are for [all Workers of the account](https://developers.cloudflare.com/workers/platform/limits/), and the website is one of them: **a flood could
-stop its pages until midnight UTC**, as they then [answer 429](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). Files such as plugins go on. Against that, the free plan has [one rule](https://developers.cloudflare.com/waf/rate-limiting-rules/) that limits an address before the Worker runs. If it ever happens, the paid plan
-is $5 a month with 10 million requests.
+The account is on the **paid plan** of Workers, which is $5 a month whether the receiver exists or not. So a flood at the receiver stops neither the website nor the download of plugins. Instead it **costs money**: $0.30 for each million requests beyond
+the 10 million that are included, for [all Workers of the account](https://developers.cloudflare.com/workers/platform/pricing/) together. Rows are limited by the 5,000 messages a day. Against a flood, the free plan of the domain has [one rule](https://developers.cloudflare.com/waf/rate-limiting-rules/) that limits an address before the Worker runs, and the
+receiver has it. It slows a steady stream; 60 requests sent at the same moment passed in a test. A flood from many addresses passes it too. Cloudflare also offers a [spending limit](https://developers.cloudflare.com/workers/platform/spend-management/), which is not set by us: when it is reached, it can stop all Workers of the account.
 
-**Address:** a name of its own, `platypus-usage.overflow.host` is the proposal. A firewall can then block it without the website. Released servers keep it for years.
+**Address:** a name of its own, `platypus-usage.overflow.host`. A firewall can then block it without the website. Released servers keep it for years.
 
 *Rejected:* KV, which cannot count; Analytics Engine, which keeps single points; a service such as PostHog, which collects far more.
 
@@ -222,10 +222,13 @@ So **the number would be 0 today**, and a counter that does not leave out our bu
 |---|---|---|
 | Download | as today | each goes through the Worker first |
 | If the counter fails | the number is late | can be caught in the code |
-| If the 100,000 free requests of the day are used up, also by a flood at the receiver | nothing happens | [the file answers 429](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), and **no plugin can be installed until midnight UTC** |
+| A flood | the files are [free and without a limit](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) | each request for a file is one of the Worker, and costs money beyond 10 million a month |
 | Delay | none | some, not measured |
-| Cost | 0, one question a day | 0 within the free plan, one request for each download |
+| Cost | 0, one question a day | 0 at today's numbers, one request for each download |
+| To look after | a job once a day | code in the way of every download |
 | Exact | yes at today's numbers. With many requests Cloudflare [estimates from a sample](https://developers.cloudflare.com/analytics/graphql-api/sampling/); a question for 30 days at once was sampled already, for single days not. The job notes when it was | always |
+
+An earlier version said that a flood could stop the installation of plugins with a Worker in front. That is so on the free plan only, and the account is on the paid one. Reading the figures stays the simpler way: nothing is in the way of a download.
 
 **What one download is:** one `GET` of the `.wasm` file, answered with 200. The manifest and the signature are not counted. Counted are only requests whose program calls itself `Go-http-client`, as our servers do.
 That leaves out the builds of the website, which call themselves `platypus-website`, browsers and most robots. The name of the program is used in the question and not kept. It can be faked, and repeated downloads cannot be told from each other without looking at addresses, which we do not.
@@ -242,6 +245,9 @@ a company's network counts once or not at all.
 lead to the other, and two subjects that we promise to keep apart should be apart. The job goes into the Worker of the website, whose daily run starts the build already: first count, then build, and build also if counting fails.
 It needs a small D1 database, and a key that may only read the analytics of this domain; [website.md](website.md) has the steps. The build reads the totals at `/plugins/downloads.json`, or takes the last copy in the repository. That address has only the plugins with 20 or more.
 
+**The answer there is kept for an hour**, so that a flood does not read the database each time; each request still counts for the Worker. The count drops the copy, but only in the data centre where it ran. Another one can keep a copy from before the count for up to an hour,
+and the build may ask just there. At worst the website then shows **the numbers of the day before**, until the next daily build. A fault is not kept.
+
 **The plugin's page** shows the sum of all versions from 20 downloads on, with the day since when. Below that it shows nothing, not even "fewer than 20": a small number says nothing about a plugin and looks like a judgement.
 Built-in plugins have no number, as nobody downloads them. The list of plugins is not sorted by it.
 
@@ -251,21 +257,18 @@ Built-in plugins have no number, as nobody downloads them. The list of plugins i
 
 ## What the owner decided, and what is assumed
 
-Decided on 2027-01-01: no number for a server (1), no word "anonymous" (2), one notice for existing servers (3), the step of its own in the first setup, the switch with the message, the list of fields, and how downloads are counted and shown (8, 9).
+Decided on 2027-01-01: no number for a server (1), no word "anonymous" (2), one notice for existing servers (3), the step of its own in the first setup, the switch with the message, the list of fields, the receiver in the Cloudflare account of the website with its database in the EU (5, 6), and how downloads are counted and shown (8, 9).
 
 The owner has not been asked about the rest. The code follows these proposals, and each is in one place:
 
 | | Proposal | Where to change it | What the other answer costs |
 |---|---|---|---|
 | 4 | **The public page starts at 20 servers**, and 5 for a value | `publish` in `internal/usage/fields.json` | Lower: numbers sooner, but single servers can be guessed |
-| 5 | **The receiver is in the Cloudflare account of the website**, at `platypus-usage.overflow.host`, with the one rule against floods | `routes` in `website/receiver/wrangler.jsonc`, and `USAGE_ADDRESS` in `scripts/release.sh`, which is empty until the owner sets it; a test compares them | An account of its own protects the website fully, but needs another domain or an address at `workers.dev` |
-| 6 | **The database is kept in the EU** (`--jurisdiction eu`). It can only be chosen when it is made | The steps in `website/receiver/README.md` | Without it Cloudflare chooses the place, and it cannot be moved later |
 | | **The owner sees the totals with a command**, `pnpm usage` | `website/receiver` | A page needs a sign-in |
 | 7 | **No release before the privacy notice has a name, and a lawyer has looked at section 7** | No build has the address | Faster, at the owner's own risk |
 
 ## Steps left for the owner
 
 1. Fill in the gaps of the privacy notice, which is the page on the website.
-2. Publish the receiver, as `website/receiver/README.md` says.
-3. After the security review: give the release build the address. Only then do servers ask.
-4. Apart from these: set up the count of downloads, as [website.md](website.md) says.
+2. Then give the release build the address. The security review is done. Only then do servers ask.
+3. Apart from these: set up the count of downloads, as [website.md](website.md) says.

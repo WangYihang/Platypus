@@ -296,7 +296,7 @@ The build is a folder of static files, so every option works and moving later is
 
 **The address** is https://platypus.overflow.host, a custom domain of the Worker. The one before, `platypus.execve.workers.dev`, stays for ever, because released programs link to it. `website/worker.ts` answers there with a 301 to the same path at the new address; previews, whose names are `<version>-platypus.execve.workers.dev`, are not redirected.
 
-`run_worker_first` in `wrangler.jsonc` sends only pages, whose addresses end in a slash, to the worker first. Files are served without it, at the old address too. The price: when the worker fails, or after 100,000 requests in a day (UTC) to all Workers of the account, the limit of the [free plan](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), pages answer with an error at both addresses until it is repaired or the day ends; files still work.
+`run_worker_first` in `wrangler.jsonc` sends only pages, whose addresses end in a slash, to the worker first. Files are served without it, at the old address too. The price: when the worker fails, pages answer with an error at both addresses until it is repaired; files still work. The account is on the paid plan: beyond 10 million requests a month to all its Workers, more [cost money](https://developers.cloudflare.com/workers/platform/pricing/), and files stay free. (On the free plan pages would stop after 100,000 requests in a day.)
 
 **The daily build** brings the figures, the contributors, the sponsors and the newest release up to date. The worker asks for it once a day, at the time in `wrangler.jsonc`. It needs two values, both of the type *Secret*, in the settings of the Worker `platypus` at Cloudflare:
 
