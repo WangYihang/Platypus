@@ -242,6 +242,10 @@ func (w *world) docker(line string) (string, error) {
 // serve is GitHub, ghcr.io, PyPI and npm.
 func (w *world) serve(out http.ResponseWriter, req *http.Request) {
 	release := "/" + repo + "/releases/download/" + v + "/"
+	if w.down != "" && strings.HasPrefix(req.URL.Path, w.down) {
+		out.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
 	switch p := req.URL.Path; {
 	case strings.HasPrefix(p, release):
 		w.asset(out, strings.TrimPrefix(p, release))
@@ -300,12 +304,18 @@ func (w *world) asset(out http.ResponseWriter, name string) {
 	_, _ = out.Write([]byte(data))
 }
 
+// hides says whether a registry does not show yet what it has.
+func (w *world) hides() bool {
+	w.late--
+	return w.late >= 0
+}
+
 func (w *world) servePyPI(out http.ResponseWriter, p string) {
 	if name, ok := strings.CutPrefix(p, "/pypi.org/files/"); ok {
 		_, _ = out.Write(w.pypi[name])
 		return
 	}
-	if len(w.pypi) == 0 {
+	if len(w.pypi) == 0 || w.hides() {
 		out.WriteHeader(http.StatusNotFound)
 		return
 	}
@@ -324,7 +334,11 @@ func (w *world) serveNPM(out http.ResponseWriter, p string) {
 		return
 	}
 	versions := map[string]any{}
+	hides := w.npm["2.14.0"] != nil && w.hides()
 	for version, data := range w.npm {
+		if hides && version == "2.14.0" {
+			continue
+		}
 		sum := sha512.Sum512(data)
 		versions[version] = map[string]any{"dist": map[string]string{"tarball": w.web.URL + "/npm/files/" + version,
 			"integrity": "sha512-" + base64.StdEncoding.EncodeToString(sum[:])}}

@@ -139,6 +139,9 @@ func (r *release) checkOrigin(ctx context.Context) {
 		return
 	}
 	for url := range strings.Lines(out) {
+		if loginInURL.MatchString(url) {
+			r.problem("git remote set-url origin https://github.com/"+repo+" && gh auth setup-git", "the address of origin has a token or password in it, which the list of processes shows at each push")
+		}
 		url = repositoryOf(strings.TrimSpace(url))
 		ok := false
 		for _, want := range r.at.origins {
@@ -149,6 +152,9 @@ func (r *release) checkOrigin(ctx context.Context) {
 		}
 	}
 }
+
+// A name alone is fine, unless it is a token of GitHub.
+var loginInURL = regexp.MustCompile(`^https?://([^/@]*:[^/@]*|gh[a-z]_[^/@]*|github_pat_[^/@]*)@`)
 
 var beforeHost = regexp.MustCompile(`^(?:(?:https|ssh)://)?(?:[^/@]*@)?(github\.com)[:/]`)
 

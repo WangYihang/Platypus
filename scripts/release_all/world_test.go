@@ -62,7 +62,9 @@ type world struct {
 	npm                         map[string][]byte
 	npmTags                     map[string]string
 	npmOwners                   []string
-	private                     bool // the images
+	private                     bool   // the images
+	down                        string // what begins with this answers 503
+	late                        int    // so many more answers of the registries are old
 
 	// The machine of the maintainer.
 	broken    map[string]bool // commands that fail, by how they begin

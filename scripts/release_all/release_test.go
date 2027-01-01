@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -339,5 +340,48 @@ func TestTheTestServerIsTheOnlyOne(t *testing.T) {
 	}
 	if _, err := w.start(t.Context(), command{args: []string{"curl", "https://pypi.org"}}); err == nil {
 		t.Error("curl ran")
+	}
+}
+
+// No answer is not "not published": a run that goes on later stops and says so.
+func TestNoAnswerWhenItGoesOn(t *testing.T) {
+	t.Parallel()
+	for _, down := range []string{"/pypi.org/", "/npm/"} {
+		w := newWorld(t)
+		w.broken["pnpm build"] = true
+		_, _ = w.run("all", false)
+		w.broken, w.down = map[string]bool{}, down
+		w.refused("all", "does not answer", "HTTP 503")
+		w.down = ""
+		w.good("all")
+		w.whole()
+	}
+}
+
+// Registries show a new version late, also when the answer to the upload was lost.
+func TestRegistriesAreLate(t *testing.T) {
+	t.Parallel()
+	for _, program := range []string{clientsDir + "/uv/bin/uv publish", "npm publish"} {
+		for _, lost := range []bool{false, true} {
+			w := newWorld(t)
+			o := w.outside()
+			o.start = func(ctx context.Context, c command) (string, error) {
+				out, err := w.start(ctx, c)
+				if strings.HasPrefix(strings.Join(c.args, " "), program) {
+					if w.late = 4; lost {
+						err = errors.New("the answer was lost")
+					}
+				}
+				return out, err
+			}
+			r, err := newRelease(v, w.root, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := r.run(t.Context(), "all"); err != nil {
+				t.Errorf("%s, lost %t: %v\n%s", program, lost, err, &w.out)
+			}
+			w.whole()
+		}
 	}
 }

@@ -48,19 +48,26 @@ func TestEachCheckRefuses(t *testing.T) {
 		"origin": {func(w *world) {
 			w.git(w.root, "remote", "set-url", "--push", "origin", "https://me:secret@github.com/someone/Platypus.git")
 		}, []string{"origin is github.com/someone/platypus, not WangYihang/Platypus"}},
-		"may not push":   {func(w *world) { w.noPush = true }, []string{"git may not push to main"}},
-		"disk":           {func(w *world) { w.env["full"] = "1" }, []string{"GB are free here"}},
-		"key":            {func(w *world) { w.broken["go run ./scripts/release_tool check"] = true }, []string{"signing key does not fit"}},
-		"gh scope":       {func(w *world) { w.env["gh scopes"] = "gist, public_repo" }, []string{"no scope repo"}},
-		"immutable":      {func(w *world) { w.env["immutable"] = "true" }, []string{"release immutability is on"}},
-		"no login":       {login(""), []string{"docker has no login for ghcr.io", "helm has no login for ghcr.io", "write:packages"}},
-		"only reads":     {login("b3duZXI6cmVhZGVy"), []string{"the token of docker for ghcr.io may not write packages"}}, // owner:reader
-		"expired":        {login("b3duZXI6b2xk"), []string{"has expired or was deleted"}},                                 // owner:old
-		"npm registry":   {func(w *world) { w.env["npm registry"] = "https://mirror.example/\n" }, []string{"npm uses the registry https://mirror.example/"}},
-		"npm login":      {func(w *world) { w.npmUser = "" }, []string{"npm is not logged in"}},
-		"npm stranger":   {func(w *world) { w.npmUser = "other" }, []string{"npm is logged in as other, who may not publish", "as owner"}},
-		"PyPI has it":    {func(w *world) { w.pypi["x"] = []byte("x") }, []string{"PyPI has platypus-client 2.14.0 already", "next version"}},
-		"npm has it":     {func(w *world) { w.npm["2.14.0"] = []byte("x") }, []string{"npm has platypus-client 2.14.0 already"}},
+		"may not push":       {func(w *world) { w.noPush = true }, []string{"git may not push to main"}},
+		"disk":               {func(w *world) { w.env["full"] = "1" }, []string{"GB are free here"}},
+		"key":                {func(w *world) { w.broken["go run ./scripts/release_tool check"] = true }, []string{"signing key does not fit"}},
+		"gh scope":           {func(w *world) { w.env["gh scopes"] = "gist, public_repo" }, []string{"no scope repo"}},
+		"immutable":          {func(w *world) { w.env["immutable"] = "true" }, []string{"release immutability is on"}},
+		"no login":           {login(""), []string{"docker has no login for ghcr.io", "helm has no login for ghcr.io", "write:packages"}},
+		"only reads":         {login("b3duZXI6cmVhZGVy"), []string{"the token of docker for ghcr.io may not write packages"}}, // owner:reader
+		"expired":            {login("b3duZXI6b2xk"), []string{"has expired or was deleted"}},                                 // owner:old
+		"npm registry":       {func(w *world) { w.env["npm registry"] = "https://mirror.example/\n" }, []string{"npm uses the registry https://mirror.example/"}},
+		"npm login":          {func(w *world) { w.npmUser = "" }, []string{"npm is not logged in"}},
+		"npm stranger":       {func(w *world) { w.npmUser = "other" }, []string{"npm is logged in as other, who may not publish", "as owner"}},
+		"PyPI has it":        {func(w *world) { w.pypi["x"] = []byte("x") }, []string{"PyPI has platypus-client 2.14.0 already", "next version"}},
+		"npm has it":         {func(w *world) { w.npm["2.14.0"] = []byte("x") }, []string{"npm has platypus-client 2.14.0 already"}},
+		"PyPI has a fault":   {func(w *world) { w.down = "/pypi.org/" }, []string{"PyPI does not answer", "HTTP 503"}},
+		"npm has a fault":    {func(w *world) { w.down = "/npm/" }, []string{"npm does not answer", "HTTP 503"}},
+		"GitHub has a fault": {func(w *world) { w.broken["gh api repos/WangYihang/Platypus/releases?"] = true }, []string{"GitHub or git:"}},
+		"git has a fault":    {func(w *world) { w.broken["git ls-remote"] = true }, []string{"GitHub or git:"}},
+		"token in origin": {func(w *world) {
+			w.git(w.root, "remote", "set-url", "--push", "origin", "https://ghp_secret@github.com/WangYihang/Platypus")
+		}, []string{"has a token or password in it"}},
 		"network is off": {func(w *world) { w.web.Close() }, []string{"PyPI does not answer", "npm does not answer"}},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -346,9 +346,11 @@ func (r *release) uploaded(ctx context.Context, link string, failure error, comp
 	if r.dry {
 		return result{state: done, link: link}, nil
 	}
+	// The registries show a new version late, so a failure waits too.
 	tries := 12
 	if failure != nil {
-		tries = 2
+		r.say("Looking for a minute whether it arrived all the same.")
+		tries = 7
 	}
 	for try := range tries {
 		if try > 0 {

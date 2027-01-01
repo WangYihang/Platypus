@@ -136,7 +136,7 @@ Safest is a token **only for the project `platypus-client`**
 there and nowhere else. Make it for the release and delete it afterwards.
 
 The command asks for it without showing it, and keeps it in memory. Only `uv`
-gets it, in its environment; it is in no argument, file or log. `UV_PUBLISH_TOKEN` in the environment works
+gets it, in its environment; it is in no argument, file or log, and is hidden in what `uv` writes. `UV_PUBLISH_TOKEN` in the environment works
 too, for example from a password manager:
 `UV_PUBLISH_TOKEN="$(op read …)" scripts/task release:all VERSION=…`. Then Task and Go, which
 start the command, have it in their environment as well. Do not write it into a shell profile

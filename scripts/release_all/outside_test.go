@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -124,5 +125,29 @@ func TestCompareArchives(t *testing.T) {
 	}
 	if _, err := compareArchives(tarOf(day, "x"), []byte("<html>")); err == nil {
 		t.Error("a page is a package")
+	}
+}
+
+// TestSecretsDoNotShow: the programs print their whole environment.
+func TestSecretsDoNotShow(t *testing.T) {
+	environ := []string{"PATH=/bin:/usr/bin", "GITHUB_TOKEN=gh-hidden-1", "NPM_TOKEN=npm-hidden-2", "SSH_TOKEN=1"}
+	_, err := start(t.Context(), t.TempDir(), environ, command{args: []string{"sh", "-c", "env; exit 3"}})
+	if err == nil || strings.Contains(err.Error(), "hidden-") || !strings.Contains(err.Error(), "GITHUB_TOKEN=[hidden]") {
+		t.Errorf("%v", err)
+	}
+	// uv writes to the screen. In two pieces, and without an end of the line.
+	read, write, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen := os.Stdout
+	os.Stdout = write
+	_, err = start(t.Context(), t.TempDir(), environ, command{screen: true, token: "pypi-hidden-3",
+		args: []string{"sh", "-c", "env; printf pypi-hid; sleep 0.1; printf den-3 >&2; exit 3"}})
+	os.Stdout = screen
+	_ = write.Close()
+	shown, _ := io.ReadAll(read)
+	if err == nil || strings.Contains(err.Error()+string(shown), "hidden-") || strings.Count(string(shown), "[hidden]") != 4 {
+		t.Errorf("%v\n%s", err, shown)
 	}
 }

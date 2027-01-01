@@ -102,20 +102,30 @@ func (r *release) read(ctx context.Context, args ...string) (string, error) {
 // start is the only place where a process begins.
 func start(ctx context.Context, root string, environ []string, c command) (string, error) {
 	cmd := exec.CommandContext(ctx, c.args[0], c.args[1:]...) //nolint:gosec // G204: the commands of this package
-	cmd.Dir = filepath.Join(root, c.dir)
 	cmd.Env = childEnv(environ, c)
+	secrets := secretsOf(cmd.Env, c)
+	cmd.Dir = filepath.Join(root, c.dir)
 	// Ctrl-C reaches the whole group by the terminal. This is for the rest, and
 	// gives a script time to clean up.
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = 30 * time.Second
 	if c.screen {
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-		return "", named(c, cmd.Run(), "")
+		if c.token == "" {
+			return "", named(c, cmd.Run(), "")
+		}
+		// uv asks nothing. What it writes comes through here, so that the token
+		// does not show even if it prints its environment.
+		screen := &redactor{out: os.Stdout, secrets: secrets}
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, screen, screen
+		err := cmd.Run()
+		screen.flush()
+		return "", named(c, err, "")
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = strings.NewReader(c.stdin), &stdout, &stderr
 	err := cmd.Run()
-	return stdout.String(), named(c, err, stdout.String()+stderr.String())
+	return stdout.String(), named(c, err, redact(stdout.String()+stderr.String(), secrets))
 }
 
 func named(c command, err error, output string) error {
