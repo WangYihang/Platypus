@@ -75,6 +75,7 @@ the gate to run before pushing. Or, for whichever part you touched:
 | Go lint | `task lint -- go` |
 | Go for one system or processor, a dependency, `.goreleaser.yaml` | `task build:targets` — compiles for every platform of a release |
 | Function complexity (Go, TS, Rust) | `task complexity:check` |
+| The Go module `pkg/ssh` | `task test -- ssh`; on Windows `go test ./...` in its folder |
 | Desktop Go | `task test -- desktop` |
 | Frontend | `task test -- ts` and `task lint -- ts` |
 | Plugins (Rust) | `task test -- rust` and `task lint -- rust` |
@@ -189,6 +190,10 @@ At the top:
   command line; a test refuses a second file
 - `internal`: nearly all of the Go code, see below
 - `pkg`: Go code others may import; `pkg/proto` is generated from `proto`
+- `pkg/ssh`: a Go module of its own, under Apache-2.0: an SSH server on a stream
+  (`sshserve`), the SSH configuration of a user (`sshconfig`), terminals
+  (`ptyproc`). It may not import the rest of Platypus; a test checks that. What only
+  Platypus needs is in `internal/agent/sshserve`
 - `desktop`: the desktop app, a Go module of its own, and the web UI
 - `plugins`: the plugins the product ships (`system`), those one can install
   (`optional`), and the crates they share

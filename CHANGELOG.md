@@ -5,6 +5,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (after v2.14.0)
+
+- (library) **[`pkg/ssh`](pkg/ssh/README.md), a Go module for other programs**, under Apache-2.0: an SSH server on a stream that is already authenticated, and the hosts in `~/.ssh/config` that lead to it. The agent and the command line use it too.
+
+### Fixed (after v2.14.0)
+
+- (cli) `platypus-cli ssh setup` with a profile whose name ends in a backslash no longer writes a file that ssh refuses.
+
 ### Upgrading (v2.14.0)
 
 - [The guide](docs/upgrading.md#from-v2130-to-v2140) has the steps. **Your settings stay as they are**: the stricter defaults are for new servers.

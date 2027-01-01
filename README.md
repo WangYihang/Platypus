@@ -107,4 +107,4 @@ Report vulnerabilities as [SECURITY.md](./SECURITY.md) says, not in a public iss
 Sponsors: [Open Collective](https://opencollective.com/platypus) takes donations, with public
 income and spending. The [sponsor page](https://platypus.overflow.host/sponsor/) has the sponsors and other ways to help.
 
-Licence: [LGPL-3.0](./LICENSE). [Third-party notices](./THIRD_PARTY_NOTICES.md) has the artwork and data of others.
+Licence: [LGPL-3.0](./LICENSE); the Go module [`pkg/ssh`](./pkg/ssh/README.md) and the clients in `sdk` are [Apache-2.0](./pkg/ssh/LICENSE). [Third-party notices](./THIRD_PARTY_NOTICES.md) has the artwork and data of others.

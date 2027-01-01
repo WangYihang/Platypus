@@ -39,6 +39,8 @@ Host web-01 web-02 cache-01
 
 ## The choice: an SSH server inside the agent
 
+Since then the server and the writing of the configuration are packages for any Go program, in [`pkg/ssh`](../../pkg/ssh/README.md). What only Platypus needs, such as the change of the user and the questions to the server, is in `internal/agent/sshserve`.
+
 For each connection the agent starts its own program again as the user of the role, and that speaks SSH on its input and output.
 `ssh proxy` carries the bytes through the server, as for a terminal. SSH asks for no key, as Platypus has let the user in already.
 The program (`/root/.platypus/agent/bin`, mode 0700) is root's alone, so it starts as root and becomes `deploy` before it reads a byte.
