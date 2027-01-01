@@ -41,7 +41,7 @@ const outdated = !en && outdatedSince(file, v);
   ))}
   {v.note && <p class="note small">{en ? v.note : t.note}</p>}
   {outdated && t.outdated && <p class="note small">{t.outdated.before.replace("{date}", outdated)}<a href={urlOf(v, file)} hreflang="en">{t.outdated.link}</a>{t.outdated.after}</p>}
-  <div class="md" data-ways={page.data.ways.length ? page.data.ways.map((w) => w.slug).join(" ") : undefined} data-ways-label={title} data-code-label={t.codeLanguage}>{films.length === 0 ? <Content /> : [<Fragment set:html={html.slice(0, films[0]?.at)} />, films.map(({ film, at }, i) => <><Film film={film} lang={lang} /><Fragment set:html={html.slice(at, films[i + 1]?.at)} /></>)]}</div>
+  <div class="md" data-ways={page.data.ways.length ? page.data.ways.map((w) => w.slug).join(" ") : undefined} data-ways-label={title} data-code-label={t.codeLanguage}>{films.length === 0 ? <Content /> : [<Fragment set:html={html.slice(0, films[0]?.at)} />, films.map(({ film, at }, i) => <><Film film={film} /><Fragment set:html={html.slice(at, films[i + 1]?.at)} /></>)]}</div>
   {more.length > 0 && <section class="related" aria-labelledby="related" data-pagefind-ignore><h2 id="related">{t.related}</h2><ul>{more.map((x) => <li><a href={x.href}>{x.text}</a></li>)}</ul></section>}
   <nav class="turn" aria-label={t.turn}>
     {prev && <a href={urlOf(v, prev)}><span class="soft small">{t.previous}</span>{titles[prev]}</a>}

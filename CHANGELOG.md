@@ -10,7 +10,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web, server) **[Usage statistics, only after a yes](docs/usage-statistics.md)** (#578, #580): one message of eight fields a week about the server itself, without anything that tells it from another. A new server asks in its setup, where closing the page is a *no*; a server that exists shows one notice under *Admin → Server status*. **No release has an address to send to yet**, so the question, the notice and the switch are not there, and nothing is sent. The same goes for servers you build yourself.
 - (server) `--usage-statistics=off` (`PLATYPUS_USAGE_STATISTICS`) and `DO_NOT_TRACK=1` switch them off for good.
 - (API) `GET` and `PUT /api/v1/admin/usage-statistics`, for administrators in a session and not for tokens.
-- (website) A [page with the totals and the privacy notice](https://platypus.overflow.host/usage-statistics/), and the receiver (#579, `website/receiver`), which adds a message to the totals of its week and does not keep it. It is not published yet.
+- (website) The receiver (#579, [`website/receiver`](website/receiver/README.md)), which adds a message to the totals of its week and does not keep it. The page with the totals and the privacy notice comes with the first release that has an address.
+
+## v2.14.0
 
 ### Upgrading (v2.14.0)
 
@@ -49,7 +51,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - Client generators accept `docs/swagger.json` as it is. Its types have short names, `HostResponse` in place of `internal_api.hostResponse`, and its integers the format `int64`. The SDKs do not change. A client that you have generated yourself gets the new names when you generate it again (#632).
 - New are `GET /api/v1/admin/protections` and `GET /api/v1/admin/old-recordings?days=`, both for `admin:settings`.
 
-## v2.13.0
+## v2.13.0 (2027-01-01)
 
 ### Upgrading (v2.13.0)
 

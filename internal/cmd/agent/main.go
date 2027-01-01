@@ -6,8 +6,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/signal"
-	"syscall"
 
 	"github.com/WangYihang/Platypus/internal/agent/sshserve"
 	"github.com/WangYihang/Platypus/pkg/options"
@@ -38,9 +36,9 @@ func Main() int {
 	if maybeDetach(opts) || runAsService(opts) {
 		return 0
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	run(ctx, opts, os.Stderr)
+	stopping = newStopSignals(context.Background())
+	defer stopping.cancel()
+	run(stopping.ctx, opts, os.Stderr)
 	return 0
 }
 

@@ -90,6 +90,8 @@ preflight_publish() {
   fi
   [ -f "$PUB_FILE" ] || die "$PUB_FILE is missing: run \`task release:keygen\` once and commit $PUB_FILE (docs/releasing.md)"
   RELEASE_SIGNING_KEY="${RELEASE_SIGNING_KEY:-scripts/.release-signing.secret}"
+  # Not shown: it may be the key itself by mistake.
+  [ -f "$RELEASE_SIGNING_KEY" ] || die "the release key is not there: RELEASE_SIGNING_KEY has to be the path of a file (default scripts/.release-signing.secret); restore it from your backup"
   go run ./scripts/release_tool check -secret "$RELEASE_SIGNING_KEY" -pub "$PUB_FILE" \
     || die "release key check failed (restore $RELEASE_SIGNING_KEY from your backup)"
   need gh 'https://cli.github.com/'

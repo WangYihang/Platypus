@@ -96,9 +96,14 @@ func restartFn(opts *options.Options, bin string) func() error {
 		// `look-only on|off` sends one to have the agent restart. Until the new
 		// program listens for it, it would end the agent.
 		signal.Ignore(syscall.SIGHUP)
-		// One to stop would be lost with this program: let it end the agent now.
-		signal.Reset(os.Interrupt, syscall.SIGTERM)
-		return syscall.Exec(bin, reexecArgs(bin, os.Args[1:]), env) //nolint:gosec // G204: our own freshly verified binary
+		if err := stopping.release(); err != nil {
+			return err
+		}
+		err := syscall.Exec(bin, reexecArgs(bin, os.Args[1:]), env) //nolint:gosec // G204: our own freshly verified binary
+		if stopping != nil {
+			stopping.listen() // it goes on as it is
+		}
+		return err
 	}
 }
 

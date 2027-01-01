@@ -513,12 +513,59 @@ tasks:
     summary: |
       Runs scripts/release.sh VERSION on the maintainer's machine: checks,
       signed binaries in a draft GitHub Release, images, Helm chart; the
-      release becomes public last. When a step fails, run it again. What to
-      do before and after is in docs/release-checklist.md.
+      release becomes public last. When a step fails, run it again.
+      `task release:all` has this and all that belongs around it.
     requires:
       vars: [VERSION]
     cmds:
       - scripts/release.sh "{{.VERSION}}"
+
+  release:all:
+    desc: 'VERSION=vX.Y.Z[-rc.N]: everything of a release, with PyPI, npm, the website and main  [-- --dry-run]'
+    summary: |
+      scripts/release_all: all checks, a rehearsal, one stop where you type the
+      version, then the tag, `task release`, a look from outside, the website
+      with main, PyPI and npm. After a fault run it again: it looks up what is
+      public and goes on from there. Before it: docs/release-checklist.md.
+
+        release:check    only the checks
+        release:verify   only the look from outside, without your logins
+        release:website  only the website and main
+        release:clients  only PyPI and npm
+
+      `-- --dry-run` makes the checks and prints every other command.
+    requires: &version
+      vars: [VERSION]
+    # It asks for the version and a token, and npm for a one-time code.
+    interactive: true
+    cmds:
+      - '{{.GO}} run ./scripts/release_all all "{{.VERSION}}" {{.CLI_ARGS}}'
+
+  release:check:
+    desc: 'VERSION=…: what stands in the way of a release, all at once; changes nothing'
+    requires: *version
+    cmds:
+      - '{{.GO}} run ./scripts/release_all check "{{.VERSION}}"'
+
+  release:verify:
+    desc: 'VERSION=…: look at a release from outside, without your logins'
+    requires: *version
+    cmds:
+      - '{{.GO}} run ./scripts/release_all verify "{{.VERSION}}"'
+
+  release:website:
+    desc: 'VERSION=…: after a release, the commit of the website and the push of main  [-- --dry-run]'
+    requires: *version
+    interactive: true
+    cmds:
+      - '{{.GO}} run ./scripts/release_all website "{{.VERSION}}" {{.CLI_ARGS}}'
+
+  release:clients:
+    desc: 'VERSION=…: after a release, the Python client to PyPI and the TypeScript client to npm  [-- --dry-run]'
+    requires: *version
+    interactive: true
+    cmds:
+      - '{{.GO}} run ./scripts/release_all clients "{{.VERSION}}" {{.CLI_ARGS}}'
 
   compose:smoke:
     desc: 'Bring deploy/compose up, reach /readyz, tear it down; PROFILES=observability for the full stack'

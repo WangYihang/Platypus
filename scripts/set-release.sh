@@ -4,7 +4,8 @@
 # newest one: Compose files, chart, kustomize base, install commands, changelog
 # and website. The last step before the tag; docs/releasing.md has the others.
 # Old versions in running text ("agents of v2.0.0-rc.1") stay. Needs helm, and
-# `pnpm install` in website/.
+# `pnpm install` in website/. Runs on Linux and macOS: no bash after 3.2, and perl
+# for every change, as `sed -i` is another command there.
 #
 #   scripts/set-release.sh v2.0.0-rc.3
 set -euo pipefail
@@ -25,22 +26,24 @@ zh=$(chinese) || { echo "the Chinese pages have to pass \`node scripts/zh.ts\` i
 # What stands before the version where it is the one to install.
 # shellcheck disable=SC2016 # no expansion
 before='platypus-server:|PLATYPUS_VERSION(:-|=|` \| `)|--branch |--version |targetRevision: |[vV]ersion: |(?:RELEASE|VERSION) = "|install |gives you |安装的版本为 '
-mapfile -t files < <(git grep -lF "${old#v}" -- deploy website/site.config.ts scripts/install.sh desktop/frontend/demo/api/about.ts \
+files=()
+while IFS= read -r f; do files+=("$f"); done < <(git grep -lF "${old#v}" -- deploy website/site.config.ts scripts/install.sh desktop/frontend/demo/api/about.ts \
   'docs/*install.md' 'docs/*quickstart.md' 'docs/*deploy-*.md' ':!deploy/kustomize/base' ':!deploy/compose/demo/smoke-test.sh')
 BEFORE="$before" OLD="${old#v}" NEW="${new#v}" \
   perl -pi -e 's/(?:$ENV{BEFORE})v?\K\Q$ENV{OLD}\E(?![\w-]|\.\w)/$ENV{NEW}/g' "${files[@]}"
 
-sed -i "s/^## Unreleased\$/## $new ($(date +%F))/" CHANGELOG.md
-sed -i -e "s/^  - heading: Unreleased\$/  - heading: $new/" -e "s/^    slug: next\$/    slug: $new/" website/data/changelog.yaml
-sed -i "s/^What the next release has/What $new has/" docs/whats-new.md
-sed -i "s/^本页列出下一个版本/本页列出 $new /" docs/zh/whats-new.md
-# Only the newest minor version gets fixes.
-minor=${new%-*} && minor=${minor%.*} && minor=${minor#v}
-sed -i -E -e "s/^\| [0-9]+\.[0-9]+\.x  /| $minor.x  /" -e "s/^\| < [0-9]+\.[0-9]+ /| < $minor /" SECURITY.md
+export NEW="$new"
+edit() { perl -pi -e "$1" "$2"; } # script, file
+DAY="$(date +%F)" edit 's/^## Unreleased$/## $ENV{NEW} ($ENV{DAY})/' CHANGELOG.md
+edit 's/^  - heading: Unreleased$/  - heading: $ENV{NEW}/; s/^    slug: next$/    slug: $ENV{NEW}/' website/data/changelog.yaml
+edit 's/^What the next release has/What $ENV{NEW} has/' docs/whats-new.md
+edit 's/^本页列出下一个版本/本页列出 $ENV{NEW} /' docs/zh/whats-new.md
+# The minor version, v2.14. Only the newest one gets fixes.
+MINOR=${new%%-*} && MINOR=${MINOR%.*} && export MINOR
+edit 'BEGIN { $m = substr $ENV{MINOR}, 1 } s/^\| \d+\.\d+\.x  /| $m.x  /; s/^\| < \d+\.\d+ /| < $m /' SECURITY.md
 # The web UI of a release links to the docs of its minor version on the website.
-minor=${new%-*} && minor=${minor%.*}
-sed -i -e "/^  - { id: $minor, /d" \
-  -e "/^  - { id: main, /a\\  - { id: $minor, path: docs/$minor, tag: $new, label: ${new#v} }" website/data/docs.yaml
+edit '$_ = "" if /^  - \{ id: \Q$ENV{MINOR}\E, /;
+  $_ .= "  - { id: $ENV{MINOR}, path: docs/$ENV{MINOR}, tag: $ENV{NEW}, label: " . substr($ENV{NEW}, 1) . " }\n" if /^  - \{ id: main, /' website/data/docs.yaml
 # -f: go-task compares only the inputs, and would keep an output that was reverted.
 scripts/task -f gen -- helm
 
@@ -50,7 +53,8 @@ for f in "${files[@]}" docs/zh/whats-new.md; do
   case "$f" in docs/zh/install.md | docs/zh/quickstart.md) continue ;; docs/zh/*) ;; *) continue ;; esac
   grep -qF "  $f is older" <<<"$zh" || guides+=("$f")
 done
-chinese --done "${guides[@]}"
+# Without guides it would mean all pages, and an empty list is an error in bash 3.2.
+[ ${#guides[@]} -eq 0 ] || chinese --done "${guides[@]}"
 
 echo "$old is $new now. Still named $old in the same files:"
 grep -nF "${old#v}" "${files[@]}" || true
