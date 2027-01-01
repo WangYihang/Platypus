@@ -33,6 +33,7 @@ export default function UsageStatisticsCard() {
                             <p className="text-text-primary">
                                 <When state={data} />
                             </p>
+                            {data.off_by && data.sharing && <p className="text-text-primary">{t("statistics:again")}</p>}
                         </div>
                     }
                 >

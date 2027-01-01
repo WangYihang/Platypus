@@ -15,6 +15,7 @@
     "dates": "Last message: {{last}}. Next: {{next}}.",
     "notArrived": "The last attempt did not arrive: {{last}}. Next: {{next}}.",
     "offBy": "Switched off for good in the configuration of this server, by <name/>.",
+    "again": "Sharing was agreed to before. If this is removed from the configuration, messages are sent again.",
     "last": "The last message",
     "now": "The message as it would be sent now"
 }

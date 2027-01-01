@@ -48,6 +48,13 @@ it("is grey and says why when the configuration switches it off", async () => {
     expect(control).toBeDisabled();
     expect(control).not.toBeChecked();
     expect(screen.getByText("DO_NOT_TRACK")).toBeInTheDocument();
+    expect(screen.getByText(/^Sharing was agreed to before/)).toBeInTheDocument();
+});
+
+it("speaks of no earlier yes where there was none", async () => {
+    await card({ ...off, off_by: "usage_statistics" });
+    expect(screen.getByText("PLATYPUS_USAGE_STATISTICS")).toBeInTheDocument();
+    expect(screen.queryByText(/agreed to before/)).toBeNull();
 });
 
 it("has neither card nor notice in a build without a receiver", async () => {
