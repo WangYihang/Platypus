@@ -1,7 +1,7 @@
 # Usage statistics that people choose to share (#576)
 
 **Status: accepted by the owner on 2027-01-01** for #578, #579 and #580, which are built on this branch. Nothing exists at Cloudflare yet, and no build has an address, so no server
-asks or sends anything. [Downloads of plugins (#577)](#8-downloads-of-plugins-577) are still a proposal. Covers #578 (send), #579 (receive), #580 (website) and, apart from them, [#577](#8-downloads-of-plugins-577) (downloads of plugins).
+asks or sends anything. [Downloads of plugins (#577)](#8-downloads-of-plugins-577) were agreed to on the same day. They are built too, and nobody counts until the owner sets up the key. Covers #578 (send), #579 (receive), #580 (website) and, apart from them, [#577](#8-downloads-of-plugins-577) (downloads of plugins).
 
 **In short.** The first setup asks once whether the server may send a short message a week. Nothing is ticked, and no answer means no. The message has seven facts about the
 server and no number that tells servers apart. A small Cloudflare Worker adds it to totals and does not keep it, so there is nothing to delete later. The website
@@ -218,7 +218,7 @@ A look at the figures of `overflow.host` on 2027-01-01, by file and program, wit
 
 So **the number would be 0 today**, and a counter that does not leave out our builds would show about 35 for each plugin.
 
-| | Read Cloudflare's figures: **proposed** | A Worker in front of the files, as #577 says |
+| | Read Cloudflare's figures: **agreed** | A Worker in front of the files, as #577 says |
 |---|---|---|
 | Download | as today | each goes through the Worker first |
 | If the counter fails | the number is late | can be caught in the code |
@@ -228,14 +228,19 @@ So **the number would be 0 today**, and a counter that does not leave out our bu
 | Exact | yes at today's numbers. With many requests Cloudflare [estimates from a sample](https://developers.cloudflare.com/analytics/graphql-api/sampling/); a question for 30 days at once was sampled already, for single days not. The job notes when it was | always |
 
 **What one download is:** one `GET` of the `.wasm` file, answered with 200. The manifest and the signature are not counted. Counted are only requests whose program calls itself `Go-http-client`, as our servers do.
-That leaves out our builds, browsers and most robots. The name of the program is used in the question and not kept. It can be faked, and repeated downloads cannot be told from each other without looking at addresses, which we do not.
+That leaves out the builds of the website, which call themselves `platypus-website`, browsers and most robots. The name of the program is used in the question and not kept. It can be faked, and repeated downloads cannot be told from each other without looking at addresses, which we do not.
+
+**If a build or a test of ours fetches a package with Go's client**, it is counted as a server, and nothing tells the two apart afterwards: not the day, not the number. With two plugins and a build a day that would be 30 invented downloads
+a month for each, and it would pass the minimum of 20 by itself. So whatever of ours fetches from the website gives a name of its own, and tests use a local address, as they do today. If it happens, the days in question have to be deleted by hand
+from `downloads`; they leave a gap, as the rest cannot be told. The other way round, if the server ever gives itself a name, the count falls to 0; a test of the website fails then, so that `downloads.ts` is changed with it. Other programs
+written in Go, such as a mirror, are counted too.
 
 **Why "downloads" and never "installations":** a server keeps a version and can install it on many hosts. It also fetches it when somebody only opens the installation to read the permissions. A new version counts again. A copy of the directory in
 a company's network counts once or not at all.
 
 **Not one Worker and not one database with the receiver.** The receiver takes messages from anybody. The job has a key that can read the analytics, which include visitors' addresses. A hole in the one must not
 lead to the other, and two subjects that we promise to keep apart should be apart. The job goes into the Worker of the website, whose daily run starts the build already: first count, then build, and build also if counting fails.
-It needs a small D1 database, and a key that may only read the analytics of this domain. The build reads the totals at `/plugins/downloads.json`, or takes the last copy in the repository.
+It needs a small D1 database, and a key that may only read the analytics of this domain; [website.md](website.md) has the steps. The build reads the totals at `/plugins/downloads.json`, or takes the last copy in the repository. That address has only the plugins with 20 or more.
 
 **The plugin's page** shows the sum of all versions from 20 downloads on, with the day since when. Below that it shows nothing, not even "fewer than 20": a small number says nothing about a plugin and looks like a judgement.
 Built-in plugins have no number, as nobody downloads them. The list of plugins is not sorted by it.
@@ -246,7 +251,7 @@ Built-in plugins have no number, as nobody downloads them. The list of plugins i
 
 ## What the owner decided, and what is assumed
 
-Decided on 2027-01-01: no number for a server (1), no word "anonymous" (2), one notice for existing servers (3), the step of its own in the first setup, the switch with the message, and the list of fields.
+Decided on 2027-01-01: no number for a server (1), no word "anonymous" (2), one notice for existing servers (3), the step of its own in the first setup, the switch with the message, the list of fields, and how downloads are counted and shown (8, 9).
 
 The owner has not been asked about the rest. The code follows these proposals, and each is in one place:
 
@@ -257,11 +262,10 @@ The owner has not been asked about the rest. The code follows these proposals, a
 | 6 | **The database is kept in the EU** (`--jurisdiction eu`). It can only be chosen when it is made | The steps in `website/receiver/README.md` | Without it Cloudflare chooses the place, and it cannot be moved later |
 | | **The owner sees the totals with a command**, `pnpm usage` | `website/receiver` | A page needs a sign-in |
 | 7 | **No release before the privacy notice has a name, and a lawyer has looked at section 7** | No build has the address | Faster, at the owner's own risk |
-| 8 | **Downloads of plugins are read from Cloudflare's figures**, not counted by a Worker as #577 says | not built | A Worker counts exactly at any size, but sits in the way of every download, and the daily limit can stop installations |
-| 9 | **The plugin's page shows the number from 20 on, before that nothing** | not built | Always: honest, but it would be 0 today for both plugins |
 
 ## Steps left for the owner
 
 1. Fill in the gaps of the privacy notice, which is the page on the website.
 2. Publish the receiver, as `website/receiver/README.md` says.
 3. After the security review: give the release build the address. Only then do servers ask.
+4. Apart from these: set up the count of downloads, as [website.md](website.md) says.

@@ -305,7 +305,19 @@ The build is a folder of static files, so every option works and moving later is
 | `DEPLOY_HOOK_URL` | *Settings > Variables and Secrets* | The address of a [deploy hook](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/) for the branch `main`, made in *Settings > Builds > Deploy Hooks*. Whoever has it can start builds | A build only after a push |
 | `GITHUB_TOKEN` | *Settings > Build > Build variables and secrets* | A [fine-grained token](https://github.com/settings/personal-access-tokens/new) with read-only access to public repositories and no other permission | GitHub often refuses, and the build takes the copies in `data/` |
 
-When the token has expired, the log of the build says `GitHub answered 401`, and the build takes the copies too.
+**Downloads of plugins** are [read from Cloudflare's figures](usage-statistics.md#8-downloads-of-plugins-577) by the same worker, just before it asks for the build. Nobody counts until the owner of the account has done this. Before, fill in the texts marked `TO FILL IN` in `website/src/i18n/usage.en.yaml` and `usage.zh.yaml`: from 20 downloads on, the plugin's page links to that page.
+
+1. In `website/`: `npx wrangler d1 create platypus-downloads --jurisdiction eu`. Write the ID it prints into `d1_databases` in `wrangler.jsonc`, without the `//` before it, and then `npx wrangler d1 migrations apply DOWNLOADS --remote`.
+2. At Cloudflare, *My Profile > API Tokens > Create Token > Create Custom Token*: one permission, *Zone > Analytics > Read*, and under *Zone Resources* *Include > Specific zone > overflow.host*. Nothing else, and not the account. Give it an end, such as in a year. It can read the analytics of everything below overflow.host, which include the addresses of visitors, and change nothing.
+3. In the settings of the Worker `platypus`, *Settings > Variables and Secrets*, both of the type *Secret*: `ANALYTICS_TOKEN` is the token, `ANALYTICS_ZONE` the *Zone ID*, which is on the overview page of overflow.host.
+4. Publish `wrangler.jsonc` with a push to `main`.
+5. After the next run, `npx wrangler d1 execute DOWNLOADS --remote --command "SELECT * FROM days ORDER BY day"` has ten more days. The first three runs read the last 30 days, each run ten.
+
+To take it back: delete the token under *My Profile > API Tokens*, which works at once, and the two secrets. The numbers stay as they are. To stop showing them too, make `d1_databases` a comment again and empty `data/downloads.json`.
+
+When something is wrong, the build starts all the same, the run of that day counts as failed in Cloudflare's list, and the log says why. The next run reads what is missing, up to 30 days back. `node scripts/downloads.ts --save` writes the numbers into `data/downloads.json`, which the build takes when the website does not answer.
+
+When `GITHUB_TOKEN` has expired, the log of the build says `GitHub answered 401`, and the build takes the copies too.
 
 **Old addresses** of guides that left the website lead to their file on GitHub, by `website/public/_redirects`. Cloudflare reads that file, GitHub Pages does not. `pnpm check` looks whether the files exist.
 
