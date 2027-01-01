@@ -59,9 +59,14 @@ func TestRestartFnIsStoppedMeanwhile(t *testing.T) {
 		return s
 	}
 	t.Run("before", func(t *testing.T) {
+		// A signal to oneself may come after kill returned. This sees when it has.
+		came := make(chan os.Signal, 1)
+		signal.Notify(came, syscall.SIGTERM)
+		defer signal.Stop(came)
 		for range 200 {
 			s := use()
 			_ = syscall.Kill(os.Getpid(), syscall.SIGTERM)
+			<-came
 			if err := restartFn(&options.Options{}, missing)(); !errors.Is(err, errStopping) {
 				t.Fatalf("the signal is lost: %v", err)
 			}
