@@ -60,6 +60,7 @@ page:
   downloads:
     h: 下载次数
     text: "自 {day}起，包含所有版本。不代表安装数量：服务端下载一个版本后可安装到多台主机。"
+    how: 统计方法
   risk: 风险等级
   read: 了解更多
   guide: 文档
