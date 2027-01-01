@@ -1,10 +1,10 @@
 # Usage statistics that people choose to share (#576)
 
-**Status: a proposal. Nothing is built, and nothing exists at Cloudflare.** Covers #578 (send), #579 (receive) and #580 (website).
+**Status: a proposal. Nothing is built, and nothing exists at Cloudflare.** Covers #578 (send), #579 (receive), #580 (website) and, apart from them, [#577](#8-downloads-of-plugins-577) (downloads of plugins).
 
 **In short.** The first setup asks once whether the server may send a short message a week. Nothing is ticked, and no answer means no. The message has seven facts about the
 server and no number that tells servers apart. A small Cloudflare Worker adds it to totals and does not keep it, so there is nothing to delete later. The website
-shows the totals once 20 servers share.
+shows the totals once 20 servers share. Downloads of plugins are another matter: Cloudflare counts them already, and we only read the number once a day.
 
 **There was a design before this one**, accepted on 2026-12-23, with code on the branch `claude/576-review` that was never merged. This one replaces it. It differs in four points:
 the question is in the first setup, not after the first host; no random number; no single messages kept; fewer fields. Parts of that code can be carried over by hand,
@@ -23,6 +23,8 @@ The pictures are of a mock with invented data, made from the parts of the web UI
 | The one hint for servers that exist, in Admin → Server status | [wide](usage-statistics/5-hint-en-1440.webp), [narrow](usage-statistics/5-hint-en-390.webp) | [wide](usage-statistics/5-hint-zh-1440.webp), [narrow](usage-statistics/5-hint-zh-390.webp) |
 | The public page with few servers | [wide](usage-statistics/6-website-few-en-1440.webp), [narrow](usage-statistics/6-website-few-en-390.webp) | [wide](usage-statistics/6-website-few-zh-1440.webp), [narrow](usage-statistics/6-website-few-zh-390.webp) |
 | The public page later, from 20 servers on | [wide](usage-statistics/7-website-later-en-1440.webp), [narrow](usage-statistics/7-website-later-en-390.webp) | [wide](usage-statistics/7-website-later-zh-1440.webp), [narrow](usage-statistics/7-website-later-zh-390.webp) |
+| The page of a plugin below the minimum: as it is today | [wide](usage-statistics/8-plugin-without-en-1440.webp), [narrow](usage-statistics/8-plugin-without-en-390.webp) | [wide](usage-statistics/8-plugin-without-zh-1440.webp), [narrow](usage-statistics/8-plugin-without-zh-390.webp) |
+| The same with the number of downloads | [wide](usage-statistics/9-plugin-with-en-1440.webp), [narrow](usage-statistics/9-plugin-with-en-390.webp) | [wide](usage-statistics/9-plugin-with-zh-1440.webp), [narrow](usage-statistics/9-plugin-with-zh-390.webp) |
 
 ## 1. What we want to know, and what is sent
 
@@ -51,7 +53,7 @@ one server has, and somebody who knows that server could recognise it. So the ra
 |---|---|
 | Versions of the agents | The server's version answers most of it. A list of versions is nearly a fingerprint |
 | Processors of the hosts | The download counts of a release on GitHub answer part of it |
-| Plugins and how often they are installed, number of other plugins | Downloads of the directory can be counted without any message (#577). The set of plugins is a fingerprint |
+| Plugins and how often they are installed, number of other plugins | [Downloads](#8-downloads-of-plugins-577) are counted without any message. The set of plugins is a fingerprint |
 | Recordings as a feature | On by default, so the answer is nearly always yes |
 | Country, language, way of installing, exact numbers, errors | No question needs them |
 
@@ -146,7 +148,7 @@ cannot be switched off. The database can be [taken back](https://developers.clou
 | **Price** | | **0** | **0** |
 
 Beyond a free limit, requests fail and nothing is charged. The 100,000 requests are for [all Workers of the account](https://developers.cloudflare.com/workers/platform/limits/), and the website is one of them: **a flood could
-stop its pages until midnight UTC.** Against that, the free plan has [one rule](https://developers.cloudflare.com/waf/rate-limiting-rules/) that limits an address before the Worker runs. If it ever happens, the paid plan
+stop its pages until midnight UTC**, as they then [answer 429](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/). Files such as plugins go on. Against that, the free plan has [one rule](https://developers.cloudflare.com/waf/rate-limiting-rules/) that limits an address before the Worker runs. If it ever happens, the paid plan
 is $5 a month with 10 million requests.
 
 **Address:** a name of its own, `platypus-usage.overflow.host` is the proposal. A firewall can then block it without the website. Released servers keep it for years.
@@ -186,11 +188,56 @@ With few servers **the owner learns little in the first months**. Most of it wil
 
 Not known either: whether the address can be reached from everywhere in China. If not, servers there are missing in the numbers.
 
+## 8. Downloads of plugins (#577)
+
+**Apart from everything above.** Nobody is asked, because no server sends anything for it: a server that installs a plugin fetches it from the website anyway. The public page says so in a section of its own.
+
+**Cloudflare counts already, so we only read.** Its [analytics](https://developers.cloudflare.com/analytics/graphql-api/limits/) have the number of requests for each file, for at least 31 days, on the free plan too. Once a day a job reads yesterday's
+numbers and keeps plugin, version, day and number for good. The download itself does not change at all, so a fault of the counter can neither stop nor slow it. If the job fails, it catches up within the 31 days.
+
+A look at the figures of `overflow.host` on 2027-01-01, by file and program, without addresses:
+
+| Since the first request on 28 December | |
+|---|---|
+| Requests for the code of the two plugins | 69 |
+| of these from the builds of our own website (`platypus-website`) | 69 |
+| from servers | **0** |
+
+So **the number would be 0 today**, and a counter that does not leave out our builds would show about 35 for each plugin.
+
+| | Read Cloudflare's figures: **proposed** | A Worker in front of the files, as #577 says |
+|---|---|---|
+| Download | as today | each goes through the Worker first |
+| If the counter fails | the number is late | can be caught in the code |
+| If the 100,000 free requests of the day are used up, also by a flood at the receiver | nothing happens | [the file answers 429](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/), and **no plugin can be installed until midnight UTC** |
+| Delay | none | some, not measured |
+| Cost | 0, one question a day | 0 within the free plan, one request for each download |
+| Exact | yes at today's numbers. With many requests Cloudflare [estimates from a sample](https://developers.cloudflare.com/analytics/graphql-api/sampling/); a question for 30 days at once was sampled already, for single days not. The job notes when it was | always |
+
+**What one download is:** one `GET` of the `.wasm` file, answered with 200. The manifest and the signature are not counted. Counted are only requests whose program calls itself `Go-http-client`, as our servers do.
+That leaves out our builds, browsers and most robots. The name of the program is used in the question and not kept. It can be faked, and repeated downloads cannot be told from each other without looking at addresses, which we do not.
+
+**Why "downloads" and never "installations":** a server keeps a version and can install it on many hosts. It also fetches it when somebody only opens the installation to read the permissions. A new version counts again. A copy of the directory in
+a company's network counts once or not at all.
+
+**Not one Worker and not one database with the receiver.** The receiver takes messages from anybody. The job has a key that can read the analytics, which include visitors' addresses. A hole in the one must not
+lead to the other, and two subjects that we promise to keep apart should be apart. The job goes into the Worker of the website, whose daily run starts the build already: first count, then build, and build also if counting fails.
+It needs a small D1 database, and a key that may only read the analytics of this domain. The build reads the totals at `/plugins/downloads.json`, or takes the last copy in the repository.
+
+**The plugin's page** shows the sum of all versions from 20 downloads on, with the day since when. Below that it shows nothing, not even "fewer than 20": a small number says nothing about a plugin and looks like a judgement.
+Built-in plugins have no number, as nobody downloads them. The list of plugins is not sorted by it.
+
+*Rejected:* counting in the server, which would be a message nobody agreed to; Analytics Engine, which forgets after three months; GitHub's numbers, as servers do not fetch from there.
+
+**For the owner or a lawyer:** the privacy notice has to name the analytics of Cloudflare for the whole website. They exist today already, without any of this.
+
 ## Steps
 
 1. The list of fields, the message and the page on the website.
 2. The receiver, tested without Cloudflare. The owner publishes it.
 3. The question, the switch, the hint and the sending; the security review; then the release that has the address.
+
+The downloads of section 8 depend on none of these steps and can come first.
 
 State is in `server_state`, so no migration is needed. New are one setup step, one card, one notice, one package and one Worker.
 
@@ -205,3 +252,5 @@ State is in `server_state`, so no migration is needed. New are one setup step, o
 | 5 | **The receiver is in the Cloudflare account of the website**, at `platypus-usage.overflow.host`, with the one rule against floods | An account of its own protects the website fully, but needs another domain or an address at `workers.dev` |
 | 6 | **The database is kept in the EU** (`--jurisdiction eu`). It can only be chosen when it is made | Without it Cloudflare chooses the place, and it cannot be moved later |
 | 7 | **No release before the privacy notice has a name, and a lawyer has looked at section 7** | Faster, at the owner's own risk |
+| 8 | **Downloads of plugins are read from Cloudflare's figures**, not counted by a Worker as #577 says | A Worker counts exactly at any size, but sits in the way of every download, and the daily limit can stop installations |
+| 9 | **The plugin's page shows the number from 20 on, before that nothing** | Always: honest, but it would be 0 today for both plugins |
