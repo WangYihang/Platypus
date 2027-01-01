@@ -3,6 +3,7 @@ package runas
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"runtime"
 
@@ -30,6 +31,9 @@ func (*User) Prepare(*exec.Cmd, map[string]string) error { return errors.New(err
 func (*User) PrepareToBecome(*exec.Cmd) ([]string, error) {
 	return nil, errors.New(errUnsupported.Message)
 }
+
+// OwnTerminal has nothing to do: a terminal is no file on Windows.
+func (*User) OwnTerminal(*os.File) error { return nil }
 
 // SignedIn is somebody who is signed in at a desktop of the host, by the name
 // that Sessions has. They can be used for files, with Do, as long as they are

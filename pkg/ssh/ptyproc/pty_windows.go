@@ -14,19 +14,19 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/WangYihang/Platypus/internal/agent/runas"
+	"github.com/WangYihang/Platypus/pkg/ssh/internal/job"
 )
 
 // errNoConPTY is returned on Windows builds older than 10 1809 /
 // Server 2019, which lack the pseudo-console API.
 var errNoConPTY = errors.New("ConPTY unavailable: interactive terminals need Windows 10 1809 / Windows Server 2019 or later")
 
-// conPTY is a child process attached to a Windows pseudo console.
+// terminal is a child process attached to a Windows pseudo console.
 //
 // The child is placed in a job object that kills its process tree when
 // the job is terminated or closed, so a shell's descendants do not
 // outlive the session.
-type conPTY struct {
+type terminal struct {
 	in  *os.File // our end of the console's input pipe
 	out *os.File // our end of the console's output pipe
 	pid int
@@ -37,10 +37,8 @@ type conPTY struct {
 	job     windows.Handle
 }
 
-// Start starts cmd attached to a new pseudo console of the given
-// size, always as the agent: no call has a user on Windows. It uses cmd's resolved Path, Args, Dir and Env; cmd itself is
-// never started.
-func Start(cmd *exec.Cmd, _ *runas.User, cols, rows uint16) (Session, error) {
+// start never starts cmd itself: it uses the resolved Path, Args, Dir and Env.
+func start(cmd *exec.Cmd, o Options) (*terminal, error) {
 	if cmd.Err != nil {
 		return nil, cmd.Err
 	}
@@ -63,7 +61,7 @@ func Start(cmd *exec.Cmd, _ *runas.User, cols, rows uint16) (Session, error) {
 	defer closeHandles(inR, outW)
 
 	var console windows.Handle
-	if err := windows.CreatePseudoConsole(conSize(cols, rows), inR, outW, 0, &console); err != nil {
+	if err := windows.CreatePseudoConsole(conSize(o.Cols, o.Rows), inR, outW, 0, &console); err != nil {
 		closeHandles(inW, outR)
 		return nil, fmt.Errorf("create pseudo console: %w", err)
 	}
@@ -77,7 +75,7 @@ func Start(cmd *exec.Cmd, _ *runas.User, cols, rows uint16) (Session, error) {
 		closeHandles(inW)
 		return nil, err
 	}
-	return &conPTY{
+	return &terminal{
 		in:      os.NewFile(uintptr(inW), "conpty-in"),
 		out:     os.NewFile(uintptr(outR), "conpty-out"),
 		pid:     int(pi.ProcessId),
@@ -106,7 +104,7 @@ func createConsoleProcess(cmd *exec.Cmd, console windows.Handle) (*windows.Proce
 
 	si := &windows.StartupInfoEx{ProcThreadAttributeList: attrs.List()}
 	si.Cb = uint32(unsafe.Sizeof(*si))
-	// Without STARTF_USESTDHANDLES the child inherits the agent's own
+	// Without STARTF_USESTDHANDLES the child inherits this process's own
 	// standard handles (redirected when it runs as a service) instead of
 	// the pseudo console.
 	si.Flags = windows.STARTF_USESTDHANDLES
@@ -132,7 +130,7 @@ func createConsoleProcess(cmd *exec.Cmd, console windows.Handle) (*windows.Proce
 	// cmd.Environ, not cmd.Env: Env is os.Environ() plus overrides, and
 	// Windows takes the first of duplicate names, so the overrides would
 	// lose. Environ drops duplicates (case-insensitively on Windows) the
-	// way os/exec does, keeping the last. A nil Env inherits the agent's.
+	// way os/exec does, keeping the last. A nil Env inherits that of this process.
 	var env *uint16
 	if cmd.Env != nil {
 		if env, err = envBlock(cmd.Environ()); err != nil {
@@ -147,7 +145,7 @@ func createConsoleProcess(cmd *exec.Cmd, console windows.Handle) (*windows.Proce
 	}
 	defer closeHandles(pi.Thread)
 
-	job := NewJob(pi.Process, windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
+	job := newJob(pi.Process)
 	if _, err := windows.ResumeThread(pi.Thread); err != nil {
 		if job != 0 {
 			_ = windows.TerminateJobObject(job, 1)
@@ -160,25 +158,18 @@ func createConsoleProcess(cmd *exec.Cmd, console windows.Handle) (*windows.Proce
 	return pi, job, nil
 }
 
-// NewJob returns a job object with these limits that holds process and
-// what it starts, or zero if one cannot be set up.
-func NewJob(process windows.Handle, limits uint32) windows.Handle {
-	job, err := windows.CreateJobObject(nil, nil)
+// newJob returns a job object that holds process and what it starts, and ends
+// them when it is closed, or zero if one cannot be set up.
+func newJob(process windows.Handle) windows.Handle {
+	j, err := job.New()
 	if err != nil {
 		return 0
 	}
-	info := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
-	info.BasicLimitInformation.LimitFlags = limits
-	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation,
-		uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info))); err != nil {
-		closeHandles(job)
+	if err := windows.AssignProcessToJobObject(j, process); err != nil {
+		closeHandles(j)
 		return 0
 	}
-	if err := windows.AssignProcessToJobObject(job, process); err != nil {
-		closeHandles(job)
-		return 0
-	}
-	return job
+	return j
 }
 
 // envBlock encodes env as a UTF-16 environment block: each NAME=value
@@ -214,11 +205,11 @@ func conSize(cols, rows uint16) windows.Coord {
 	return windows.Coord{X: dim(cols, 80), Y: dim(rows, 24)}
 }
 
-func (c *conPTY) Read(b []byte) (int, error)  { return c.out.Read(b) }
-func (c *conPTY) Write(b []byte) (int, error) { return c.in.Write(b) }
-func (c *conPTY) Pid() int                    { return c.pid }
+func (c *terminal) Read(b []byte) (int, error)  { return c.out.Read(b) }
+func (c *terminal) Write(b []byte) (int, error) { return c.in.Write(b) }
+func (c *terminal) Pid() int                    { return c.pid }
 
-func (c *conPTY) Resize(cols, rows uint16) error {
+func (c *terminal) Resize(cols, rows uint16) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.console == 0 {
@@ -227,7 +218,7 @@ func (c *conPTY) Resize(cols, rows uint16) error {
 	return windows.ResizePseudoConsole(c.console, conSize(cols, rows))
 }
 
-func (c *conPTY) Kill() error {
+func (c *terminal) Kill() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	switch {
@@ -239,7 +230,7 @@ func (c *conPTY) Kill() error {
 	return os.ErrProcessDone
 }
 
-func (c *conPTY) Wait() (int32, error) {
+func (c *terminal) Wait() (int, error) {
 	c.mu.Lock()
 	process := c.process
 	c.mu.Unlock()
@@ -255,13 +246,13 @@ func (c *conPTY) Wait() (int32, error) {
 	if err := windows.GetExitCodeProcess(process, &code); err != nil {
 		return -1, err
 	}
-	return int32(code), nil
+	return int(int32(code)), nil //nolint:gosec // G115: an exit code can be negative
 }
 
 // Close closes the pseudo console, which ends the output stream so a
 // pending Read returns, then releases every handle. Closing the job
 // kills any process still in it.
-func (c *conPTY) Close() error {
+func (c *terminal) Close() error {
 	c.mu.Lock()
 	console, process, job := c.console, c.process, c.job
 	c.console, c.process, c.job = 0, 0, 0

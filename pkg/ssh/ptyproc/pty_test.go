@@ -27,9 +27,9 @@ func ptyLongCommand() *exec.Cmd {
 }
 
 // startTestPTY starts cmd on an 80x24 terminal and closes it at cleanup.
-func startTestPTY(t *testing.T, cmd *exec.Cmd) Session {
+func startTestPTY(t *testing.T, cmd *exec.Cmd) *Terminal {
 	t.Helper()
-	s, err := Start(cmd, nil, 80, 24)
+	s, err := Start(cmd, Options{Cols: 80, Rows: 24})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
 	}
@@ -37,10 +37,10 @@ func startTestPTY(t *testing.T, cmd *exec.Cmd) Session {
 	return s
 }
 
-// drainPTY reads s in a goroutine until Read fails, like relayPTY.
+// drainPTY reads s in a goroutine until Read fails.
 // The returned channel is closed when the reader returns; the func
 // waits for the reader and returns what it read.
-func drainPTY(t *testing.T, s Session) (<-chan struct{}, func() string) {
+func drainPTY(t *testing.T, s *Terminal) (<-chan struct{}, func() string) {
 	t.Helper()
 	var (
 		mu  sync.Mutex
@@ -75,10 +75,10 @@ func drainPTY(t *testing.T, s Session) (<-chan struct{}, func() string) {
 }
 
 // waitPTY calls Wait with a timeout.
-func waitPTY(t *testing.T, s Session, timeout time.Duration) int32 {
+func waitPTY(t *testing.T, s *Terminal, timeout time.Duration) int {
 	t.Helper()
 	type result struct {
-		code int32
+		code int
 		err  error
 	}
 	ch := make(chan result, 1)
@@ -99,10 +99,10 @@ func TestPTY_OutputAndExitCode(t *testing.T) {
 	s := startTestPTY(t, ptyExitCommand())
 	readerDone, output := drainPTY(t, s)
 
-	// Same order as relayPTY: Wait, let the reader drain, Close, then
+	// Wait, let the reader drain, Close, then
 	// wait for the reader.
 	code := waitPTY(t, s, 10*time.Second)
-	if err := CloseAfterDrain(s, readerDone); err != nil {
+	if err := s.CloseAfterDrain(readerDone); err != nil {
 		t.Errorf("Close: %v", err)
 	}
 	out := output()
@@ -150,8 +150,8 @@ func TestPTY_Pid(t *testing.T) {
 }
 
 func TestPTY_CommandNotFound(t *testing.T) {
-	cmd := exec.Command("platypus-no-such-command-for-pty-test")
-	s, err := Start(cmd, nil, 80, 24)
+	cmd := exec.Command("no-such-command-for-pty-test")
+	s, err := Start(cmd, Options{Cols: 80, Rows: 24})
 	if err == nil {
 		_ = s.Kill()
 		_ = s.Close()

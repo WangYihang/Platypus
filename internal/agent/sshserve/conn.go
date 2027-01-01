@@ -5,15 +5,14 @@
 // process becomes the user of the call before it reads a byte (Main), so the
 // kernel keeps whatever it starts and opens to the rights of that user. SSH asks
 // for no key and no password: Platypus let the person in, and nobody else can
-// reach the input of the process.
+// reach the input of the process. The SSH itself is in pkg/ssh/sshserve.
 package sshserve
 
 import (
+	"context"
 	"errors"
 	"io"
-	"net"
 	"sync"
-	"time"
 
 	"github.com/WangYihang/Platypus/internal/link"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -22,8 +21,8 @@ import (
 // maxData is the most of SSH in one frame.
 const maxData = 32 << 10
 
-// wire is the other end of the connection: SshFrames in and out. As a net.Conn
-// it is the data in them.
+// wire is the other end of the connection: SshFrames in and out. Its Read,
+// Write and Close are for the data in them.
 type wire struct {
 	in io.Reader
 
@@ -86,7 +85,7 @@ func (c *wire) send(f *v2pb.SshFrame) error {
 }
 
 // ask tells the server what is about to start, and waits until it may.
-func (c *wire) ask(s *v2pb.SshStart) (*v2pb.SshAnswer, error) {
+func (c *wire) ask(ctx context.Context, s *v2pb.SshStart) (*v2pb.SshAnswer, error) {
 	ch := make(chan *v2pb.SshAnswer, 1)
 	c.mu.Lock()
 	if c.closed {
@@ -100,7 +99,15 @@ func (c *wire) ask(s *v2pb.SshStart) (*v2pb.SshAnswer, error) {
 	if err := c.send(&v2pb.SshFrame{Payload: &v2pb.SshFrame_Start{Start: s}}); err != nil {
 		return nil, err
 	}
-	a, ok := <-ch
+	var a *v2pb.SshAnswer
+	ok := false
+	select {
+	case a, ok = <-ch:
+	case <-ctx.Done():
+		c.mu.Lock()
+		delete(c.waiting, s.Id)
+		c.mu.Unlock()
+	}
 	switch {
 	case !ok:
 		return nil, errGone
@@ -130,11 +137,3 @@ func (c *wire) Write(p []byte) (int, error) {
 
 // Close ends reading. The process ends soon after, and with it the rest.
 func (c *wire) Close() error { return c.data.Close() }
-
-// The library wants a net.Conn. Nothing asks for these.
-
-func (c *wire) LocalAddr() net.Addr              { return &net.TCPAddr{} }
-func (c *wire) RemoteAddr() net.Addr             { return &net.TCPAddr{} }
-func (c *wire) SetDeadline(time.Time) error      { return nil }
-func (c *wire) SetReadDeadline(time.Time) error  { return nil }
-func (c *wire) SetWriteDeadline(time.Time) error { return nil }

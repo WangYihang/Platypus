@@ -29,8 +29,9 @@ const Command = "ssh-session"
 // Dir is the folder in the data directory of an agent on Windows.
 const Dir = "ssh"
 
-// stopGrace is longer than the process takes to end what it started.
-const stopGrace = endGrace + 3*time.Second
+// stopGrace is longer than the process takes to end what it started: two seconds
+// for what does not listen, see pkg/ssh/sshserve.
+const stopGrace = 5 * time.Second
 
 // maxSaid is how much of the error output of the process is kept.
 const maxSaid = 4 << 10

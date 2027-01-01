@@ -1,24 +1,34 @@
 package plugin
 
 import (
+	"io"
 	"sync"
-
-	"github.com/WangYihang/Platypus/internal/agent/ptyproc"
 )
+
+// terminal is a ptyproc.Terminal.
+type terminal interface {
+	io.ReadWriteCloser
+	Resize(cols, rows uint16) error
+	Pid() int
+	InFront() (pid int, ok bool)
+	Kill() error
+	Wait() (int, error)
+	CloseAfterDrain(readerDone <-chan struct{}) error
+}
 
 // terminals are the open terminals by the process that was started in each.
 var terminals = struct {
 	sync.Mutex
-	open map[int]ptyproc.Session
-}{open: map[int]ptyproc.Session{}}
+	open map[int]terminal
+}{open: map[int]terminal{}}
 
-func noteTerminal(t ptyproc.Session) {
+func noteTerminal(t terminal) {
 	terminals.Lock()
 	defer terminals.Unlock()
 	terminals.open[t.Pid()] = t
 }
 
-func forgetTerminal(t ptyproc.Session) {
+func forgetTerminal(t terminal) {
 	terminals.Lock()
 	defer terminals.Unlock()
 	if terminals.open[t.Pid()] == t {
@@ -36,8 +46,8 @@ func InFront(pid int) (front int, known bool) {
 	if !known {
 		return 0, false
 	}
-	if f, ok := t.(interface{ InFront() int }); ok {
-		return f.InFront(), true
+	if front, ok := t.InFront(); ok {
+		return front, true
 	}
 	return pid, true
 }

@@ -10,6 +10,7 @@ require (
 	codeberg.org/go-pdf/fpdf v0.12.0
 	filippo.io/age v1.4.0
 	filippo.io/edwards25519 v1.2.0
+	github.com/WangYihang/Platypus/pkg/ssh v0.1.0
 	github.com/WangYihang/Platypus/sdk/go/v2 v2.0.0
 	github.com/XSAM/otelsql v0.44.0
 	github.com/alecthomas/kong v1.17.0
@@ -35,7 +36,6 @@ require (
 	github.com/minio/minio-go/v7 v7.4.1
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/pandatix/go-cvss v0.6.4
-	github.com/pkg/sftp v1.13.13
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
 	github.com/quic-go/quic-go v0.66.0
@@ -157,6 +157,7 @@ require (
 	github.com/ncruces/go-strftime v1.2.1 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
 	github.com/philhofer/fwd v1.2.0 // indirect
+	github.com/pkg/sftp v1.13.13 // indirect
 	github.com/power-devops/perfstat v0.0.0-20260916203055-22a1a467d9f0 // indirect
 	github.com/prometheus/common v0.72.0 // indirect
 	github.com/prometheus/procfs v0.22.0 // indirect
@@ -196,4 +197,7 @@ require (
 	modernc.org/memory v1.13.2 // indirect
 )
 
-replace github.com/WangYihang/Platypus/sdk/go/v2 => ./sdk/go
+replace (
+	github.com/WangYihang/Platypus/pkg/ssh => ./pkg/ssh
+	github.com/WangYihang/Platypus/sdk/go/v2 => ./sdk/go
+)

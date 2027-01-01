@@ -2,16 +2,18 @@ package sshserve
 
 import (
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/WangYihang/Platypus/internal/agent/ptyproc"
-	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+	"github.com/WangYihang/Platypus/pkg/ssh/ptyproc"
 )
 
 // takenEnv is what a client may set in the environment, beside LC_*.
@@ -34,15 +36,41 @@ type session struct {
 	began bool
 	envs  int // set by the client
 	run   *program
+	files *task
+}
+
+// task is something that was allowed and goes on.
+type task struct {
+	watch *watch
+	done  chan struct{}
+	ended End // once done
+}
+
+// over notes the end.
+func (j *task) over(e End) {
+	j.ended = e
+	close(j.done)
+	j.watch.end(e)
+}
+
+// await waits for the end for a moment, and then takes it as one. The caller
+// knows of it when await returns.
+func (j *task) await() {
+	select {
+	case <-j.done:
+		j.watch.end(j.ended)
+	case <-time.After(endGrace):
+		j.watch.end(End{Code: -1, Err: errStays})
+	}
 }
 
 // program is what a session runs.
 type program struct {
+	task
 	cmd  *exec.Cmd
-	pty  ptyproc.Session // nil without a terminal
-	done chan struct{}
-	// tell records the terminal, or is nil.
-	tell func(*v2pb.SshTerminal)
+	term *ptyproc.Terminal // nil without a terminal
+	// out is what is read from it without a terminal.
+	out [2]*os.File
 }
 
 func (s *session) serve(reqs <-chan *ssh.Request) {
@@ -55,6 +83,9 @@ func (s *session) serve(reqs <-chan *ssh.Request) {
 	// The client closed it, or the connection is over: nobody reads what the
 	// program writes.
 	s.end()
+	if s.files != nil { // it ends with the channel, unless the system hangs
+		s.files.await()
+	}
 }
 
 // request does what the client asks. What takes longer, or may fail with a
@@ -69,7 +100,7 @@ func (s *session) request(r *ssh.Request) bool {
 		return s.resize(r.Payload)
 	case "signal":
 		var g struct{ Name string }
-		return ssh.Unmarshal(r.Payload, &g) == nil && s.run != nil && sendSignal(s.run.cmd, g.Name)
+		return ssh.Unmarshal(r.Payload, &g) == nil && s.run != nil && sendSignal(s.run, g.Name)
 	case "shell", "exec", "subsystem":
 		return s.begin(r)
 	}
@@ -102,18 +133,17 @@ func (s *session) askTerminal(payload []byte) bool {
 
 func (s *session) resize(payload []byte) bool {
 	var w struct{ Cols, Rows, Width, Height uint32 }
-	if ssh.Unmarshal(payload, &w) != nil || s.run == nil || s.run.pty == nil {
+	if ssh.Unmarshal(payload, &w) != nil || s.run == nil || s.run.term == nil {
 		return false
 	}
-	if s.run.tell != nil {
-		s.run.tell(&v2pb.SshTerminal{What: &v2pb.SshTerminal_Resize{Resize: &v2pb.WindowSize{Cols: w.Cols, Rows: w.Rows}}})
-	}
-	return s.run.pty.Resize(cells(w.Cols), cells(w.Rows)) == nil
+	cols, rows := cells(w.Cols), cells(w.Rows)
+	s.run.watch.resize(cols, rows)
+	return s.run.term.Resize(cols, rows) == nil
 }
 
 // begin starts what the session is for, once.
 func (s *session) begin(r *ssh.Request) bool {
-	start := &v2pb.SshStart{Kind: v2pb.SshStart_KIND_SHELL, Text: shell()}
+	what := Request{Kind: Shell, Text: s.server.shell}
 	if r.Type != "shell" {
 		var c struct{ Text string }
 		if ssh.Unmarshal(r.Payload, &c) != nil {
@@ -121,9 +151,9 @@ func (s *session) begin(r *ssh.Request) bool {
 		}
 		switch {
 		case r.Type == "exec":
-			start.Kind, start.Text = v2pb.SshStart_KIND_COMMAND, c.Text
+			what.Kind, what.Text = Command, c.Text
 		case c.Text == "sftp":
-			start.Kind, start.Text = v2pb.SshStart_KIND_SFTP, ""
+			what.Kind, what.Text = SFTP, ""
 		default:
 			return false
 		}
@@ -132,29 +162,30 @@ func (s *session) begin(r *ssh.Request) bool {
 		return false
 	}
 	s.began = true
-	if start.Kind != v2pb.SshStart_KIND_SFTP && s.terminal {
-		start.Terminal, start.Cols, start.Rows = true, s.cols, s.rows
+	if what.Kind != SFTP && s.terminal {
+		what.Terminal, what.Cols, what.Rows = true, cells(s.cols), cells(s.rows)
 	}
 	// The client wants the answer before anything else.
 	if r.WantReply {
 		_ = r.Reply(true, nil)
 		r.WantReply = false
 	}
-	answer, err := s.server.wire.ask(start)
+	watch, err := s.server.allow(what)
 	if err != nil {
-		failed(s.ch, err)
+		s.server.failed(s.ch, err)
 		return true
 	}
-	if start.Kind == v2pb.SshStart_KIND_SFTP {
-		go s.files(start.GetId())
+	if what.Kind == SFTP {
+		s.files = &task{watch: watch, done: make(chan struct{})}
+		go s.transfer(s.files)
 		return true
 	}
-	if start.GetTerminal() && answer.GetNotice() != "" {
-		_, _ = io.WriteString(s.ch.Stderr(), "Platypus: "+answer.GetNotice()+"\r\n")
+	if what.Terminal && watch.w.Notice != "" {
+		_, _ = io.WriteString(s.ch.Stderr(), s.server.message(watch.w.Notice))
 	}
-	if err := s.start(start, answer.GetRecord()); err != nil {
-		s.server.wire.ended(start.GetId())
-		failed(s.ch, err)
+	if err := s.start(what, watch); err != nil {
+		watch.end(End{Code: -1, Err: err})
+		s.server.failed(s.ch, err)
 	}
 	return true
 }
@@ -165,75 +196,113 @@ type leftOpen struct{ io.ReadWriter }
 
 func (leftOpen) Close() error { return nil }
 
-func (s *session) files(id uint32) {
-	defer s.server.wire.ended(id)
-	// A relative path starts at the home, where this process is. Told so, the
-	// SFTP server would take C:/x of Windows for a relative one.
-	files, err := sftp.NewServer(leftOpen{s.ch})
+func (s *session) transfer(j *task) {
+	var o []sftp.ServerOption
+	// A relative path starts at the home. Told so, the SFTP server would take C:/x
+	// of Windows for a relative one, so it is told only what it does not do anyway.
+	if !isWorkingDir(s.server.home) {
+		o = append(o, sftp.WithServerWorkingDirectory(filepath.ToSlash(s.server.home)))
+	}
+	files, err := sftp.NewServer(leftOpen{s.ch}, o...)
 	if err != nil {
-		failed(s.ch, err)
+		j.over(End{Code: -1, Err: err})
+		s.server.failed(s.ch, err)
 		return
 	}
 	_ = files.Serve() // ends with the channel
 	_ = files.Close()
+	j.over(End{})
 	s.exit(0, "")
 }
 
-func (s *session) start(what *v2pb.SshStart, record bool) error {
-	command := ""
-	if what.GetKind() == v2pb.SshStart_KIND_COMMAND {
-		command = what.GetText()
+// isWorkingDir says whether this process is in dir.
+func isWorkingDir(dir string) bool {
+	here, err := os.Stat(".")
+	if err != nil {
+		return false
 	}
-	cmd, err := shellCommand(command)
+	there, err := os.Stat(dir)
+	return err == nil && os.SameFile(here, there)
+}
+
+func (s *session) start(what Request, watch *watch) error {
+	cmd, err := shellCommand(s.server.shell, what)
 	if err != nil {
 		return err
 	}
 	cmd.Dir, cmd.Env = s.server.home, s.env
-	p := &program{cmd: cmd, done: make(chan struct{})}
-	if record {
-		p.tell = func(t *v2pb.SshTerminal) {
-			t.Id = what.GetId()
-			_ = s.server.wire.send(&v2pb.SshFrame{Payload: &v2pb.SshFrame_Terminal{Terminal: t}})
-		}
-	}
-	wait := s.onPipes
-	if what.GetTerminal() {
-		wait = s.onTerminal
+	p := &program{cmd: cmd, task: task{watch: watch, done: make(chan struct{})}}
+	var wait func() End
+	if what.Terminal {
+		wait = func() End { return s.onTerminal(p) }
 		if s.term != "" {
 			cmd.Env = append(slices.Clip(cmd.Env), "TERM="+s.term)
 		}
-		if p.pty, err = ptyproc.Start(cmd, nil, cells(s.cols), cells(s.rows)); err != nil {
-			return err
-		}
-		s.run = p
+		p.term, err = ptyproc.Start(cmd, ptyproc.Options{Cols: what.Cols, Rows: what.Rows})
 	} else {
-		detach(cmd)
-		in, err := cmd.StdinPipe()
-		if err != nil {
-			return err
-		}
-		cmd.Stdout, cmd.Stderr = s.ch, s.ch.Stderr()
-		if err := cmd.Start(); err != nil {
-			return err
-		}
-		s.run = p
-		go func() { _, _ = io.Copy(in, s.ch); _ = in.Close() }()
+		wait, err = s.startOnPipes(p)
 	}
+	if err != nil {
+		return err
+	}
+	s.run = p
 	testStep(programStarted)
 	s.server.began(s)
 	go func() {
-		code, signal := wait(p)
-		close(p.done)
+		e := wait()
 		s.server.finished(s)
-		s.server.wire.ended(what.GetId())
-		s.exit(code, signal)
+		p.over(e)
+		s.exit(e.Code, e.Signal)
 	}()
 	return nil
 }
 
-func (s *session) onPipes(p *program) (code int, signal string) {
-	_ = p.cmd.Wait()
-	return howEnded(p.cmd, p.cmd.ProcessState.ExitCode())
+// startOnPipes starts p and begins to copy. The pipes are not those of os/exec:
+// what a program left behind can hold them for ever, and then they have to
+// be closed here. wait waits for the program and its output.
+func (s *session) startOnPipes(p *program) (wait func() End, err error) {
+	in, err := p.cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	var theirs [2]*os.File
+	defer func() {
+		for _, f := range theirs {
+			_ = f.Close()
+		}
+	}()
+	for i := range theirs {
+		if p.out[i], theirs[i], err = os.Pipe(); err != nil {
+			p.closeOutput()
+			_ = in.Close()
+			return nil, err
+		}
+	}
+	p.cmd.Stdout, p.cmd.Stderr = theirs[0], theirs[1]
+	if err := s.server.tree.start(p.cmd); err != nil {
+		p.closeOutput()
+		_ = in.Close()
+		return nil, err
+	}
+	go func() { _, _ = io.Copy(in, s.ch); _ = in.Close() }()
+	var output sync.WaitGroup
+	for i, to := range []io.Writer{s.ch, s.ch.Stderr()} {
+		output.Go(func() {
+			_, _ = io.Copy(to, p.out[i])
+			_ = p.out[i].Close()
+		})
+	}
+	return func() End {
+		_ = p.cmd.Wait()
+		output.Wait()
+		return howEnded(p.cmd, p.cmd.ProcessState.ExitCode())
+	}, nil
+}
+
+func (p *program) closeOutput() {
+	for _, f := range p.out {
+		_ = f.Close()
+	}
 }
 
 // copyTelling copies until from ends, and tells each piece first.
@@ -256,21 +325,17 @@ func copyTelling(to io.Writer, from io.Reader, tell func([]byte)) {
 	}
 }
 
-func (s *session) onTerminal(p *program) (code int, signal string) {
-	tell := p.tell
-	if tell == nil {
-		tell = func(*v2pb.SshTerminal) {}
-	}
-	go copyTelling(p.pty, s.ch, func(b []byte) { tell(&v2pb.SshTerminal{What: &v2pb.SshTerminal_Input{Input: b}}) })
+func (s *session) onTerminal(p *program) End {
+	go copyTelling(p.term, s.ch, p.watch.input)
 	read := make(chan struct{})
 	go func() {
 		defer close(read)
-		copyTelling(s.ch, p.pty, func(b []byte) { tell(&v2pb.SshTerminal{What: &v2pb.SshTerminal_Output{Output: b}}) })
+		copyTelling(s.ch, p.term, p.watch.output)
 	}()
-	exit, _ := p.pty.Wait()
-	_ = ptyproc.CloseAfterDrain(p.pty, read)
+	exit, _ := p.term.Wait()
+	_ = p.term.CloseAfterDrain(read)
 	<-read
-	return howEnded(p.cmd, int(exit))
+	return howEnded(p.cmd, exit)
 }
 
 // exit tells the client how the program ended, and closes the session.
@@ -295,6 +360,7 @@ func (s *session) end() {
 	}
 	select {
 	case <-s.run.done:
+		s.run.await()
 		return
 	default:
 	}
@@ -304,6 +370,10 @@ func (s *session) end() {
 	case <-time.After(endGrace):
 	}
 	kill(s.run)
+	if s.run.term == nil {
+		go s.run.closeOutput() // also if something else holds it
+	}
+	s.run.await()
 }
 
 // cells is a size of a terminal, of which no side is 0 by accident.

@@ -15,11 +15,11 @@ import (
 
 	extism "github.com/extism/go-sdk"
 
-	"github.com/WangYihang/Platypus/internal/agent/ptyproc"
 	"github.com/WangYihang/Platypus/internal/agent/runas"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+	"github.com/WangYihang/Platypus/pkg/ssh/ptyproc"
 )
 
 // Processes with streams, with CapProcess.
@@ -62,7 +62,7 @@ type processHandleRelayResponse struct {
 type processHandle struct {
 	id         uint32
 	cmd        *exec.Cmd
-	pty        ptyproc.Session
+	pty        terminal
 	stdin      io.WriteCloser
 	stdoutPipe io.ReadCloser
 	stderrPipe io.ReadCloser
@@ -123,7 +123,11 @@ func (pctx *pluginCtx) hostProcessSpawn(ctx context.Context, p *extism.CurrentPl
 
 	h := &processHandle{}
 	if req.Pty {
-		sess, perr := ptyproc.Start(cmd, runas.From(ctx), ptyDim(req.Cols), ptyDim(req.Rows))
+		on := ptyproc.Options{Cols: ptyDim(req.Cols), Rows: ptyDim(req.Rows)}
+		if u := runas.From(ctx); u != nil {
+			on.Prepare = u.OwnTerminal
+		}
+		sess, perr := ptyproc.Start(cmd, on)
 		if perr != nil {
 			returnEnvelope(p, stack, failed("spawn_pty: "+perr.Error()))
 			return
@@ -327,13 +331,13 @@ func relayPTY(ctx context.Context, wire io.ReadWriter, h *processHandle, exited 
 	exited()
 
 	forgetTerminal(h.pty)
-	_ = ptyproc.CloseAfterDrain(h.pty, ptyDone)
+	_ = h.pty.CloseAfterDrain(ptyDone)
 	select {
 	case <-ptyDone:
 	case <-ctx.Done():
 	}
 
-	exit := &v2pb.ExitInfo{Code: code}
+	exit := &v2pb.ExitInfo{Code: int32(code)} //nolint:gosec // G115: the code of the system, which has 32 bits
 	_ = write(&v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Exit{Exit: exit}})
 	return processHandleRelayResponse{
 		ExitCode: exit.GetCode(),

@@ -2,11 +2,10 @@ package ptyproc
 
 import "golang.org/x/sys/unix"
 
-// InFront is the process in front of the terminal, 0 if nothing is in front, as while a shell ends.
-func (u *unixPTY) InFront() (front int) {
+func (u *terminal) inFront() (front int, ok bool) {
 	conn, err := u.ptmx.SyscallConn()
 	if err != nil {
-		return 0
+		return 0, true
 	}
 	// Not after a Close: the number of the file may be another one's then.
 	_ = conn.Control(func(fd uintptr) {
@@ -14,5 +13,5 @@ func (u *unixPTY) InFront() (front int) {
 			front = n
 		}
 	})
-	return front
+	return front, true
 }

@@ -1,233 +1,107 @@
 package sshserve
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
+	"context"
+	"errors"
 	"io"
-	"net"
 	"os"
 	"os/signal"
-	"strconv"
 	"sync"
 	"syscall"
-	"time"
-
-	"golang.org/x/crypto/ssh"
 
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
+	"github.com/WangYihang/Platypus/pkg/ssh/sshserve"
 )
 
-const (
-	dialTimeout = 10 * time.Second
-	// endGrace is how long what still runs has to end by itself once the
-	// connection is over.
-	endGrace = 2 * time.Second
-	// maxTargets is how many ports and sockets of a connection are remembered,
-	// so that each is in the activity log once. The others are there each time.
-	maxTargets = 256
-	// maxChannels is how many shells, commands and connections one SSH
-	// connection may have at once.
-	maxChannels = 128
-)
+// maxTargets is how many ports and sockets of a connection are remembered, so
+// that each is in the activity log once. The others are there each time.
+const maxTargets = 256
 
-// testStep lets a test force an order of what goes on at the same time.
-var testStep = func(string) {}
-
-const (
-	programStarted = "a program started"
-	connectionOver = "the connection is over"
-)
-
-// server is one SSH connection.
-type server struct {
+// asker asks the server of Platypus what may start, and tells it what happens.
+type asker struct {
 	wire *wire
-	home string
-	env  []string
 	// portless: whoever runs the host lets nobody forward ports through it.
 	portless bool
 
 	mu      sync.Mutex
 	targets map[string]bool
-	running map[*session]struct{}
 }
 
-// serve speaks SSH on in and out until the client is gone. It returns once
-// all that it started has ended or was killed: nothing goes on for nobody,
-// except what a program left behind when it ended, or detached from its process
-// group.
-func serve(in io.Reader, out io.Writer, stop <-chan os.Signal, home string, env []string, portless bool) error {
-	_, key, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		return err
+// serve speaks SSH on in and out until the client is gone or ctx ends. It returns
+// once all that it started has ended.
+func serve(ctx context.Context, in io.Reader, out io.Writer, home string, env []string, portless bool) error {
+	a := &asker{wire: newWire(in, out), portless: portless, targets: map[string]bool{}}
+	err := sshserve.Serve(ctx, a.wire, sshserve.Options{
+		Allow: a.allow, Target: a.target, Env: env, Home: home, Version: "SSH-2.0-Platypus", Name: "Platypus",
+	})
+	if errors.Is(err, context.Canceled) {
+		return nil
 	}
-	signer, err := ssh.NewSignerFromKey(key)
-	if err != nil {
-		return err
-	}
-	cfg := &ssh.ServerConfig{NoClientAuth: true, ServerVersion: "SSH-2.0-Platypus"}
-	cfg.AddHostKey(signer)
+	return err
+}
 
-	s := &server{wire: newWire(in, out), home: home, env: env, portless: portless, targets: map[string]bool{}, running: map[*session]struct{}{}}
-	go func() { <-stop; _ = s.wire.Close() }()
-	conn, channels, requests, err := ssh.NewServerConn(s.wire, cfg)
-	if err != nil {
-		return err
+// target lets ssh reach only the host itself: a shell there reaches it anyway.
+func (a *asker) target(t sshserve.Target) error {
+	switch {
+	case !t.Local():
+		return errors.New("ssh reaches only localhost of the host. For other targets: platypus-cli forward")
+	case a.portless:
+		return errors.New("the agent of this host runs with --no-forwarding, so ssh reaches no ports here, and VS Code does not work")
 	}
-	go ssh.DiscardRequests(requests) // ssh -R among them; the answer to a keepalive is a no
-	open := make(chan struct{}, maxChannels)
-	var sessions sync.WaitGroup
-	for ch := range channels {
-		var handle func(ssh.NewChannel)
-		run := func(f func()) { go f() }
-		switch ch.ChannelType() {
-		case "session":
-			handle, run = s.session, sessions.Go
-		case "direct-tcpip":
-			handle = s.connectPort
-		case "direct-streamlocal@openssh.com":
-			handle = s.connectSocket
-		default:
-			_ = ch.Reject(ssh.UnknownChannelType, "not offered")
-			continue
-		}
-		select {
-		case open <- struct{}{}:
-			run(func() { defer func() { <-open }(); handle(ch) })
-		default:
-			_ = ch.Reject(ssh.ResourceShortage, "too many at once")
-		}
-	}
-	testStep(connectionOver)
-	_ = conn.Close()
-	// Each session sees that its channel is closed, and ends its program, also
-	// one that it is only starting.
-	sessions.Wait()
 	return nil
 }
 
-func (s *server) session(ch ssh.NewChannel) {
-	c, reqs, err := ch.Accept()
-	if err == nil {
-		(&session{server: s, ch: c, env: s.env}).serve(reqs)
+func (a *asker) allow(ctx context.Context, r sshserve.Request) (sshserve.Watch, error) {
+	if r.Kind == sshserve.Forward {
+		return sshserve.Watch{}, a.tellTarget(ctx, r.Text)
 	}
-}
-
-func (s *server) connectPort(ch ssh.NewChannel) {
-	var to struct {
-		Host     string
-		Port     uint32
-		From     string
-		FromPort uint32
+	start := &v2pb.SshStart{Text: r.Text, Terminal: r.Terminal, Cols: uint32(r.Cols), Rows: uint32(r.Rows)}
+	switch r.Kind {
+	case sshserve.Shell:
+		start.Kind = v2pb.SshStart_KIND_SHELL
+	case sshserve.Command:
+		start.Kind = v2pb.SshStart_KIND_COMMAND
+	case sshserve.SFTP:
+		start.Kind = v2pb.SshStart_KIND_SFTP
+	default:
+		return sshserve.Watch{}, errors.New("the agent does not know " + r.Kind.String())
 	}
-	if ssh.Unmarshal(ch.ExtraData(), &to) != nil || to.Port > 65535 {
-		_ = ch.Reject(ssh.ConnectionFailed, "not a target")
-		return
+	answer, err := a.wire.ask(ctx, start)
+	if err != nil {
+		return sshserve.Watch{}, err
 	}
-	if to.Host != "localhost" && !net.ParseIP(to.Host).IsLoopback() {
-		const why = "ssh reaches only localhost of the host. For other targets: platypus-cli forward"
-		_ = ch.Reject(ssh.Prohibited, why)
-		s.sayInTerminals(why)
-		return
-	}
-	s.connect(ch, "tcp", net.JoinHostPort(to.Host, strconv.FormatUint(uint64(to.Port), 10)))
-}
-
-// sayInTerminals tells the person what their ssh keeps to itself, unless it is
-// asked to say more (LogLevel). Programs do not get it.
-func (s *server) sayInTerminals(text string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for one := range s.running {
-		if one.run.pty != nil {
-			go func() { _, _ = io.WriteString(one.ch.Stderr(), "\r\nPlatypus: "+text+"\r\n") }()
+	w := sshserve.Watch{Notice: answer.GetNotice(), Ended: func(sshserve.End) { a.wire.ended(start.GetId()) }}
+	if answer.GetRecord() {
+		tell := func(t *v2pb.SshTerminal) {
+			t.Id = start.GetId()
+			_ = a.wire.send(&v2pb.SshFrame{Payload: &v2pb.SshFrame_Terminal{Terminal: t}})
+		}
+		w.Input = func(b []byte) { tell(&v2pb.SshTerminal{What: &v2pb.SshTerminal_Input{Input: b}}) }
+		w.Output = func(b []byte) { tell(&v2pb.SshTerminal{What: &v2pb.SshTerminal_Output{Output: b}}) }
+		w.Resize = func(cols, rows uint16) {
+			tell(&v2pb.SshTerminal{What: &v2pb.SshTerminal_Resize{Resize: &v2pb.WindowSize{Cols: uint32(cols), Rows: uint32(rows)}}})
 		}
 	}
-}
-
-func (s *server) connectSocket(ch ssh.NewChannel) {
-	var to struct {
-		Path     string
-		Reserved string
-		Unused   uint32
-	}
-	if ssh.Unmarshal(ch.ExtraData(), &to) != nil {
-		_ = ch.Reject(ssh.ConnectionFailed, "not a target")
-		return
-	}
-	s.connect(ch, "unix", to.Path)
-}
-
-func (s *server) connect(ch ssh.NewChannel, network, target string) {
-	if s.portless {
-		const why = "the agent of this host runs with --no-forwarding, so ssh reaches no ports here, and VS Code does not work"
-		_ = ch.Reject(ssh.Prohibited, why)
-		s.sayInTerminals(why)
-		return
-	}
-	if err := s.tellTarget(target); err != nil {
-		_ = ch.Reject(ssh.Prohibited, err.Error())
-		return
-	}
-	conn, err := net.DialTimeout(network, target, dialTimeout)
-	if err != nil {
-		_ = ch.Reject(ssh.ConnectionFailed, err.Error())
-		return
-	}
-	defer func() { _ = conn.Close() }()
-	c, reqs, err := ch.Accept()
-	if err != nil {
-		return
-	}
-	go ssh.DiscardRequests(reqs)
-	defer func() { _ = c.Close() }()
-	var both sync.WaitGroup
-	both.Go(func() { _, _ = io.Copy(c, conn); _ = c.CloseWrite() })
-	both.Go(func() {
-		_, _ = io.Copy(conn, c)
-		if w, ok := conn.(interface{ CloseWrite() error }); ok {
-			_ = w.CloseWrite()
-		}
-	})
-	both.Wait()
+	return w, nil
 }
 
 // tellTarget asks the server about the first connection to a target.
-func (s *server) tellTarget(target string) error {
-	s.mu.Lock()
-	known := s.targets[target]
-	s.mu.Unlock()
+func (a *asker) tellTarget(ctx context.Context, target string) error {
+	a.mu.Lock()
+	known := a.targets[target]
+	a.mu.Unlock()
 	if known {
 		return nil
 	}
-	if _, err := s.wire.ask(&v2pb.SshStart{Kind: v2pb.SshStart_KIND_CONNECT, Text: target}); err != nil {
+	if _, err := a.wire.ask(ctx, &v2pb.SshStart{Kind: v2pb.SshStart_KIND_CONNECT, Text: target}); err != nil {
 		return err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if len(s.targets) < maxTargets {
-		s.targets[target] = true
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if len(a.targets) < maxTargets {
+		a.targets[target] = true
 	}
 	return nil
-}
-
-// began notes a session with a program, for sayInTerminals.
-func (s *server) began(one *session) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.running[one] = struct{}{}
-}
-
-func (s *server) finished(one *session) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.running, one)
-}
-
-// failed says on the error output of the client why something did not start.
-func failed(ch ssh.Channel, err error) {
-	_, _ = io.WriteString(ch.Stderr(), "Platypus: "+err.Error()+"\r\n")
-	_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Code uint32 }{255}))
-	_ = ch.Close()
 }
 
 // Main is the program that Serve starts. args are what that gave it.
@@ -243,8 +117,8 @@ func Main(args []string) int {
 	// This process must live until it has ended what it started, also when the
 	// agent is gone and nobody reads the output, or Ctrl+C reached both.
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
 	name, home, env := surroundings()
 	if err := os.Chdir(home); err != nil {
 		home = "/"
@@ -255,7 +129,7 @@ func Main(args []string) int {
 	if hello.send(&v2pb.SshFrame{Payload: &v2pb.SshFrame_Ready{Ready: &v2pb.SshReady{User: name}}}) != nil {
 		return 1
 	}
-	if err := serve(os.Stdin, out, stop, home, env, portless); err != nil {
+	if err := serve(ctx, os.Stdin, out, home, env, portless); err != nil {
 		_, _ = io.WriteString(os.Stderr, err.Error())
 		return 1
 	}

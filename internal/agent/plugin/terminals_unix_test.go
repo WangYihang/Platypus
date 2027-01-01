@@ -6,12 +6,12 @@ import (
 	"os/exec"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/agent/ptyproc"
+	"github.com/WangYihang/Platypus/pkg/ssh/ptyproc"
 )
 
-func startTerminal(t *testing.T) ptyproc.Session {
+func startTerminal(t *testing.T) *ptyproc.Terminal {
 	t.Helper()
-	s, err := ptyproc.Start(exec.Command("/bin/sh", "-c", "read line"), nil, 80, 24)
+	s, err := ptyproc.Start(exec.Command("/bin/sh", "-c", "read line"), ptyproc.Options{Cols: 80, Rows: 24})
 	if err != nil {
 		t.Fatal(err)
 	}

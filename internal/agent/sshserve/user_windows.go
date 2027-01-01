@@ -4,13 +4,11 @@ import (
 	"cmp"
 	"errors"
 	"os"
-	"os/exec"
 	"os/user"
-	"syscall"
 
 	"golang.org/x/sys/windows"
 
-	"github.com/WangYihang/Platypus/internal/agent/ptyproc"
+	"github.com/WangYihang/Platypus/internal/agent/winjob"
 )
 
 // become puts this process into a job that ends with it, and so all that the
@@ -21,7 +19,7 @@ func become(ids []string) error {
 		return errors.New("the agent cannot become another user on Windows")
 	}
 	// Its handle stays open for as long as the process lives.
-	if ptyproc.NewJob(windows.CurrentProcess(), windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE) == 0 {
+	if winjob.New(windows.CurrentProcess(), windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE) == 0 {
 		return errors.New("no job object for what ssh starts")
 	}
 	return nil
@@ -33,69 +31,4 @@ func surroundings() (name, home string, env []string) {
 		name, home = me.Username, cmp.Or(home, me.HomeDir)
 	}
 	return cmp.Or(name, os.Getenv("USERNAME")), cmp.Or(home, `C:\`), os.Environ()
-}
-
-const otherShell = "cmd.exe"
-
-// shell is PowerShell, or cmd.exe on a system without it.
-func shell() string {
-	if ps, err := exec.LookPath("powershell.exe"); err == nil {
-		return ps
-	}
-	return otherShell
-}
-
-// afterCommand makes PowerShell exit with the code of the program that the
-// command ran. By itself it knows only 0 and 1.
-const afterCommand = "\n$platypus_ok = $?\nif ($LASTEXITCODE) { exit $LASTEXITCODE }\nif (-not $platypus_ok) { exit 1 }"
-
-// shellCommand is the shell that a terminal of Platypus opens on Windows,
-// PowerShell or else cmd.exe, with a command or without.
-func shellCommand(command string) (*exec.Cmd, error) {
-	if ps := shell(); ps != otherShell {
-		if command == "" {
-			return exec.Command(ps), nil //nolint:gosec // G204: PowerShell of the system
-		}
-		return exec.Command(ps, "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command+afterCommand), nil //nolint:gosec // G204: what the person may do is asked before
-	}
-	cmd := exec.Command(otherShell)
-	if command != "" {
-		cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `cmd.exe /s /c "` + command + `"`}
-	}
-	return cmd, cmd.Err
-}
-
-// detach starts cmd without a window; the agent, a service, has no console.
-func detach(cmd *exec.Cmd) {
-	if cmd.SysProcAttr == nil {
-		cmd.SysProcAttr = &syscall.SysProcAttr{}
-	}
-	cmd.SysProcAttr.CreationFlags |= windows.CREATE_NO_WINDOW
-}
-
-func hangUp(p *program) { kill(p) }
-
-func kill(p *program) {
-	if p.pty != nil {
-		_ = p.pty.Kill()
-		return
-	}
-	_ = p.cmd.Process.Kill()
-}
-
-func sendSignal(cmd *exec.Cmd, name string) bool {
-	switch name {
-	case "INT", "TERM", "KILL", "QUIT", "HUP":
-		return cmd.Process != nil && cmd.Process.Kill() == nil
-	}
-	return false
-}
-
-// howEnded gives a code of which ssh passes on the last byte: 256 is no
-// success.
-func howEnded(_ *exec.Cmd, code int) (exit int, signal string) {
-	if code != 0 && code&0xff == 0 {
-		return 255, ""
-	}
-	return code, ""
 }

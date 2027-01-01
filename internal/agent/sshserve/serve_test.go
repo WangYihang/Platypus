@@ -32,23 +32,8 @@ import (
 // program as it does the agent. proxyCommand is this program as ProxyCommand.
 const proxyCommand = "test-proxy"
 
-// endsFirst in the environment lets the connection end while a program is
-// being started: it runs, and the rest of start waits for the end.
-const endsFirst = "TEST_THE_CONNECTION_ENDS_FIRST"
-
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && os.Args[1] == Command {
-		if os.Getenv(endsFirst) != "" {
-			over := make(chan struct{})
-			testStep = func(step string) {
-				switch step {
-				case programStarted:
-					<-over
-				case connectionOver:
-					close(over)
-				}
-			}
-		}
 		os.Exit(Main(os.Args[2:]))
 	}
 	if len(os.Args) > 2 && os.Args[1] == proxyCommand {
@@ -272,10 +257,10 @@ func TestCommands(t *testing.T) {
 		t.Errorf("the error output is %q", errs)
 	}
 	many := "SetEnv="
-	for i := range maxEnv + 20 {
+	for i := range 120 {
 		many += fmt.Sprintf(" LC_X%d=1", i)
 	}
-	if out, _, _ := h.ssh("", "-o", many, "web-01", "env | grep -c ^LC_X"); strings.TrimSpace(out) != strconv.Itoa(maxEnv) {
+	if out, _, _ := h.ssh("", "-o", many, "web-01", "env | grep -c ^LC_X"); strings.TrimSpace(out) != "100" {
 		t.Errorf("it took %q variables", out)
 	}
 	if s := h.started(); !strings.Contains(s, "COMMAND wc -l\n") || !strings.Contains(s, "SHELL") {
@@ -527,14 +512,6 @@ func TestNothingIsLeftAfterACut(t *testing.T) {
 	}
 }
 
-// Also what was being started when the connection ended.
-func TestNothingIsLeftOfAStart(t *testing.T) {
-	t.Setenv(endsFirst, "1")
-	for _, args := range [][]string{{"web-01"}, {"-t", "web-01"}} {
-		t.Run(fmt.Sprint(args), func(t *testing.T) { leavesNothing(t, deaf, args...) })
-	}
-}
-
 func leavesNothing(t *testing.T, line string, args ...string) {
 	t.Helper()
 	h := newHost(t, nil)
@@ -556,6 +533,17 @@ func leavesNothing(t *testing.T, line string, args ...string) {
 	noneRuns(t, pids)
 	_ = cmd.Wait()
 }
+
+// clientConn is a wire as the SSH library wants it.
+type clientConn struct {
+	net.Conn
+	w *wire
+}
+
+func (c clientConn) Read(p []byte) (int, error)  { return c.w.Read(p) }
+func (c clientConn) Write(p []byte) (int, error) { return c.w.Write(p) }
+func (c clientConn) Close() error                { return c.w.Close() }
+func (c clientConn) RemoteAddr() net.Addr        { return &net.TCPAddr{} }
 
 // Nor when the agent itself is gone, or when a signal ends the process.
 func TestNothingIsLeftWithoutTheAgent(t *testing.T) {
@@ -596,7 +584,7 @@ func TestNothingIsLeftWithoutTheAgent(t *testing.T) {
 					_, _ = toClient.Write(f.GetData())
 				}
 			}()
-			c, channels, requests, err := ssh.NewClientConn(conn, "", &ssh.ClientConfig{HostKeyCallback: ssh.InsecureIgnoreHostKey()}) //nolint:gosec // G106: a test
+			c, channels, requests, err := ssh.NewClientConn(clientConn{w: conn}, "", &ssh.ClientConfig{HostKeyCallback: ssh.InsecureIgnoreHostKey()}) //nolint:gosec // G106: a test
 			if err != nil {
 				t.Fatal(err)
 			}

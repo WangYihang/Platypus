@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/WangYihang/Platypus/internal/agent/ptyproc"
+	"github.com/WangYihang/Platypus/internal/agent/winjob"
 )
 
 // runTree is cmd.Run, except that the end of cmd's context kills what the
@@ -37,7 +37,7 @@ func runTree(cmd *exec.Cmd) error {
 	err := cmd.Start()
 	if err == nil {
 		// Without a job, Cancel kills the command alone.
-		_ = cmd.Process.WithHandle(func(h uintptr) { job = ptyproc.NewJob(windows.Handle(h), 0) })
+		_ = cmd.Process.WithHandle(func(h uintptr) { job = winjob.New(windows.Handle(h), 0) })
 	}
 	mu.Unlock()
 	if err != nil {
