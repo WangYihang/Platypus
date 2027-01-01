@@ -28,6 +28,12 @@ list:
   risk:
     h: What the risk means
     p: It is the highest risk of the permissions a plugin asks for, and describes what a hostile plugin could do with them.
+  # Shown once the downloads are counted (downloads.ts).
+  downloads:
+    h: How downloads are counted
+    text:
+      - Nobody is asked. Cloudflare counts how often each file of this website is fetched. Once a day we take from that how often servers downloaded each version of a plugin, and keep only this number and the day. No addresses are kept, and nothing is added to servers or agents.
+      - So every server that installs a plugin from the official directory is counted, also one that shares no usage statistics. Whoever does not want that can use a copy of the directory in their own network.
   publish:
     h: Publish a plugin
     p: 'Open a pull request with your signed plugin; every version is checked automatically and reviewed by a person. The <a href="{repository}/blob/main/docs/plugins/PUBLISHING.md">guide to publishing</a> has the steps.'
