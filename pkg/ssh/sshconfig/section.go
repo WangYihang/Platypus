@@ -5,6 +5,7 @@ import (
 	"os"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -13,8 +14,8 @@ import (
 
 var (
 	validName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
-	// validToken has at least one token of ssh, and nothing that a shell reads.
-	validToken = regexp.MustCompile(`^[A-Za-z0-9._=-]*(%[nhpr][A-Za-z0-9._=-]*)+$`)
+	// validToken has nothing that a shell reads.
+	validToken = regexp.MustCompile(`^([A-Za-z0-9._=-]|%[nhpr])+$`)
 	// plain is a word that a POSIX shell takes as it is.
 	plain = regexp.MustCompile(`^[\w@%+=:,./-]+$`)
 )
@@ -54,7 +55,10 @@ func (s Section) checkCommand() error {
 			return invalid("argument", a)
 		}
 	}
-	for _, t := range s.Tokens {
+	if len(s.OtherUser) > 0 && s.User == "" {
+		return errors.New("sshconfig: OtherUser needs a User")
+	}
+	for _, t := range slices.Concat(s.Tokens, s.OtherUser) {
 		if !validToken.MatchString(t) {
 			return invalid("token", t)
 		}
@@ -64,22 +68,30 @@ func (s Section) checkCommand() error {
 
 // text is the section as in the file, after its title.
 func (s Section) text() string {
-	text := "Host " + strings.Join(s.Hosts, " ") + "\n"
+	host := "Host " + strings.Join(s.Hosts, " ") + "\n"
+	command := "  ProxyCommand " + s.proxyCommand(s.Tokens, runtime.GOOS) + "\n"
+	rest := "  StrictHostKeyChecking no\n  UserKnownHostsFile " + os.DevNull + "\n  LogLevel ERROR\n  ServerAliveInterval 30\n"
 	if s.User != "" {
-		text += "  User " + s.User + "\n"
+		host += "  User " + s.User + "\n"
 	}
-	return text + "  ProxyCommand " + s.proxyCommand(runtime.GOOS) + "\n" +
-		"  StrictHostKeyChecking no\n  UserKnownHostsFile " + os.DevNull + "\n  LogLevel ERROR\n  ServerAliveInterval 30\n"
+	if len(s.OtherUser) == 0 {
+		return host + command + rest
+	}
+	// What comes first counts. Host and not Match a second time, as Match takes
+	// capitals for small letters, and would take a host of somebody else.
+	return host + rest +
+		"Match originalhost " + strings.Join(s.Hosts, ",") + " user " + s.User + "\n" + command +
+		"Host " + strings.Join(s.Hosts, " ") + "\n  ProxyCommand " + s.proxyCommand(s.OtherUser, runtime.GOOS) + "\n"
 }
 
 // proxyCommand is the line that ssh runs. ssh turns %% into % in it.
-func (s Section) proxyCommand(system string) string {
+func (s Section) proxyCommand(tokens []string, system string) string {
 	line := quote(s.Program, system)
 	for _, a := range s.Args {
 		line += " " + quote(a, system)
 	}
 	line = strings.ReplaceAll(line, "%", "%%")
-	for _, t := range s.Tokens {
+	for _, t := range tokens {
 		line += " " + t
 	}
 	return line

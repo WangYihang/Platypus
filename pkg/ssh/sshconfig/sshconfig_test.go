@@ -166,12 +166,14 @@ func TestRefuses(t *testing.T) {
 		"argument, a return":  func(s *Section) { s.Args = []string{"a\rb"} },
 		"argument, a NUL":     func(s *Section) { s.Args = []string{"a\x00b"} },
 		"argument, a quote":   func(s *Section) { s.Args = []string{`a"b`} },
-		"token without one":   func(s *Section) { s.Tokens = []string{"--user"} },
+		"token, empty":        func(s *Section) { s.Tokens = []string{""} },
 		"token, a shell":      func(s *Section) { s.Tokens = []string{"%n;id"} },
 		"token, two words":    func(s *Section) { s.Tokens = []string{"%n x"} },
 		"token, another one":  func(s *Section) { s.Tokens = []string{"%C"} },
 		"token, two percents": func(s *Section) { s.Tokens = []string{"%%n"} },
 		"token, a line":       func(s *Section) { s.Tokens = []string{"%n\n"} },
+		"other user, a token": func(s *Section) { s.User, s.OtherUser = "a", []string{"%n;id"} },
+		"other, and no user":  func(s *Section) { s.OtherUser = []string{"%n"} },
 	} {
 		s := section("a", "web-01")
 		change(&s)
@@ -239,5 +241,30 @@ func TestSSHRunsTheProgram(t *testing.T) {
 	t.Logf("ssh: %s", said)
 	if got, want := read(t, out), strings.Join(append(args, "--user=somebody", "web-01"), "\n")+"\n"; got != want {
 		t.Errorf("the program got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// ssh itself says whether another user was given, and leaves other hosts alone.
+func TestSSHKnowsAnotherUser(t *testing.T) {
+	ssh, err := exec.LookPath("ssh")
+	if err != nil {
+		t.Skip("needs ssh")
+	}
+	f := File{Name: "example_config", Dir: filepath.Join(t.TempDir(), ".ssh")}
+	set(t, f, Section{Title: "a", Hosts: []string{"web-01", "DB"}, User: "somebody", Program: "/bin/example", Tokens: []string{"--same=%n"}, OtherUser: []string{"--other", "%n"}})
+	set(t, f, Section{Title: "b", Hosts: []string{"web-02"}, User: "somebody", Program: "/bin/b", Tokens: []string{"%n"}, OtherUser: []string{"--other=%n"}})
+	for host, want := range map[string]string{
+		"web-01": "/bin/example --same=%n", "somebody@web-01": "/bin/example --same=%n", "root@web-01": "/bin/example --other %n",
+		"DB": "/bin/example --same=%n", "root@DB": "/bin/example --other %n", "root@db": "",
+		"web-02": "/bin/b %n", "root@web-02": "/bin/b --other=%n", "web-03": "", "root@web-03": "",
+	} {
+		out, err := exec.CommandContext(t.Context(), ssh, "-F", filepath.Join(f.Dir, f.Name), "-G", host).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		_, after, _ := strings.Cut("\n"+strings.ReplaceAll(string(out), "\r", ""), "\nproxycommand ")
+		if got, _, _ := strings.Cut(after, "\n"); got != want {
+			t.Errorf("%s: %q, want %q", host, got, want)
+		}
 	}
 }

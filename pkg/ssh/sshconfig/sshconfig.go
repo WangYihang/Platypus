@@ -59,6 +59,15 @@ type Section struct {
 	// %r is what somebody typed or a URL named, and ssh before 9.6 puts it before a
 	// shell without a check (CVE-2023-51385).
 	Tokens []string
+	// OtherUser, if set, takes the place of Tokens when the person gave ssh another
+	// user than User, which then must be set: ssh root@web-01. ssh itself compares
+	// them. The program does not get the name, but your server does, in the SSH
+	// protocol: as Request.User in package sshserve.
+	//
+	// ssh takes capitals for small letters there. So with a host WEB in one section
+	// and web in another, both with OtherUser, ssh USER@web with User written out
+	// runs the program of the section that comes first.
+	OtherUser []string
 }
 
 // Use says where a name is in use.

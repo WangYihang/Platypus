@@ -30,6 +30,8 @@ gets a shell as the user of your process, if your `Allow` does not say no. So:
   secrets in it.
 - Forwarding reaches only ports of localhost, until you set `Target`. Think before you
   allow sockets there: that of Docker, for example, makes its user root.
+- `Request.User`, as in `ssh root@web-01`, is only what the client says. Programs run as the
+  user of your process in any case; refuse in `Allow` a name that promises another one.
 - The host key is new for each connection, and `sshconfig` tells ssh not to check it.
   Your transport has to prove which machine this is.
 - To run programs as another user, start a process as that user and call `Serve` in it.
@@ -72,6 +74,8 @@ err := sshconfig.File{
 	Tokens:  []string{"%n"},
 })
 ```
+
+With `User` and `OtherUser` too, your program hears whether somebody gave ssh another user.
 
 `ssh web-01` then runs `/usr/local/bin/example connect web-01`, which has to open the
 stream to that machine and copy it to and from its standard input and output. Each

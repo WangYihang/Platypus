@@ -115,6 +115,11 @@ type Request struct {
 	// Terminal: the shell or command runs on a terminal, of this size.
 	Terminal   bool
 	Cols, Rows uint16
+	// User is the one that the client named, as in ssh root@host. It is only a claim:
+	// nobody has checked it, and the program runs as the user of this process in any
+	// case. It may be empty, long or have any bytes, so make it safe before you show
+	// or store it.
+	User string
 }
 
 // Target is where a forwarded connection leads.

@@ -481,6 +481,18 @@ func TestTargets(t *testing.T) {
 	}
 }
 
+// Allow hears which user the client named, also for a port.
+func TestUser(t *testing.T) {
+	h := newHost(t, Options{})
+	_, _, _ = h.ssh("", "-l", "root", "web-01", "true")
+	_, _, _ = h.ssh("x", "-l", "deploy", "-W", "localhost:"+echo(t), "web-01")
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.asked) != 2 || h.asked[0].User != "root" || h.asked[1].User != "deploy" {
+		t.Errorf("it asked for %+v", h.asked)
+	}
+}
+
 // A socket is no port of localhost: only Target can allow it.
 func TestSockets(t *testing.T) {
 	h := newHost(t, Options{}) // for a short folder

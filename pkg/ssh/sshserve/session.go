@@ -143,7 +143,7 @@ func (s *session) resize(payload []byte) bool {
 
 // begin starts what the session is for, once.
 func (s *session) begin(r *ssh.Request) bool {
-	what := Request{Kind: Shell, Text: s.server.shell}
+	what := Request{Kind: Shell, Text: s.server.shell, User: s.server.user}
 	if r.Type != "shell" {
 		var c struct{ Text string }
 		if ssh.Unmarshal(r.Payload, &c) != nil {

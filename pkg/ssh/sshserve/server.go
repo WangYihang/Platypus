@@ -32,6 +32,7 @@ type server struct {
 
 	home, shell string
 	env         []string
+	user        string // that the client named
 
 	mu      sync.Mutex
 	running map[*session]struct{}
@@ -71,6 +72,7 @@ func (s *server) serve() error {
 	if err != nil {
 		return err
 	}
+	s.user = conn.User()
 	go ssh.DiscardRequests(requests) // ssh -R among them; the answer to a keepalive is a no
 	open := make(chan struct{}, maxChannels)
 	var all sync.WaitGroup
@@ -162,7 +164,7 @@ func (s *server) connect(ch ssh.NewChannel, t Target) {
 		_ = ch.Reject(ssh.ConnectionFailed, "not a target")
 		return
 	}
-	watch, err := s.allow(Request{Kind: Forward, Text: t.String(), Target: t})
+	watch, err := s.allow(Request{Kind: Forward, Text: t.String(), Target: t, User: s.user})
 	if err != nil {
 		_ = ch.Reject(ssh.Prohibited, err.Error())
 		return
