@@ -61,6 +61,7 @@ page:
   downloads:
     h: Downloads
     text: "Since {day}, all versions. Not the number of installations: a server downloads a version and can install it on many hosts."
+    how: How it is counted
   risk: Risk
   read: Read more
   guide: Guide

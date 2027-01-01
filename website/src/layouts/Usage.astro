@@ -3,6 +3,7 @@
 // sends, and the privacy notice. Its words are in src/i18n/, those of the
 // fields where the server has them too.
 import Base from "./Base.astro";
+import { readDownloads } from "../lib/data.ts";
 import { dayIn, langOf } from "../lib/i18n.ts";
 import { inUse, readUsage, readUsageFields, valuesOf } from "../lib/usage.ts";
 import { fill, words } from "../lib/words.ts";
@@ -54,6 +55,10 @@ const [before, ...codes] = t.off.text.split("`");
       <h2>{t.off.h}</h2>
       <p>{before}{codes.map((s, i) => (i % 2 ? s : <code>{s}</code>))}</p>
     </section>
+    {readDownloads().since && <section id="downloads">
+      <h2>{t.downloads.h}</h2>
+      {t.downloads.text.map((p) => <p>{p}</p>)}
+    </section>}
     <section>
       <h2>{t.responsible.h}</h2>
       <dl>{t.responsible.rows.map((r) => <div><dt>{r.what}</dt><dd>{r.text}</dd></div>)}</dl>
