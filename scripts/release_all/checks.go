@@ -213,7 +213,7 @@ func (r *release) checkMainRelease(ctx context.Context) {
 		r.problem("git config --global user.name … and user.email …", "git does not know who you are: %v", err)
 	}
 	if room, err := diskfree.Of(r.root); err == nil && room.Free < r.room {
-		r.problem("docker buildx prune, or scripts/task clean", "only %d GB are free here; a release needs about %d", room.Free>>30, r.room>>30)
+		r.problem("docker buildx prune, go clean -cache, or scripts/task clean", "only %d GB are free here; a release with empty caches takes about %d", room.Free>>30, r.room>>30)
 	}
 	r.checkKey(ctx)
 	r.checkGitHub(ctx)

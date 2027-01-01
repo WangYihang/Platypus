@@ -100,9 +100,9 @@ func production(root string) outside {
 			}
 		},
 		out: os.Stdout,
-		// An estimate: the binaries, both images for two processors, the caches,
-		// and the sources once more for the clients.
-		room: 20 << 30,
+		// Measured with empty caches for v2.14.0: 13 GB of Go's cache, 12 of Docker
+		// with the images for two processors, 3 of dist/, build/ and node_modules/.
+		room: 30 << 30,
 		at: places{
 			origins:    []string{"github.com/wangyihang/platypus"},
 			github:     "https://github.com",
