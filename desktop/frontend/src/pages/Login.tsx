@@ -18,7 +18,6 @@ import { SignInCodeField, useSignInCode } from "../components/CodeField";
 import { ApiError } from "../lib/apiError";
 import { bootstrap, InvalidCredentialsError, login } from "../lib/auth";
 import { initialBootstrapSecret } from "../lib/bootstrapLink";
-import { showAdminCreatedToast } from "../lib/bootstrapToast";
 import { defaultServerURL, getServer, listServers } from "../lib/servers";
 import { returnTo } from "../layout/Redirect";
 import { longEnough, passwordRefused, tooShort, useShortestPassword } from "../lib/newPassword";
@@ -139,7 +138,6 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
         setBusy(true);
         try {
             await bootstrap(pinnedProfile ?? v.url, v.secret, v.username, v.password);
-            showAdminCreatedToast();
             void navigate(PROTECT, { replace: true, state: protectState(state) });
         } catch (err) {
             if (err instanceof InvalidCredentialsError) {

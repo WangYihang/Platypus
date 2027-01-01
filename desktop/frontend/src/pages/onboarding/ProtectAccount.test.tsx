@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({ newSecondFactor: vi.fn(), setSecondFactor: vi.fn
 const passkeys = vi.hoisted(() => ({ listPasskeys: vi.fn(), newPasskey: vi.fn(), addPasskey: vi.fn() }));
 const works = vi.hoisted(() => ({ here: false }));
 const signInWithPasskey = vi.hoisted(() => vi.fn());
+const showAdminCreatedToast = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", () => api);
 // A build without a receiver, as every one that is not a release: no question after the step.
 vi.mock("@/lib/api/usageStatistics", () => ({ getUsageStatistics: () => Promise.resolve({ available: false, ask: false, sharing: false }), shareUsageStatistics: vi.fn() }));
@@ -22,6 +23,8 @@ vi.mock("@/lib/auth", () => ({
     getSessionUser: () => ({ id: "u", username: "admin" }),
     forgetTypedPassword: vi.fn(),
 }));
+
+vi.mock("@/lib/bootstrapToast", () => ({ showAdminCreatedToast }));
 
 import ProtectAccount from "./ProtectAccount";
 import { PROTECT, protectState } from "./protect";
@@ -60,9 +63,11 @@ describe("<ProtectAccount>", () => {
     it("requires nothing of anybody after Not now, also with everybody ticked", async () => {
         const user = open();
         expect(await screen.findByRole("checkbox", { name: "Require this of everybody" })).toBeChecked();
+        expect(showAdminCreatedToast).not.toHaveBeenCalled(); // it would cover the buttons on a phone
         await press(user, "Not now");
         await after();
         expect(did).toEqual([]);
+        expect(showAdminCreatedToast).toHaveBeenCalledOnce();
     });
 
     it("requires it of everybody only after the app has worked and the codes are saved", async () => {

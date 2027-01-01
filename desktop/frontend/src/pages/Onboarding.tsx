@@ -24,7 +24,6 @@ import {
     probeServer,
     InvalidCredentialsError,
 } from "../lib/auth";
-import { showAdminCreatedToast } from "../lib/bootstrapToast";
 import { longEnough, passwordRefused, tooShort } from "../lib/newPassword";
 
 import BootstrapStep from "./onboarding/BootstrapStep";
@@ -152,7 +151,6 @@ export default function Onboarding() {
         const profile = addServer({ name: displayName, url });
         try {
             await bootstrap(profile, secret, bootstrapUsername, bootstrapPassword);
-            showAdminCreatedToast();
             void navigate(PROTECT, { replace: true, state: protectState(state) });
         } catch (err) {
             if (err instanceof InvalidCredentialsError) setWrongSecret(true);

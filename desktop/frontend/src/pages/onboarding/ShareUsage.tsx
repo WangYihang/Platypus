@@ -35,7 +35,7 @@ export default function ShareUsage({ onDone }: { onDone: () => void }) {
 function Question({ state, onDone }: { state: UsageStatistics; onDone: () => void }) {
     const t = useT();
     const heading = usePageTitle();
-    const answer = useAnswer();
+    const answer = useAnswer("top-center"); // not over the buttons
     const client = useQueryClient();
     // The answer is no from here on: whoever closes the page has not agreed and
     // is not asked again. Share waits for it, so that it comes after it.

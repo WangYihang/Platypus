@@ -15,6 +15,7 @@ import { returnTo } from "@/layout/Redirect";
 import { updateSetting } from "@/lib/api";
 import { listPasskeys } from "@/lib/api/passkeys";
 import { forgetTypedPassword, getSession } from "@/lib/auth";
+import { showAdminCreatedToast } from "@/lib/bootstrapToast";
 import { humanizeError } from "@/lib/humanizeError";
 import { usePageTitle } from "@/lib/pageTitle";
 import { signInWithPasskey } from "@/lib/passkeySignIn";
@@ -30,6 +31,9 @@ import ShareUsage from "./ShareUsage";
 
 type Way = "passkey" | "app";
 
+// At the top, where a message covers no button of the next step on a phone.
+const top = { position: "top-center" } as const;
+
 // ProtectAccount is the step after the first administrator was created: a
 // passkey or an app for the account, and to require one of everybody. All of it
 // can be left for later. Nothing is required of anybody before the user's own
@@ -40,7 +44,12 @@ export default function ProtectAccount() {
     const navigate = useNavigate();
     const [over, setOver] = useState(false);
     const next = returnTo(state);
-    const leave = useCallback(() => void navigate(next, { replace: true }), [navigate, next]);
+    // That the administrator was created is said after the last step: the message
+    // stays until it is closed, and on a phone it covers the buttons of the steps.
+    const leave = useCallback(() => {
+        showAdminCreatedToast();
+        void navigate(next, { replace: true });
+    }, [navigate, next]);
     if (!isFirstAdmin(state)) return <Navigate to="/" replace />;
     return over ? <ShareUsage onDone={leave} /> : <Protect leave={() => setOver(true)} />;
 }
@@ -58,9 +67,9 @@ function Protect({ leave }: { leave: () => void }) {
         if (everybody) {
             try {
                 await updateSetting("auth.require_second_factor", "everybody");
-                toast.success(t("onboarding:protect.required"));
+                toast.success(t("onboarding:protect.required"), top);
             } catch (e) {
-                toast.error(t("onboarding:protect.notRequired", { error: humanizeError(e) }));
+                toast.error(t("onboarding:protect.notRequired", { error: humanizeError(e) }), top);
             }
         }
         leave();
@@ -97,7 +106,7 @@ function Protect({ leave }: { leave: () => void }) {
                     typedPassword={session?.typedPassword}
                     onClose={() => setDoing(undefined)}
                     onDone={async (message) => {
-                        toast.success(message);
+                        toast.success(message, top);
                         // The server lets only somebody who signed in with a passkey require it.
                         if (everybody) setDoing("try");
                         else leave();
