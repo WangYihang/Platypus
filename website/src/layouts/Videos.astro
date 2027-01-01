@@ -1,0 +1,42 @@
+---
+// All films in the language of the page (data/films.yaml).
+import Base from "./Base.astro";
+import Film from "../components/Film.astro";
+import { listed } from "../lib/films.ts";
+import { langOf } from "../lib/i18n.ts";
+import { guideLinks } from "../lib/related.ts";
+import { BASE } from "../../site.config.ts";
+
+const lang = langOf(Astro.url.pathname.slice(BASE.length));
+const t = lang === "en"
+  ? { title: "Videos", pageTitle: "Videos, Platypus", description: "Videos of some features of Platypus.", lead: "Some features of Platypus.", docs: "Docs: " }
+  : { title: "视频", pageTitle: "视频，Platypus", description: "Platypus 部分功能的演示视频。", lead: "Platypus 部分功能的演示。", docs: "文档：" };
+
+const films = await Promise.all(listed(lang).map(async (film) => ({ film, guides: await guideLinks(film.guide ? [film.guide] : [], lang) })));
+---
+<Base title={t.pageTitle} description={t.description} crumb={t.title}>
+  <div class="wrap page">
+    <div class="page-head">
+      <h1>{t.title}</h1>
+      <p class="lead">{t.lead}</p>
+    </div>
+    <ul>
+      {films.map(({ film, guides }) => (
+        <li>
+          <Film film={film} caption={false} />
+          <h2 id={film.id}>{film.instead.map((id) => <span id={id} />)}{film.title}</h2>
+          <p class="small soft">{film.text}</p>
+          {guides.map((x) => <p class="small"><a href={x.href}>{t.docs}{x.text}</a></p>)}
+        </li>
+      ))}
+    </ul>
+  </div>
+</Base>
+<style>
+  ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 32px; margin-bottom: -46px; padding: 0; list-style: none; }
+  /* The titles, texts and links of a row begin at the same height. */
+  li { display: grid; grid-row: span 4; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); padding-bottom: 46px; }
+  h2 { margin-top: 8px; font-size: 18px; }
+  li p { text-wrap: pretty; }
+  @media (max-width: 800px) { ul { grid-template-columns: minmax(0, 1fr); } }
+</style>

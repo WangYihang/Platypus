@@ -63,7 +63,7 @@ const t = landing(lang, { release: RELEASE.slice(1) });
       <p>{t.agent.p}</p>
       <p class="small"><a href={`${inLang(lang, urlOf(main, "mcp.md"))}#cloud-agents`}>{t.agent.guide}</a></p>
     </div>
-    {agentFilm ? <Film film={agentFilm} lang={lang} caption={false} diagram /> : <div class="shot"><Image src={picture("ai-agents", lang)} alt={t.agent.alt} widths={[700, 1200, 1600, 2240]} sizes="(max-width: 900px) 100vw, 770px" /></div>}
+    {agentFilm ? <Film film={agentFilm} caption={false} diagram /> : <div class="shot"><Image src={picture("ai-agents", lang)} alt={t.agent.alt} widths={[700, 1200, 1600, 2240]} sizes="(max-width: 900px) 100vw, 770px" /></div>}
   </section>
 
   {film && (
@@ -73,7 +73,7 @@ const t = landing(lang, { release: RELEASE.slice(1) });
         <p>{film.text}</p>
         {film.more && <p class="small"><a href={inLang(lang, urlOf(main, film.more))}>{t.screens.more}<span class="vh">{lang === "en" ? ": " : "："}{titles[film.more]}</span></a></p>}
       </div>
-      <Film film={film} lang={lang} caption={false} diagram />
+      <Film film={film} caption={false} diagram />
     </section>
   )}
 
