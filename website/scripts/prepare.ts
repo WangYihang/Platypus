@@ -5,6 +5,7 @@
 //   public/docs-images/<version>/                       (from docs/screenshots and docs/zh/screenshots)
 //   .versions/<tag>/docs, and which of its translations are older than the English (from the git tags)
 //   .release.json, .figures.json                        (from GitHub, or the copies in data/)
+//   .downloads.json                                     (from the website that is online, or the copy in data/)
 //   .people.json, public/people/                         (from GitHub and Open Collective, or the copies in data/)
 //
 // A package that fails a check stops the build, and so does an index that is not signed.
@@ -15,6 +16,7 @@ import { PLUGIN_INDEX, RECORD, REPO, WEB, directoryIsOpen, readDocs, readPluginI
 import { reason } from "../src/lib/util.ts";
 import { EMBEDDED, systemPlugins, verify, verifyIndex } from "./plugins.ts";
 import { fetchAll, indexed, readEntries, safe } from "./registry.ts";
+import { prepareDownloads } from "./downloads.ts";
 import { prepareFigures } from "./figures.ts";
 import { preparePeople } from "./people.ts";
 import { prepareRelease } from "./release.ts";
@@ -28,7 +30,7 @@ for (const p of systemPlugins()) verify(p, path.join(EMBEDDED, "publisher.pub"))
 rmSync(OUT, { recursive: true, force: true });
 // The site passes the signed index on as it is, with its own copy of each
 // package, so that its author cannot change what was reviewed.
-await prepareRelease();
+await Promise.all([prepareRelease(), prepareDownloads()]);
 const file = path.join(REPO, PLUGIN_INDEX), signed = existsSync(file), open = directoryIsOpen();
 const stop = (why: string): never => { console.error(`\nThe website is NOT built, and the one that is online stays as it is.\n${why}\n`); process.exit(1); };
 if (signed) try { verifyIndex(readFileSync(file), readFileSync(`${file}.minisig`, "utf8")); } catch (e) {

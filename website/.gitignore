@@ -6,6 +6,7 @@ dist/
 .registry/
 .versions/
 .release.json
+.downloads.json
 .figures.json
 .people.json
 # Written by scripts/texts.ts

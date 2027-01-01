@@ -8,11 +8,12 @@ import Risk from "../components/Risk.astro";
 import { short } from "../../scripts/plugins.ts";
 import { type DirectoryEntry, type Pack, installCommand, textsIn } from "../lib/directory.ts";
 import { guideLinks } from "../lib/related.ts";
-import { langOf } from "../lib/i18n.ts";
+import { dayIn, langOf } from "../lib/i18n.ts";
 import { cellOf, targets } from "../lib/matrix.ts";
+import { readDownloads } from "../lib/data.ts";
 import { everything } from "../lib/permissions.ts";
 import { listOf, must, unique } from "../lib/util.ts";
-import { words } from "../lib/words.ts";
+import { fill, words } from "../lib/words.ts";
 import { BASE, REPOSITORY } from "../../site.config.ts";
 
 interface Props { p: DirectoryEntry }
@@ -25,6 +26,9 @@ const on = (text: string, systems: string[]) => text.replace("{systems}", system
 // What a package reads; for some the text belongs to the function.
 const readsOf = (q: Pack) => q.reads ?? q.rows.map((r) => r.reads).filter(Boolean).join(" ");
 const { status } = textsIn(lang);
+// Only the plugins that servers fetch from here; the number is there from 20 on.
+const { since, plugins } = readDownloads();
+const downloads = p.kind === "registry" ? p.packages.reduce((n, q) => n + (plugins[q.id] ?? 0), 0) : 0;
 const guides = await guideLinks(unique(p.rows.flatMap((r) => listOf(r.guide))), lang);
 const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filter((x) => p.rows.some((r) => r.part === x.id));
 ---
@@ -93,6 +97,13 @@ const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filte
       </div>
 
       <aside>
+        {since && downloads > 0 && (
+          <section>
+            <h2 class="side">{t.downloads.h}</h2>
+            <p class="count">{downloads.toLocaleString("en-US")}</p>
+            <p class="small soft">{fill(t.downloads.text, { day: dayIn(lang, since) })} <a href="/plugins/#downloads">{t.downloads.how}</a></p>
+          </section>
+        )}
         <section>
           <h2 class="side">{t.risk}</h2>
           <Risk risk={p.risk} words={w} />
@@ -123,6 +134,7 @@ const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filte
   details summary { cursor: pointer; font-weight: 500; font-size: 15px; }
   details dl { margin-top: 12px; }
   aside p { margin-top: 10px; }
+  aside .count { margin: 0; font-size: 22px; font-weight: 600; }
   dl { font-size: 15px; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 12px; }
   dt { color: var(--color-text-secondary); }
   .read { grid-template-columns: auto minmax(0, 1fr); gap: 10px 24px; }

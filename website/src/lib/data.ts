@@ -175,6 +175,11 @@ export const Figures = z.object({ day: z.string(), stars: some, forks: some, dow
 export type Figures = z.infer<typeof Figures>;
 export const readFigures = () => readJson(Figures, "website/.figures.json");
 
+/** Downloads of plugins: since when is counted, or null if nobody does, and how many each has. */
+export const Downloads = z.object({ since: z.iso.date().nullable(), plugins: z.record(z.string(), z.int().positive()) });
+export type Downloads = z.infer<typeof Downloads>;
+export const readDownloads = () => readJson(Downloads, "website/.downloads.json");
+
 export const Picture = z.object({ width: z.number(), height: z.number(), light: z.boolean() });
 export type Picture = z.infer<typeof Picture>;
 /** Somebody with a name and a picture on the site. */
