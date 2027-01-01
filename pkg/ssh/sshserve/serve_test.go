@@ -17,7 +17,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/creack/pty"
 )
@@ -215,15 +214,6 @@ func (h *host) onTerminal(size *pty.Winsize, args ...string) (*exec.Cmd, *os.Fil
 	}()
 	h.t.Cleanup(func() { _ = cmd.Process.Kill(); _ = tty.Close() })
 	return cmd, tty, func() string { mu.Lock(); defer mu.Unlock(); return out.String() }
-}
-
-func eventually(t *testing.T, what string, ok func() bool) {
-	t.Helper()
-	for end := time.Now().Add(20 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
-		if time.Now().After(end) {
-			t.Fatal("never: " + what)
-		}
-	}
 }
 
 func TestCommands(t *testing.T) {
