@@ -13,7 +13,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/pki"
-	"github.com/WangYihang/Platypus/internal/usage"
 )
 
 // ErrInvalid wraps every validation failure so callers can tell
@@ -245,9 +244,9 @@ func (o *Options) validateUsageStatistics() error {
 func (o *Options) UsageStatisticsOffBy() string {
 	switch {
 	case o.UsageStatistics != "":
-		return usage.OffByOption
+		return "usage_statistics"
 	case o.DoNotTrack != "" && o.DoNotTrack != "0" && !strings.EqualFold(o.DoNotTrack, "false"):
-		return usage.OffByDoNotTrack
+		return "do_not_track"
 	}
 	return ""
 }
