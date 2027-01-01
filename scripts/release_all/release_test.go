@@ -205,7 +205,13 @@ func TestParts(t *testing.T) {
 	if len(w.pypi) != 2 || w.npm["2.14.0"] == nil || w.git(w.origin, "log", "-1", "--format=%s", "main") != "before" {
 		t.Errorf("clients\n%s", &w.out)
 	}
+	if !strings.Contains(w.out.String(), "delete the token of PyPI") {
+		t.Errorf("clients say nothing of the token\n%s", &w.out)
+	}
 	w.good("website")
+	if strings.Contains(w.out.String(), "By hand") {
+		t.Errorf("the website asked for no token\n%s", &w.out)
+	}
 	w.whole()
 }
 

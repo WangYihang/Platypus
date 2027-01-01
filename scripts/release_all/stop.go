@@ -172,7 +172,12 @@ func (r *release) table() error {
 	if open > 0 {
 		return fmt.Errorf("%d of %d steps are open. Repair what is named above and run the same command again: it goes on from there", open, len(r.results))
 	}
-	r.say("\nBy hand:\n  - delete the token of PyPI if it is not only for %s; npm logout", pkg)
+	if r.wants(clients) || r.wants(mainRelease) {
+		r.say("\nBy hand:")
+	}
+	if r.wants(clients) {
+		r.say("  - delete the token of PyPI if it is not only for %s; npm logout", pkg)
+	}
 	if r.wants(mainRelease) {
 		r.say(`  - docker logout ghcr.io, helm registry logout ghcr.io, and delete that token
   - upgrade your servers: docs/upgrading.md
