@@ -347,7 +347,7 @@ func (s *session) exit(code int, signal string) {
 			Text, Langs string
 		}{Name: signal}))
 	} else {
-		_, _ = s.ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Code uint32 }{uint32(code)})) //nolint:gosec // G115: an exit code of Windows can be negative, and keeps its bits
+		_, _ = s.ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Code uint32 }{uint32(code)}))
 	}
 	_ = s.ch.Close()
 }
@@ -377,4 +377,4 @@ func (s *session) end() {
 }
 
 // cells is a size of a terminal, of which no side is 0 by accident.
-func cells(n uint32) uint16 { return uint16(min(n, 1<<16-1)) } //nolint:gosec // G115: bounded
+func cells(n uint32) uint16 { return uint16(min(n, 1<<16-1)) }

@@ -28,7 +28,7 @@ func surroundings(o Options) (home, shell string, env []string) {
 			env = append(os.Environ(), "USER="+name, "LOGNAME="+name, "HOME="+home)
 		}
 	}
-	if info, err := os.Stat(home); o.Home == "" && (err != nil || !info.IsDir()) {
+	if info, err := os.Stat(home); o.Home == "" && (err != nil || !info.IsDir()) { //nolint:gosec // G703: only whether it is there
 		home = "/"
 	}
 	if shell = o.Shell; shell == "" {

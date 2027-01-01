@@ -98,7 +98,7 @@ func createConsoleProcess(cmd *exec.Cmd, console windows.Handle) (*windows.Proce
 	// The attribute value is the console handle itself, not a pointer to
 	// it. Reinterpreting its bits (rather than converting the integer
 	// with unsafe.Pointer(console)) keeps go vet's unsafeptr check happy.
-	if err := attrs.Update(windows.PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, *(*unsafe.Pointer)(unsafe.Pointer(&console)), unsafe.Sizeof(console)); err != nil {
+	if err := attrs.Update(windows.PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, *(*unsafe.Pointer)(unsafe.Pointer(&console)), unsafe.Sizeof(console)); err != nil { //nolint:gosec // G103: the handle itself, as the API wants it
 		return nil, 0, fmt.Errorf("attach pseudo console: %w", err)
 	}
 
@@ -246,7 +246,7 @@ func (c *terminal) Wait() (int, error) {
 	if err := windows.GetExitCodeProcess(process, &code); err != nil {
 		return -1, err
 	}
-	return int(int32(code)), nil //nolint:gosec // G115: an exit code can be negative
+	return int(int32(code)), nil
 }
 
 // Close closes the pseudo console, which ends the output stream so a

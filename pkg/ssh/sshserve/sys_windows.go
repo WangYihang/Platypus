@@ -30,7 +30,7 @@ func surroundings(o Options) (home, shell string, env []string) {
 		if me, err := user.Current(); err == nil {
 			home = cmp.Or(home, me.HomeDir)
 		}
-		if info, err := os.Stat(home); err != nil || !info.IsDir() {
+		if info, err := os.Stat(home); err != nil || !info.IsDir() { //nolint:gosec // G703: only whether it is there
 			home = `C:\`
 		}
 	}
@@ -98,7 +98,7 @@ func (t tree) start(cmd *exec.Cmd) error {
 	var err error
 	held := cmd.Process.WithHandle(func(h uintptr) { err = windows.AssignProcessToJobObject(t.job, windows.Handle(h)) })
 	if err = errors.Join(held, err); err == nil {
-		err = resume(uint32(cmd.Process.Pid)) //nolint:gosec // G115: a process ID
+		err = resume(uint32(cmd.Process.Pid))
 	}
 	if err != nil {
 		_ = cmd.Process.Kill()

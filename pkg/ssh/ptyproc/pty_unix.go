@@ -79,7 +79,7 @@ func setSize(ptmx *os.File, cols, rows uint16) error {
 	}
 	var failed error
 	err = conn.Control(func(fd uintptr) {
-		failed = unix.IoctlSetWinsize(int(fd), unix.TIOCSWINSZ, &unix.Winsize{Col: cols, Row: rows}) //nolint:gosec // G115: the number of a file
+		failed = unix.IoctlSetWinsize(int(fd), unix.TIOCSWINSZ, &unix.Winsize{Col: cols, Row: rows})
 	})
 	return errors.Join(err, failed)
 }

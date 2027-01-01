@@ -20,7 +20,7 @@ func (f File) write(text string) error {
 		return err
 	}
 	config := filepath.Join(f.Dir, "config")
-	old, err := os.ReadFile(config) //nolint:gosec // G304: the user's own configuration
+	old, err := os.ReadFile(config)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -34,7 +34,7 @@ func (f File) write(text string) error {
 
 func (f File) remove() error {
 	config := filepath.Join(f.Dir, "config")
-	old, err := os.ReadFile(config) //nolint:gosec // G304: the user's own configuration
+	old, err := os.ReadFile(config)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}

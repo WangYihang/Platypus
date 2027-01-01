@@ -98,7 +98,7 @@ func TestALinkStaysOne(t *testing.T) {
 	f := File{Name: "example_config", Dir: t.TempDir()}
 	target, config := filepath.Join(t.TempDir(), "ssh_config"), filepath.Join(f.Dir, "config")
 	write(t, target, "Host mine\n")
-	if err := errors.Join(os.Symlink(target, config), os.Chmod(target, 0o640)); err != nil { //nolint:gosec // G302: must stay
+	if err := errors.Join(os.Symlink(target, config), os.Chmod(target, 0o640)); err != nil {
 		t.Fatal(err)
 	}
 	set(t, f, section("a", "web-01"))
@@ -226,7 +226,7 @@ func TestSSHRunsTheProgram(t *testing.T) {
 	dir := t.TempDir()
 	program, out := filepath.Join(dir, "it's a program"), filepath.Join(dir, "out")
 	write(t, program, "#!/bin/sh\nfor w; do printf '%s\\n' \"$w\"; done >'"+out+".new'\nmv '"+out+".new' '"+out+"'\n")
-	if err := os.Chmod(program, 0o700); err != nil { //nolint:gosec // G302: a program
+	if err := os.Chmod(program, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(out, "'") {
@@ -235,7 +235,7 @@ func TestSSHRunsTheProgram(t *testing.T) {
 	args := []string{"", "it's", "$(id) `id` $HOME", "100% %n %%", "a|b;c&d", `\`, `a\\`, `b\\\`, `it\'s`, `c:\d`, "~", "*", "#x", "名字"}
 	f := File{Name: "example_config", Dir: filepath.Join(dir, ".ssh")}
 	set(t, f, Section{Title: "a", Hosts: []string{"web-01"}, User: "somebody", Program: program, Args: args, Tokens: []string{"--user=%r", "%n"}})
-	said, _ := exec.CommandContext(t.Context(), ssh, "-F", filepath.Join(f.Dir, f.Name), "web-01").CombinedOutput() //nolint:gosec // G204: ssh, which fails as nothing answers
+	said, _ := exec.CommandContext(t.Context(), ssh, "-F", filepath.Join(f.Dir, f.Name), "web-01").CombinedOutput()
 	t.Logf("ssh: %s", said)
 	if got, want := read(t, out), strings.Join(append(args, "--user=somebody", "web-01"), "\n")+"\n"; got != want {
 		t.Errorf("the program got\n%s\nwant\n%s", got, want)

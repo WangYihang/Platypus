@@ -42,7 +42,7 @@ func TestWindowsShells(t *testing.T) {
 		"powershell.exe": {"echo hello; cmd /c exit 3", "echo '\"a b\"'; exit 256"},
 	} {
 		t.Run(shell, func(t *testing.T) {
-			if out, err := exec.Command(shell, "/c", "echo hello").CombinedOutput(); err != nil || len(out) == 0 { //nolint:gosec // G204: no input
+			if out, err := exec.Command(shell, "/c", "echo hello").CombinedOutput(); err != nil || len(out) == 0 {
 				t.Skip("no such shell, or that of Wine, which does nothing: ", err)
 			}
 			ctx, cancel := context.WithCancel(t.Context())

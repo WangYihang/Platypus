@@ -41,7 +41,7 @@ func direct(t *testing.T, ctx context.Context, o Options) (*ssh.Client, *deafCon
 		_ = out.Close() // for the client
 		done <- err
 	}()
-	c, channels, requests, err := ssh.NewClientConn(newStream(pair{fromServer, toServer}), "", &ssh.ClientConfig{HostKeyCallback: ssh.InsecureIgnoreHostKey()}) //nolint:gosec // G106: a test
+	c, channels, requests, err := ssh.NewClientConn(newStream(pair{fromServer, toServer}), "", &ssh.ClientConfig{HostKeyCallback: ssh.InsecureIgnoreHostKey()})
 	if err != nil {
 		t.Fatal(err)
 	}

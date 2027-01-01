@@ -34,7 +34,7 @@ func ExampleServe() {
 	// In place of this, people use their own ssh with a ProxyCommand: see package
 	// sshconfig.
 	conn, channels, requests, err := ssh.NewClientConn(client, "", &ssh.ClientConfig{
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(), //nolint:gosec // G106: the key is new for each connection, the stream is what is checked
+		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
 	})
 	if err != nil {
 		log.Fatal(err)

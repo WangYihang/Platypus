@@ -15,7 +15,7 @@ import (
 func TestNothingOfPlatypus(t *testing.T) {
 	const repository, module = "github.com/WangYihang/Platypus", "github.com/WangYihang/Platypus/pkg/ssh"
 	for _, system := range []string{"linux", "darwin", "windows", "freebsd"} {
-		cmd := exec.CommandContext(t.Context(), "go", "list", "-deps", "-test", "-f", "{{.ImportPath}}", "./...") //nolint:gosec // G204: no input
+		cmd := exec.CommandContext(t.Context(), "go", "list", "-deps", "-test", "-f", "{{.ImportPath}}", "./...")
 		cmd.Env = append(os.Environ(), "GOOS="+system, "CGO_ENABLED=0", "GOWORK=off")
 		out, err := cmd.Output()
 		if err != nil {

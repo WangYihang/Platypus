@@ -122,7 +122,7 @@ func (s *server) connectPort(ch ssh.NewChannel) {
 		_ = ch.Reject(ssh.ConnectionFailed, "not a target")
 		return
 	}
-	s.connect(ch, Target{Host: to.Host, Port: uint16(to.Port)}) //nolint:gosec // G115: bounded
+	s.connect(ch, Target{Host: to.Host, Port: uint16(to.Port)})
 }
 
 func (s *server) connectSocket(ch ssh.NewChannel) {

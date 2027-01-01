@@ -17,7 +17,7 @@ import (
 // names that lead elsewhere.
 func (f File) others(title string) (sections []string, taken map[string]Use, err error) {
 	file := filepath.Join(f.Dir, f.Name)
-	text, err := os.ReadFile(file) //nolint:gosec // G304: in the user's own folder
+	text, err := os.ReadFile(file)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, err
 	}
@@ -44,7 +44,7 @@ const maxIncludes = 16
 // included, but not from the file own.
 func namesIn(dir, file, own string, depth int) (map[string]Use, error) {
 	names := map[string]Use{}
-	text, err := os.ReadFile(file) //nolint:gosec // G304: in the user's own configuration
+	text, err := os.ReadFile(file) //nolint:gosec // G703: in the configuration of the user
 	if file == own || errors.Is(err, fs.ErrNotExist) {
 		return names, nil
 	}
