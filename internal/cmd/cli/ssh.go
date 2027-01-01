@@ -25,6 +25,9 @@ type sshProxyCmd struct {
 	Host   string `arg:"" help:"Name of the host, after the prefix."`
 	Prefix string `help:"What setup put before the names."`
 	User   string `help:"The user that was given to ssh."`
+	// What platypus_config says for any other than that of its own: ssh tells the
+	// name to the agent.
+	OtherUser bool `help:"Another user was given to ssh."`
 
 	connection
 }
@@ -42,6 +45,9 @@ func (c *sshProxyCmd) Run(rc *runContext) error {
 	agent, err := c.agent(rc, client, project)
 	if err != nil {
 		return err
+	}
+	if c.OtherUser {
+		c.User = "another user" // operations.SSHOtherUser
 	}
 	u := a.server + "/api/v1/projects/" + url.PathEscape(project) + "/agents/" + url.PathEscape(agent) + "/ssh/ws?" + url.Values{"user": {c.User}}.Encode()
 	ws, resp, err := websocket.Dial(rc, u, &websocket.DialOptions{

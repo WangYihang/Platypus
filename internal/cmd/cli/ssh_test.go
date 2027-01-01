@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -81,7 +82,9 @@ func hostLines(t *testing.T, dir string) string {
 	var out []string
 	for line := range strings.Lines(read(t, filepath.Join(dir, sshOwnFile))) {
 		if names, ok := strings.CutPrefix(line, "Host "); ok {
-			out = append(out, strings.TrimSpace(names))
+			if names = strings.TrimSpace(names); !slices.Contains(out, names) { // each is there twice
+				out = append(out, names)
+			}
 		}
 	}
 	return strings.Join(out, " | ")
@@ -252,13 +255,15 @@ func TestSSHReadsTheFile(t *testing.T) {
 	if r := cli(t, "", "ssh", "setup", "--prefix", "shop-"); r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	out, err := exec.CommandContext(t.Context(), ssh, "-F", filepath.Join(dir, sshOwnFile), "-G", "shop-web-01").CombinedOutput() //nolint:gosec // G204: ssh
-	if err != nil {
-		t.Fatalf("%v: %s", err, out)
-	}
-	for _, want := range []string{"\nuser platypus\n", "\nstricthostkeychecking false\n", "\nuserknownhostsfile " + os.DevNull + "\n", " --project=p1 --prefix=shop- --user=%r %n\n"} {
-		if !strings.Contains(strings.ReplaceAll("\n"+string(out), "\r", ""), want) {
-			t.Errorf("no %q in %s", want, out)
+	for _, c := range [][3]string{{"", "platypus", "--user=platypus"}, {"platypus@", "platypus", "--user=platypus"}, {"root@", "root", "--other-user"}} {
+		out, err := exec.CommandContext(t.Context(), ssh, "-F", filepath.Join(dir, sshOwnFile), "-G", c[0]+"shop-web-01").CombinedOutput() //nolint:gosec // G204: ssh
+		if err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		for _, want := range []string{"\nuser " + c[1] + "\n", "\nstricthostkeychecking false\n", "\nuserknownhostsfile " + os.DevNull + "\n", " --project=p1 --prefix=shop- " + c[2] + " %n\n"} {
+			if !strings.Contains(strings.ReplaceAll("\n"+string(out), "\r", ""), want) {
+				t.Errorf("%s: no %q in %s", c[0], want, out)
+			}
 		}
 	}
 }
@@ -293,9 +298,9 @@ func TestSSHProxy(t *testing.T) {
 		}, exitFailed, "upgrade the agent"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			typed, server := "web-01", "web-01"
+			typed, server, given, as := "web-01", "web-01", "--user=platypus", "platypus"
 			if name == "ended" {
-				server = "WEB-01"
+				server, given, as = "WEB-01", "--other-user", "another user"
 			}
 			sshHome(t, sshServer(t, c.open, [2]string{server}))
 			in, ssh := io.Pipe()
@@ -308,11 +313,11 @@ func TestSSHProxy(t *testing.T) {
 				return out.Write(p)
 			})
 			code := run(&runContext{Context: t.Context(), in: in, out: seen, errOut: &errOut},
-				[]string{"ssh", "proxy", "--prefix=shop-", "--user=platypus", "shop-" + typed})
+				[]string{"ssh", "proxy", "--prefix=shop-", given, "shop-" + typed})
 			if code != c.exit || !strings.Contains(errOut.String(), c.text) || c.text == "" && errOut.Len() > 0 {
 				t.Errorf("%d %s, want %d %s", code, errOut.String(), c.exit, c.text)
 			}
-			if name != "refused" && (out.String() != "got SSH-2.0-x" || asked != "Bearer pat_x as platypus") {
+			if name != "refused" && (out.String() != "got SSH-2.0-x" || asked != "Bearer pat_x as "+as) {
 				t.Errorf("%q, asked %s", out.String(), asked)
 			}
 		})
@@ -323,8 +328,8 @@ type writerFunc func([]byte) (int, error)
 
 func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
 
-// The file is byte for byte what versions before pkg/ssh/sshconfig wrote, also
-// with sections that are there already.
+// The file is what it was before pkg/ssh/sshconfig, also with sections that are
+// there already, and the same that an old file is brought into.
 func TestSSHSetupWritesTheSameFile(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the quotes are others there, see pkg/ssh/sshconfig")
@@ -359,6 +364,13 @@ func TestSSHSetupWritesTheSameFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	rest := "  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n  LogLevel ERROR\n  ServerAliveInterval 30\n"
+	// The command in both lines is the same, before the user.
+	lines := func(hosts, command string) string {
+		command = "  ProxyCommand " + program + " ssh proxy " + command
+		return "Host " + hosts + "\n  User platypus\n" + rest +
+			"Match originalhost " + strings.ReplaceAll(hosts, " ", ",") + " user platypus\n" + command + " --user=platypus %n\n" +
+			"Host " + hosts + "\n" + command + " --other-user %n\n"
+	}
 	want := `# Written by "platypus-cli ssh setup", which replaces what you change here.
 # To take it out: platypus-cli ssh setup --remove
 #
@@ -367,16 +379,16 @@ func TestSSHSetupWritesTheSameFile(t *testing.T) {
 # the server knows the host by the certificate of its agent.
 
 # Hosts of p1 at it's 100% & $x
-Host b.WIN-01 b.db.main b.web-01 b.win-01
-  User platypus
-  ProxyCommand ` + program + ` ssh proxy '--profile=it'\''s 100%% & $x' --project=p1 --prefix=b. --user=%r %n
-` + rest + `
+` + lines("b.WIN-01 b.db.main b.web-01 b.win-01", `'--profile=it'\''s 100%% & $x' --project=p1 --prefix=b.`) + `
 # Hosts of p1 at a sign-in
-Host WIN-01 db.main web-01 win-01
-  User platypus
-  ProxyCommand ` + program + ` ssh proxy '--profile=a sign-in' --project=p1 --user=%r %n
-` + rest
+` + lines("WIN-01 db.main web-01 win-01", `'--profile=a sign-in' --project=p1`)
 	if got := read(t, filepath.Join(dir, sshOwnFile)); got != want {
 		t.Errorf("the file is\n%s\nwant\n%s", got, want)
+	}
+	old := sshFile.Head + oldSSHSectionText("p1 at it's 100% & $x", "b.WIN-01 b.db.main b.web-01 b.win-01", program+` ssh proxy '--profile=it'\''s 100%% & $x' --project=p1 --prefix=b.`) +
+		oldSSHSectionText("p1 at a sign-in", "WIN-01 db.main web-01 win-01", program+" ssh proxy '--profile=a sign-in' --project=p1")
+	write(t, filepath.Join(dir, sshOwnFile), old)
+	if changed, err := updateSSHFile(filepath.Join(dir, sshOwnFile)); !changed || err != nil || read(t, filepath.Join(dir, sshOwnFile)) != want {
+		t.Errorf("an old file became, with %v,\n%s", err, read(t, filepath.Join(dir, sshOwnFile)))
 	}
 }

@@ -18,6 +18,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - [The guide](docs/upgrading.md#from-v2130-to-v2140) has the steps. **Your settings stay as they are**: the stricter defaults are for new servers.
 - **Common passwords are refused on every server**, for passwords that are set from now on. A script that sets one gets 400 `invalid_argument` with the reason.
 - **A new server needs a first password of 12 characters or more.** With a shorter or a common one in `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD` its first start stops and says so. Servers that have an administrator do not read it.
+- **After the upgrade of `platypus-cli`, run it once** if you use `ssh` with Platypus: that brings `~/.ssh/platypus_config` into the new form. For `ssh root@host` the server and the agent have to be v2.14.0 as well.
 - One migration, 000167, writes the shortest password of 8 characters into the settings of a server that has a project or a host. It takes no time.
 
 ### Added (v2.14.0)
@@ -36,6 +37,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server) The 500 places for readings and for actions on services and containers are now for the whole server process. Before, the REST API, AI clients and actions each had 500 of their own. Readings take at most 400 of them, so a service can be restarted however many hosts are read (#703).
 - (server) The install commands and scripts give the token to the agent in its environment. It is no longer an argument of a process. Install commands handed out before, and older agents, keep working.
 - (agent) An agent that starts itself again before its host is enrolled, as after `platypus-agent look-only on`, keeps the install token or the join key that it was given in the environment, and goes on enrolling. Before, it ended.
+- (cli, server, agent) `platypus-cli ssh setup` passes the user in another way. Files of older versions are changed by the next command of `platypus-cli`, unless somebody edited them.
 
 ### Fixed (v2.14.0)
 

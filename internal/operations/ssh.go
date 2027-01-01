@@ -3,10 +3,12 @@ package operations
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/apierror"
@@ -27,6 +29,10 @@ const (
 	// SSHAnyUser is the user in the SSH configuration of platypus-cli. It
 	// stands for the one that the role names.
 	SSHAnyUser = "platypus"
+	// SSHOtherUser is what platypus-cli says when the person gave ssh another
+	// one: which, only the agent hears. Servers that do not know this refuse it,
+	// as no user has this name.
+	SSHOtherUser = "another user"
 	// sshReadyWait is how long the agent may take to begin.
 	sshReadyWait = time.Minute
 	// maxSSHWaiting is how many starts of one connection wait for their answer
@@ -55,6 +61,8 @@ type SSH struct {
 	stream io.ReadWriteCloser
 	// user is as whom everything runs, as the agent says.
 	user string
+	// askUser: the person gave ssh a user that the agent has still to name.
+	askUser bool
 
 	sendMu sync.Mutex
 
@@ -89,11 +97,36 @@ func (s *SSH) connect(ctx context.Context, named string) error {
 		return err
 	}
 	s.stream, s.user = stream, first.GetReady().GetUser()
+	if s.askUser = named == SSHOtherUser; s.askUser {
+		return nil
+	}
 	if named != "" && named != SSHAnyUser && named != s.user {
 		link.EndStream(stream)
-		return Errorf(apierror.CodeInvalidArgument, "on this host you are %s, as your role decides, and not %s: leave out the user", s.user, TruncateForAudit(named, 64))
+		return Errorf(apierror.CodeInvalidArgument, "%s", s.notUser(named))
 	}
 	return nil
+}
+
+func (s *SSH) notUser(named string) string {
+	named = strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return unicode.ReplacementChar
+		}
+		return r
+	}, named)
+	return fmt.Sprintf("on this host you are %s, as your role decides, and not %s: leave out the user", s.user, TruncateForAudit(named, 64))
+}
+
+// wrongUser is why nothing may start as the user that the person gave, or "".
+func (s *SSH) wrongUser(start *v2pb.SshStart) string {
+	switch named := start.GetUser(); {
+	case !s.askUser || named == SSHAnyUser || named != "" && named == s.user:
+		return ""
+	case start.User == nil:
+		return "the agent of this host is too old to check the user that you gave: leave out the user, or upgrade the agent"
+	default:
+		return s.notUser(named)
+	}
 }
 
 // sshRefused is why the agent did not begin: its StreamReject has other fields
@@ -223,7 +256,12 @@ func (s *SSH) decide(start *v2pb.SshStart) *v2pb.SshAnswer {
 		return &v2pb.SshAnswer{Refused: "this server does not know what that is: upgrade the server"}
 	}
 	in.Meta = meta
-	answer := &v2pb.SshAnswer{}
+	answer := &v2pb.SshAnswer{Refused: s.wrongUser(start)}
+	if answer.Refused != "" {
+		in.Outcome, in.Error = storage.OutcomeError, answer.Refused
+		activity.Record(in)
+		return answer
+	}
 	if start.GetTerminal() {
 		id, err := s.beginRecording(start)
 		meta["recorded"], meta["recording_id"] = id != "", id

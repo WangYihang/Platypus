@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strings"
 	"sync"
 	"syscall"
 
@@ -16,6 +17,9 @@ import (
 // maxTargets is how many ports and sockets of a connection are remembered, so
 // that each is in the activity log once. The others are there each time.
 const maxTargets = 256
+
+// maxUser is how much of the name that the client gave is sent to the server.
+const maxUser = 256
 
 // asker asks the server of Platypus what may start, and tells it what happens.
 type asker struct {
@@ -53,10 +57,11 @@ func (a *asker) target(t sshserve.Target) error {
 }
 
 func (a *asker) allow(ctx context.Context, r sshserve.Request) (sshserve.Watch, error) {
+	named := strings.ToValidUTF8(r.User[:min(len(r.User), maxUser)], "\uFFFD")
 	if r.Kind == sshserve.Forward {
-		return sshserve.Watch{}, a.tellTarget(ctx, r.Text)
+		return sshserve.Watch{}, a.tellTarget(ctx, r.Text, named)
 	}
-	start := &v2pb.SshStart{Text: r.Text, Terminal: r.Terminal, Cols: uint32(r.Cols), Rows: uint32(r.Rows)}
+	start := &v2pb.SshStart{User: &named, Text: r.Text, Terminal: r.Terminal, Cols: uint32(r.Cols), Rows: uint32(r.Rows)}
 	switch r.Kind {
 	case sshserve.Shell:
 		start.Kind = v2pb.SshStart_KIND_SHELL
@@ -87,14 +92,14 @@ func (a *asker) allow(ctx context.Context, r sshserve.Request) (sshserve.Watch, 
 }
 
 // tellTarget asks the server about the first connection to a target.
-func (a *asker) tellTarget(ctx context.Context, target string) error {
+func (a *asker) tellTarget(ctx context.Context, target, named string) error {
 	a.mu.Lock()
 	known := a.targets[target]
 	a.mu.Unlock()
 	if known {
 		return nil
 	}
-	if _, err := a.wire.ask(ctx, &v2pb.SshStart{Kind: v2pb.SshStart_KIND_CONNECT, Text: target}); err != nil {
+	if _, err := a.wire.ask(ctx, &v2pb.SshStart{Kind: v2pb.SshStart_KIND_CONNECT, Text: target, User: &named}); err != nil {
 		return err
 	}
 	a.mu.Lock()

@@ -80,6 +80,9 @@ func (c *sshSetupCmd) Run(rc *runContext) error {
 		return err
 	}
 
+	if home, err := os.UserHomeDir(); err == nil {
+		_, _ = updateSSHFile(filepath.Join(home, ".ssh", sshOwnFile)) // the other sections; what somebody changed there stays
+	}
 	title := project + " at " + a.profile
 	uses, err := sshFile.Taken(title)
 	if err != nil {
@@ -99,7 +102,9 @@ func (c *sshSetupCmd) Run(rc *runContext) error {
 		User:    sshRoleUser,
 		Program: program,
 		Args:    proxyArgs(a.profile, project, string(c.Prefix)),
-		Tokens:  []string{"--user=%r", "%n"},
+		Tokens:  []string{"--user=" + sshRoleUser, "%n"},
+		// ssh tells the name to the agent.
+		OtherUser: []string{"--other-user", "%n"},
 	})
 	if err != nil {
 		return err
