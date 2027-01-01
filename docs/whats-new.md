@@ -21,6 +21,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 - **Back up first**, always. [One command](upgrading.md#with-one-command) backs up and upgrades the server; with PostgreSQL, make a dump yourself before.
 - **Your settings stay as they are**, and the passwords that you have go on working. The stricter defaults are for new servers.
 - **Scripts that set passwords** get an error for a common one. Scripts that set up new servers need a first password of 12 characters or more.
+- **Who uses `ssh` with Platypus**: upgrade `platypus-cli` on your own computer too, and run it once. [The guide](upgrading.md#from-v2130-to-v2140) says more.
 - **Look for old backups of `upgrade.sh`** in the folder where you ran it. They hold the whole database, not encrypted.
 
 ## What is new since v2.13.0
