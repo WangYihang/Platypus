@@ -1,0 +1,8 @@
+---
+// /usage-statistics/, and no page at all while releases have no address to send to.
+import Usage from "../../layouts/Usage.astro";
+import { inUse } from "../../lib/usage.ts";
+
+export const getStaticPaths = () => (inUse() ? [{ params: { page: "statistics" } }] : []);
+---
+<Usage />

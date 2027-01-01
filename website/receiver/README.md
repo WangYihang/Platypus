@@ -29,9 +29,11 @@ design are decided. Nothing in the repository does it.
    to `platypus-usage.overflow.host` to 20 in 10 seconds. The Worker has its own
    limit, but a refused request still counts for the 100,000 a day that the free
    plan shares among all Workers of the account, the website included.
-4. Publish the notice on the website without gaps. Then set `USAGE_ADDRESS` in
-   `scripts/release.sh` to `https://platypus-usage.overflow.host`. From the next
-   release on, servers ask their administrators.
+4. Fill in the gaps of the notice, `TO FILL IN` in `website/src/i18n/usage.*.yaml`.
+   Then set `USAGE_ADDRESS` in `scripts/release.sh` to
+   `https://platypus-usage.overflow.host`. Until then the website has no such page;
+   a push to `main` publishes it. From the next release on, servers ask their
+   administrators.
 
 After a change of `fields.json`, publish the Worker **before** the release that
 sends the new fields: it refuses a message it does not know. Older servers still

@@ -78,13 +78,13 @@ PLATYPUS_USAGE_STATISTICS=off
 ```
 
 也可以使用 `--usage-statistics=off`，或其他程序同样支持的 `DO_NOT_TRACK=1`。设置后不再询问，不发送任何内容，
-设置页面中的开关变为灰色并说明原因。每个副本都要设置。两个选项见[配置](configuration.md)。
+设置页面中的开关变为灰色并说明原因。此前的同意会保留：移除该项后会继续发送，设置页面会说明这一点。每个副本都要设置。两个选项见[配置](configuration.md)。
 
 如果不希望服务端有任何接收地址，可以[自行构建](https://github.com/WangYihang/Platypus/blob/main/CONTRIBUTING.md)：只有发布构建会设置接收地址。
 
 ## 数据的处理
 
-每条消息计入当周汇总后不保留。每周达到 20 个服务端后，汇总结果会显示在[网站](https://platypus.overflow.host/zh/usage-statistics/)上，
+每条消息计入当周汇总后不保留。每周达到 20 个服务端后，汇总结果会显示在网站的 `/zh/usage-statistics/` 页面（有发布版本开始询问后才会上线），
 该页面也说明责任方。
 
 选择“不共享”后停止发送。汇总结果中没有属于你的服务端的内容，因此没有可删除的数据。

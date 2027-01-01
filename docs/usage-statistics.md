@@ -80,14 +80,16 @@ PLATYPUS_USAGE_STATISTICS=off
 ```
 
 or `--usage-statistics=off`, or `DO_NOT_TRACK=1`, which other programs know too. Then nobody is asked, nothing is sent,
-and the switch in the settings is grey and says why. Set it on every replica. [Configuration](configuration.md) has both.
+and the switch in the settings is grey and says why. An earlier *yes* is kept: without the
+switch, the server sends again, and the settings say so. Set it on every replica. [Configuration](configuration.md) has both.
 
 To have no such code at all, [build the server yourself](https://github.com/WangYihang/Platypus/blob/main/CONTRIBUTING.md): only the release build sets an address to send to.
 
 ## What happens to it
 
 Each message is added to the totals of its week and not kept. The totals are
-[on the website](https://platypus.overflow.host/usage-statistics/), from 20 servers a week on. The same page says who is responsible.
+on the website at `/usage-statistics/`, from 20 servers a week on. The same page says who is responsible.
+It is there once a release asks.
 
 A *no* stops the sending. There is nothing to delete, as nothing in the totals belongs to your server.
 

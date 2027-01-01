@@ -7,7 +7,6 @@ description: What a Platypus server sends each week if its administrator agrees,
 crumb: Usage statistics
 h1: Usage statistics
 lead: What servers send whose administrators agreed, and the totals. Without a yes, a server sends nothing.
-unused: Not in use yet. No server asks or sends anything until a release says so.
 numbers:
   h: The numbers
   few: Fewer than {minimum} servers shared statistics last week.
@@ -25,12 +24,6 @@ kept:
 off:
   h: Turning it off
   text: In Admin → Server settings, at any time. To switch it off for good, start the server with `PLATYPUS_USAGE_STATISTICS=off` or `DO_NOT_TRACK=1`.
-# Shown once the downloads are counted (downloads.ts).
-downloads:
-  h: "Downloads of plugins: counted without asking"
-  text:
-    - This is separate from everything above. Cloudflare counts how often each file of this website is fetched. Once a day we take from that how often servers downloaded each version of a plugin, and keep only this number and the day. No addresses are kept, and nothing is added to servers or agents.
-    - So a server that installs a plugin from the official directory is counted, whether it shares statistics or not. Whoever does not want that can use a copy of the directory in their own network.
 responsible:
   h: Who is responsible
   rows:

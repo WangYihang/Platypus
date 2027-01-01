@@ -24,7 +24,7 @@ On 2026-12-23 the owner accepted a design with **a random number for each server
 
 ## What a person sees
 
-The pictures were made before the code, of a mock with invented data. The owner agreed to them. What was built looks like them; only the list of fields has one line for each, and the page on the website says that nothing is in use yet.
+The pictures were made before the code, of a mock with invented data. The owner agreed to them. What was built looks like them; only the list of fields has one line for each, and the website has no page of the usage statistics until a release has the address.
 
 | Page | English | Chinese |
 |---|---|---|
@@ -35,7 +35,6 @@ The pictures were made before the code, of a mock with invented data. The owner 
 | The one hint for servers that exist, in Admin → Server status | [wide](usage-statistics/5-hint-en-1440.webp), [narrow](usage-statistics/5-hint-en-390.webp) | [wide](usage-statistics/5-hint-zh-1440.webp), [narrow](usage-statistics/5-hint-zh-390.webp) |
 | The public page with few servers | [wide](usage-statistics/6-website-few-en-1440.webp), [narrow](usage-statistics/6-website-few-en-390.webp) | [wide](usage-statistics/6-website-few-zh-1440.webp), [narrow](usage-statistics/6-website-few-zh-390.webp) |
 | The public page later, from 20 servers on | [wide](usage-statistics/7-website-later-en-1440.webp), [narrow](usage-statistics/7-website-later-en-390.webp) | [wide](usage-statistics/7-website-later-zh-1440.webp), [narrow](usage-statistics/7-website-later-zh-390.webp) |
-| The public page as built, until a release has the address: no numbers, no link to it, not in search engines, and the gaps of the privacy notice | [wide](usage-statistics/10-website-not-in-use-en-1440.webp), [narrow](usage-statistics/10-website-not-in-use-en-390.webp) | [wide](usage-statistics/10-website-not-in-use-zh-1440.webp), [narrow](usage-statistics/10-website-not-in-use-zh-390.webp) |
 | The page of a plugin below the minimum: as it is today | [wide](usage-statistics/8-plugin-without-en-1440.webp), [narrow](usage-statistics/8-plugin-without-en-390.webp) | [wide](usage-statistics/8-plugin-without-zh-1440.webp), [narrow](usage-statistics/8-plugin-without-zh-390.webp) |
 | The same with the number of downloads | [wide](usage-statistics/9-plugin-with-en-1440.webp), [narrow](usage-statistics/9-plugin-with-en-390.webp) | [wide](usage-statistics/9-plugin-with-zh-1440.webp), [narrow](usage-statistics/9-plugin-with-zh-390.webp) |
 
@@ -123,6 +122,7 @@ It also covers servers set up by a script (`--bootstrap-admin-password`), where 
 - **Deletion:** there is nothing to delete, as no single message is kept and none could be found. What was counted stays in the totals. The switch and the website say so.
 - **For good:** `--usage-statistics=off`, `PLATYPUS_USAGE_STATISTICS=off`, or `DO_NOT_TRACK` with any value but `0`, `false` or nothing. Then there is no question and no hint, and the switch
   is grey and says why. Another value than `off` is refused at the start: **only a person in the web UI can say yes**, not a configuration that somebody copied. With several replicas set it on each.
+  An earlier yes is kept: once the switch is gone, the server sends again. The settings say so for as long as it is set.
 - **Activity log:** who turned it on or off, and when. Not each message, and not a no in the setup, which changed nothing.
 - **Several replicas:** only the leader sends. It notes the calendar week (UTC) in the database *before* it sends, and sends nothing in a week that is noted. So a restart or another leader never sends twice.
 - **When:** at a random time of the week that is chosen with the yes, so that not all servers send at once.
@@ -189,7 +189,7 @@ With few servers **the owner learns little in the first months**. Most of it wil
   without an entry in the list fails.
 - A security review comes before the release, as #576 asks.
 
-**The privacy notice has to say** who is responsible, what is sent and why, that Cloudflare carries and stores it, how long, and how to stop. The draft is the public page.
+**The privacy notice has to say** who is responsible, what is sent and why, that Cloudflare carries and stores it, how long, and how to stop. The draft is the public page, in `website/src/i18n/usage.*.yaml`. The website builds it only once `USAGE_ADDRESS` in `scripts/release.sh` is set, and a test refuses gaps from then on.
 
 **For the owner or a lawyer. This document does not guess:**
 
@@ -203,7 +203,7 @@ Not known either: whether the address can be reached from everywhere in China. I
 
 ## 8. Downloads of plugins (#577)
 
-**Apart from everything above.** Nobody is asked, because no server sends anything for it: a server that installs a plugin fetches it from the website anyway. The public page says so in a section of its own.
+**Apart from everything above.** Nobody is asked, because no server sends anything for it: a server that installs a plugin fetches it from the website anyway. The list of plugins says so in a section of its own, at `/plugins/#downloads`, as soon as somebody counts: the page of the usage statistics may come much later.
 
 **Cloudflare counts already, so we only read.** Its [analytics](https://developers.cloudflare.com/analytics/graphql-api/limits/) have the number of requests for each file, for at least 31 days, on the free plan too. Once a day a job reads yesterday's
 numbers and keeps plugin, version, day and number for good. The download itself does not change at all, so a fault of the counter can neither stop nor slow it. If the job fails, it catches up within the 31 days.
