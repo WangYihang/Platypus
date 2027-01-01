@@ -4,6 +4,7 @@ import * as path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { loginAsAdmin, openBaselineHost } from "../fixtures/auth";
+import { BASELINE_HOST_ID } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
 
 // Typed text is not lost without a question (#697). The baseline agent runs on this
@@ -29,7 +30,8 @@ test("a file with changes asks before another file, the x, a menu item and Back"
     await openBaselineHost(page);
     // By a click, so that Back stays in the UI.
     await page.getByRole("link", { name: "Hosts", exact: true }).click();
-    await page.getByTestId("hosts-table").getByRole("link").first().click();
+    // Not the first one: tests before this may have left hosts that are offline.
+    await page.getByTestId("hosts-table").locator(`a[href*="${BASELINE_HOST_ID}"]`).first().click();
     await page.getByTestId("host-view-files").click();
     await page.getByRole("button", { name: "Edit path" }).click();
     await page.getByLabel("Go to path").fill(dir);
