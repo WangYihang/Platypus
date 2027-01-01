@@ -231,7 +231,7 @@ In `internal`, besides `agent`:
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`, `checks` (whether the server is well)
 - the rest: `settings`, `backup` (of the server), `datadisk` and `diskfree` (its own disks), `utils`, `apierror`, `httpgzip`,
   `hostuser` (names of users of a host), `llm`, `shellquote`, `stun` (codec, client and server), `ipinfo`, `geoplace`, `recording`, `desktoprec` (recordings of desktops),
-  `rfb` and `rdp` (the protocols of VNC and RDP), `zmodem`, `website` (its address)
+  `rfb` and `rdp` (the protocols of VNC and RDP), `zmodem`, `website` (its address), `usage` (the usage statistics)
 
 `.golangci.yml` says which of these may not import each other. Only the agent
 imports `internal/agent`; the server does so in tests, to run a real one.
