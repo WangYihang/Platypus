@@ -135,12 +135,15 @@ Safest is a token **only for the project `platypus-client`**
 ([create one](https://pypi.org/manage/account/token/), *Scope: Project*): who steals it can upload
 there and nowhere else. Make it for the release and delete it afterwards.
 
-The command asks for it without showing it, and keeps it in memory. Only `uv`
-gets it, in its environment; it is in no argument, file or log, and is hidden in what `uv` writes. `UV_PUBLISH_TOKEN` in the environment works
-too, for example from a password manager:
-`UV_PUBLISH_TOKEN="$(op read …)" scripts/task release:all VERSION=…`. Then Task and Go, which
-start the command, have it in their environment as well. Do not write it into a shell profile
-or into the command line itself, which the shell remembers.
+**Type or paste it when the command asks.** It is not shown, and stays in the memory of that one
+program. Only `uv` gets it, in its environment; it is in no argument, file or log, and is hidden in
+what `uv` writes.
+
+`UV_PUBLISH_TOKEN` in the environment works too, and is less safe: Task and Go, which start the command,
+then have the token in their environment as well, for as long as the release takes.
+If you need it, take it from a password manager,
+`UV_PUBLISH_TOKEN="$(op read …)" scripts/task release:all VERSION=…`, and never write the token
+itself into the line or a shell profile.
 
 npm uses your `npm login`; if it has ended when its turn comes, the command starts a new
 one. npm itself asks for the one-time code.

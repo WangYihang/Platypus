@@ -22,8 +22,7 @@ release key at `scripts/.release-signing.secret` with mode 0600
 
 2. **If it fixes a security problem**, write its version into `scripts/secure-from`:
    servers with an older one then tell their administrators so. Otherwise leave it.
-3. **Name the version**, read the difference, commit. This needs Linux: `sed`
-   and `bash` of macOS are too different.
+3. **Name the version**, read the difference, commit:
 
    ```bash
    VERSION=v2.14.0

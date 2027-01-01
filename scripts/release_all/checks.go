@@ -224,7 +224,7 @@ var changelogDate = `(?m)^## %s \((\d{4}-\d\d-\d\d)\)$`
 
 // checkNamed: scripts/set-release.sh ran, and the day is right.
 func (r *release) checkNamed() {
-	todo := "on Linux: scripts/set-release.sh " + r.version + ", look at `git diff`, commit"
+	todo := "scripts/set-release.sh " + r.version + ", look at `git diff`, commit"
 	var without []string
 	for _, x := range []struct{ file, text string }{
 		{"deploy/helm/platypus/Chart.yaml", "appVersion: " + r.version + "\n"},
