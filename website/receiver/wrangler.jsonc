@@ -11,6 +11,6 @@
   "preview_urls": false,
   // Cloudflare's logs can hold the address that a request came from.
   "observability": { "enabled": false },
-  "d1_databases": [{ "binding": "DB", "database_name": "platypus-usage", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "platypus-usage", "database_id": "c829866d-76b4-4157-a389-af149b3e25aa" }],
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "578", "simple": { "limit": 60, "period": 60 } }]
 }
